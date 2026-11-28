@@ -1427,7 +1427,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Uyuni 服务器（上游）：激活密钥、组织、RBAC、Content Lifecycle Management、Ansible 集成、SCAP/CVE 审计、dev/QA/prod 环境拓扑；完整字段列表请参阅 <code>install_uyuni --schema</code></td>
+<td>Uyuni 服务器（上游）：激活密钥、组织、RBAC、Content Lifecycle Management、Ansible 集成、SCAP/CVE 审计、dev/QA/prod 环境拓扑；完整字段列表请参阅 <code>install_uyuni --schema</code>。具备 <code>smlm</code> podman 部署的全部功能，字段前缀为 <code>uyuni_</code>。</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
@@ -2066,6 +2066,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>spacecmd_common.py</code></td>
 <td><code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code> 使用的 SUSE Multi-Linux Manager/Uyuni 共享自动化（激活密钥、组织、RBAC、CLM、Ansible、SCAP/CVE）</td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td>使用 <code>mgradm</code> 安装的 SUSE Multi-Linux Manager 或 Uyuni 服务器启动后获得的配置，由 <code>install_smlm</code>（podman）和 <code>install_uyuni</code> 共用：频道、同步监视器、每个配置步骤以及触发选项</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>

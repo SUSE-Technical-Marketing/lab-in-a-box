@@ -453,7 +453,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: uyuni_activation_key_desc, uyuni_activation_key_enable_config_deployment, uyuni_activation_key_universal_default, uyuni_admin, uyuni_email, uyuni_org, uyuni_password, uyuni_ssl_password."},
    {"version": "1.2", "breaking": false, "changes": "uyuni_salt_states: custom Salt states and formulas installed into the server's persistent /srv/salt and /srv/formula_metadata"},
-   {"version": "1.3", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."}
+   {"version": "1.3", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
+   {"version": "1.4", "breaking": false, "changes": "Every feature of install_smlm's podman deployment, under the uyuni_ prefix and through the same code (libs/mgr_server.py): pre-built images, SSL subject and attestation flags, salt auto-accept, bootstrap scripts, SCC mirror credentials, beta channels, monitoring, kickstart, image management, the MCP server, virtual host managers and guests, recurring actions, maintenance windows, action chains, custom channels and patches, system profiles and custom values, organization transfers, Grafana formulas and SSO, plus the same trigger flags."}
   ],
   "addon:vllm": [
    {"version": "1.0", "breaking": false, "changes": "First version: the vLLM serving engine from its upstream chart or the SUSE Application Collection, behind an ingress"}

@@ -22,6 +22,11 @@ import lab_creation as _lc  # noqa: E402
 _lc.ssh_run = lambda host, cmd, **kw: ism.ssh_run(host, cmd, **kw)
 _lc.wait_for_transactional_update_lock = lambda host, timeout=600: None
 
+# libs/mgr_server.py, where the post-install steps live, imports ssh_run and die itself; they follow ism's too.
+import mgr_server  # noqa: E402
+mgr_server.ssh_run = lambda host, cmd, **kw: ism.ssh_run(host, cmd, **kw)
+mgr_server.die = lambda msg: ism.die(msg)
+
 import mgradm_common  # noqa: E402
 
 failures = []
@@ -223,20 +228,20 @@ class FakeAPI:
 
 
 api = FakeAPI(valid="baked")
-ism.xmlrpc.client.ServerProxy = lambda url, context=None: api
-ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked")
+xmlrpc.client.ServerProxy = lambda url, context=None: api
+ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked", "smlm")
 check("rotation: image password replaced by the lab password",
       api.set_details == [("admin", {"password": "fresh"})])
 
 api = FakeAPI(valid="fresh")
-ism.xmlrpc.client.ServerProxy = lambda url, context=None: api
-ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked")
+xmlrpc.client.ServerProxy = lambda url, context=None: api
+ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked", "smlm")
 check("rotation: no-op when the lab password already works", api.set_details == [])
 
 api = FakeAPI(valid="other")
-ism.xmlrpc.client.ServerProxy = lambda url, context=None: api
+xmlrpc.client.ServerProxy = lambda url, context=None: api
 try:
-    ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked")
+    ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked", "smlm")
     check("rotation: dies when neither password works", False)
 except Died:
     pass

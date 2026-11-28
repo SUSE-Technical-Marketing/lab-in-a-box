@@ -1432,7 +1432,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Servidor Uyuni (projeto original): chaves de ativação, organizações, RBAC, Content Lifecycle Management, integração com Ansible, auditoria SCAP/CVE, topologia de ambientes dev/QA/prod; veja <code>install_uyuni --schema</code> para a lista completa de campos</td>
+<td>Servidor Uyuni (projeto original): chaves de ativação, organizações, RBAC, Content Lifecycle Management, integração com Ansible, auditoria SCAP/CVE, topologia de ambientes dev/QA/prod; veja <code>install_uyuni --schema</code> para a lista completa de campos. Tem todos os recursos da implantação podman do <code>smlm</code>, com o prefixo <code>uyuni_</code>.</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
@@ -2071,6 +2071,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>spacecmd_common.py</code></td>
 <td>Automação compartilhada do SUSE Multi-Linux Manager/Uyuni (chaves de ativação, organizações, RBAC, CLM, Ansible, SCAP/CVE) usada por <code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code></td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td>O que um servidor SUSE Multi-Linux Manager ou Uyuni instalado com <code>mgradm</code> recebe depois de iniciar, compartilhado por <code>install_smlm</code> (podman) e <code>install_uyuni</code>: canais, os monitores de sincronização, cada etapa de provisionamento e as opções de disparo</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>

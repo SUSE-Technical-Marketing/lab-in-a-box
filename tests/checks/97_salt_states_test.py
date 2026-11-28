@@ -184,9 +184,12 @@ for addon, prefix in (("smlm", "smlm"), ("uyuni", "uyuni")):
     check("{}: the schema change is recorded".format(addon),
           any("{}_salt_states".format(prefix) in e.get("changes", "")
               for e in record.get("addon:" + addon, [])))
+    # The provisioning steps of both add-ons are libs/mgr_server.py's provision(), called with the add-on's prefix.
     source = (_REPO / "scripts" / ("install_" + addon)).read_text()
+    shared = (_REPO / "libs" / "mgr_server.py").read_text()
     check("{}: the provisioning step runs it".format(addon),
-          'rps("salt states", sc.ensure_salt_states, hostname, exec_prefix, cfg, "{}")'.format(prefix) in source)
+          'rps("salt states", sc.ensure_salt_states, hostname, e, cfg, p)' in shared
+          and 'ms.provision(hostname, ms.server_cfg(cfg, "{0}", admin, password), "{0}"'.format(prefix) in source)
 
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
         json.dump({"common": {}, "nodes": {}, prefix: {"{}_salt_states".format(prefix): [

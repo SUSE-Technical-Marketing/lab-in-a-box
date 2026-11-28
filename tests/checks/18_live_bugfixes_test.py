@@ -42,6 +42,7 @@ import db_common  # noqa: E402
 sys.path.insert(0, str(_REPO / "scripts"))
 import apps  # noqa: E402
 install_uyuni = apps.load_addon_module("install_uyuni", str(_REPO / "scripts"))  # no .py: loaded by path
+import mgr_server  # noqa: E402
 install_smlm = apps.load_addon_module("install_smlm", str(_REPO / "scripts"))  # no .py: loaded by path
 install_postgresql = apps.load_addon_module("install_postgresql", str(_REPO / "scripts"))  # no .py: loaded by path
 install_struts_demo = apps.load_addon_module("install_struts_demo", str(_REPO / "scripts"))  # no .py: loaded by path
@@ -818,7 +819,7 @@ except SystemExit:
 check("_run_install_with_pg_hba_guard: dies if mgradm install's own exit code is non-zero", died)
 
 # setup_uyuni(): the --organization value is shell-quoted as one argument.
-install_uyuni.ssh_run = FakeSSH()
+install_uyuni.ssh_run = FakeSSH([("podman container exists uyuni-server", FakeResult(returncode=1))])
 install_uyuni.reboot_vm = lambda virt_srv, hostname: None
 install_uyuni.check_ssh_conn = lambda hostname: None
 install_uyuni.time.sleep = lambda s: None
@@ -838,19 +839,19 @@ check("setup_uyuni(): a multi-word uyuni_org is shell-quoted as ONE argument, no
 # 'from_env' validation.
 build_calls = []
 promote_calls = []
-install_uyuni.sc.build_content_project = lambda h, e, p, msg: build_calls.append((h, e, p, msg))
-install_uyuni.sc.promote_content_project = lambda h, e, p, frm: promote_calls.append((h, e, p, frm))
-install_uyuni._trigger_clm_action("host1", "mgrctl exec --", "proj", "build", {"message": "m"})
+mgr_server.sc.build_content_project = lambda h, e, p, msg: build_calls.append((h, e, p, msg))
+mgr_server.sc.promote_content_project = lambda h, e, p, frm: promote_calls.append((h, e, p, frm))
+mgr_server._trigger_clm_action("host1", "mgrctl exec --", "proj", "build", {"message": "m"})
 check("_trigger_clm_action: build dispatches to sc.build_content_project with the message",
       build_calls == [("host1", "mgrctl exec --", "proj", "m")])
 
-install_uyuni._trigger_clm_action("host1", "mgrctl exec --", "proj", "promote", {"from_env": "dev"})
+mgr_server._trigger_clm_action("host1", "mgrctl exec --", "proj", "promote", {"from_env": "dev"})
 check("_trigger_clm_action: promote dispatches to sc.promote_content_project with from_env",
       promote_calls == [("host1", "mgrctl exec --", "proj", "dev")])
 
 died = False
 try:
-    install_uyuni._trigger_clm_action("host1", "mgrctl exec --", "proj", "promote", {})
+    mgr_server._trigger_clm_action("host1", "mgrctl exec --", "proj", "promote", {})
 except SystemExit:
     died = True
 check("_trigger_clm_action: promote without 'from_env' dies", died)
@@ -865,10 +866,10 @@ def _fake_wait_ok(hostname, exec_prefix, project, env, timeout=None, die_on_time
     return "built"
 
 
-install_uyuni.sc.wait_for_content_environment = _fake_wait_ok
-install_uyuni.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(a)
-install_uyuni.ssh_run = lambda *a, **kw: calls["restart"].append(a)
-status = install_uyuni._wait_for_clm_with_restart_retry(
+mgr_server.sc.wait_for_content_environment = _fake_wait_ok
+mgr_server.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(a)
+mgr_server.ssh_run = lambda *a, **kw: calls["restart"].append(a)
+status = mgr_server.wait_for_clm_with_restart_retry(
     "host1", "mgrctl exec --", "proj", "build", {}, "dev", timeout=1800, stall_timeout=300)
 check("_wait_for_clm_with_restart_retry: happy path returns immediately, no restart",
       status == "built" and len(calls["wait"]) == 1 and len(calls["restart"]) == 0)
@@ -885,12 +886,12 @@ def _fake_wait_stuck_then_ok(hostname, exec_prefix, project, env, timeout=None, 
     return "built" if len(calls["wait"]) > 1 else "building"
 
 
-install_uyuni.sc.wait_for_content_environment = _fake_wait_stuck_then_ok
-install_uyuni.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(a)
-install_uyuni.ssh_run = lambda *a, **kw: calls["restart"].append(a)
+mgr_server.sc.wait_for_content_environment = _fake_wait_stuck_then_ok
+mgr_server.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(a)
+mgr_server.ssh_run = lambda *a, **kw: calls["restart"].append(a)
 install_uyuni.time.sleep = lambda s: None
-install_uyuni._ensure_server_container_active = lambda hostname, **kw: None
-status = install_uyuni._wait_for_clm_with_restart_retry(
+mgr_server.ensure_server_container_active = lambda hostname, **kw: None
+status = mgr_server.wait_for_clm_with_restart_retry(
     "host1", "mgrctl exec --", "proj", "build", {"message": "m"}, "dev", timeout=1800, stall_timeout=300)
 check("_wait_for_clm_with_restart_retry: recovers after one restart+retry", status == "built")
 check("_wait_for_clm_with_restart_retry: polls exactly twice (initial + one retry)", len(calls["wait"]) == 2)
@@ -914,12 +915,12 @@ def _fake_wait_always_stuck(hostname, exec_prefix, project, env, timeout=None, d
     return "building"
 
 
-install_uyuni.sc.wait_for_content_environment = _fake_wait_always_stuck
-install_uyuni.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(a)
-install_uyuni.ssh_run = lambda *a, **kw: calls["restart"].append(a)
+mgr_server.sc.wait_for_content_environment = _fake_wait_always_stuck
+mgr_server.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(a)
+mgr_server.ssh_run = lambda *a, **kw: calls["restart"].append(a)
 died = False
 try:
-    install_uyuni._wait_for_clm_with_restart_retry(
+    mgr_server.wait_for_clm_with_restart_retry(
         "host1", "mgrctl exec --", "proj", "build", {}, "dev", timeout=1800, stall_timeout=300)
 except SystemExit:
     died = True
@@ -927,35 +928,37 @@ check("_wait_for_clm_with_restart_retry: dies for real if the retry doesn't reco
       died and len(calls["wait"]) == 2)
 
 # run_clm_actions: no-op, validation, and full orchestration (trigger + wait).
-install_uyuni.sc.ensure_spacecmd_config = lambda *a, **kw: None
+mgr_server.sc.ensure_spacecmd_config = lambda *a, **kw: None
 calls = {"trigger": []}
-install_uyuni.sc.build_content_project = lambda h, e, p, msg: calls["trigger"].append(("build", p))
-install_uyuni.sc.promote_content_project = lambda h, e, p, frm: calls["trigger"].append(("promote", p, frm))
-install_uyuni.run_clm_actions("host1", {})
+mgr_server.sc.build_content_project = lambda h, e, p, msg: calls["trigger"].append(("build", p))
+mgr_server.sc.promote_content_project = lambda h, e, p, frm: calls["trigger"].append(("promote", p, frm))
+mgr_server.run_clm_actions("host1", {}, "uyuni", mgr_server.PODMAN_EXEC, "install_uyuni")
 check("run_clm_actions: no-op when uyuni_content_lifecycle_actions is unset", calls["trigger"] == [])
 
 died = False
 try:
-    install_uyuni.run_clm_actions("host1", {"uyuni_content_lifecycle_actions": [{"project": "p", "action": "bogus"}]})
+    mgr_server.run_clm_actions("host1", {"uyuni_content_lifecycle_actions": [{"project": "p", "action": "bogus"}]},
+                               "uyuni", mgr_server.PODMAN_EXEC, "install_uyuni")
 except SystemExit:
     died = True
 check("run_clm_actions: invalid action dies", died)
 
 died = False
 try:
-    install_uyuni.run_clm_actions(
-        "host1", {"uyuni_content_lifecycle_actions": [{"project": "proj", "action": "build", "wait": True}]})
+    mgr_server.run_clm_actions(
+        "host1", {"uyuni_content_lifecycle_actions": [{"project": "proj", "action": "build", "wait": True}]},
+        "uyuni", mgr_server.PODMAN_EXEC, "install_uyuni")
 except SystemExit:
     died = True
 check("run_clm_actions: 'wait' without 'wait_env' dies", died)
 
 calls = {"trigger": []}
-install_uyuni.sc.wait_for_content_environment = lambda *a, **kw: "built"
-install_uyuni.run_clm_actions(
+mgr_server.sc.wait_for_content_environment = lambda *a, **kw: "built"
+mgr_server.run_clm_actions(
     "host1", {"uyuni_content_lifecycle_actions": [
         {"project": "proj", "action": "build", "message": "m"},
         {"project": "proj", "action": "promote", "from_env": "dev"},
-    ]})
+    ]}, "uyuni", mgr_server.PODMAN_EXEC, "install_uyuni")
 check("run_clm_actions: runs build then promote in order",
       calls["trigger"] == [("build", "proj"), ("promote", "proj", "dev")])
 
@@ -963,17 +966,17 @@ check("run_clm_actions: runs build then promote in order",
 # off to a forever-retry background worker instead of dying for real — the same mandatory policy as
 # every other SMLM/Uyuni-dependent operation, applied here without changing
 # _wait_for_clm_with_restart_retry's own already-confirmed-live recovery mechanics at all.
-install_uyuni.sc.wait_for_content_environment = _fake_wait_always_stuck
-install_uyuni.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(("build", a[2]))
+mgr_server.sc.wait_for_content_environment = _fake_wait_always_stuck
+mgr_server.sc.build_content_project = lambda *a, **kw: calls["trigger"].append(("build", a[2]))
 _launched = []
-install_uyuni.sc.launch_forever_retry = lambda key, argv: _launched.append((key, argv))
+mgr_server.sc.launch_forever_retry = lambda key, argv: _launched.append((key, argv))
 calls["trigger"] = []
 calls["wait"] = []
 calls["restart"] = []
-install_uyuni.run_clm_actions(
+mgr_server.run_clm_actions(
     "host1", {"uyuni_content_lifecycle_actions": [
         {"project": "proj", "action": "build", "wait": True, "wait_env": "dev",
-         "wait_timeout": 1800}]}, lab_file="lab.json")
+         "wait_timeout": 1800}]}, "uyuni", mgr_server.PODMAN_EXEC, "install_uyuni", lab_file="lab.json")
 check("run_clm_actions(lab_file=...): a build still stuck after the restart recovery is handed off, "
       "not died on", len(_launched) == 1 and _launched[0][0] == "uyuni:host1:clm:proj/dev")
 check("run_clm_actions(lab_file=...): the worker's own argv re-invokes this script unbuffered with "
@@ -983,12 +986,12 @@ check("run_clm_actions(lab_file=...): the worker's own argv re-invokes this scri
 # only_label: the worker-dispatch path itself — runs ONLY the one matching entry, forever (via
 # sc.run_forever_retry_worker, mocked here), skipping every other entry in the same list outright.
 _forever_calls = []
-install_uyuni.sc.run_forever_retry_worker = lambda key, attempt: _forever_calls.append((key, attempt))
-install_uyuni.run_clm_actions(
+mgr_server.sc.run_forever_retry_worker = lambda key, attempt: _forever_calls.append((key, attempt))
+mgr_server.run_clm_actions(
     "host1", {"uyuni_content_lifecycle_actions": [
         {"project": "other", "action": "build", "wait": True, "wait_env": "dev"},
         {"project": "proj", "action": "build", "wait": True, "wait_env": "dev"},
-    ]}, only_label="proj/dev")
+    ]}, "uyuni", mgr_server.PODMAN_EXEC, "install_uyuni", only_label="proj/dev")
 check("run_clm_actions(only_label=...): dispatches the matching entry only, to run_forever_retry_worker, "
       "under the same key launch_forever_retry would have used",
       len(_forever_calls) == 1 and _forever_calls[0][0] == "uyuni:host1:clm:proj/dev")

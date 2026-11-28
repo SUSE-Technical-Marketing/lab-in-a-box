@@ -22,10 +22,12 @@ import lab_creation as _lc  # noqa: E402
 _lc.ssh_run = lambda host, cmd, **kw: ism.ssh_run(host, cmd, **kw)
 _lc.wait_for_transactional_update_lock = lambda host, timeout=600: None
 
+# libs/mgr_server.py, where the post-install steps live, imports ssh_run and die itself; they follow ism's too.
+import mgr_server  # noqa: E402
+mgr_server.ssh_run = lambda host, cmd, **kw: ism.ssh_run(host, cmd, **kw)
+mgr_server.die = lambda msg: ism.die(msg)
+
 import mgradm_common  # noqa: E402
-# Captured now, before any test below replaces ism.setup_smlm_podman itself with a mock (several do,
-# none restore it) — the only_step test near the end of this file needs the REAL function.
-_real_setup_smlm_podman = ism.setup_smlm_podman
 
 failures = []
 original_die = ism.die
@@ -387,7 +389,7 @@ check("setup_smlm_podman: enables and starts the bootstrap-repo-monitor timer (n
 
 # The embedded monitor script is bash inside a Python string. Nothing else parses it, so this test runs bash -n on it. bash must be
 # available in the test container for the check to mean anything.
-_bash_check = subprocess.run(["bash", "-n", "-c", ism._BOOTSTRAP_REPO_MONITOR_SCRIPT],
+_bash_check = subprocess.run(["bash", "-n", "-c", mgr_server._BOOTSTRAP_REPO_MONITOR_SCRIPT],
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 check("_BOOTSTRAP_REPO_MONITOR_SCRIPT: valid bash syntax (bash -n), with no apostrophe inside "
       "${{var:-default}}: {}".format(_bash_check.stderr.strip()),
@@ -542,7 +544,7 @@ ism.primary.load_definition = lambda path: podman_definition
 ism.primary.load_config = lambda: {"VIRT_SRV": "hypervisor1"}
 
 podman_calls = []
-ism.setup_smlm_podman = lambda vm_name, virt_srv, cfg, lab_file=None, only_step=None: podman_calls.append(
+ism.setup_smlm_podman = lambda vm_name, virt_srv, cfg, lab_file=None: podman_calls.append(
     (vm_name, virt_srv))
 
 k8s_setup_touched = []
@@ -606,35 +608,33 @@ check("_validate: kickstart-only fields on an agama_profile entry are rejected",
                                  "agama_profile": {"product": {"id": "openSUSE_Leap"}}}]})))
 
 
-# ── setup_smlm_podman(only_step=...): skips the WHOLE registration/install preamble, not just ──
-# ── the other provisioning steps — real bug found live 2026-11-06, see this fix's own comment ──
-_real_ssh_run = ism.ssh_run
+# ── --retry-step-worker <label>: runs only that provisioning step, never the install ──
 _real_run_forever = ism.sc.run_forever_retry_worker
 _real_ensure_action_chains = ism.sc.ensure_action_chains
 _real_ensure_spacecmd_config = ism.sc.ensure_spacecmd_config
-
 _only_step_calls = []
-ism.ssh_run = lambda hostname, cmd, **kw: (_only_step_calls.append(cmd), FakeResult())[1]
 ism.sc.ensure_spacecmd_config = lambda *a, **kw: None
 ism.sc.ensure_action_chains = lambda *a, **kw: _only_step_calls.append("<ensure_action_chains ran>")
-# run_forever_retry_worker normally loops forever — this test only needs to confirm the matched
-# step's own function is the thing handed to it, so it calls that closure exactly once instead.
-ism.sc.run_forever_retry_worker = lambda key, attempt: attempt()
-
+# run_forever_retry_worker normally loops for ever; here it calls the step once.
+ism.sc.run_forever_retry_worker = lambda key, attempt: (_only_step_calls.append(key), attempt())
+_worker_code = "unset"
+ism.primary.load_definition = lambda path: {
+    "smlm": {"smlm_deployment": "podman", "smlm_scc_regcode": "R", "smlm_action_chains": [{"label": "ac1"}]},
+    "nodes": {"sol.mydemo.lab": {"addons": ["smlm"]}}}
+podman_calls.clear()
+_old_argv = sys.argv
+sys.argv = ["install_smlm", "lab.json", "--retry-step-worker", "action chains"]
 try:
-    _real_setup_smlm_podman("sol.mydemo.lab", "virt1.mydemo.lab",
-                             {"smlm_action_chains": [{"name": "ac1"}]}, only_step="action chains")
+    ism.main()
 except SystemExit as e:
-    check("setup_smlm_podman(only_step=...): exits 0 (the matched-step success path), "
-          "not 1 (the 'no step matched' die()) — got code {!r}".format(e.code), e.code in (0, None))
+    _worker_code = e.code
+finally:
+    sys.argv = _old_argv
+check("--retry-step-worker: exits 0 after the matched step, got {!r}".format(_worker_code), _worker_code in (0, None))
+check("--retry-step-worker: runs the matched step under its smlm-scoped key",
+      _only_step_calls == ["smlm:sol.mydemo.lab:action chains", "<ensure_action_chains ran>"])
+check("--retry-step-worker: never runs the install", podman_calls == [])
 
-check("setup_smlm_podman(only_step=...): runs the matched step itself",
-      "<ensure_action_chains ran>" in _only_step_calls)
-check("setup_smlm_podman(only_step=...): never touches SUSEConnect/zypper/mgradm/mgr-sync — the "
-      "whole registration preamble is skipped, not just the other provisioning steps",
-      not any(re.search(r"SUSEConnect|zypper|mgradm|mgr-sync", c) for c in _only_step_calls))
-
-ism.ssh_run = _real_ssh_run
 ism.sc.run_forever_retry_worker = _real_run_forever
 ism.sc.ensure_action_chains = _real_ensure_action_chains
 ism.sc.ensure_spacecmd_config = _real_ensure_spacecmd_config
