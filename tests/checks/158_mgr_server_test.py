@@ -198,6 +198,20 @@ check("validate: auto child channels without a base channel are refused",
       any("uyuni_activation_key_auto_child_channels" in e for e in v.errors))
 
 
+# ── SCAP content before the policies that name it ─────────────────────────
+src = (_REPO / "libs" / "mgr_server.py").read_text()
+check("provision: the SCAP content step runs before the SCAP policies step",
+      0 < src.index('rps("SCAP content"') < src.index('rps("SCAP policies"'))
+v = ac.Validator({"uyuni": {"uyuni_scap_content": [{"name": "x"}, {"name": "y", "url": "ftp://h/y.xml"}],
+                            "uyuni_scap_scans": [{"system": "a", "policy": "p", "xccdf_path": "/x"},
+                                                 {"group": "g", "scap_content": "c"}]}})
+iu._validate(v)
+check("validate: SCAP content needs a datastream or url, and an http(s) url",
+      any("needs a 'name' and a 'datastream'" in e for e in v.errors) and any("http(s) URL" in e for e in v.errors))
+check("validate: a scan names one kind, and a content scan its profile",
+      any("exactly one of 'policy'" in e for e in v.errors) and any("needs 'xccdf_profile_id'" in e for e in v.errors))
+
+
 # ── triggers ───────────────────────────────────────────────────────────────
 def run_flag(module, definition, argv):
     module.primary.load_definition = lambda path: definition

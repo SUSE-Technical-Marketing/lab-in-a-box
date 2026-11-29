@@ -53,7 +53,7 @@ _PROVISIONING_FIELDS = (
     "kickstart_profiles", "snippets", "image_stores", "image_profiles", "image_build_hosts", "virtual_host_managers",
     "recurring_actions", "maintenance_calendars", "maintenance_schedules", "action_chains", "custom_channels", "patches",
     "system_profiles", "system_custom_values", "org_system_transfers", "monitoring_enabled", "salt_states",
-    "scap_policies", "ansible_control_nodes", "grafana_formulas",
+    "scap_content", "scap_policies", "ansible_control_nodes", "grafana_formulas",
 )
 
 
@@ -568,6 +568,8 @@ def provision(hostname: str, cfg: dict, prefix: str, script: str, lab_file: str 
     rps("ansible control node", sc.ensure_ansible_control_node, hostname, e, cfg, p, retries=10, retry_delay=60)
     rps("ansible paths", sc.ensure_ansible_paths, hostname, e, cfg, p, retries=10, retry_delay=60)
     rps("content projects", sc.ensure_content_projects, hostname, e, cfg, p)
+    # Content comes before the policies that name it.
+    rps("SCAP content", sc.ensure_scap_content, hostname, e, cfg, p, admin, password)
     rps("SCAP policies", sc.ensure_scap_policies, hostname, e, cfg, p, admin, password)
     rps("custom info keys", sc.ensure_custom_info_keys, hostname, e, cfg, p)
     # Custom values come right after the key definitions: setCustomValues fails on an undefined key.
@@ -844,6 +846,24 @@ def validate(v, prefix: str) -> None:
         if entry.get("sha256") and not re.match(r"^[0-9a-fA-F]{64}$", str(entry["sha256"])):
             v.errors.append("[ERROR] {}_salt_states[{}].sha256: must be 64 hex characters".format(
                 section, entry.get("name")))
+    for entry in cfg.get("{}_scap_content".format(prefix)) or []:
+        if not isinstance(entry, dict) or not entry.get("name") or not (entry.get("datastream") or entry.get("url")):
+            v.errors.append("[ERROR] {}_scap_content: every entry needs a 'name' and a 'datastream' or a "
+                            "'url'".format(section))
+            continue
+        for key in ("url", "xccdf_url"):
+            if entry.get(key) and not str(entry[key]).startswith(("http://", "https://")):
+                v.errors.append("[ERROR] {}_scap_content[{}].{}: must be an http(s) URL".format(
+                    section, entry["name"], key))
+    for scan in cfg.get("{}_scap_scans".format(prefix)) or []:
+        if not isinstance(scan, dict):
+            continue
+        kinds = [k for k in ("policy", "scap_content", "xccdf_path") if scan.get(k)]
+        if len(kinds) != 1 or bool(scan.get("system")) == bool(scan.get("group")):
+            v.errors.append("[ERROR] {}_scap_scans: every entry needs one of 'system' or 'group' and exactly one of "
+                            "'policy', 'scap_content' or 'xccdf_path'".format(section))
+        elif kinds == ["scap_content"] and not scan.get("xccdf_profile_id"):
+            v.errors.append("[ERROR] {}_scap_scans: a 'scap_content' entry needs 'xccdf_profile_id'".format(section))
     for entry in cfg.get("{}_bootstrap_scripts".format(prefix)) or []:
         if not isinstance(entry, dict) or not entry.get("url") or not _PLAIN_NAME_RE.match(str(entry.get("name", ""))):
             v.errors.append("[ERROR] {}_bootstrap_scripts: every entry needs a plain file 'name' (letters, digits, "

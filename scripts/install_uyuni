@@ -7,7 +7,7 @@
 # dedicated host VM with mgradm, as a podman container deployment. The target VM must run openSUSE Leap 15.6 or SLE Micro with
 # podman available.
 #
-# Schema version: 1.5
+# Schema version: 1.6
 #
 # JSON section: "uyuni" — Uyuni server (upstream)
 #   uyuni_admin         : admin username (default: admin)
@@ -98,15 +98,29 @@
 #                        For promote, from_env is the stage being promoted from. The server picks the next stage. "wait" polls the
 #                        environment until it is built or failed. Run with install_uyuni.py <lab-file> --run-clm-actions.
 #
-# SCAP compliance auditing
-#   uyuni_scap_scans    : [{"system", "xccdf_path", "profile"}]. The XCCDF path and the scanner must already exist on the target.
-#                         Idempotent by system and xccdf_path. Run with install_uyuni.py <lab-file> --run-scap-scans.
-#   uyuni_scap_policies : [{"policy_name", "scap_content_id" (a content id uploaded through the Web UI), "xccdf_profile_id"
-#                         (read it from the uploaded document), "description", "earliest" (ISO local date-time), "tailoring_file",
-#                         "tailoring_profile_id", "oval_files", "advanced_args", "fetch_remote_resources": false}]
-#                         Automatic and idempotent by name. It logs in as uyuni_admin through the Web UI route. That route is internal
-#                         and may change between releases. SCAP content and tailoring files are not uploaded by this script. Upload
-#                         them through the Web UI, then use their ids here.
+# SCAP compliance auditing (OpenSCAP)
+#   The server's own API decides what runs. SUSE Multi-Linux Manager 5.2, and the Uyuni release built from the same
+#   code, have SCAP content, policies and the scans below; older servers have only the legacy "xccdf_path" scans.
+#   uyuni_scap_content    : [{"name", "datastream" (e.g. "ssg-sle16-ds.xml"), "description", "url", "xccdf_url"}]
+#                            SCAP data streams uploaded as SCAP content, automatic and idempotent by name. Without "url"
+#                            the data stream comes from the ComplianceAsCode release uyuni_scap_content_release; a "url"
+#                            ending in .zip is such a release archive, any other "url" is the data stream itself.
+#                            "xccdf_url" adds a separate XCCDF file. Downloaded inside the server container.
+#   uyuni_scap_content_release : ComplianceAsCode release for content without its own url (default: 0.1.83)
+#   uyuni_scap_policies   : [{"policy_name", "scap_content" (a content name) or "scap_content_id", "xccdf_profile_id"
+#                            (e.g. "xccdf_org.ssgproject.content_profile_cis"), "description", "earliest" (ISO local
+#                            date-time), "tailoring_file", "tailoring_profile_id", "oval_files", "advanced_args",
+#                            "fetch_remote_resources": false}]
+#                            Automatic and idempotent by name. Content and policies are made through the Web UI routes,
+#                            logged in as the admin account; those routes are internal and may change between releases.
+#   uyuni_scap_scans      : [{"system" or "group", and one of: "policy" (a policy name); "scap_content" with
+#                            "xccdf_profile_id" and optionally "tailoring_file" (a tailoring file name),
+#                            "tailoring_profile_id", "oval_files", "advanced_args", "fetch_remote_resources"; or, on
+#                            servers older than 5.2, "xccdf_path" (an XCCDF file already on the client) with "profile"}]
+#                            A group expands to its members. For "policy" and "scap_content" the server first installs
+#                            the OpenSCAP scanner on each target (openscap-utils, openscap-scanner or libopenscap8,
+#                            whichever its channels offer). Run with install_uyuni.py <lab-file> --run-scap-scans. It never runs
+#                            automatically.
 #
 # CVE audit (read only, no JSON)
 #   install_uyuni.py <lab-file> --cve-audit CVE-YYYY-NNNNN         systems' patch status for the CVE

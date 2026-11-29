@@ -1622,7 +1622,11 @@ sc.ssh_run = fake
 sc.run_scap_scans("host1", "mgrctl exec --", {}, "uyuni")
 check("run_scap_scans: no-op when field unset", len(fake.calls) == 0)
 
-fake = FakeSSH(responses=[("scap_listxccdfscans", FakeResult(returncode=0, stdout=""))])
+# A server older than SMLM 5.2: system.scap has the legacy scheduleXccdfScan only.
+_LEGACY_SCAP = FakeResult(stdout=json.dumps({"system.scap.scheduleXccdfScan_int_string_string":
+                                             {"name": "scheduleXccdfScan"}}))
+fake = FakeSSH(responses=[("scap_listxccdfscans", FakeResult(returncode=0, stdout="")),
+                          ("api.getApiNamespaceCallList", _LEGACY_SCAP)])
 sc.ssh_run = fake
 cfg = {"uyuni_scap_scans": [
     {"system": "web1", "xccdf_path": "/usr/share/x.xml", "profile": "Web-Default"},
@@ -1634,11 +1638,13 @@ check("run_scap_scans: schedules every entry",
       sum(1 for c in cmds if "scap_schedulexccdfscan" in c) == 2)
 
 died = False
+fake = FakeSSH(responses=[("api.getApiNamespaceCallList", _LEGACY_SCAP)])
+sc.ssh_run = fake
 try:
     sc.run_scap_scans("host1", "mgrctl exec --", {"uyuni_scap_scans": [{"system": "web1"}]}, "uyuni")
 except SystemExit:
     died = True
-check("run_scap_scans: entry missing 'xccdf_path' dies", died)
+check("run_scap_scans: an entry naming no scan kind dies", died)
 
 # -- list_systems_by_patch_status (CVE/OVAL audit) ---------------------------
 fake = FakeSSH(responses=[("audit.listSystemsByPatchStatus",
@@ -5065,6 +5071,140 @@ try:
 except SystemExit:
     pass
 sc.ensure_channels_synced = _real_synced
+
+# ── OpenSCAP through the system.scap calls the server has ──────────────────
+def _methods(*names):
+    return {"system.scap.{}_x".format(n): {"name": n} for n in names}
+
+
+_SCAP = {"methods": _methods("scheduleXccdfScanWithPolicy", "scheduleXccdfScanCustom", "listScapContent",
+                             "listPolicies", "listTailoringFiles"),
+         "content": [{"id": 7, "name": "sle16"}], "policies": [{"id": 3, "policyName": "cis"}],
+         "tailoring": [{"id": 9, "name": "lab-tailoring"}], "installed": [], "offered": [
+             {"name": "openscap-scanner", "id": 41}, {"name": "openscap-utils", "id": 40}]}
+_scap_api = []
+
+
+def _scap_api_call(hostname, exec_prefix, method, args):
+    _scap_api.append((method, args))
+    if method == "system.getId":
+        return FakeResult(stdout=json.dumps([{"id": 100 + len(args[0])}]))
+    out = {"api.getApiNamespaceCallList": _SCAP["methods"], "system.scap.listScapContent": _SCAP["content"],
+           "system.scap.listPolicies": _SCAP["policies"], "system.scap.listTailoringFiles": _SCAP["tailoring"],
+           "system.listPackages": _SCAP["installed"],
+           "system.listLatestInstallablePackages": _SCAP["offered"], "system.schedulePackageInstall": 555,
+           "schedule.listCompletedSystems": [{"server_id": 1}], "schedule.listFailedSystems": [],
+           "system.scap.scheduleXccdfScanWithPolicy": 900, "system.scap.scheduleXccdfScanCustom": 901,
+           "system.scap.scheduleBetaXccdfScanWithPolicy": 902}.get(method)
+    return FakeResult(stdout=json.dumps(out)) if out is not None else FakeResult(returncode=1, stderr="no " + method)
+
+
+sc._api_call = _scap_api_call
+check("scap_api: SMLM 5.2 and later",
+      sc.scap_api("h", "mgrctl exec --") == {"policy": "scheduleXccdfScanWithPolicy", "custom": "scheduleXccdfScanCustom",
+                                             "legacy": None, "catalog": True})
+_SCAP["methods"] = _methods("scheduleBetaXccdfScanWithPolicy", "scheduleBetaXccdfScanCustom", "listScapContent")
+check("scap_api: the 5.2 beta names", sc.scap_api("h", "mgrctl exec --")["policy"] == "scheduleBetaXccdfScanWithPolicy")
+_SCAP["methods"] = _methods("scheduleXccdfScan")
+check("scap_api: an older server has only the legacy scan",
+      sc.scap_api("h", "mgrctl exec --") == {"policy": None, "custom": None, "legacy": "scheduleXccdfScan",
+                                             "catalog": False})
+
+# scanner: the first package the channels offer, in the server's order, installed through the server
+_SCAP["methods"] = _methods("scheduleXccdfScanWithPolicy", "scheduleXccdfScanCustom", "listScapContent")
+del _scap_api[:]
+check("ensure_scap_scanner: installs the first scanner offered, in the server's order, and waits for it",
+      sc.ensure_scap_scanner("h", "mgrctl exec --", "web1", interval=0) is True
+      and [a[:2] for m, a in _scap_api if m == "system.schedulePackageInstall"] == [[104, [40]]])
+_SCAP["installed"] = [{"name": "libopenscap8"}]
+del _scap_api[:]
+check("ensure_scap_scanner: an installed scanner is left alone",
+      sc.ensure_scap_scanner("h", "mgrctl exec --", "web1") is True
+      and not any(m == "system.schedulePackageInstall" for m, _ in _scap_api))
+_SCAP["installed"], _SCAP["offered"] = [], []
+_warned = []
+sc.warn = lambda msg: _warned.append(msg)
+check("ensure_scap_scanner: no channel offering one warns and returns False",
+      sc.ensure_scap_scanner("h", "mgrctl exec --", "web1") is False and "OpenSCAP scanner" in _warned[-1])
+_SCAP["offered"] = [{"name": "openscap-utils", "id": 40}]
+
+# scans
+del _scap_api[:]
+sc.run_scap_scans("h", "mgrctl exec --", {"smlm_scap_scans": [
+    {"system": "web1", "policy": "cis"},
+    {"system": "web22", "scap_content": "sle16", "xccdf_profile_id": "xccdf_p", "tailoring_file": "lab-tailoring",
+     "advanced_args": "--rule r1"}]}, "smlm")
+pol = next(a for m, a in _scap_api if m == "system.scap.scheduleXccdfScanWithPolicy")
+cus = next(a for m, a in _scap_api if m == "system.scap.scheduleXccdfScanCustom")
+check("run_scap_scans: a 'policy' entry schedules by the policy's id", pol[0] == [104] and pol[1] == 3)
+check("run_scap_scans: a 'scap_content' entry passes the content and tailoring ids and the options",
+      cus[0] == [105] and cus[1] == {"scapContentId": 7, "xccdfProfileId": "xccdf_p", "fetchRemoteResources": False,
+                                      "tailoringFileId": 9, "advancedArgs": "--rule r1"})
+for _cfg, _desc in (({"system": "web1", "xccdf_path": "/x.xml"}, "a legacy entry on a 5.2 server"),
+                    ({"system": "web1", "policy": "nope"}, "an unknown policy")):
+    try:
+        sc.run_scap_scans("h", "mgrctl exec --", {"smlm_scap_scans": [_cfg]}, "smlm")
+        check("run_scap_scans: {} dies".format(_desc), False)
+    except SystemExit:
+        pass
+_SCAP["methods"] = _methods("scheduleXccdfScan")
+try:
+    sc.run_scap_scans("h", "mgrctl exec --", {"smlm_scap_scans": [{"system": "web1", "policy": "cis"}]}, "smlm")
+    check("run_scap_scans: a 'policy' entry on an older server dies", False)
+except SystemExit:
+    pass
+
+# content
+_SCAP["methods"] = _methods("scheduleXccdfScanWithPolicy", "listScapContent")
+_runs = []
+
+
+def _scap_run(hostname, exec_prefix, cmd, **kw):
+    _runs.append((cmd, kw.get("input_text")))
+    if "content/create" in cmd:
+        return FakeResult(stdout=json.dumps({"success": True, "data": 12}))
+    return FakeResult()
+
+
+sc._run = _scap_run
+sc.scap_web_login = lambda *a: _runs.append(("LOGIN", None))
+sc.ensure_scap_content("h", "mgrctl exec --", {"uyuni_scap_content": [
+    {"name": "sle16"}, {"name": "sles16", "datastream": "ssg-sle16-ds.xml"},
+    {"name": "own", "url": "https://example.com/my-ds.xml", "description": "mine"}]}, "uyuni", "admin", "pw")
+cmds = [c for c, _ in _runs]
+check("ensure_scap_content: existing content is left alone, the rest is uploaded",
+      sum("content/create" in c for c in cmds) == 2 and "LOGIN" in cmds)
+check("ensure_scap_content: without a url the data stream comes from the pinned ComplianceAsCode release",
+      any("releases/download/v0.1.83/scap-security-guide-0.1.83.zip" in c for c in cmds)
+      and any(c.startswith("python3 - ") and "ssg-sle16-ds.xml" in c and i == sc._UNZIP_MEMBER for c, i in _runs))
+check("ensure_scap_content: an own url is downloaded as the data stream and uploaded with its description",
+      any("curl -fsSL --retry 5 -o /tmp/lab-in-a-box-scap/own/my-ds.xml https://example.com/my-ds.xml" in c
+          for c in cmds)
+      and any("content/create" in c and "scapFile=@/tmp/lab-in-a-box-scap/own/my-ds.xml" in c
+              and "description=mine" in c for c in cmds))
+del _runs[:]
+sc.ensure_scap_content("h", "mgrctl exec --", {"uyuni_scap_content": [{"name": "x", "datastream": "ssg-x-ds.xml"}],
+                                               "uyuni_scap_content_release": "0.1.82"}, "uyuni", "a", "p")
+check("ensure_scap_content: <prefix>_scap_content_release picks another release",
+      any("v0.1.82/scap-security-guide-0.1.82.zip" in c for c, _ in _runs))
+_SCAP["methods"] = _methods("scheduleXccdfScan")
+try:
+    sc.ensure_scap_content("h", "mgrctl exec --", {"uyuni_scap_content": [{"name": "x", "datastream": "a.xml"}]},
+                           "uyuni", "a", "p")
+    check("ensure_scap_content: a server without SCAP content dies", False)
+except SystemExit:
+    pass
+
+# policies can name their content
+_created = []
+_real_create = sc.create_scap_policy
+sc.create_scap_policy = lambda h, e, name, cid, prof, **kw: _created.append((name, cid, prof))
+sc.ensure_scap_policies("h", "mgrctl exec --", {"smlm_scap_policies": [
+    {"policy_name": "cis", "scap_content": "sle16", "xccdf_profile_id": "p"},
+    {"policy_name": "new", "scap_content": "sle16", "xccdf_profile_id": "p"}]}, "smlm", "a", "p")
+check("ensure_scap_policies: a policy names its content, resolved to the content's id",
+      _created == [("new", 7, "p")])
+sc.create_scap_policy = _real_create
 
 for _k, _v in _real.items():
     setattr(sc, _k, _v)
