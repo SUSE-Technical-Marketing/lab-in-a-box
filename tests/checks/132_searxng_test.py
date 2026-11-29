@@ -434,7 +434,7 @@ with mock.patch.object(ac.Validator, "vreq_or_credential", autospec=True,
                        side_effect=lambda self, section, field, *a, **kw: self.errors.append(field)):
     check("open_webui: the Application Collection account is only asked for when a kcluster installs it",
           owui_errors(dict(local, open_webui={})) == []
-          and "open_webui_appcollection_user" in owui_errors(
+          and "appcollection_user" in owui_errors(
               {"kclusters": {"c1": {"addons": ["open_webui"]}}, "nodes": {}, "open_webui": {}}))
 check("open_webui: an unknown deployment and a non-numeric port are refused",
       len(owui_errors(dict(local, open_webui={"open_webui_deployment": "docker", "open_webui_port": "x"}))) == 2)

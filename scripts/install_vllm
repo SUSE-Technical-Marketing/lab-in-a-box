@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 2.0
 #
 # JSON section: "vllm" — OpenAI-compatible LLM serving engine, behind the chart's own router
 #   vllm_source         : [OPTIONAL] where the chart comes from: "upstream" (the default, the vLLM
@@ -13,9 +13,9 @@
 #                           oci://dp.apps.rancher.io/charts/vllm), which needs an Application
 #                           Collection user and token (options: upstream, appcollection)
 #                           (default: upstream)
-#   vllm_appcollection_user     : [OPTIONAL] Application Collection user
-#   vllm_appcollection_password : [OPTIONAL] Application Collection access token
-#   vllm_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file; one such
+#   appcollection_user     : [OPTIONAL] Application Collection user
+#   appcollection_password : [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file; one such
 #                           file in the store is found on its own
 #   vllm_ns             : [OPTIONAL] namespace (default: vllm)
 #   vllm_release        : [OPTIONAL] Helm chart version (empty = the newest the repository offers)
@@ -374,10 +374,8 @@ def _validate(v):
         v.errors.append("[ERROR] vllm.vllm_source '{}' is invalid — use one of: {}".format(
             source, ", ".join(appco.SOURCES)))
     elif source == appco.SOURCE_APPCOLLECTION:
-        v.vreq_or_credential("vllm", "vllm_appcollection_user", "appcollection",
-                             account_field="vllm_appcollection_account")
-        v.vreq_or_credential("vllm", "vllm_appcollection_password", "appcollection",
-                             account_field="vllm_appcollection_account")
+        v.vreq_or_credential("vllm", "appcollection_user", "appcollection")
+        v.vreq_or_credential("vllm", "appcollection_password", "appcollection")
     v.vns("vllm")
     v.vurl_field("vllm", "vllm_repo_url")
     for field in ("vllm_replicas", "vllm_gpu"):
@@ -423,10 +421,10 @@ def main():
     setup_helm(vm_name, clu_name, online=online)
     repo, extra_set = "", ""
     if from_appcollection(cfg):
-        user, password = appco.credentials(cfg, APPCOLLECTION_PREFIX)
+        user, password = appco.credentials(cfg)
         if not user or not password:
-            die("vllm: vllm_source is \"appcollection\", so vllm_appcollection_user and "
-                "vllm_appcollection_password are needed — set them, set vllm_appcollection_account to an "
+            die("vllm: vllm_source is \"appcollection\", so appcollection_user and "
+                "appcollection_password are needed — set them, set appcollection_account to an "
                 "\"appcollection\" credential file, or leave all three unset with exactly one such file in the "
                 "store (https://apps.rancher.io)")
         _chart, extra_set = appco.prepare_appcollection_chart(

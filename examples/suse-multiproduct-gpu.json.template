@@ -46,7 +46,7 @@
 },
 
 "suse_ai": {
-  "suse_ai_registry_account": "appcollection",
+  "appcollection_account": "appcollection",
   "suse_ai_gpu": "true",
   "suse_ai_ollama_models": "llama3.1:8b",
   "suse_ai_shorthn": "ai"

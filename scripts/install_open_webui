@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.2
+# Schema version: 3.0
 #
 # JSON section: "open_webui" — Chat frontend for Ollama / OpenAI-compatible endpoints, on a kcluster or with podman
 #   open_webui_deployment      : [OPTIONAL] how it is installed. Unset follows where the lab places it:
@@ -16,12 +16,12 @@
 #                         Collection, oci://dp.apps.rancher.io/charts/open-webui), or "upstream"
 #                         for the project's own chart, which needs no account.
 #                         "appcollection" needs an Application Collection user and token:
-#                         open_webui_appcollection_user/open_webui_appcollection_password, or
-#                         open_webui_appcollection_account naming a credential file of kind
+#                         appcollection_user/appcollection_password, or
+#                         appcollection_account naming a credential file of kind
 #                         "appcollection" (one such file in the store is found on its own).
-#   open_webui_appcollection_user     : [OPTIONAL] Application Collection user
-#   open_webui_appcollection_password : [OPTIONAL] Application Collection access token
-#   open_webui_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
+#   appcollection_user     : [OPTIONAL] Application Collection user
+#   appcollection_password : [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   open_webui_shorthn         : [OPTIONAL] hostname prefix (default: openwebui)
 #   open_webui_rel             : [OPTIONAL] Helm repo alias (default: open-webui)
 #   open_webui_repo_url        : [OPTIONAL] Helm repo URL (default: https://helm.openwebui.com/)
@@ -117,10 +117,8 @@ def _validate(v):
             source, ", ".join(appco.SOURCES)))
     elif source == appco.SOURCE_APPCOLLECTION and placement.location(v.definition, "open_webui")[0] == \
             placement.KUBERNETES:
-        v.vreq_or_credential("open_webui", "open_webui_appcollection_user", "appcollection",
-                             account_field="open_webui_appcollection_account")
-        v.vreq_or_credential("open_webui", "open_webui_appcollection_password", "appcollection",
-                             account_field="open_webui_appcollection_account")
+        v.vreq_or_credential("open_webui", "appcollection_user", "appcollection")
+        v.vreq_or_credential("open_webui", "appcollection_password", "appcollection")
     v.vns("open_webui")
     v.vver("open_webui")
     placement.validate(v, "open_webui")
@@ -278,10 +276,10 @@ def main():
     setup_helm(vm_name, clu_name, online=online)
     repo, extra_set = "", ""
     if appco.from_appcollection(cfg, "open_webui", appco.SOURCE_APPCOLLECTION):
-        user, password = appco.credentials(cfg, APPCOLLECTION_PREFIX)
+        user, password = appco.credentials(cfg)
         if not user or not password:
-            die("open_webui: open_webui_source is \"appcollection\", so open_webui_appcollection_user and "
-                "open_webui_appcollection_password are needed — set them, set open_webui_appcollection_account "
+            die("open_webui: open_webui_source is \"appcollection\", so appcollection_user and "
+                "appcollection_password are needed — set them, set appcollection_account "
                 "to an \"appcollection\" credential file, or leave all three unset with exactly "
                 "one such file in the store (https://apps.rancher.io)")
         repo, extra_set = appco.prepare_appcollection_repo(

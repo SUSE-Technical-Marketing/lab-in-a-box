@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.1
+# Schema version: 3.0
 #
 # JSON section: "ollama" — Local LLM runtime, on a kcluster or as a podman container on a node
 #   ollama_deployment   : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
@@ -16,12 +16,12 @@
 #                         Collection, oci://dp.apps.rancher.io/charts/ollama), or "upstream"
 #                         for the project's own chart, which needs no account.
 #                         "appcollection" needs an Application Collection user and token:
-#                         ollama_appcollection_user/ollama_appcollection_password, or
-#                         ollama_appcollection_account naming a credential file of kind
+#                         appcollection_user/appcollection_password, or
+#                         appcollection_account naming a credential file of kind
 #                         "appcollection" (one such file in the store is found on its own).
-#   ollama_appcollection_user     : [OPTIONAL] Application Collection user
-#   ollama_appcollection_password : [OPTIONAL] Application Collection access token
-#   ollama_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
+#   appcollection_user     : [OPTIONAL] Application Collection user
+#   appcollection_password : [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   ollama_shorthn      : [OPTIONAL] hostname prefix (default: ollama)
 #   ollama_rel          : [OPTIONAL] Helm repo alias (default: ollama-helm)
 #   ollama_repo_url     : [OPTIONAL] Helm repo URL (default: https://otwld.github.io/ollama-helm/)
@@ -82,10 +82,8 @@ def _validate(v):
         v.errors.append("[ERROR] ollama.ollama_source '{}' is invalid — use one of: {}".format(
             source, ", ".join(appco.SOURCES)))
     elif source == appco.SOURCE_APPCOLLECTION and _on_kubernetes(v.definition):
-        v.vreq_or_credential("ollama", "ollama_appcollection_user", "appcollection",
-                             account_field="ollama_appcollection_account")
-        v.vreq_or_credential("ollama", "ollama_appcollection_password", "appcollection",
-                             account_field="ollama_appcollection_account")
+        v.vreq_or_credential("ollama", "appcollection_user", "appcollection")
+        v.vreq_or_credential("ollama", "appcollection_password", "appcollection")
     v.vns("ollama")
     v.vver("ollama")
     v.vurl("ollama")

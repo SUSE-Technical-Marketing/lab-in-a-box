@@ -151,8 +151,8 @@ def _chart(hostname: str, definition: dict, settings: dict) -> tuple:
         return "{}/ollama".format(settings["rel"]), ""
     user, password = appco.credentials(definition.get(OLLAMA) or {}, "ollama")
     if not user or not password:
-        die("ollama: ollama_source is \"appcollection\", so ollama_appcollection_user and "
-            "ollama_appcollection_password are needed: set them, set ollama_appcollection_account "
+        die("ollama: ollama_source is \"appcollection\", so appcollection_user and "
+            "appcollection_password are needed: set them, set appcollection_account "
             "to an \"appcollection\" credential file, or leave all three unset with exactly "
             "one such file in the store (https://apps.rancher.io)")
     repo, extra_set = appco.prepare_appcollection_repo(hostname, settings["ns"], user, password)

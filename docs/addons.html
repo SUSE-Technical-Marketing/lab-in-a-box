@@ -366,9 +366,12 @@ def main():
 unaffected) and <code>"appcollection"</code>, then ask <code>appco_common.from_appcollection(cfg, prefix)</code>
 and, when it is true, call <code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code>
 — it creates the image pull secret, logs Helm in and returns the OCI chart reference plus the
-<code>--set global.imagePullSecrets[0]=</code> flag to pass to <code>helm upgrade -i</code>. The account is resolved
-like every other external-service credential (<code>&lt;prefix&gt;_appcollection_user</code>/<code>_password</code>,
-or <code>_account</code> naming a credential file of kind <code>appcollection</code>).
+<code>--set global.imagePullSecrets[0]=</code> flag to pass to <code>helm upgrade -i</code>. The account comes from
+<code>appco_common.credentials(cfg)</code>, like every other external-service credential: the fields
+<code>appcollection_user</code>/<code>appcollection_password</code>, or <code>appcollection_account</code> naming a
+credential file of kind <code>appcollection</code>. <strong>A credential field carries the credential file's own name,
+with no add-on prefix</strong> (<code>&lt;kind&gt;_&lt;field&gt;</code>, and <code>&lt;kind&gt;_account</code> for
+the file), so the same names work in every add-on's section and a credential file needs no mapping to them.
 <code>scripts/install_longhorn</code> is the worked example (SUSE Storage, slug <code>suse-storage</code>).</p>
 <p>Nine add-ons install from the Collection <strong>by default</strong>: <code>argocd</code>,
 <code>coredns</code>, <code>fluentd</code>, <code>harbor</code>, <code>longhorn</code>, <code>milvus</code>,

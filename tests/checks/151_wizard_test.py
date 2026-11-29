@@ -117,7 +117,7 @@ CATALOGUE = [
     {"name": "install_anthropic", "kind": "addon", "title": "anthropic", "description": "needs a key",
      "layers": ["kubernetes"], "required_fields": ["anthropic_api_key"]},
     {"name": "install_longhorn", "kind": "addon", "title": "longhorn-credential", "description": "needs an account",
-     "layers": ["kubernetes"], "credential_fields": ["lh_appcollection_account"]},
+     "layers": ["kubernetes"], "credential_fields": ["appcollection_account"]},
     {"name": "pxe", "kind": "infrastructure", "title": "pxe", "layers": []},
 ]
 cluster_apps = [o["value"] for o in wizard.steps("kubernetes", catalogue=CATALOGUE)[5]["options"]]

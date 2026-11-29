@@ -45,7 +45,8 @@
   "addon:argocd": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless argocd_source says otherwise, with argocd_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs argocd_source \"upstream\", which the migration writes.", "migration": "argocd_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless argocd_source says otherwise, with argocd_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs argocd_source \"upstream\", which the migration writes.", "migration": "argocd_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "argocd_3_0"}
   ],
   "addon:betterleaks": [
    {"version": "1.0", "breaking": false, "changes": "Betterleaks secret scanning in two modes, a podman container and a Kubernetes CronJob, with the command line of whichever major version the lab names"}
@@ -84,7 +85,8 @@
   "addon:coredns": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless coredns_source says otherwise, with coredns_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs coredns_source \"upstream\", which the migration writes.", "migration": "coredns_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless coredns_source says otherwise, with coredns_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs coredns_source \"upstream\", which the migration writes.", "migration": "coredns_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "coredns_3_0"}
   ],
   "addon:dashscope": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
@@ -118,7 +120,8 @@
   "addon:fluentd": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless fluentd_source says otherwise, with fluentd_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs fluentd_source \"upstream\", which the migration writes.", "migration": "fluentd_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless fluentd_source says otherwise, with fluentd_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs fluentd_source \"upstream\", which the migration writes.", "migration": "fluentd_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "fluentd_3_0"}
   ],
   "addon:fluid": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -154,7 +157,8 @@
   "addon:harbor": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless harbor_source says otherwise, with harbor_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs harbor_source \"upstream\", which the migration writes.", "migration": "harbor_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless harbor_source says otherwise, with harbor_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs harbor_source \"upstream\", which the migration writes.", "migration": "harbor_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "harbor_3_0"}
   ],
   "addon:harvester": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
@@ -237,7 +241,8 @@
   "addon:longhorn": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "lh_source: install SUSE Storage from the SUSE Application Collection instead of the upstream chart, with lh_appcollection_user/password/account for it"},
-   {"version": "2.0", "breaking": true, "changes": "SUSE Storage comes from the SUSE Application Collection unless lh_source says otherwise, with lh_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs lh_source \"upstream\", which the migration writes.", "migration": "longhorn_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "SUSE Storage comes from the SUSE Application Collection unless lh_source says otherwise, with lh_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs lh_source \"upstream\", which the migration writes.", "migration": "longhorn_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "longhorn_3_0"}
   ],
   "addon:mailman": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -261,7 +266,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
    {"version": "1.2", "breaking": false, "changes": "milvus_source: install from the SUSE Application Collection instead of the upstream chart. Opt in: the Collection's chart has no pulsarv3 key and its minio has no mode, so this add-on's standalone-mode flags do not apply to it yet."},
-   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless milvus_source says otherwise, and standalone mode is configured per chart: the Collection's has no pulsarv3 key and no minio.mode, so its single-replica subcharts and kafka.enabled are set instead. Breaking: a lab that relied on the upstream chart by saying nothing now needs milvus_source \"upstream\", which the migration writes.", "migration": "milvus_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless milvus_source says otherwise, and standalone mode is configured per chart: the Collection's has no pulsarv3 key and no minio.mode, so its single-replica subcharts and kafka.enabled are set instead. Breaking: a lab that relied on the upstream chart by saying nothing now needs milvus_source \"upstream\", which the migration writes.", "migration": "milvus_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "milvus_3_0"}
   ],
   "addon:mistral": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -300,7 +306,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
    {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless ollama_source says otherwise, with ollama_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs ollama_source \"upstream\", which the migration writes.", "migration": "ollama_2_0"},
-   {"version": "2.1", "breaking": false, "changes": "podman mode: ollama_deployment, and ollama_image, ollama_image_tag, ollama_port and ollama_data_dir for the container a node runs when it lists ollama in its own addons[]"}
+   {"version": "2.1", "breaking": false, "changes": "podman mode: ollama_deployment, and ollama_image, ollama_image_tag, ollama_port and ollama_data_dir for the container a node runs when it lists ollama in its own addons[]"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "ollama_3_0"}
   ],
   "addon:open_saber": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -311,7 +318,8 @@
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
    {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless open_webui_source says otherwise, with open_webui_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs open_webui_source \"upstream\", which the migration writes.", "migration": "open_webui_2_0"},
    {"version": "2.1", "breaking": false, "changes": "Add open_webui_searxng_url: SearXNG as the web-search backend, derived from the lab's own searxng section."},
-   {"version": "2.2", "breaking": false, "changes": "podman mode: open_webui_deployment, and open_webui_image, open_webui_image_tag, open_webui_port and open_webui_data_dir for the container a node runs when it lists open_webui in its own addons[]"}
+   {"version": "2.2", "breaking": false, "changes": "podman mode: open_webui_deployment, and open_webui_image, open_webui_image_tag, open_webui_port and open_webui_data_dir for the container a node runs when it lists open_webui in its own addons[]"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "open_webui_3_0"}
   ],
   "addon:openai": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -328,7 +336,8 @@
   ],
   "addon:openshell": [
    {"version": "1.0", "breaking": false, "changes": "Initial openshell addon: kubernetes (Helm chart) and host (upstream installer) modes"},
-   {"version": "1.1", "breaking": false, "changes": "openshell_source: install the chart from the SUSE Application Collection"}
+   {"version": "1.1", "breaking": false, "changes": "openshell_source: install the chart from the SUSE Application Collection"},
+   {"version": "2.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "openshell_2_0"}
   ],
   "addon:perplexity": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
@@ -429,7 +438,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: suse_ai_components, suse_ai_ns, suse_ai_registry, suse_ai_shorthn."},
    {"version": "1.2", "breaking": false, "changes": "Added suse_ai_regcode and suse_ai_scc_account (registry.suse.com pull secret), suse_ai_ollama_models and suse_ai_gpu."},
-   {"version": "1.3", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."}
+   {"version": "1.3", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
+   {"version": "2.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "suse_ai_2_0"}
   ],
   "addon:suse_observability": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -443,7 +453,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "New traefik_ingress_class (default traefik-standalone, not the cluster default; the release serves only that class) and traefik_service_type (default NodePort), so the release runs next to the cluster's own ingress controller."},
    {"version": "1.2", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless traefik_source says otherwise, with traefik_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs traefik_source \"upstream\", which the migration writes.", "migration": "traefik_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless traefik_source says otherwise, with traefik_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs traefik_source \"upstream\", which the migration writes.", "migration": "traefik_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "traefik_3_0"}
   ],
   "addon:trento": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -461,7 +472,8 @@
    {"version": "1.6", "breaking": false, "changes": "uyuni_scap_content and uyuni_scap_content_release upload SCAP data streams (ComplianceAsCode release by default, or own URLs); uyuni_scap_policies can name their content; uyuni_scap_scans gain 'policy' and 'scap_content' scans through the system.scap calls of SMLM 5.2 and later, and keep 'xccdf_path' for older servers."}
   ],
   "addon:vllm": [
-   {"version": "1.0", "breaking": false, "changes": "First version: the vLLM serving engine from its upstream chart or the SUSE Application Collection, behind an ingress"}
+   {"version": "1.0", "breaking": false, "changes": "First version: the vLLM serving engine from its upstream chart or the SUSE Application Collection, behind an ingress"},
+   {"version": "2.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "vllm_2_0"}
   ],
   "addon:voicestudio": [
    {"version": "1.0", "breaking": false, "changes": "VoiceStudio as a podman container on a node, with its API, web UI and MCP endpoint on one port"}

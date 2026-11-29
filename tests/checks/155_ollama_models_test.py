@@ -195,7 +195,7 @@ with mock.patch.object(ac.Validator, "vreq_or_credential", autospec=True,
                        side_effect=lambda self, section, field, *a, **kw: self.errors.append(field)):
     check("validate: the Application Collection account is only asked for when a kcluster installs it",
           ollama_errors(on_node(["ollama"], ollama={})) == []
-          and "ollama_appcollection_user" in ollama_errors(lab(["ollama"], ollama={})))
+          and "appcollection_user" in ollama_errors(lab(["ollama"], ollama={})))
 check("validate: an unknown deployment and a non-numeric port are rejected",
       len(ollama_errors(on_node(["ollama"], ollama={"ollama_deployment": "docker", "ollama_port": "x"}))) == 2)
 check("ollama: offered on nodes too", {"vm", "baremetal"} <= set(ol.PLUGIN["targets"])

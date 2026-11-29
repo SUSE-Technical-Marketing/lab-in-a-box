@@ -299,6 +299,37 @@ def harvester_cluster_2_0(cluster: dict) -> list:
     return ["management_interface removed (the management interface is now found by each node's MAC)"]
 
 
+def _rename_keys(name: str, version: str, renames: dict, reason: str):
+    """
+    The step that renames, in the "<name>" section and its addons[] overrides, each key of `renames` to its value.
+    A lab that already sets the new name keeps that value and loses the old key.
+    """
+    def step(definition: dict) -> list:
+        changes = []
+        for cfg in _section_configs(definition, name):
+            for old, new in renames.items():
+                if old not in cfg:
+                    continue
+                value = cfg.pop(old)
+                if new in cfg:
+                    changes.append("{}: {} removed, {} is already set".format(name, old, new))
+                else:
+                    cfg[new] = value
+                    changes.append("{}: {} renamed to {} ({})".format(name, old, new, reason))
+        return changes
+
+    step.__doc__ = "addon:{} {}: renames {} ({}).".format(
+        name, version, ", ".join("{} to {}".format(o, n) for o, n in renames.items()), reason)
+    return step
+
+
+def _appcollection_names(name: str, version: str, prefix: str):
+    """The step that gives an add-on's Application Collection credential fields the credential file's own names."""
+    return _rename_keys(name, version, {"{}_appcollection_{}".format(prefix, s): "appcollection_{}".format(s)
+                                        for s in ("user", "password", "account")},
+                        "a credential field carries the credential file's own name")
+
+
 def _appcollection_default_2_0(name: str, prefix: str = ""):
     """
     The step for an add-on whose chart now comes from the SUSE Application Collection by default. It writes
@@ -336,11 +367,15 @@ MIGRATIONS = {
     "appcollection_2_0": appcollection_2_0,
     "appcollection_3_0": appcollection_3_0,
     "argocd_2_0": _appcollection_default_2_0("argocd"),
+    "argocd_3_0": _appcollection_names("argocd", "3.0", "argocd"),
     "complianceascode_2_0": complianceascode_2_0,
     "coredns_2_0": _appcollection_default_2_0("coredns"),
+    "coredns_3_0": _appcollection_names("coredns", "3.0", "coredns"),
     "fluentd_2_0": _appcollection_default_2_0("fluentd"),
+    "fluentd_3_0": _appcollection_names("fluentd", "3.0", "fluentd"),
     "gemini_2_0": _litellm_2_0("gemini"),
     "harbor_2_0": _appcollection_default_2_0("harbor"),
+    "harbor_3_0": _appcollection_names("harbor", "3.0", "harbor"),
     "harvester_cluster_2_0": harvester_cluster_2_0,
     "kagent_2_0": kagent_2_0,
     "keycloak_2_0": keycloak_2_0,
@@ -349,15 +384,25 @@ MIGRATIONS = {
     "lab_4_0": lab_4_0,
     "linkerd_2_0": linkerd_2_0,
     "longhorn_2_0": _appcollection_default_2_0("longhorn", "lh"),
+    "longhorn_3_0": _appcollection_names("longhorn", "3.0", "lh"),
     "milvus_2_0": _appcollection_default_2_0("milvus"),
+    "milvus_3_0": _appcollection_names("milvus", "3.0", "milvus"),
     "ollama_2_0": _appcollection_default_2_0("ollama"),
+    "ollama_3_0": _appcollection_names("ollama", "3.0", "ollama"),
     "open_ports_2_0": open_ports_2_0,
     "open_webui_2_0": _appcollection_default_2_0("open_webui"),
+    "open_webui_3_0": _appcollection_names("open_webui", "3.0", "open_webui"),
     "openai_2_0": _litellm_2_0("openai"),
+    "openshell_2_0": _appcollection_names("openshell", "2.0", "openshell"),
     "postgresql_2_0": postgresql_2_0,
     "rancher_2_0": rancher_2_0,
+    "suse_ai_2_0": _rename_keys("suse_ai", "2.0", {"suse_ai_registry_{}".format(s): "appcollection_{}".format(s)
+                                                   for s in ("user", "password", "account")},
+                                "a credential field carries the credential file's own name"),
     "traefik_2_0": _appcollection_default_2_0("traefik"),
+    "traefik_3_0": _appcollection_names("traefik", "3.0", "traefik"),
     "trento_2_0": trento_2_0,
+    "vllm_2_0": _appcollection_names("vllm", "2.0", "vllm"),
 }
 
 

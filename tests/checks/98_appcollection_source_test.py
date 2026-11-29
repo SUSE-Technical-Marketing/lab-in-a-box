@@ -107,7 +107,7 @@ def _validate_out(section):
 # store, so the add-on must say which fields it wants rather than pass silently.
 rc, out = _validate_out({})
 check("a lab that says nothing about the source asks for the account the default needs",
-      rc != 0 and "lh_appcollection_user" in out)
+      rc != 0 and "appcollection_user" in out)
 rc, out = _validate_out({"lh_source": "nonsense"})
 check("an unknown source is an error naming the valid ones",
       rc != 0 and "lh_source 'nonsense' is invalid" in out and "upstream, appcollection" in out)
@@ -119,7 +119,7 @@ schema = json.loads(subprocess.run([sys.executable, str(_REPO / "scripts" / "ins
                                     "--schema", "json"], stdout=subprocess.PIPE,
                                    universal_newlines=True).stdout)
 names = [f["name"] for f in schema["fields"]]
-for field in ("lh_source", "lh_appcollection_user", "lh_appcollection_password", "lh_appcollection_account"):
+for field in ("lh_source", "appcollection_user", "appcollection_password", "appcollection_account"):
     check("the schema declares {}".format(field), field in names)
 # Not the exact version: a later change raises it again. What must hold is that this change was recorded.
 record = json.loads((_REPO / "schemas" / "compatibility.json").read_text())["schemas"]
@@ -146,8 +146,8 @@ for addon, slug in sorted(list(FLIPPED.items()) + list(OPT_IN.items())):
                                         "--schema", "json"], stdout=subprocess.PIPE,
                                        universal_newlines=True).stdout)
     names = [f["name"] for f in schema["fields"]]
-    for suffix in ("_source", "_appcollection_user", "_appcollection_password", "_appcollection_account"):
-        check("{}: declares {}{}".format(addon, prefix, suffix), prefix + suffix in names)
+    for field in (prefix + "_source", "appcollection_user", "appcollection_password", "appcollection_account"):
+        check("{}: declares {}".format(addon, field), field in names)
     check("{}: the schema change is recorded".format(addon),
           any("{}_source".format(prefix) in e.get("changes", "")
               for e in record.get("addon:" + addon, [])))
