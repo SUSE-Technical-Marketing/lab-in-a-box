@@ -1220,16 +1220,28 @@
         "description": "Installs a single-node K3s cluster and keeps its service running"
       }
     ],
+    "smlm_scap_content": [
+      {
+        "name": "ssg-slmicro6",
+        "datastream": "ssg-slmicro6-ds.xml",
+        "description": "ComplianceAsCode data stream for SL Micro 6"
+      },
+      {
+        "name": "ssg-sle15",
+        "datastream": "ssg-sle15-ds.xml",
+        "description": "ComplianceAsCode data stream for SLES 15"
+      }
+    ],
     "smlm_scap_scans": [
       {
         "system": "earth.mydemoaws.lab",
-        "xccdf_path": "/usr/share/xml/scap/ssg/content/ssg-slmicro6-xccdf.xml",
-        "profile": "Web-Default"
+        "scap_content": "ssg-slmicro6",
+        "xccdf_profile_id": "xccdf_org.ssgproject.content_profile_pci-dss-4"
       },
       {
-        "group": "terrestrial-planets",
-        "xccdf_path": "/usr/share/xml/scap/ssg/content/ssg-sle15-xccdf.xml",
-        "profile": "Web-Default"
+        "system": "mercury.mydemoaws.lab",
+        "scap_content": "ssg-sle15",
+        "xccdf_profile_id": "xccdf_org.ssgproject.content_profile_pci-dss-4"
       }
     ],
     "smlm_vhm_aws_account": "vhm_aws-tmm",
