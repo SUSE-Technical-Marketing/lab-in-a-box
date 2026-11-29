@@ -291,6 +291,14 @@ def lab_4_0(definition: dict) -> list:
         changes.append("{}: clu_type \"kubeadm\" renamed to \"vanilla\"".format(where))
     return changes
 
+def harvester_cluster_2_0(cluster: dict) -> list:
+    """config:harvester-cluster.json 2.0: management_interface is gone; the installer finds the interface by MAC."""
+    if "management_interface" not in cluster:
+        return []
+    del cluster["management_interface"]
+    return ["management_interface removed (the management interface is now found by each node's MAC)"]
+
+
 def _appcollection_default_2_0(name: str, prefix: str = ""):
     """
     The step for an add-on whose chart now comes from the SUSE Application Collection by default. It writes
@@ -333,6 +341,7 @@ MIGRATIONS = {
     "fluentd_2_0": _appcollection_default_2_0("fluentd"),
     "gemini_2_0": _litellm_2_0("gemini"),
     "harbor_2_0": _appcollection_default_2_0("harbor"),
+    "harvester_cluster_2_0": harvester_cluster_2_0,
     "kagent_2_0": kagent_2_0,
     "keycloak_2_0": keycloak_2_0,
     "kimi_2_0": _litellm_2_0("kimi"),
