@@ -853,7 +853,9 @@ hypervisor:</p>
 <li><strong>Nodes</strong> on a cloud backend: on <code>aws</code> that means <code>aws_nested_virtualization: "true"</code> with a supported
   <code>cloud_instance_type</code> (M7i/M8i/C7i/R7i/I7i families; see <a href="#compute-backends_1">Compute backends</a>), and the
   Harvester AMI ID as <code>SOURCE_IMAGE</code>. 250 GiB is the AMI's minimum disk.</li>
-<li><strong>Cluster fields</strong>: <code>harvester_token</code> (required, shared by every node); <code>harvester_vip</code>
+<li><strong>Cluster fields</strong>: <code>harvester_token</code> (required, shared by every node); <code>harvester_password</code>
+  (the password of each node's <code>rancher</code> user, hashed when the node is installed; default: the lab's
+  <code>ROOT_PWD_HASH</code>); <code>harvester_vip</code>
   (default: on AWS a free address of <code>AWS_SUBNET_ID</code>, registered as a secondary private IP on the create node; on a KVM
   hypervisor a free address of the lab's network); <code>harvester_install_method</code> (<code>pxe</code> or <code>iso</code>, on a
   KVM hypervisor); <code>harvester_image_source</code> (the directory of SCC files, see above);

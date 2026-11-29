@@ -160,6 +160,23 @@ KVM = {"common": {"mymask": "24", "mygw": "192.168.88.1", "mydns": "192.168.88.7
                             "harvester_vip": "192.168.88.140"}},
        "nodes": {"h1.lab": {"kcluster": "hv", "myip": "192.168.88.141"},
                  "h2.lab": {"kcluster": "hv", "myip": "192.168.88.142"}}}
+check("password_hash: no harvester_password keeps the lab's ROOT_PWD_HASH",
+      harvester.password_hash(KVM, "hv", "$6$lab") == "$6$lab")
+_pw = json.loads(json.dumps(KVM))
+_pw["kclusters"]["hv"]["harvester_password"] = "s3cret"
+with mock.patch.object(harvester.subprocess, "run",
+                       return_value=subprocess.CompletedProcess([], 0, "$6$salt$hash\n", "")) as _run:
+    _hashed = harvester.password_hash(_pw, "hv", "$6$lab")
+check("password_hash: harvester_password is hashed by openssl passwd -6, the password on stdin only",
+      _hashed == "$6$salt$hash" and _run.call_args[0][0] == ["openssl", "passwd", "-6", "-stdin"]
+      and _run.call_args[1]["input"] == "s3cret\n" and "s3cret" not in " ".join(_run.call_args[0][0]))
+with mock.patch.object(harvester.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "boom")), \
+        mock.patch.object(harvester, "die", side_effect=SystemExit("die")):
+    try:
+        harvester.password_hash(_pw, "hv", "$6$lab")
+        check("password_hash: a hash that cannot be made dies", False)
+    except SystemExit:
+        pass
 net = harvester.static_network(KVM, "h1.lab", "52:54:00:00:00:01")
 check("static_network: the node's address, a dotted mask from the prefix, gateway and DNS, the NIC by MAC",
       net == {"mac": "52:54:00:00:00:01", "ip": "192.168.88.141", "netmask": "255.255.255.0",

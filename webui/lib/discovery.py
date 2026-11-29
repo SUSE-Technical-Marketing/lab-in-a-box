@@ -630,6 +630,11 @@ def _image_names():
     return names
 
 
+def _host_names():
+    """The KVM hypervisors the status snapshot reports, by name, in its order."""
+    return [str(h["host"]) for h in status().get("hosts") or [] if isinstance(h, dict) and h.get("host")]
+
+
 def wizard_workflows():
     """The workflows the step-by-step builder offers. What stands in one's way depends on its answers, so
     wizard_steps() reports it."""
@@ -650,7 +655,8 @@ def wizard_steps(workflow, answers=None, cloud_accounts=None, service_accounts=N
         "prerequisites": wizard.prerequisites(workflow, accounts, answers=answers or {}),
         "steps": wizard.steps(workflow, catalogue=catalogue(), accounts=clouds,
                               images=_image_names(), addable=addable_addons(),
-                              service_accounts=accounts, examples=examples(), answers=answers or {}),
+                              service_accounts=accounts, examples=examples(), answers=answers or {},
+                              hosts=_host_names()),
     }
 
 
@@ -669,7 +675,7 @@ def wizard_build(workflow, answers, cloud_accounts=None, service_accounts=None):
     return {"config": wizard.build(workflow, answers or {}, network=lab_network(), catalogue=catalogue(),
                                    accounts=clouds, images=_image_names(),
                                    addable=addable_addons(), service_accounts=accounts,
-                                   examples=examples(), example_definition=definition)}
+                                   examples=examples(), example_definition=definition, hosts=_host_names())}
 
 
 _lab_creation = None

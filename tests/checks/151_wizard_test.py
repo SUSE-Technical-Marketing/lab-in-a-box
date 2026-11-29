@@ -42,6 +42,7 @@ def check(desc, cond):
 
 NETWORK = {"mygw": "192.168.90.1", "mymask": "24", "mydns": "192.168.90.10"}
 IMAGES = ["Leap-15.6.qcow2", "SLE-Micro-6.0.qcow2"]
+HOSTS = ["kvm1.mydemo.lab"]
 AMI = "ami-0123456789abcdef0"
 
 # One cloud account, so the sweep can walk the paths that need one — SUSE Virtualization runs nowhere else here.
@@ -278,12 +279,39 @@ check("every system has a base channel on some server, and every Uyuni one names
       all(e.get("smlm") or e.get("uyuni") for e in os_channels.OSES)
       and all(e.get("uyuni_base") for e in os_channels.OSES if e.get("uyuni")))
 
-harv = wizard.build("virtualization", {"name": "v", "product": "harvester", "nodes": 1})
+harv = wizard.build("virtualization", {"name": "v", "nodes": 1})
 check("Harvester is a kcluster of its own type, sized by its own documentation",
       harv["kclusters"]["v-harvester"]["clu_type"] == "harvester"
       and int(harv["nodes"]["harvester1.v.lab"]["VM_MEM"]) == sizing.PRODUCTS["harvester"]["memory_mb"])
-kvm = wizard.build("virtualization", {"name": "v", "product": "kvm", "nodes": 2})
-check("a KVM node is a plain VM with no cluster", "kclusters" not in kvm and len(kvm["nodes"]) == 2)
+_virt = [s["name"] for s in wizard.steps("virtualization", accounts=ACCOUNTS, hosts=HOSTS)]
+check("virtualization is SUSE Virtualization only, asked where, how many and how it installs, with no add-on "
+      "or image question", _virt == ["name", "backend", "nodes", "install_method", "image_source"])
+check("each KVM hypervisor reported is offered by name, beside the AWS accounts and no other",
+      [o["value"] for o in wizard.steps("virtualization", accounts=[("aws-tmm", "aws"), ("gcp-tmm", "gcp")],
+                                        hosts=HOSTS)[1]["options"]] == ["kvm:kvm1.mydemo.lab", "account:aws-tmm"])
+check("with no hypervisor reported, this hypervisor is offered",
+      [o["value"] for o in wizard.steps("virtualization")[1]["options"]] == ["libvirt"])
+check("an AWS account asks for the AMI instead of how the nodes install",
+      [s["name"] for s in wizard.steps("virtualization", accounts=ACCOUNTS, hosts=HOSTS,
+                                       answers={"backend": "account:aws-sweep"})][2:] == ["nodes", "ami"])
+on_kvm = wizard.build("virtualization", {"name": "v", "backend": "kvm:kvm1.mydemo.lab", "nodes": 3,
+                                         "install_method": "iso", "image_source": "https://scc.example/v1.9.1/"},
+                      network=NETWORK, hosts=HOSTS)
+_clu = on_kvm["kclusters"]["v-harvester"]
+check("on a KVM hypervisor every node is pinned to it and installs by the method and from the source chosen",
+      all(n["kvm_host"] == "kvm1.mydemo.lab" and "aws_nested_virtualization" not in n
+          for n in on_kvm["nodes"].values()) and len(on_kvm["nodes"]) == 3
+      and _clu["harvester_install_method"] == "iso" and _clu["harvester_image_source"] == "https://scc.example/v1.9.1/"
+      and "SOURCE_IMAGE" not in on_kvm["common"])
+check("the nodes' password is generated, one per lab, beside the generated token",
+      len(_clu["harvester_password"]) >= 16 and _clu["harvester_password"] != _clu["harvester_token"]
+      and wizard.build("virtualization", {"name": "v"})["kclusters"]["v-harvester"]["harvester_password"]
+      != _clu["harvester_password"])
+on_aws = wizard.build("virtualization", {"name": "v", "backend": "account:aws-tmm", "ami": AMI},
+                      accounts=[("aws-tmm", "aws")])
+check("on AWS the nodes boot the AMI with nested virtualization, and no install method is written",
+      on_aws["common"]["SOURCE_IMAGE"] == AMI and "harvester_install_method" not in on_aws["kclusters"]["v-harvester"]
+      and all(n["aws_nested_virtualization"] == "true" for n in on_aws["nodes"].values()))
 
 cloud = wizard.build("kubernetes", {"name": "k", "backend": "account:aws-tmm", "nodes": 1},
                      network=NETWORK)
@@ -387,9 +415,9 @@ check("a helper that cannot be reached leaves the form working, with this hyperv
       [o["value"] for o in logged_in("wizard-steps", params={"name": ["vm"]})["steps"][1]["options"]]
       == ["libvirt"])
 
-answered = public("wizard-steps", params={"name": ["virtualization"], "answers": ['{"product": "kvm"}']})
+answered = public("wizard-steps", params={"name": ["virtualization"], "answers": ['{"backend": "account:x"}']})
 check("the answers so far reach the server, which decides what follows from them",
-      [s["name"] for s in answered["steps"]][-2:] == ["apps", "image"])
+      [s["name"] for s in answered["steps"]][-1] == "ami")
 check("an unparseable answers parameter is treated as none rather than failing the request",
       public("wizard-steps", params={"name": ["vm"], "answers": ["{oops"]})["steps"])
 
@@ -518,7 +546,12 @@ def _example_definition(name):
 
 def _steps(workflow, answers=None):
     return wizard.steps(workflow, catalogue=CATALOGUE_LIVE, images=IMAGES, addable=ADDABLE,
-                        accounts=ACCOUNTS, service_accounts=SERVICE_ACCOUNTS, examples=EXAMPLES, answers=answers)
+                        accounts=ACCOUNTS, service_accounts=SERVICE_ACCOUNTS, examples=EXAMPLES, answers=answers,
+                        hosts=HOSTS)
+
+
+# The question a workflow's later questions depend on: the server's product, or for virtualization where it is built.
+PIVOTS = {"virtualization": "backend"}
 
 
 def paths(workflow):
@@ -527,17 +560,17 @@ def paths(workflow):
     backend it offers.
 
     A later question can depend on an earlier one, so the whole step list is rebuilt for each value of the
-    question others depend on — the virtualization product today — exactly as a caller re-reads the steps after
-    each answer.
+    question others depend on (PIVOTS) exactly as a caller re-reads the steps after each answer.
     """
-    product_step = next((s for s in _steps(workflow) if s["name"] == "product"), None)
-    products = [o["value"] for o in product_step["options"]] if product_step else [None]
+    pivot = PIVOTS.get(workflow, "product")
+    pivot_step = next((s for s in _steps(workflow) if s["name"] == pivot), None)
+    products = [o["value"] for o in pivot_step["options"]] if pivot_step else [None]
     for product in products:
-        fixed = {"product": product} if product else {}
+        fixed = {pivot: product} if product else {}
         axes = {}
         choices = {}
         for step in _steps(workflow, answers=fixed):
-            if step["name"] == "product":
+            if step["name"] == pivot:
                 continue
             if step["kind"] == "choice":
                 values = [o["value"] for o in step["options"]] or [step["default"]]
@@ -606,7 +639,7 @@ for workflow in [w["name"] for w in wizard.workflows() if w["name"] != "example"
         definition = wizard.build(workflow, dict(answers, name="sweep"), network=NETWORK,
                                   catalogue=CATALOGUE_LIVE, images=IMAGES, addable=ADDABLE,
                                   accounts=ACCOUNTS, service_accounts=SERVICE_ACCOUNTS, examples=EXAMPLES,
-                                  example_definition=_example_definition(answers.get("example")))
+                                  example_definition=_example_definition(answers.get("example")), hosts=HOSTS)
         ok, report = preflight(definition)
         swept += 1
         if not ok:

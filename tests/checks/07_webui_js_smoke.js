@@ -988,6 +988,21 @@ const wizardCreateChecks = async () => {
         calls.some((u) => u.startsWith("admin?")));
   check("wizardCreate: ...and a login that is not given keeps the step builder open, saying so",
         nodes["#wizardPanel"].open === true && nodes["#wizardMsg"].textContent.includes("needs a login"));
+
+  st.auth = { login_configured: true, user: "admin" };
+  const realOpen = sandbox.openCreate;
+  let created = 0;
+  sandbox.openCreate = async () => { created++; };
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: false, output: "ERROR: refused" }) });
+  setWiz({ open: true, config: lab });
+  await sandbox.wizardCreate();
+  check("wizardCreate: a lab the server's Validate refuses is not created, and its report is shown",
+        created === 0 && nodes["#validateResult"].textContent.includes("ERROR: refused"));
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, output: "" }) });
+  setWiz({ open: true, config: lab });
+  await sandbox.wizardCreate();
+  check("wizardCreate: ...and a lab it accepts goes on to Create lab", created === 1);
+  sandbox.openCreate = realOpen;
   st.auth = saved.auth;
 };
 

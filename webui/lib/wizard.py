@@ -47,7 +47,6 @@ _ROLE_PRODUCTS = {
     "smlm": ("{product}",),
     "client": (),
     "harvester": ("harvester",),
-    "kvm": (),
     "vm": (),
 }
 
@@ -65,7 +64,8 @@ WORKFLOWS = (
     {
         "name": "virtualization",
         "title": "A virtualization node",
-        "description": "SUSE Virtualization (Harvester), or a node prepared as a KVM hypervisor of its own.",
+        "description": "A SUSE Virtualization (Harvester) cluster, on a KVM hypervisor of this installation or on "
+                       "an AWS account.",
     },
     {
         "name": "vm",
@@ -105,6 +105,11 @@ def domain_for(name):
 def _token():
     """A cluster join token: a secret the cluster needs and that nobody has to choose."""
     return secrets.token_hex(16)
+
+
+def _password():
+    """A password for a cluster's nodes: generated, so nobody has to choose one, and shown once the lab is built."""
+    return secrets.token_urlsafe(12)
 
 
 # What to say about each distribution the lab definition accepts. A value missing from here is still offered,
@@ -217,17 +222,21 @@ def _addon_options(catalogue, placement, addable=None):
     return sorted(options, key=lambda o: o["value"])
 
 
-def _backend_options(accounts, only_cloudtype=""):
+def _backend_options(accounts, only_cloudtype="", hosts=()):
     """
     Where the lab is built: this hypervisor, or one of the cloud accounts the credential store holds. Asked, never
     guessed: `accounts` is [(name, cloudtype)], which primary.list_cloud_accounts() reads without decrypting
     anything.
 
-    `only_cloudtype` narrows it to the accounts of one provider and drops this hypervisor, for a workflow that
-    runs nowhere else — SUSE Virtualization, which this project only builds on AWS.
+    `hosts` lists the KVM hypervisors the status snapshot reports; given, each one is offered by name
+    ("kvm:<host>"), for a workflow whose nodes all go on the one hypervisor chosen. `only_cloudtype` narrows the
+    cloud accounts to those of one provider.
     """
     options = []
-    if not only_cloudtype:
+    for host in hosts or ():
+        options.append({"value": "kvm:{}".format(host), "label": "{} (KVM)".format(host),
+                        "help": "A KVM hypervisor of this installation; every node is created on it."})
+    if not hosts:
         options.append({"value": "libvirt", "label": "This hypervisor (libvirt/KVM)",
                         "help": "The KVM hosts this automation node already knows about."})
     for name, cloudtype in accounts or []:
@@ -267,15 +276,15 @@ def prerequisites(workflow, service_accounts=None, answers=None):
 
 
 def steps(workflow, catalogue=(), accounts=(), images=(), addable=None, service_accounts=None,
-          examples=(), answers=None):
+          examples=(), answers=None, hosts=()):
     """
     `workflow`'s questions, in order, each one {"name", "title", "kind", "default", ...}. Kinds: "text" a string,
     "count" a whole number between min and max, "choice" one of options, "multi" any number of them.
 
     `answers` is what has been answered so far, because some questions depend on an earlier one: SUSE
-    Virtualization only runs on AWS in a lab, with nested virtualization and its own AMI, and takes no add-ons at
-    all, so answering "harvester" changes which backends are on offer and removes a question. A caller that
-    re-reads the steps after each answer therefore cannot build a lab this project would refuse.
+    Virtualization asks how its nodes are installed on a KVM hypervisor, and for an AMI on AWS. A caller that
+    re-reads the steps after each answer therefore cannot build a lab this project would refuse. `hosts` lists the
+    KVM hypervisors the status snapshot reports.
 
     Raises ValueError for a workflow that does not exist, so a caller never renders an empty form.
     """
@@ -299,17 +308,17 @@ def steps(workflow, catalogue=(), accounts=(), images=(), addable=None, service_
 
     name_defaults = {"kubernetes": "k8s-lab", "multi-linux": "mlm-lab",
                      "virtualization": "virt-lab", "vm": "vm-lab"}
-    harvester = workflow == "virtualization" and str(answers.get("product") or "harvester") == "harvester"
-    backends = _backend_options(accounts, only_cloudtype="aws" if harvester else "")
+    harvester = workflow == "virtualization"
+    backends = _backend_options(accounts, only_cloudtype="aws", hosts=hosts) if harvester \
+        else _backend_options(accounts)
     common = [
         {"name": "name", "title": "What should this lab be called?", "kind": "text",
          "default": name_defaults[workflow],
          "help": "It names the file, and the lab's own DNS zone: '{}'.".format(domain_for(name_defaults[workflow]))},
         {"name": "backend", "title": "Where should it be built?", "kind": "choice",
          "default": backends[0]["value"] if backends else "libvirt", "options": backends,
-         "help": "SUSE Virtualization installs on bare metal and on KVM, but this project builds it only on an "
-                 "AWS account, from a Harvester AMI with nested virtualization: libs/harvester.py refuses a node "
-                 "on any other backend." if harvester
+         "help": "A KVM hypervisor installs each node with Harvester's own installer; an AWS account builds "
+                 "them from a Harvester AMI with nested virtualization." if harvester
                  else "The one answer nothing else implies." if accounts
                  else "The one answer nothing else implies. Cloud accounts come from the credential store, which "
                       "is read with a login."},
@@ -371,30 +380,27 @@ def steps(workflow, catalogue=(), accounts=(), images=(), addable=None, service_
         return steps_ml
 
     if workflow == "virtualization":
-        products = []
-        if _backend_options(accounts, only_cloudtype="aws"):
-            products.append({"value": "harvester", "label": "SUSE Virtualization (Harvester)",
-                             "help": "Harvester installs on bare metal and on KVM; the path built here is an AWS "
-                                     "account with nested virtualization, from a Harvester AMI."})
-        products.append({"value": "kvm", "label": "A KVM hypervisor node",
-                         "help": "A node prepared to run virtual machines of its own."})
-        chosen = [{"name": "product", "title": "Which virtualization?", "kind": "choice",
-                   "default": products[0]["value"], "options": products,
-                   "help": "SUSE Virtualization needs an AWS account in the credential store, which is read "
-                           "with a login, to be offered."}]
+        # No add-on and no image question: add-ons are not installed on a Harvester cluster, and a node either runs
+        # Harvester's own installer or boots an AMI.
         counted = [{"name": "nodes", "title": "How many nodes?", "kind": "count", "default": 1, "min": 1,
                     "max": 3,
                     "help": "Harvester needs three for high availability, replicas and live migration."}]
-        if harvester:
-            # No add-on question: this project does not install add-ons on a Harvester cluster, and its image is
-            # an AMI rather than one of the hypervisor's own files.
-            return common + chosen + counted + [
+        if str(answers.get("backend") or common[1]["default"]).startswith("account:"):
+            return common + counted + [
                 {"name": "ami", "title": "Which Harvester AMI?", "kind": "text", "default": "",
                  "help": "The AMI ID of the Harvester image in that account's region, 'ami-' and its hex."}]
-        return common + chosen + counted + [
-            {"name": "apps", "title": "What should run on it?", "kind": "multi", "default": [],
-             "options": _addon_options(catalogue, "host", addable=addable), "help": ""},
-        ] + image
+        return common + counted + [
+            {"name": "install_method", "title": "How should the nodes be installed?", "kind": "choice",
+             "default": "pxe", "options": [
+                 {"value": "pxe", "label": "Netboot (PXE)",
+                  "help": "Served over HTTP by this automation node; nothing is staged on the hypervisor."},
+                 {"value": "iso", "label": "From the release ISO",
+                  "help": "Staged on the hypervisor (over 8 GB); no PXE or DHCP service is needed."}]},
+            {"name": "image_source", "title": "Where do the release files come from?", "kind": "text",
+             "default": "",
+             "help": "Empty: Harvester's community releases. For SUSE Virtualization, the directory holding the "
+                     "files downloaded from SCC, as an http(s) or file:// URL or a path on this automation node; "
+                     "it must hold the release's .sha512 file."}]
 
     return common + [
         {"name": "count", "title": "How many virtual machines?", "kind": "count",
@@ -509,7 +515,7 @@ def _node(role, answers, addons=(), sized_with=(), extra=None):
     return node
 
 
-def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(), addable=None,
+def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(), addable=None, hosts=(),
           service_accounts=None, examples=(), example_definition=None):  # noqa: C901 — one branch per workflow, each one short
     """
     The lab definition `answers` describe. Addresses are deliberately absent: the run allocates them from the
@@ -533,10 +539,14 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
     spec = {step["name"]: step for step in steps(workflow, catalogue=catalogue, accounts=accounts,
                                                  images=images, addable=addable,
                                                  service_accounts=service_accounts, examples=examples,
-                                                 answers=answers)}
+                                                 answers=answers, hosts=hosts)}
     name = slug(_answer(answers, "name", spec))
     domain = domain_for(name)
     backend = str(_answer(answers, "backend", spec) or "libvirt")
+    # A hypervisor chosen by name puts every node on it.
+    kvm_host = ""
+    if backend.startswith("kvm:"):
+        backend, kvm_host = "libvirt", backend.split(":", 1)[1]
     apps = [str(a) for a in (_answer(answers, "apps", spec) or [])]
     image = str(_answer(answers, "image", spec) or "")
 
@@ -617,26 +627,28 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
         return _finish(common, nodes, kclusters, sections)
 
     elif workflow == "virtualization":
-        product = str(_answer(answers, "product", spec))
-        count = _count(answers, "nodes", spec)
-        if product == "harvester":
-            cluster = "{}-harvester".format(slug(name))
-            # No add-ons: libs/harvester.py refuses a Harvester cluster that lists any. A join token is generated
-            # here because it is a secret the cluster needs and nobody has to choose. A lab definition builds
-            # Harvester on a cloud, from a prebuilt image, which on AWS needs nested virtualization; a cluster on
-            # a hypervisor is built by setup_harvester_cluster.py instead, which this workflow does not write.
-            kclusters[cluster] = {"clu_type": "harvester", "clu_rel": _cluster_release("harvester"),
-                                  "mydomain": domain,
-                                  "harvester_token": _token()}
+        cluster = "{}-harvester".format(slug(name))
+        # The join token and the nodes' password are secrets the cluster needs and nobody has to choose; the
+        # password is shown when the lab is built (renderWizardSummary in app.js). No add-ons: libs/harvester.py
+        # refuses a Harvester cluster that lists any.
+        kclusters[cluster] = {"clu_type": "harvester", "clu_rel": _cluster_release("harvester"),
+                              "mydomain": domain, "harvester_token": _token(),
+                              "harvester_password": _password()}
+        extra = {"kcluster": cluster}
+        if backend.startswith("account:"):
             ami = str(_answer(answers, "ami", spec) or "")
             if ami:
                 common["SOURCE_IMAGE"] = ami
-            for index in range(1, count + 1):
-                nodes[fqdn("harvester{}".format(index))] = _node(
-                    "harvester", answers, extra={"kcluster": cluster, "aws_nested_virtualization": "true"})
+            extra["aws_nested_virtualization"] = "true"
         else:
-            for index in range(1, count + 1):
-                nodes[fqdn("kvm{}".format(index))] = _node("kvm", answers, addons=apps)
+            kclusters[cluster]["harvester_install_method"] = str(_answer(answers, "install_method", spec) or "pxe")
+            source = str(_answer(answers, "image_source", spec) or "").strip()
+            if source:
+                kclusters[cluster]["harvester_image_source"] = source
+            if kvm_host:
+                extra["kvm_host"] = kvm_host
+        for index in range(1, _count(answers, "nodes", spec) + 1):
+            nodes[fqdn("harvester{}".format(index))] = _node("harvester", answers, extra=dict(extra))
 
     else:
         for index in range(1, _count(answers, "count", spec) + 1):

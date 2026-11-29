@@ -14,6 +14,7 @@ installs the newest stable release libs/releases.py lists.
 
 kclusters.<name> fields read here (besides clu_type, clu_rel, mydomain):
   harvester_token          cluster token, shared by every node (required)
+  harvester_password       password of each node's rancher user (default: the lab's ROOT_PWD_HASH)
   harvester_vip            cluster VIP; empty: a secondary private IP AWS picks on the create node
   harvester_mtu            management network MTU (default 1500; every node must use the same)
   harvester_replica_count  Longhorn replica count of the default StorageClass (create node only)
@@ -231,6 +232,21 @@ def _merge(base: dict, extra: dict) -> dict:
     for k, v in (extra or {}).items():
         out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
     return out
+
+
+def password_hash(definition: dict, clu_name: str, fallback: str) -> str:
+    """
+    The crypt (SHA-512) hash of cluster `clu_name`'s harvester_password, made by `openssl passwd -6` with the
+    password on stdin, or `fallback` (the lab's ROOT_PWD_HASH) when the cluster sets none.
+    """
+    password = str(cluster_cfg(definition, clu_name).get("harvester_password") or "")
+    if not password:
+        return fallback
+    r = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password + "\n", stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, universal_newlines=True)
+    if r.returncode != 0 or not r.stdout.startswith("$6$"):
+        die("could not hash harvester_password of cluster '{}': {}".format(clu_name, r.stderr.strip()))
+    return r.stdout.strip()
 
 
 def static_network(definition: dict, vm_name: str, mymac: str) -> dict:

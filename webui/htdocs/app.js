@@ -657,6 +657,8 @@ function renderWizardSummary(body) {
   Object.keys(wiz.config.kclusters || {}).forEach((name) => {
     const clu = wiz.config.kclusters[name];
     rows.push(["Cluster " + name, clu.clu_type + (clu.addons && clu.addons.length ? " with " + clu.addons.join(", ") : "")]);
+    // A password the builder generated is shown here, once: it is in the lab file, and nowhere else says it.
+    if (clu.harvester_password) rows.push(["Harvester password", "user rancher, password " + clu.harvester_password]);
   });
   rows.forEach(([key, text]) => {
     list.appendChild(el("dt", "", key));
@@ -710,9 +712,11 @@ async function wizardCreate() {
       return;
     }
   }
-  // Straight into the canvas's own Create lab, which saves the definition, asks for the passphrase it needs and
-  // follows the job: one path, whichever way the lab was written.
+  // Onto the canvas and through its Validate, whose report stays there when the lab is refused; then the canvas's
+  // own Create lab, which saves the definition, asks for the passphrase it needs and follows the job: one path,
+  // whichever way the lab was written.
   wizardToCanvas();
+  if (!(await validateLab())) return;
   await openCreate();
 }
 
@@ -2459,6 +2463,7 @@ function askPassphrase(failed) {
   });
 }
 
+// Validates the canvas's lab and shows the report; resolves whether it is valid.
 async function validateLab() {
   const box = $("#validateResult");
   try {
@@ -2480,7 +2485,8 @@ async function validateLab() {
     box.textContent = r.ok
       ? "✓ Valid lab definition." + (r.output ? "\n" + r.output : "")
       : (r.output || "Validation failed.");
-  } catch (e) { toastError("Validate error: " + e.message); }
+    return !!r.ok;
+  } catch (e) { toastError("Validate error: " + e.message); return false; }
 }
 // `definition`/`filename` let the step-by-step builder download or save what it just wrote without putting it on
 // the canvas first; with neither, this is the canvas's own button and takes the canvas's lab and name.

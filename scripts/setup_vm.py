@@ -235,7 +235,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
     if harv_on_kvm:
         install_args = harvester.prepare_libvirt_node(
             definition, config, defaults, vm_name, mymac, [Path("/root/.ssh/id_rsa.pub").read_text().strip()],
-            env.get("ROOT_PWD_HASH", ""), backend.remote_host)
+            harvester.password_hash(definition, harv_clu, env.get("ROOT_PWD_HASH", "")), backend.remote_host)
         env["config_method"] = install_args.pop("config_method")
         harv_vip = harvester.cluster_vip(definition, harv_clu)
     elif harv_clu:
@@ -278,7 +278,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
         user_data.parent.mkdir(parents=True, exist_ok=True)
         user_data.write_text(harvester.user_data(harvester.node_config(
             definition, harv_clu, vm_name, harv_vip, [Path("/root/.ssh/id_rsa.pub").read_text().strip()],
-            env.get("ROOT_PWD_HASH", ""))))
+            harvester.password_hash(definition, harv_clu, env.get("ROOT_PWD_HASH", "")))))
     elif config_method == "cloud-init":
         prepare_cloud_init(vm_name, lab_setup_path, env)
     elif config_method == "virt_customize":

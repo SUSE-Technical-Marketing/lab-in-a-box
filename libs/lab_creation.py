@@ -382,11 +382,20 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     def _image(cfg):
         return image_name(cfg)
 
+    # A Harvester node on a KVM hypervisor is filled by Harvester's own installer and boots no base image.
+    import harvester as _harvester
+
+    def _installs_itself(vm, cfg):
+        backend = _jq_or(cfg.get("backend")) or _jq_or(common.get("backend"))
+        account = _jq_or(cfg.get("cloud_account")) or _jq_or(common.get("cloud_account"))
+        return bool(_harvester.cluster_of(definition, vm)) and _empty(account) and (_empty(backend)
+                                                                                     or backend == "libvirt")
+
     iso = _image(common)
     if _empty(iso):
         nodes_missing_iso = [
             n for n, cfg in (definition.get("nodes") or {}).items()
-            if _empty(_image(cfg or {}))
+            if _empty(_image(cfg or {})) and not _installs_itself(n, cfg or {})
         ]
         if nodes_missing_iso:
             err("common.SOURCE_IMAGE is required (or set SOURCE_IMAGE per-node) — missing for: {}".format(

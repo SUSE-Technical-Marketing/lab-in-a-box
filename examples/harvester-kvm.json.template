@@ -28,6 +28,7 @@
       "clu_rel": "v1.9.1",
       "mydomain": "mydemo.lab",
       "harvester_token": "change-me",
+      "harvester_password": "change-me-too",
       "harvester_vip": "192.168.88.142",
       "harvester_install_method": "pxe",
       "harvester_replica_count": 3
