@@ -7,7 +7,7 @@
 # dedicated host VM with mgradm, as a podman container deployment. The target VM must run openSUSE Leap 15.6 or SLE Micro with
 # podman available.
 #
-# Schema version: 1.4
+# Schema version: 1.5
 #
 # JSON section: "uyuni" — Uyuni server (upstream)
 #   uyuni_admin         : admin username (default: admin)
@@ -23,6 +23,11 @@
 #   uyuni_activation_key_desc                     : description; when unset, the key name
 #   uyuni_activation_key_base_channel             : base channel label, required when uyuni_activation_key is set
 #   uyuni_activation_key_child_channels           : space-separated child channel labels
+#   uyuni_activation_key_auto_child_channels      : "true" also gives the key, when it is configured, the channels the
+#                                                   server knows for its base channel: every child channel already under
+#                                                   it, such as the ones uyuni_common_channels created, or, for a product
+#                                                   channel mgr-sync knows, that product's mandatory channels and those
+#                                                   of its recommended extensions. (default: false)
 #   uyuni_activation_key_universal_default        : "true" marks the key as the organization's default (default: false)
 #   uyuni_activation_key_entitlements             : comma-separated, e.g. "enterprise_entitled,virtualization_host"
 #   uyuni_activation_key_contact_method           : contact method
@@ -151,6 +156,13 @@
 #                            uyuni_channels, uyuni_beta_channels and every activation key's child channels are added with
 #                            "mgr-sync add channels" after a "mgr-sync refresh". A channel-sync monitor and a bootstrap
 #                            repository monitor (systemd timers on the host) then retry failed syncs and builds.
+#   uyuni_common_channels  : sections of the server's /etc/rhn/spacewalk-common-channels.ini to create with
+#                            spacewalk-common-channels (list or space-separated string), base section first, e.g.
+#                            ["almalinux10", "almalinux10-appstream", "almalinux10-uyuni-client"]. A base section's
+#                            channel is labelled <section>-<arch> unless the section sets its own label. The channels this
+#                            creates start syncing at once; a channel that already exists is left as it is. This is how
+#                            Uyuni gets channels for clients without SCC.
+#   uyuni_common_channels_archs : architectures to create them for, comma-separated (default: x86_64,amd64-deb)
 #
 # Everything below works as the field of the same name in install_smlm (smlm_<name>), with the uyuni_ prefix. See
 # install_smlm.py --schema for each one's entries.
@@ -299,10 +311,20 @@ def setup_uyuni(hostname, virt_srv, cfg, lab_file=None):
     if preinstalled and channels:
         present = ms.existing_channels(hostname, admin, password)
         channels = [c for c in channels if c not in present]
-    if cfg.get("uyuni_scc_user") and cfg.get("uyuni_scc_password"):
+    scc = bool(cfg.get("uyuni_scc_user") and cfg.get("uyuni_scc_password"))
+    if scc:
         ms.add_mirror_credentials(hostname, admin, password, cfg["uyuni_scc_user"], cfg["uyuni_scc_password"])
-    if channels:
-        ms.add_channels(hostname, channels, "uyuni", admin, password)
+    common = cfg.get("uyuni_common_channels")
+    if common:
+        ms.add_common_channels(hostname, common, cfg.get("uyuni_common_channels_archs") or "x86_64,amd64-deb",
+                               admin, password)
+    # A key with uyuni_activation_key_auto_child_channels on a product channel reads the mgr-sync catalog.
+    if channels or (scc and ms.has_auto_child_channels(cfg, "uyuni")):
+        ms.refresh_catalog(hostname)
+        if channels:
+            ms.add_channels(hostname, channels)
+    if channels or common:
+        ms.ensure_sync_monitors(hostname, "uyuni", admin, password)
 
     ms.provision(hostname, ms.server_cfg(cfg, "uyuni", admin, password), "uyuni", __file__, lab_file=lab_file)
 

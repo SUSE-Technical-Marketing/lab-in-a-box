@@ -1251,7 +1251,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Uyuni サーバー（アップストリーム）：アクティベーションキー、組織、RBAC、Content Lifecycle Management、Ansible 連携、SCAP/CVE 監査、dev/QA/prod の環境トポロジー。全フィールドは <code>install_uyuni --schema</code> を参照。<code>smlm</code> の podman デプロイのすべての機能を <code>uyuni_</code> 接頭辞で備えています。</td>
+<td>Uyuni サーバー（アップストリーム）：アクティベーションキー、組織、RBAC、Content Lifecycle Management、Ansible 連携、SCAP/CVE 監査、dev/QA/prod の環境トポロジー。全フィールドは <code>install_uyuni --schema</code> を参照。<code>smlm</code> の podman デプロイのすべての機能を <code>uyuni_</code> 接頭辞で備えています。また、SCC を必要としないクライアント向けのチャンネルを <code>spacewalk-common-channels</code> で作成し（<code>uyuni_common_channels</code>）、アクティベーションキーは子チャンネルをサーバーから読み取れます（<code>uyuni_activation_key_auto_child_channels</code>）。</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>

@@ -5008,6 +5008,64 @@ _api.clear()
 sc.ensure_kickstart_profile("srv", "mgrctl exec --", {"name": "leap-ks", "distribution": "leap16", "agama_profile": _src})
 check("ensure_agama_profile: a changed profile is deleted and imported again",
       [m for m, a in _api] == ["kickstart.profile.downloadRenderedKickstart", "kickstart.deleteProfile", "kickstart.importRawFile"])
+# ── activation keys whose child channels come from the server ───────────────
+_PRODUCTS = [
+    {"friendly_name": "SLES 16.0", "channels": [
+        {"label": "sle-product-sles-16.0-x86_64", "parent": "BASE", "optional": False},
+        {"label": "sle-16.0-debuginfo", "parent": "sle-product-sles-16.0-x86_64", "optional": True}],
+     "extensions": [
+         {"recommended": True, "channels": [{"label": "managertools-16", "parent": "sle-product-sles-16.0-x86_64",
+                                             "optional": False}],
+          "extensions": [{"recommended": True, "channels": [{"label": "nested", "optional": False}]}]},
+         {"recommended": False, "channels": [{"label": "ha-16", "optional": False}]}]},
+    {"friendly_name": "Other", "channels": [{"label": "other-base", "parent": "BASE", "optional": False}]},
+]
+check("product_child_channels: mandatory channels, then those of recommended extensions, recursively",
+      sc.product_child_channels(_PRODUCTS, "sle-product-sles-16.0-x86_64") == ["managertools-16", "nested"])
+check("product_child_channels: a base channel of no product gives None",
+      sc.product_child_channels(_PRODUCTS, "almalinux10-x86_64") is None)
+
+_api = []
+_synced = []
+
+
+def _fake_api(hostname, exec_prefix, method, args):
+    _api.append((method, args))
+    if method == "sync.content.listProducts":
+        return FakeResult(stdout=json.dumps(_PRODUCTS))
+    if method == "channel.software.listChildren":
+        return FakeResult(stdout=json.dumps([{"label": "almalinux10-appstream-x86_64"},
+                                             {"label": "almalinux10-uyuni-client-x86_64"}]))
+    return FakeResult(returncode=1)
+
+
+sc._api_call = _fake_api
+_real_synced = sc.ensure_channels_synced
+sc.ensure_channels_synced = lambda h, e, channels: _synced.append(list(channels))
+check("auto_child_channels: a product channel reads the product",
+      sc.auto_child_channels("h", "mgrctl exec --", "sle-product-sles-16.0-x86_64") == ["managertools-16", "nested"])
+check("auto_child_channels: any other base channel gets its children on the server",
+      sc.auto_child_channels("h", "mgrctl exec --", "almalinux10-x86_64")
+      == ["almalinux10-appstream-x86_64", "almalinux10-uyuni-client-x86_64"])
+
+_key = {"uyuni_activation_key": "alma10", "uyuni_activation_key_base_channel": "almalinux10-x86_64",
+        "uyuni_activation_key_child_channels": "extra almalinux10-appstream-x86_64"}
+check("key_child_channels: without the flag only the listed channels, and nothing is synced",
+      sc.key_child_channels("h", "mgrctl exec --", _key, "uyuni") == ["extra", "almalinux10-appstream-x86_64"]
+      and _synced == [])
+_key["uyuni_activation_key_auto_child_channels"] = "true"
+check("key_child_channels: with the flag the server's channels are added once, after the listed ones",
+      sc.key_child_channels("h", "mgrctl exec --", _key, "uyuni")
+      == ["extra", "almalinux10-appstream-x86_64", "almalinux10-uyuni-client-x86_64"])
+check("key_child_channels: the base channel and the found ones are synced first",
+      _synced == [["almalinux10-x86_64", "almalinux10-appstream-x86_64", "almalinux10-uyuni-client-x86_64"]])
+try:
+    sc.key_child_channels("h", "mgrctl exec --", {"smlm_activation_key_auto_child_channels": True}, "smlm")
+    check("key_child_channels: the flag without a base channel dies", False)
+except SystemExit:
+    pass
+sc.ensure_channels_synced = _real_synced
+
 for _k, _v in _real.items():
     setattr(sc, _k, _v)
 

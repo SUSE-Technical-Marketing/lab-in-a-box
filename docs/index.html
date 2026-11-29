@@ -1474,7 +1474,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Uyuni server (upstream): activation keys, orgs, RBAC, Content Lifecycle Management, Ansible integration, SCAP/CVE auditing, dev/QA/prod environment topology — see <code>install_uyuni --schema</code> for the full field list. It has every feature of <code>smlm</code>'s podman deployment, under the <code>uyuni_</code> prefix.</td>
+<td>Uyuni server (upstream): activation keys, orgs, RBAC, Content Lifecycle Management, Ansible integration, SCAP/CVE auditing, dev/QA/prod environment topology — see <code>install_uyuni --schema</code> for the full field list. It has every feature of <code>smlm</code>'s podman deployment, under the <code>uyuni_</code> prefix. It also creates channels for clients that need no SCC with <code>spacewalk-common-channels</code> (<code>uyuni_common_channels</code>), and an activation key can read its child channels from the server (<code>uyuni_activation_key_auto_child_channels</code>).</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>

@@ -1253,7 +1253,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>خادم Uyuni (المشروع الأصلي): مفاتيح التفعيل، والمؤسسات، وRBAC، وContent Lifecycle Management، والتكامل مع Ansible، وتدقيق SCAP/CVE، وطوبولوجيا بيئات dev/QA/prod؛ راجع <code>install_uyuni --schema</code> لقائمة الحقول الكاملة. يتضمن كل ميزات نشر <code>smlm</code> عبر podman، بالبادئة <code>uyuni_</code>.</td>
+<td>خادم Uyuni (المشروع الأصلي): مفاتيح التفعيل، والمؤسسات، وRBAC، وContent Lifecycle Management، والتكامل مع Ansible، وتدقيق SCAP/CVE، وطوبولوجيا بيئات dev/QA/prod؛ راجع <code>install_uyuni --schema</code> لقائمة الحقول الكاملة. يتضمن كل ميزات نشر <code>smlm</code> عبر podman، بالبادئة <code>uyuni_</code>. كما ينشئ قنوات للعملاء الذين لا يحتاجون إلى SCC باستخدام <code>spacewalk-common-channels</code> (<code>uyuni_common_channels</code>)، ويمكن لمفتاح التفعيل قراءة قنواته الفرعية من الخادم (<code>uyuni_activation_key_auto_child_channels</code>).</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>

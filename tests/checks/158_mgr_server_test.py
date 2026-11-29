@@ -152,6 +152,52 @@ check("setup_uyuni: no SCC credentials registered when none are given",
       "mgrctl exec -i -- mgr-sync add credentials" not in inputs)
 
 
+# ── uyuni_common_channels and keys with server-read child channels ────────
+_listed = iter(["a\n", "a\nalmalinux10-x86_64\nalmalinux10-appstream-x86_64\n"])
+_cmds = []
+
+
+def _common_ssh(hostname, cmd, **kw):
+    _cmds.append(cmd)
+    if "softwarechannel_list" in cmd:
+        return FakeResult(stdout=next(_listed))
+    return FakeResult()
+
+
+ms.ssh_run = _common_ssh
+_sync = []
+sc.api_json = lambda h, e, method, args: _sync.append((method, args))
+created = ms.add_common_channels("uyuni.lab", "almalinux10 almalinux10-appstream", "x86_64", "admin", "pw")
+check("add_common_channels: runs spacewalk-common-channels for the sections and architectures",
+      any("spacewalk-common-channels -u admin -p pw -a x86_64 almalinux10 almalinux10-appstream" in c for c in _cmds))
+check("add_common_channels: syncs only the channels it created",
+      created == ["almalinux10-appstream-x86_64", "almalinux10-x86_64"]
+      and _sync == [("channel.software.syncRepo", [created])])
+
+check("has_auto_child_channels: on the single key or any listed key",
+      ms.has_auto_child_channels({"uyuni_activation_keys": [{"uyuni_activation_key_auto_child_channels": "true"}]},
+                                 "uyuni")
+      and not ms.has_auto_child_channels({"uyuni_activation_key": "k"}, "uyuni"))
+
+_common = []
+ms.add_common_channels = lambda h, sections, archs, a, p: _common.append((sections, archs))
+calls, _, _ = run_uyuni({"uyuni_common_channels": ["almalinux10"],
+                         "uyuni_activation_keys": [{"uyuni_activation_key": "alma10",
+                                                    "uyuni_activation_key_base_channel": "almalinux10-x86_64",
+                                                    "uyuni_activation_key_auto_child_channels": "true"}]})
+check("setup_uyuni: uyuni_common_channels are created, for x86_64 and Debian/Ubuntu by default",
+      _common == [(["almalinux10"], "x86_64,amd64-deb")])
+check("setup_uyuni: common channels alone need no mgr-sync catalog, and get the sync monitors",
+      not any("mgr-sync" in c for c in calls)
+      and any("systemctl enable --now uyuni-channel-sync-monitor.timer" in c for c in calls))
+
+v = ac.Validator({"uyuni": {"uyuni_activation_keys": [{"uyuni_activation_key": "k",
+                                                      "uyuni_activation_key_auto_child_channels": "true"}]}})
+iu._validate(v)
+check("validate: auto child channels without a base channel are refused",
+      any("uyuni_activation_key_auto_child_channels" in e for e in v.errors))
+
+
 # ── triggers ───────────────────────────────────────────────────────────────
 def run_flag(module, definition, argv):
     module.primary.load_definition = lambda path: definition

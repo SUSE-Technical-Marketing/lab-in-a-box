@@ -1427,7 +1427,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Uyuni 服务器（上游）：激活密钥、组织、RBAC、Content Lifecycle Management、Ansible 集成、SCAP/CVE 审计、dev/QA/prod 环境拓扑；完整字段列表请参阅 <code>install_uyuni --schema</code>。具备 <code>smlm</code> podman 部署的全部功能，字段前缀为 <code>uyuni_</code>。</td>
+<td>Uyuni 服务器（上游）：激活密钥、组织、RBAC、Content Lifecycle Management、Ansible 集成、SCAP/CVE 审计、dev/QA/prod 环境拓扑；完整字段列表请参阅 <code>install_uyuni --schema</code>。具备 <code>smlm</code> podman 部署的全部功能，字段前缀为 <code>uyuni_</code>。它还使用 <code>spacewalk-common-channels</code> 为无需 SCC 的客户端创建频道（<code>uyuni_common_channels</code>），激活密钥可以从服务器读取其子频道（<code>uyuni_activation_key_auto_child_channels</code>）。</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>

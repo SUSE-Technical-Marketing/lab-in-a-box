@@ -6,7 +6,7 @@
 #
 # Reference: https://documentation.suse.com/multi-linux-manager/5.2/en/docs/specialized-guides/kubernetes-guide/server-kubernetes-deployment.html
 #
-# Schema version: 1.5
+# Schema version: 1.6
 #
 # ─── JSON section: "smlm" — SUSE Multi-Linux Manager server
 #
@@ -119,6 +119,12 @@
 #   smlm_activation_key_desc              : description; when unset, the key name
 #   smlm_activation_key_base_channel      : base channel label. Required when smlm_activation_key is set.
 #   smlm_activation_key_child_channels    : space-separated child channel labels
+#   smlm_activation_key_auto_child_channels : "true" also gives the key, when it is configured, the channels the
+#                                           server knows for its base channel: the mandatory channels of the product
+#                                           that base channel belongs to and those of its recommended extensions, the
+#                                           client tools among them (sync.content.listProducts), synced first with
+#                                           mgr-sync. A base channel of no product gets every child channel already
+#                                           under it on the server. (default: false)
 #   smlm_activation_key_universal_default : "true" marks it as the organization's universal default (default: false)
 #   smlm_activation_key_entitlements      : comma-separated, e.g. "enterprise_entitled,virtualization_host"
 #   smlm_activation_key_contact_method    : contact method
@@ -514,7 +520,8 @@ def _validate(v):
         # dies at runtime if channels turn out to be missing.
         if not ms.is_true(cfg.get("smlm_preinstalled")):
             v.vreq_or_credential("smlm", "smlm_scc_regcode", "scc", account_field="smlm_scc_account")
-        if (cfg.get("smlm_channels") or cfg.get("smlm_activation_keys")) and not ms.is_true(cfg.get("smlm_preinstalled")):
+        if ((cfg.get("smlm_channels") or cfg.get("smlm_activation_keys") or ms.has_auto_child_channels(cfg, "smlm"))
+                and not ms.is_true(cfg.get("smlm_preinstalled"))):
             v.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
             v.vreq_or_credential("smlm", "smlm_scc_password", "scc", account_field="smlm_scc_account")
     else:
@@ -633,20 +640,26 @@ def setup_smlm_podman(hostname, virt_srv, cfg, lab_file=None):
     print("SUSE Multi-Linux Manager available at: https://{}  ({} / {})".format(hostname, admin, password))
 
     channels = ms.requested_channels(cfg, "smlm")
+    # A key with smlm_activation_key_auto_child_channels syncs its own channels when it is configured; they come from
+    # the catalog, which then has to be refreshed first.
+    auto = ms.has_auto_child_channels(cfg, "smlm")
     if preinstalled and channels:
         present = ms.existing_channels(hostname, admin, password)
         channels = [c for c in channels if c not in present]
         print("- smlm_preinstalled: {} requested channel(s) missing from the image{}".format(
             len(channels), (": " + " ".join(channels)) if channels else " — skipping mgr-sync"))
-    if channels or (cfg.get("smlm_activation_keys") and not preinstalled):
+    if channels or (not preinstalled and (cfg.get("smlm_activation_keys") or auto)):
         # mgr-sync finds the entitled channels and products only through the server's SCC organization credentials.
         if not (scc_user and scc_password):
             die("smlm_channels/smlm_activation_keys are set but smlm_scc_user/smlm_scc_password "
                 "are not — mgr-sync cannot see any entitled channels without the SCC organization "
                 "credentials registered on '{}' first (`mgr-sync add credentials`)".format(hostname))
         ms.add_mirror_credentials(hostname, admin, password, scc_user, scc_password)
-    if channels:
-        ms.add_channels(hostname, channels, "smlm", admin, password)
+    if channels or (auto and not preinstalled):
+        ms.refresh_catalog(hostname)
+        if channels:
+            ms.add_channels(hostname, channels)
+        ms.ensure_sync_monitors(hostname, "smlm", admin, password)
 
     ms.provision(hostname, ms.server_cfg(cfg, "smlm", admin, password), "smlm", __file__, lab_file=lab_file)
 

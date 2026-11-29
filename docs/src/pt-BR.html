@@ -1253,7 +1253,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Servidor Uyuni (projeto original): chaves de ativação, organizações, RBAC, Content Lifecycle Management, integração com Ansible, auditoria SCAP/CVE, topologia de ambientes dev/QA/prod; veja <code>install_uyuni --schema</code> para a lista completa de campos. Tem todos os recursos da implantação podman do <code>smlm</code>, com o prefixo <code>uyuni_</code>.</td>
+<td>Servidor Uyuni (projeto original): chaves de ativação, organizações, RBAC, Content Lifecycle Management, integração com Ansible, auditoria SCAP/CVE, topologia de ambientes dev/QA/prod; veja <code>install_uyuni --schema</code> para a lista completa de campos. Tem todos os recursos da implantação podman do <code>smlm</code>, com o prefixo <code>uyuni_</code>. Também cria canais para clientes sem SCC com <code>spacewalk-common-channels</code> (<code>uyuni_common_channels</code>), e uma chave de ativação pode ler seus canais filhos do servidor (<code>uyuni_activation_key_auto_child_channels</code>).</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>

@@ -462,6 +462,7 @@ def ensure_activation_key(hostname, exec_prefix, cfg, prefix):
     if not base_channel:
         die("{p}_activation_key_base_channel is required to create activation key '{k}'".format(
             p=prefix, k=key_name))
+    child_channels = key_child_channels(hostname, exec_prefix, cfg, prefix)
 
     desc = k("_desc") or key_name
     create_args = "activationkey_create -n {n} -d {d} -b {b}".format(
@@ -484,7 +485,6 @@ def ensure_activation_key(hostname, exec_prefix, cfg, prefix):
     # that actually exists. See resolve_activation_key_name()'s docstring.
     key_name = resolve_activation_key_name(hostname, exec_prefix, key_name)
 
-    child_channels = (k("_child_channels") or "").split()
     if child_channels:
         # The call fails if a listed child channel is not on the server, for example a managertools channel
         # that was never enabled with mgr-sync. The return code is checked, so the failure is reported.
@@ -2242,6 +2242,83 @@ def _api_call(hostname, exec_prefix, method, args):
                               check=False, capture=True))
 
 
+def api_json(hostname, exec_prefix, method, args):
+    """
+    Call API `method` with `args` (see _api_call) and return its parsed JSON result. Dies when the call fails or prints
+    something that is not JSON.
+    """
+    r = _api_call(hostname, exec_prefix, method, args)
+    if r.returncode != 0:
+        die("{} failed: {}".format(method, (r.stderr or r.stdout or "").strip()))
+    try:
+        return json.loads(r.stdout)
+    except (json.JSONDecodeError, TypeError):
+        die("{} returned unparseable output: {}".format(method, r.stdout))
+
+
+def product_child_channels(products, base):
+    """
+    The channels a client of base channel `base` needs, read from sync.content.listProducts' `products`: the mandatory
+    channels of the product whose base channel is `base`, then those of each recommended extension, recursively. The
+    client tools are such an extension. Returns None when no product has `base` as its base channel.
+    """
+    out = []
+
+    def add(channels):
+        for channel in channels or []:
+            if not channel.get("optional") and channel.get("label") != base and channel.get("label") not in out:
+                out.append(channel["label"])
+
+    def walk(extensions):
+        for ext in extensions or []:
+            if ext.get("recommended"):
+                add(ext.get("channels"))
+                walk(ext.get("extensions"))
+
+    for product in products or []:
+        if any(c.get("label") == base and c.get("parent") == "BASE" for c in product.get("channels") or []):
+            add(product.get("channels"))
+            walk(product.get("extensions"))
+            return out
+    return None
+
+
+def auto_child_channels(hostname, exec_prefix, base):
+    """
+    The child channels the server knows for base channel `base`: product_child_channels() when `base` belongs to a
+    product in sync.content.listProducts, else every child channel already on the server under it
+    (channel.software.listChildren), such as the ones spacewalk-common-channels created.
+    """
+    r = _api_call(hostname, exec_prefix, "sync.content.listProducts", [])
+    products = []
+    if r.returncode == 0:
+        try:
+            products = json.loads(r.stdout)
+        except (json.JSONDecodeError, TypeError):
+            products = []
+    labels = product_child_channels(products, base)
+    if labels is not None:
+        return labels
+    return [c["label"] for c in api_json(hostname, exec_prefix, "channel.software.listChildren", [base])]
+
+
+def key_child_channels(hostname, exec_prefix, key_cfg, prefix):
+    """
+    The child channels of the activation key `key_cfg` describes: <prefix>_activation_key_child_channels, and with
+    <prefix>_activation_key_auto_child_channels "true" also auto_child_channels() of its base channel, each once. Those
+    are synced first (ensure_channels_synced, base channel included), so they can be linked.
+    """
+    labels = (key_cfg.get("{}_activation_key_child_channels".format(prefix)) or "").split()
+    auto = key_cfg.get("{}_activation_key_auto_child_channels".format(prefix))
+    if not (auto is True or str(auto).lower() == "true"):
+        return labels
+    base = key_cfg.get("{}_activation_key_base_channel".format(prefix))
+    if not base:
+        die("{}_activation_key_auto_child_channels needs {}_activation_key_base_channel".format(prefix, prefix))
+    found = auto_child_channels(hostname, exec_prefix, base)
+    ensure_channels_synced(hostname, exec_prefix, [base] + found)
+    return labels + [c for c in found if c not in labels]
+
 def content_project_exists(hostname, exec_prefix, label):
     """Whether `label` appears in contentmanagement.listProjects' raw
     output. Deliberately not using lookupProject's fault/exit-code behavior
@@ -2805,12 +2882,16 @@ def ensure_activation_key_child_channels(hostname, exec_prefix, cfg, prefix):
     on every configuration pass, not only when the key is created.
 
     ensure_activation_key() links child channels only when it creates the key. A key that already exists therefore never gets a
-    child channel added from a later edit of the lab JSON. This function closes that gap. The function does nothing if the key or
-    the child-channels field is unset. It is harmless alongside the creation-time linking.
+    child channel added from a later edit of the lab JSON. This function closes that gap. The channels are
+    key_child_channels()'s, so a key with <prefix>_activation_key_auto_child_channels also gets the ones the server
+    knows. The function does nothing if the key is unset or has no child channels. It is harmless alongside the
+    creation-time linking.
     """
     key_name = cfg.get("{}_activation_key".format(prefix))
-    spec = (cfg.get("{}_activation_key_child_channels".format(prefix)) or "").split()
-    if not key_name or not spec:
+    if not key_name:
+        return
+    spec = key_child_channels(hostname, exec_prefix, cfg, prefix)
+    if not spec:
         return
     key_name = resolve_activation_key_name(hostname, exec_prefix, key_name)
 

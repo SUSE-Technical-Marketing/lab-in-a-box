@@ -14,7 +14,9 @@ add-on's field prefix ("smlm" or "uyuni") and reads the same field names after i
     ensure_bootstrap_scripts(hostname, scripts)
     requested_channels(cfg, prefix)                 <prefix>_channels, _beta_channels and every key's child channels
     add_mirror_credentials(hostname, admin, password, scc_user, scc_password)
-    add_channels(hostname, channels, prefix, admin, password)
+    refresh_catalog(hostname), add_channels(hostname, channels)    mgr-sync
+    add_common_channels(hostname, sections, archs, admin, password)  spacewalk-common-channels (Uyuni)
+    ensure_sync_monitors(hostname, prefix, admin, password)
     provision(hostname, cfg, prefix, script, lab_file=None, only_step=None)
     run_trigger(flag, argument, hostname, cfg, prefix, exec_prefix, script, lab_file)
     validate(v, prefix)                             the checks the add-on schema cannot express
@@ -195,11 +197,17 @@ def add_mirror_credentials(hostname: str, admin: str, password: str, scc_user: s
             check=False)
 
 
-def add_channels(hostname: str, channels: list, prefix: str, admin: str, password: str) -> None:
+def has_auto_child_channels(cfg: dict, prefix: str) -> bool:
+    """True when the single activation key or a <prefix>_activation_keys entry reads its child channels from the
+    server (<prefix>_activation_key_auto_child_channels)."""
+    field = "{}_activation_key_auto_child_channels".format(prefix)
+    return any(is_true(k.get(field)) for k in [cfg] + list(cfg.get("{}_activation_keys".format(prefix)) or []))
+
+
+def refresh_catalog(hostname: str) -> None:
     """
-    Refresh mgr-sync's product and channel catalog, wait until it lists channels (at most 10 minutes), add `channels`
-    with `mgr-sync add channels`, then install the channel-sync and bootstrap-repository monitors. Adding a channel only
-    queues its download, which can take hours.
+    Refresh mgr-sync's product and channel catalog and wait until it lists channels, at most 10 minutes. The catalog is
+    what `mgr-sync add channels` and sync.content.listProducts read.
     """
     print("- Refreshing mgr-sync's product/channel catalog")
     ssh_run(hostname, "mgrctl exec -- mgr-sync refresh", check=False)
@@ -215,13 +223,40 @@ def add_channels(hostname: str, channels: list, prefix: str, admin: str, passwor
     else:
         die("channel list on '{}' is still empty after mgr-sync refresh and {} min — check 'mgrctl exec -- mgr-sync "
             "refresh' and 'mgrctl exec -- mgr-sync list channels' there".format(hostname, max_retries * 10 // 60))
+
+
+def add_channels(hostname: str, channels: list) -> None:
+    """Add `channels` with `mgr-sync add channels`, five minutes after refresh_catalog() so the catalog has settled."""
     time.sleep(300)
     ssh_run(hostname, "mgrctl exec -- mgr-sync add channels {}".format(" ".join(shlex.quote(c) for c in channels)))
+
+
+def add_common_channels(hostname: str, sections, archs: str, admin: str, password: str) -> list:
+    """
+    Create the spacewalk-common-channels `sections` (Uyuni's /etc/rhn/spacewalk-common-channels.ini: a base channel
+    labelled <section>-<arch>, or the label the section sets, with its repositories) for the comma-separated `archs`,
+    and start syncing the channels this created. A channel that already exists is left as it is. Returns the labels
+    created.
+    """
+    sections = _labels(sections)
+    before = existing_channels(hostname, admin, password)
+    print("- Creating common channels: {}".format(" ".join(sections)))
+    ssh_run(hostname, "mgrctl exec -- spacewalk-common-channels -u {} -p {} -a {} {}".format(
+        shlex.quote(admin), shlex.quote(password), shlex.quote(archs), " ".join(shlex.quote(s) for s in sections)))
+    created = sorted(existing_channels(hostname, admin, password) - before)
+    if created:
+        sc.ensure_spacecmd_config(hostname, PODMAN_EXEC, admin, password)
+        sc.api_json(hostname, PODMAN_EXEC, "channel.software.syncRepo", [created])
+        print("  Syncing {} new channel(s): {}".format(len(created), " ".join(created)))
+    return created
+
+
+def ensure_sync_monitors(hostname: str, prefix: str, admin: str, password: str) -> None:
+    """Install the channel-sync and bootstrap-repository monitors. A channel only queues its download when added, and
+    that can take hours; install_client_registration retries a client until its channels are ready."""
     ensure_channel_sync_monitor(hostname, prefix, admin, password)
     ensure_bootstrap_repo_monitor(hostname, prefix)
-    print("  NOTE: the channels are added, and their packages now download in the background, one channel at a "
-          "time, which can take several hours. install_client_registration retries a client until its channels "
-          "are ready.")
+    print("  NOTE: channel packages download in the background, one channel at a time, which can take several hours.")
 
 
 _CHANNEL_SYNC_MONITOR_SCRIPT = """#!/bin/bash
@@ -789,6 +824,11 @@ def validate(v, prefix: str) -> None:
     section = "{0}.{0}".format(prefix)
     v.vbool(prefix, "{}_salt_auto_accept".format(prefix))
     v.vbool(prefix, "{}_preinstalled".format(prefix))
+    auto = "{}_activation_key_auto_child_channels".format(prefix)
+    for key_cfg in [cfg] + [k for k in cfg.get("{}_activation_keys".format(prefix)) or [] if isinstance(k, dict)]:
+        if is_true(key_cfg.get(auto)) and not key_cfg.get("{}_activation_key_base_channel".format(prefix)):
+            v.errors.append("[ERROR] {}.{}: needs {}_activation_key_base_channel on the same key".format(
+                prefix, auto, prefix))
     for entry in cfg.get("{}_salt_states".format(prefix)) or []:
         if not isinstance(entry, dict) or not _PLAIN_NAME_RE.match(str(entry.get("name", ""))):
             v.errors.append("[ERROR] {}_salt_states: every entry needs a 'name' of letters, digits, '.', '_' and '-' "
