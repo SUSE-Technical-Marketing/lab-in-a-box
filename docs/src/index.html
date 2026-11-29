@@ -782,35 +782,59 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <h3 id="harvester--suse-virtualization">Harvester / SUSE Virtualization</h3>
-<p>A Harvester cluster can be built four ways, and each one installs the same appliance from the same release assets. They differ
-only in how a node reaches the installer, so the entry point follows from where the nodes run.</p>
+<p>A <code>kclusters</code> entry with <code>clu_type: "harvester"</code> is a Harvester cluster, wherever its nodes run, and is
+written the same way on a KVM hypervisor and on a cloud. Each method installs the same appliance from the same release files;
+they differ only in how a node reaches the installer, which follows from where the node runs.</p>
 <table>
 <thead>
 <tr><th>Where the nodes run</th><th>Method</th><th>Built by</th></tr>
 </thead>
 <tbody>
-<tr><td>A KVM hypervisor</td><td><code>pxe</code>, the default: netboot, nothing staged on the hypervisor</td><td><code>setup_harvester_cluster.py</code></td></tr>
-<tr><td>A KVM hypervisor</td><td><code>iso</code>: the release ISO attached to each node, no PXE or DHCP service needed</td><td><code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>A KVM hypervisor</td><td><code>pxe</code>, the default: netboot, nothing staged on the hypervisor</td><td>a lab definition, <code>clu_type: "harvester"</code>, or <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>A KVM hypervisor</td><td><code>iso</code>: the release ISO attached to each node, no PXE or DHCP service needed</td><td>a lab definition, <code>clu_type: "harvester"</code>, or <code>setup_harvester_cluster.py</code></td></tr>
 <tr><td>Any cloud backend</td><td><code>image</code>: a prebuilt Harvester image you supply as <code>SOURCE_IMAGE</code></td><td>a lab definition, <code>clu_type: "harvester"</code></td></tr>
 <tr><td>An existing Kubernetes cluster</td><td>the Harvester Helm chart</td><td>the <code>harvester</code> add-on</td></tr>
 </tbody>
 </table>
-<p><strong>On a hypervisor.</strong> <code>setup_harvester_cluster.py</code> takes its own standalone configuration file, not a lab
-definition (<code>templates/harvester-cluster.json.example</code> lists every key), and its <code>install_method</code> key chooses
-between the two methods available there. <code>pxe</code> serves the installer over HTTP and stages nothing on the hypervisor;
-<code>iso</code> stages the release ISO, kernel and initrd in <code>ISO_LOC</code> and boots each node from them, which needs no PXE
-or DHCP service at all but moves over 8 GB to the hypervisor once per release. Each file is verified against the sha512 the Harvester
-project publishes, and a verified copy is never fetched again. Naming a method that cannot be used on the target is reported and
-replaced with one that can, so a configuration written for one target still builds on another. The version comes from
-<code>harvester_version</code>; omit it and the newest stable release the Harvester project lists is installed.</p>
-<p><strong>On a cloud.</strong> A <code>kclusters</code> entry with <code>clu_type: "harvester"</code> builds the cluster from cloud
-instances. Each node boots a prebuilt Harvester image that you supply as <code>SOURCE_IMAGE</code> (SUSE publishes none;
+<p><strong>On a KVM hypervisor.</strong> The nodes are ordinary lab VMs, with <code>myip</code>, <code>mymac</code>,
+<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> and <code>kvm_host</code> as any other node, and Harvester's own
+installer puts the appliance on them with a static address from the node's <code>myip</code>, <code>mymask</code>,
+<code>mygw</code> and <code>mydns</code>; the management interface is found by the node's MAC, so the hypervisor's device naming
+does not matter. <code>harvester_install_method</code> chooses how: <code>pxe</code> (the default) serves the installer over HTTP
+from this automation node and configures the PXE service, in proxy mode on the lab's own network, so it answers only PXE requests
+on a bridge a real DHCP server also serves; <code>iso</code> stages the release ISO, kernel and initrd in <code>ISO_LOC</code> on
+the node's hypervisor and boots each node from them, which needs no PXE or DHCP service but moves over 8 GB to the hypervisor once
+per release. Each file is verified against its published sha512, and a verified copy is never fetched again. The VIP is
+<code>harvester_vip</code>, or a free address of the lab's network picked once. Nested virtualization (Harvester's nodes as VMs) is
+outside SUSE's support statement and is what a test lab wants. <code>setup_harvester_cluster.py</code> builds the same cluster from
+its own standalone file (<code>templates/harvester-cluster.json.example</code>), for clusters set up that way before.</p>
+<p><strong>Where the release files come from.</strong> By default, Harvester's community releases on
+<code>releases.rancher.com</code>. For SUSE Virtualization, download the release files from SCC, which has no fixed address for
+them, and name the directory holding them as <code>harvester_image_source</code>: an http(s) or <code>file://</code> URL, or a path
+on the automation node. The files are found there by their SUSE Virtualization names
+(<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> and so on), else by Harvester's, and the directory must hold the release's
+<code>.sha512</code> file.</p>
+<p><strong>On a cloud.</strong> Each node boots a prebuilt Harvester image that you supply as <code>SOURCE_IMAGE</code> (SUSE publishes none;
 <a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> documents building an AMI from the
-Harvester ISO) and installs itself at first boot from the Harvester configuration lab-in-a-box passes as its user-data. The first
-node of the cluster in the file creates the cluster; the others join it through the cluster VIP. The cluster's version goes in
-<code>clu_rel</code>, the same field every other distribution takes its version from, as a release tag such as
-<code>v1.9.1</code>; a channel name is not accepted there. The example below is AWS, where nested virtualization also has to be
-on.</p>
+Harvester ISO) and installs itself at first boot from the Harvester configuration lab-in-a-box passes as its user-data.</p>
+<p>Everywhere, the first node of the cluster in the file creates the cluster; the others join it through the cluster VIP. The
+cluster's version goes in <code>clu_rel</code>, the same field every other distribution takes its version from, as a release tag
+such as <code>v1.9.1</code>; empty installs the newest stable release, and a channel name is not accepted. A cluster on a KVM
+hypervisor:</p>
+<pre><code class="language-json">{
+  &quot;common&quot;: { &quot;mygw&quot;: &quot;192.168.88.1&quot;, &quot;mymask&quot;: &quot;24&quot;, &quot;mydns&quot;: &quot;192.168.88.73&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;VM_MEM&quot;: 36864, &quot;VM_CPU&quot;: 12, &quot;VM_DSK&quot;: 260 },
+  &quot;nodes&quot;: {
+    &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.143&quot; },
+    &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.144&quot; }
+  },
+  &quot;kclusters&quot;: {
+    &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+  }
+}
+</code></pre>
+<p>The same cluster on AWS, where nested virtualization also has to be on:</p>
 <pre><code class="language-json">{
   &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;cloud_account&quot;: &quot;aws-main&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
@@ -826,21 +850,23 @@ on.</p>
 }
 </code></pre>
 <ul>
-<li><strong>Nodes</strong> must use a cloud backend; on <code>aws</code> that means <code>aws_nested_virtualization: "true"</code> with a supported
+<li><strong>Nodes</strong> on a cloud backend: on <code>aws</code> that means <code>aws_nested_virtualization: "true"</code> with a supported
   <code>cloud_instance_type</code> (M7i/M8i/C7i/R7i/I7i families; see <a href="#compute-backends_1">Compute backends</a>), and the
   Harvester AMI ID as <code>SOURCE_IMAGE</code>. 250 GiB is the AMI's minimum disk.</li>
 <li><strong>Cluster fields</strong>: <code>harvester_token</code> (required, shared by every node); <code>harvester_vip</code>
-  (default: a free address of <code>AWS_SUBNET_ID</code>, registered as a secondary private IP on the create node);
+  (default: on AWS a free address of <code>AWS_SUBNET_ID</code>, registered as a secondary private IP on the create node; on a KVM
+  hypervisor a free address of the lab's network); <code>harvester_install_method</code> (<code>pxe</code> or <code>iso</code>, on a
+  KVM hypervisor); <code>harvester_image_source</code> (the directory of SCC files, see above);
   <code>harvester_mtu</code> (default 1500, the same on every node); <code>harvester_replica_count</code> (set 1 below 3 nodes);
-  <code>harvester_device</code> (default <code>/dev/nvme0n1p6</code>, the community AMI's layout); <code>harvester_ntp_servers</code>
-  (default the AWS time service, 169.254.169.123); <code>harvester_config</code> (merged last into every node's Harvester
+  <code>harvester_device</code> (default <code>/dev/nvme0n1p6</code>, the community AMI's layout, or <code>/dev/vda</code> on a KVM
+  hypervisor); <code>harvester_ntp_servers</code> (default the AWS time service, 169.254.169.123, on AWS, else the SUSE NTP pool); <code>harvester_config</code> (merged last into every node's Harvester
   configuration); <code>harvester_settings</code> (Harvester Settings applied once the cluster is up). Per node:
   <code>harvester_role</code> (default, management, worker, witness).</li>
 <li><strong>Access</strong>: the nodes accept the automation node's SSH key for the <code>rancher</code> user (Harvester blocks
-  root SSH), and the lab's <code>ROOT_PWD_HASH</code> as the password. The security group gets 80, 443, 6443 and 9345 and all
-  traffic between its own instances. When the cluster is up, <code>setup_lab.py</code> prints the UI address
+  root SSH), and the lab's <code>ROOT_PWD_HASH</code> as the password. On AWS the security group gets 80, 443, 6443 and 9345 and
+  all traffic between its own instances. When the cluster is up, <code>setup_lab.py</code> prints the UI address
   (<code>https://&lt;create node&gt;/</code>) and keeps the kubeconfig in <code>/etc/lab_creation/harvester-&lt;cluster&gt;.kubeconfig</code>.</li>
-<li><strong>Limits</strong>: the VIP stays on the create node (AWS does not move a secondary IP, so it does not fail over); EC2
+<li><strong>Limits on AWS</strong>: the VIP stays on the create node (AWS does not move a secondary IP, so it does not fail over); EC2
   drops frames from foreign MAC addresses, so Harvester VMs cannot use bridged VLAN networks; add-ons are not installed on a
   Harvester cluster yet; each node costs roughly what its instance type costs per hour plus 250 GiB of EBS.</li>
 </ul>
@@ -1958,6 +1984,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>os_channels.py</code></td>
 <td>Which operating system a source image is, read off its file name, and the base channel its clients register with on SUSE Multi-Linux Manager (SUSE's product tree) or Uyuni (<code>spacewalk-common-channels</code> sections); used by the step builder's Multi-Linux workflow</td>
+</tr>
+<tr>
+<td><code>netinstall.py</code></td>
+<td>Installing a product that installs only from its own installer onto lab nodes on a KVM hypervisor, by netboot (iPXE) or from its ISO: checksum-verified files, the iPXE script and the PXE service settings; used for Harvester kclusters</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>

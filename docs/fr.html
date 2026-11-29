@@ -2081,6 +2081,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <td>Le système d'exploitation d'une image source, déduit de son nom de fichier, et le canal de base avec lequel ses clients s'enregistrent sur SUSE Multi-Linux Manager (l'arbre des produits SUSE) ou Uyuni (sections de <code>spacewalk-common-channels</code>) ; utilisé par le parcours Multi-Linux de l'assistant pas à pas</td>
 </tr>
 <tr>
+<td><code>netinstall.py</code></td>
+<td>Installe sur des nœuds du lab, sur un hyperviseur KVM, un produit qui ne s'installe qu'avec son propre installateur, par démarrage réseau (iPXE) ou depuis son ISO : fichiers vérifiés par somme de contrôle, script iPXE et réglages du service PXE ; utilisé par les kclusters Harvester</td>
+</tr>
+<tr>
 <td><code>primary.py</code></td>
 <td>Validation des entrées et chargement de la configuration</td>
 </tr>

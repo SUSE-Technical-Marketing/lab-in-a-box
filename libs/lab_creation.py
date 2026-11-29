@@ -714,7 +714,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
                  "the addresses and each site's cloud DNS VM serves the zone. 'mydomain' is used.".format(
                      ", ".join("'{}'".format(f) for f in unused)))
 
-    # Harvester clusters: AWS nodes from an AMI, with nested virtualization; see libs/harvester.py.
+    # Harvester clusters: what each node's backend needs to install it; see libs/harvester.py.
     import harvester
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
@@ -942,7 +942,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             needs_cloud_init = True
         elif cm == "install_iso":
             needs_install_iso = True
-        elif cm in ("virt_customize", "iso-cloud-init"):
+        elif cm in ("virt_customize", "iso-cloud-init", "netboot", "kernel_iso"):
             pass
         else:
             needs_ign_cmb = True

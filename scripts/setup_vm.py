@@ -228,7 +228,17 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
     # VIP is the create node's, picked from the subnet when harvester_vip is empty.
     harv_clu = harvester.cluster_of(definition, vm_name)
     harv_vip = ""
-    if harv_clu:
+    # On a KVM hypervisor a Harvester node is installed by its own installer, by netboot or from the ISO
+    # (harvester.prepare_libvirt_node()), with a static address and the cluster's VIP from the lab's network.
+    harv_on_kvm = bool(harv_clu) and backends.effective_backend_name(definition, config, vm_name) == "libvirt"
+    install_args = {}
+    if harv_on_kvm:
+        install_args = harvester.prepare_libvirt_node(
+            definition, config, defaults, vm_name, mymac, [Path("/root/.ssh/id_rsa.pub").read_text().strip()],
+            env.get("ROOT_PWD_HASH", ""), backend.remote_host)
+        env["config_method"] = install_args.pop("config_method")
+        harv_vip = harvester.cluster_vip(definition, harv_clu)
+    elif harv_clu:
         env["config_method"] = "cloud-init"
         harv_first = harvester.create_node(definition, harv_clu)
         harv_vip = harvester.cluster_cfg(definition, harv_clu).get("harvester_vip") or ""
@@ -263,7 +273,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
             env.get("mydns", ""), env.get("myip", ""), env.get("mymask", ""), env.get("mygw", ""),
             env.get("SUSE_email", ""), env.get("SUSE_regcode", ""), env.get("SUSE_url", ""),
         )
-    elif harv_clu:
+    elif harv_clu and not harv_on_kvm:
         user_data = Path(lab_setup_path) / "cloud-init" / "{}_user-data".format(vm_name)
         user_data.parent.mkdir(parents=True, exist_ok=True)
         user_data.write_text(harvester.user_data(harvester.node_config(
@@ -332,6 +342,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
         # libs/provisioning.py.
         provisioning_base_url=env.get("PROVISIONING_BASE_URL", ""),
         provisioning_tls_verify=env.get("PROVISIONING_TLS_VERIFY", ""),
+        **install_args
     )
     if created_ip:
         env["myip"] = created_ip
@@ -351,7 +362,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
     if open_ports:
         # Every backend's own firewall/security-group mechanism (VMBackend.open_vm_ports).
         backend.open_vm_ports(vm_name, open_ports)
-    if harv_clu:
+    if harv_clu and not harv_on_kvm:
         backend.allow_internal_traffic()
         if vm_name == harvester.create_node(definition, harv_clu):
             backend.assign_secondary_ip(vm_name, harv_vip)
@@ -361,6 +372,10 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
     site_dns_server, lab_dns_ip = dns.site_server, dns.lab_dns_ip
 
     clean_ssh_keys(vm_name, env.get("myip", ""))
+    if harv_on_kvm:
+        # The node is installing itself; the cluster is waited for in setup_lab.py's Kubernetes phase.
+        log("\t\tVM \"{}\" created (Harvester cluster \"{}\", VIP {})".format(vm_name, harv_clu, harv_vip))
+        return []
 
     # What to poll for SSH. A cloud node is reached at the address its provider just assigned, not at
     # its name: the name is registered by the line above, and whether it resolves from here depends on

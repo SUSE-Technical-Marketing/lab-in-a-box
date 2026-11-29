@@ -37,6 +37,7 @@ import aws_catalog
 import cloud_images
 import dns_zone
 import ipalloc
+import netinstall
 import primary
 import provisioning
 import services
@@ -1013,8 +1014,8 @@ class LibvirtBackend(VMBackend):
         - A URL to fetch the checksum from
         - A local file path to read the checksum from
 
-        install_iso: the disk is created empty by virt-install, so there's
-        nothing to copy or resize.
+        install_iso, netboot, kernel_iso: the disk is created empty by
+        virt-install, so there's nothing to copy or resize.
 
         disk_format="raw": the source is genuinely QCOW2 content — a plain
         `cp` renamed to .raw would NOT be a valid raw disk (QCOW2 has its
@@ -1025,8 +1026,8 @@ class LibvirtBackend(VMBackend):
         appliance image (see build_lab_usb.py / the plan's own reasoning
         for choosing raw from the start instead of converting at the end).
         """
-        if config_method == "install_iso":
-            log("- install_iso: skipping base image copy (disk created by virt-install)")
+        if config_method in ("install_iso", "netboot", "kernel_iso"):
+            log("- {}: skipping base image copy (disk created by virt-install)".format(config_method))
             return
 
         from source_utils import is_url
@@ -1102,6 +1103,7 @@ class LibvirtBackend(VMBackend):
                                    # like cloud_instance_type above.
         provisioning_base_url="",  # lab_creation.cfg's PROVISIONING_BASE_URL, see libs/provisioning.py
         provisioning_tls_verify="",  # lab_creation.cfg's PROVISIONING_TLS_VERIFY, see libs/provisioning.py
+        boot_kernel="", boot_initrd="", boot_cmdline="", boot_media="",  # config_method "kernel_iso" only
     ):
         """
         Create a VM on a KVM hypervisor with virt-install. Each config_method has its own branch:
@@ -1110,7 +1112,12 @@ class LibvirtBackend(VMBackend):
             "install_iso"   → full OS install from an installer ISO: autoyast, kickstart or preseed (via --location and
                               --extra-args, blocks with --wait -1), or Ubuntu autoinstall (via --cdrom and a seed CDROM
                               built with mkisofs, also --wait -1)
-            "iso-cloud-init"→ a stub: this branch computes an unused _boot_params value and creates no VM
+            "iso-cloud-init"→ a stub that creates no VM
+            "netboot"       → an empty disk and the network as the next boot device: the first boot netboots the
+                              product's installer (libs/netinstall.py), every later one uses the installed disk
+            "kernel_iso"    → boot_kernel and boot_initrd (paths on the hypervisor) booted with boot_cmdline and
+                              the ISO boot_media attached, waiting until the installer powers the node off; the
+                              domain is then started on its own disk (libs/netinstall.py)
             "virt_customize"→ the image is already configured by prepare_virt_customize_for_vm(); boot it directly
             "cloud-init"    → cloud-init ISO attached as a cdrom, then a 3-minute wait, optional salt state apply,
                               eject, reboot
@@ -1301,10 +1308,22 @@ class LibvirtBackend(VMBackend):
             self._virsh("start", vm_name)
 
         elif config_method == "iso-cloud-init":
-            # Computes an unused _boot_params value (a Harvester config_url kernel arg) and never
-            # calls virt-install. This is an incomplete stub, left as a no-op.
-            if vcluster == "harvester":
-                pass  # _boot_params = "harvester.install.config_url=http://10.100.0.10/harvester/config-create.yaml"
+            pass
+
+        elif config_method == "netboot":
+            r = self._virt_install(*netinstall.netboot_vm_args(
+                vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics()))
+            if r.returncode != 0:
+                die("virt-install (netboot) failed for '{}'".format(vm_name))
+
+        elif config_method == "kernel_iso":
+            r = self._virt_install(*netinstall.kernel_iso_vm_args(
+                vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics(),
+                boot_kernel, boot_initrd, boot_cmdline, boot_media))
+            if r.returncode != 0:
+                die("virt-install (kernel_iso) failed for '{}'".format(vm_name))
+            if not _lc.reset_to_disk_boot(remote_host, self.virt_srv, vm_name):
+                die("could not take '{}' off its installer kernel".format(vm_name))
 
         elif config_method == "virt_customize":
             # Image already fully configured by prepare_virt_customize_for_vm() —

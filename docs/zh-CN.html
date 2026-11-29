@@ -2076,6 +2076,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <td>根据文件名判断源镜像是哪种操作系统，以及其客户端在 SUSE Multi-Linux Manager（SUSE 产品树）或 Uyuni（<code>spacewalk-common-channels</code> 的节）上注册所用的基础频道；由分步构建器的 Multi-Linux 工作流使用</td>
 </tr>
 <tr>
+<td><code>netinstall.py</code></td>
+<td>通过网络引导（iPXE）或其 ISO，将只能用自身安装程序安装的产品安装到 KVM 虚拟机管理程序上的实验室节点：经校验和验证的文件、iPXE 脚本以及 PXE 服务设置；由 Harvester kcluster 使用</td>
+</tr>
+<tr>
 <td><code>primary.py</code></td>
 <td>输入校验和配置加载</td>
 </tr>

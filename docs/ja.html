@@ -2079,6 +2079,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <td>ソースイメージがどの OS かをファイル名から判定し、そのクライアントが SUSE Multi-Linux Manager（SUSE の製品ツリー）または Uyuni（<code>spacewalk-common-channels</code> のセクション）に登録するベースチャンネルを示します。ステップビルダーの Multi-Linux ワークフローが使用します</td>
 </tr>
 <tr>
+<td><code>netinstall.py</code></td>
+<td>自身のインストーラーでしかインストールできない製品を、ネットワークブート（iPXE）または ISO から KVM ハイパーバイザー上のラボノードにインストールします。チェックサムで検証したファイル、iPXE スクリプト、PXE サービスの設定を扱い、Harvester の kcluster が使用します</td>
+</tr>
+<tr>
 <td><code>primary.py</code></td>
 <td>入力の検証と設定の読み込み</td>
 </tr>
