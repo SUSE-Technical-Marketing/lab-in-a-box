@@ -221,6 +221,9 @@ PLUGIN = {
     "layers": ["standalone-container"],
     "requires_kubernetes": None,
     "aux_services": [],
+    # What the server node boots, best first: os_channels.OSES keys. The step builder gives the server the newest
+    # reported image of the first key that has one.
+    "server_images": ["leap16", "leap156"],
 }
 
 import os

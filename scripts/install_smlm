@@ -445,6 +445,9 @@ PLUGIN = {
     "requires_kubernetes": ["rke2", "k3s"],
     "requires_cluster": ["ingress", "storageclass"],
     "aux_services": [],
+    # What a server node of smlm_deployment "podman" boots, best first: os_channels.OSES keys. The step builder gives
+    # the server the newest reported image of the first key that has one.
+    "server_images": ["slmicro62", "slmicro61", "sles16", "sles15sp7"],
 }
 
 import os

@@ -94,7 +94,7 @@ check("attach_capabilities's capabilities dict has every field",
       schema["capabilities"] == {
           "targets": ["container"], "layers": ["kubernetes"],
           "requires_kubernetes": ["rke2", "k3s"], "requires_cluster": [], "provides_cluster": [],
-          "aux_services": ["pxe"], "versions": {},
+          "aux_services": ["pxe"], "server_images": [], "versions": {},
           "check": False, "status": "stable", "status_note": "",
       })
 
@@ -103,7 +103,7 @@ apps.attach_capabilities(schema2, {})
 check("attach_capabilities on an empty plugin dict fills in empty/None defaults, never KeyErrors",
       schema2["capabilities"] == {
           "targets": [], "layers": [], "requires_kubernetes": None, "requires_cluster": [],
-          "provides_cluster": [], "aux_services": [], "versions": {},
+          "provides_cluster": [], "aux_services": [], "server_images": [], "versions": {},
           "check": False, "status": "stable", "status_note": "",
       })
 

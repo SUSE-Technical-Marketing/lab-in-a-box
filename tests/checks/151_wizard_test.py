@@ -235,6 +235,27 @@ unknown = wizard.build("multi-linux", {"name": "m", "clients": 1}, images=["unkn
 check("with no reported image of a known system the clients keep the lab's own image and are not registered",
       "SOURCE_IMAGE" not in unknown["nodes"]["client1.m.lab"] and "client_registration" not in unknown)
 
+# ── the server boots the system its add-on prefers (PLUGIN server_images, read through discovery) ──
+# AlmaLinux sorts first, so it is what the image question would default to: an answer taken from that default
+# cannot pass for the preference.
+_SRV_IMAGES = ["AlmaLinux-10-GenericCloud-latest.x86_64.qcow2", "SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2", "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
+               "SL-Micro.x86_64-6.1-Default-qcow-Build2.qcow2", "Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2",
+               "debian-13-genericcloud-amd64.qcow2"]
+srv = wizard.build("multi-linux", {"name": "s", "clients": 1}, catalogue=CATALOGUE_LIVE, images=_SRV_IMAGES)
+check("SMLM: the server boots the newest SL Micro reported, ahead of SLES, with mgradm and podman",
+      srv["common"]["SOURCE_IMAGE"] == "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2"
+      and srv["smlm"]["smlm_deployment"] == "podman")
+check("SMLM: with a preferred image reported, the image question is not asked",
+      "image" not in [st["name"] for st in wizard.steps("multi-linux", catalogue=CATALOGUE_LIVE, images=_SRV_IMAGES)])
+srv = wizard.build("multi-linux", {"name": "s", "product": "uyuni", "clients": 1}, catalogue=CATALOGUE_LIVE,
+                   images=_SRV_IMAGES)
+check("Uyuni: the server boots openSUSE Leap, and is not given smlm_deployment",
+      srv["common"]["SOURCE_IMAGE"] == "Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2" and "uyuni_deployment" not in srv["uyuni"])
+_asked = [st for st in wizard.steps("multi-linux", catalogue=CATALOGUE_LIVE, images=["debian-13-genericcloud-amd64.qcow2"],
+                                    answers={"product": "uyuni"}) if st["name"] == "image"]
+check("with none of the preferred systems reported, the image question is asked for the server, naming them",
+      len(_asked) == 1 and _asked[0]["title"] == "Which image should the server boot?" and "leap16" in _asked[0]["help"])
+
 # ── os_channels: which system an image is, and what its clients register with ──
 check("os_of: image file names of the examples are told apart",
       [os_channels.os_of(i).get("key") for i in ("SLES15-SP7-Minimal-VM.x86_64-Cloud-GM.qcow2",

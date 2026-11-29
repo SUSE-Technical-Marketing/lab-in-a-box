@@ -412,6 +412,7 @@ def discover():
             "provides_cluster": caps.get("provides_cluster") or [],
             "requires_kubernetes": caps.get("requires_kubernetes"),
             "aux_services": caps.get("aux_services") or [],
+            "server_images": caps.get("server_images") or [],
             "check": bool(caps.get("check")),
         })
     for item in items:

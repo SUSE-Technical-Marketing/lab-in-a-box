@@ -340,6 +340,14 @@ def steps(workflow, catalogue=(), accounts=(), images=(), addable=None, service_
         ] + image
 
     if workflow == "multi-linux":
+        product = str((answers or {}).get("product") or "smlm")
+        preferred = _preferred_keys(catalogue, product)
+        if _server_image(catalogue, product, images):
+            image = []
+        elif preferred:
+            image = [dict(image[0], title="Which image should the server boot?",
+                          help="None of the images this installation reports is a system the server prefers ({}), "
+                               "so choose one.".format(", ".join(preferred)))]
         steps_ml = common + [
             {"name": "product", "title": "Which server?", "kind": "choice", "default": "smlm", "options": [
                 {"value": "smlm", "label": "SUSE Multi-Linux Manager", "help": "The supported product."},
@@ -405,6 +413,25 @@ def kcluster_roles(nodes: int) -> tuple:
     """
     servers = 1 if nodes < 3 else 3
     return servers, max(nodes - servers, 0)
+
+
+def _preferred_keys(catalogue, product):
+    """The os_channels.OSES keys add-on `product` declares, best first, for its server node (PLUGIN server_images)."""
+    item = next((c for c in catalogue or ()
+                 if c.get("kind") == "addon" and c.get("name") == "install_{}".format(product)), {})
+    return list(item.get("server_images") or [])
+
+
+def _server_image(catalogue, product, images):
+    """
+    The image a Multi-Linux server of add-on `product` boots: among the reported `images`, the newest (last in name
+    order) of the first system its PLUGIN server_images names that has one. "" when none of them is reported.
+    """
+    for key in _preferred_keys(catalogue, product):
+        found = sorted(i for i in set(images or []) if os_channels.os_of(i).get("key") == key)
+        if found:
+            return found[-1]
+    return ""
 
 
 def _client_images(images, count, seed, server):
@@ -554,6 +581,12 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
         # The server's own section: the name it will answer to, which this knows, and the registration
         # credential the operator chose. Both are fields its --validate insists on.
         sections = {product: {"{}_fqdn".format(product): fqdn(product)}}
+        # The server is a VM of its own, not a Kubernetes cluster: mgradm and podman on the node.
+        if product == "smlm":
+            sections[product]["smlm_deployment"] = "podman"
+        preferred = _server_image(catalogue, product, images)
+        if preferred:
+            common["SOURCE_IMAGE"] = preferred
         account = str(_answer(answers, "scc_account", spec) or "")
         if account:
             sections[product]["{}_scc_account".format(product)] = account
