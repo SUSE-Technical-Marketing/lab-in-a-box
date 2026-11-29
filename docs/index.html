@@ -2135,6 +2135,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <td>What a SUSE Multi-Linux Manager or Uyuni server installed with <code>mgradm</code> gets once it runs, shared by <code>install_smlm</code> (podman) and <code>install_uyuni</code>: channels, the sync monitors, every provisioning step and the trigger flags</td>
 </tr>
 <tr>
+<td><code>os_channels.py</code></td>
+<td>Which operating system a source image is, read off its file name, and the base channel its clients register with on SUSE Multi-Linux Manager (SUSE's product tree) or Uyuni (<code>spacewalk-common-channels</code> sections); used by the step builder's Multi-Linux workflow</td>
+</tr>
+<tr>
 <td><code>primary.py</code></td>
 <td>Input validation and config loading</td>
 </tr>

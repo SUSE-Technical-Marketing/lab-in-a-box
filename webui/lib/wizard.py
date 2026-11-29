@@ -29,9 +29,11 @@ What it decides for itself, and why:
 """
 
 import copy
+import random
 import re
 import secrets
 
+import os_channels
 import sizing
 
 # A node's own fields, in the order a reader of the generated file wants them.
@@ -338,25 +340,27 @@ def steps(workflow, catalogue=(), accounts=(), images=(), addable=None, service_
         ] + image
 
     if workflow == "multi-linux":
-        return common + [
+        steps_ml = common + [
             {"name": "product", "title": "Which server?", "kind": "choice", "default": "smlm", "options": [
                 {"value": "smlm", "label": "SUSE Multi-Linux Manager", "help": "The supported product."},
                 {"value": "uyuni", "label": "Uyuni", "help": "Its upstream."}]},
             {"name": "clients", "title": "How many example clients?", "kind": "count",
              "default": 2, "min": 0, "max": 5,
-             "help": "Plain VMs on the same network, for registering against the server."},
-            {"name": "activation_key", "title": "An activation key to register them with?", "kind": "text",
-             "default": "",
-             "help": "Leave it empty and the clients are built but not registered, which you can do by hand "
-                     "once the server is up and has a key."},
+             "help": "Plain VMs on the same network, each booting one of the images this installation reports "
+                     "of a system the server can register, picked at random, with at least one SUSE system among "
+                     "them."},
+            {"name": "registered", "title": "How many of them should be registered?", "kind": "count",
+             "default": 5, "min": 0, "max": 5,
+             "help": "The first ones, each with the activation key of its own operating system, which the "
+                     "server creates with that system's channels. The rest are built and left for you to "
+                     "register."},
             {"name": "scc_account", "title": "Which registration credential?", "kind": "choice",
              "default": ((service_accounts or {}).get("scc") or [""])[0],
              "options": [{"value": name, "label": name, "help": "A credential of kind 'scc' from the store."}
                          for name in (service_accounts or {}).get("scc") or []],
              "help": "What the server registers with. Only SUSE Multi-Linux Manager needs it; Uyuni does not."},
-            {"name": "apps", "title": "Anything else on the server's node?", "kind": "multi", "default": [],
-             "options": _addon_options(catalogue, "host", addable=addable), "help": ""},
         ] + image
+        return steps_ml
 
     if workflow == "virtualization":
         products = []
@@ -401,6 +405,22 @@ def kcluster_roles(nodes: int) -> tuple:
     """
     servers = 1 if nodes < 3 else 3
     return servers, max(nodes - servers, 0)
+
+
+def _client_images(images, count, seed, server):
+    """
+    The source image of each of `count` Multi-Linux clients: images this installation reports of a system `server`
+    ("smlm" or "uyuni") can register (os_channels.supports()), picked at random but the same for the same `seed` (the
+    lab's name), so going back and forth in the form does not reshuffle them. The first is a SUSE system when one is
+    on offer. "" for every client when there is no such image, which leaves the clients on the lab's own SOURCE_IMAGE.
+    """
+    known = sorted(i for i in set(images or []) if os_channels.supports(os_channels.os_of(i), server))
+    if not known:
+        return [""] * count
+    pick = random.Random(str(seed))
+    suse = [i for i in known if os_channels.os_of(i)["suse"]]
+    chosen = [pick.choice(suse or known)] if count else []
+    return chosen + [pick.choice(known) for _ in range(count - len(chosen))]
 
 
 def _answer(answers, step, steps_by_name):
@@ -530,21 +550,37 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
 
     elif workflow == "multi-linux":
         product = str(_answer(answers, "product", spec))
-        key = str(_answer(answers, "activation_key", spec) or "")
-        server_apps = [product] + apps
-        nodes[fqdn(product)] = _node("smlm", dict(answers or {}, product=product), addons=server_apps)
-        client_apps = ["client_registration"] if key else []
-        for index in range(1, _count(answers, "clients", spec) + 1):
-            nodes[fqdn("client{}".format(index))] = _node("client", answers, addons=client_apps)
+        nodes[fqdn(product)] = _node("smlm", dict(answers or {}, product=product), addons=[product])
         # The server's own section: the name it will answer to, which this knows, and the registration
         # credential the operator chose. Both are fields its --validate insists on.
         sections = {product: {"{}_fqdn".format(product): fqdn(product)}}
         account = str(_answer(answers, "scc_account", spec) or "")
         if account:
             sections[product]["{}_scc_account".format(product)] = account
-        if key:
+        clients = _count(answers, "clients", spec)
+        registered = min(_count(answers, "registered", spec), clients)
+        keys = []
+        for index, image in enumerate(_client_images(images, clients, name, product), 1):
+            entry = os_channels.os_of(image)
+            extra = {"SOURCE_IMAGE": image} if image else {}
+            if index <= registered and entry:
+                extra["addons"] = [{"client_registration": {
+                    "client_registration_activation_key": "1-{}".format(entry["key"])}}]
+                if entry["key"] not in [k["key"] for k in keys]:
+                    keys.append(entry)
+            nodes[fqdn("client{}".format(index))] = _node("client", answers, extra=extra)
+        if keys:
+            # The server creates one key per client operating system, its child channels read from the server once
+            # the base channel is there: SMLM syncs that base channel from SCC, Uyuni creates it with
+            # spacewalk-common-channels.
+            if product == "smlm":
+                sections[product]["smlm_channels"] = [k["smlm"] for k in keys]
+            else:
+                sections[product]["uyuni_common_channels"] = os_channels.common_channels(keys)
+            sections[product]["{}_activation_keys".format(product)] = [os_channels.activation_key(k, product)
+                                                                        for k in keys]
             sections["client_registration"] = {"client_registration_server": fqdn(product),
-                                               "client_registration_activation_key": key}
+                                               "client_registration_activation_key": "1-{}".format(keys[0]["key"])}
         return _finish(common, nodes, kclusters, sections)
 
     elif workflow == "virtualization":

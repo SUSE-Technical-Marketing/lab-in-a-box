@@ -1898,6 +1898,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <td>Ce que reçoit un serveur SUSE Multi-Linux Manager ou Uyuni installé avec <code>mgradm</code> une fois démarré, partagé par <code>install_smlm</code> (podman) et <code>install_uyuni</code> : canaux, moniteurs de synchronisation, chaque étape de provisionnement et les options de déclenchement</td>
 </tr>
 <tr>
+<td><code>os_channels.py</code></td>
+<td>Le système d'exploitation d'une image source, déduit de son nom de fichier, et le canal de base avec lequel ses clients s'enregistrent sur SUSE Multi-Linux Manager (l'arbre des produits SUSE) ou Uyuni (sections de <code>spacewalk-common-channels</code>) ; utilisé par le parcours Multi-Linux de l'assistant pas à pas</td>
+</tr>
+<tr>
 <td><code>primary.py</code></td>
 <td>Validation des entrées et chargement de la configuration</td>
 </tr>

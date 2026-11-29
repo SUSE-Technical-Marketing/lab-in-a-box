@@ -28,6 +28,7 @@ import apps  # noqa: E402,F401
 import lab_creation as lc  # noqa: E402
 import primary  # noqa: E402
 import sizing  # noqa: E402
+import os_channels  # noqa: E402
 import wizard  # noqa: E402
 
 failures = []
@@ -182,21 +183,79 @@ rke2 = wizard.build("kubernetes", {"name": "k", "distribution": "rke2", "nodes":
 check("an RKE2 agent is sized like its server, because RKE2 documents one figure for both",
       rke2["nodes"]["agent1.k.lab"]["VM_MEM"] == rke2["nodes"]["server1.k.lab"]["VM_MEM"])
 
-mlm = wizard.build("multi-linux", {"name": "m", "clients": 2, "activation_key": "1-lab-key"})
+_ML_IMAGES = ["SLES-16.0-Minimal-VM.x86_64-kvm-and-xen-GM.qcow2", "debian-13-genericcloud-amd64.qcow2",
+              "Rocky-10-GenericCloud-Base.latest.x86_64.qcow2", "unknown-os.qcow2"]
+mlm = wizard.build("multi-linux", {"name": "m", "clients": 4, "registered": 3}, images=_ML_IMAGES)
+_clients = [mlm["nodes"]["client{}.m.lab".format(i)] for i in range(1, 5)]
 check("the server runs the product, and the clients are plain VMs",
-      mlm["nodes"]["smlm.m.lab"]["addons"] == ["smlm"]
-      and len([n for n in mlm["nodes"] if n.startswith("client")]) == 2)
-check("an activation key registers the clients against the lab's own server, which is the one add-on whose "
-      "fields this can fill in",
-      mlm["client_registration"]["client_registration_server"] == "smlm.m.lab"
-      and mlm["client_registration"]["client_registration_activation_key"] == "1-lab-key"
-      and mlm["nodes"]["client1.m.lab"]["addons"] == ["client_registration"])
+      mlm["nodes"]["smlm.m.lab"]["addons"] == ["smlm"] and len(_clients) == 4)
+check("each client boots a reported image of a known operating system, the first a SUSE one",
+      all(os_channels.os_of(c["SOURCE_IMAGE"]) for c in _clients)
+      and _clients[0]["SOURCE_IMAGE"].startswith("SLES-16.0"))
+check("the same lab name picks the same images, so going back and forth does not reshuffle them",
+      wizard.build("multi-linux", {"name": "m", "clients": 4, "registered": 3}, images=_ML_IMAGES)["nodes"]
+      == mlm["nodes"])
+_keys = {k["smlm_activation_key"]: k for k in mlm["smlm"]["smlm_activation_keys"]}
+check("the first clients asked for are registered, each with its own operating system's key",
+      all(c["addons"][0]["client_registration"]["client_registration_activation_key"]
+          == "1-" + os_channels.os_of(c["SOURCE_IMAGE"])["key"] for c in _clients[:3])
+      and not _clients[3].get("addons"))
+check("the server creates one key per client operating system, on a base channel it syncs, the child channels "
+      "read from the server",
+      sorted(_keys) == sorted({os_channels.os_of(c["SOURCE_IMAGE"])["key"] for c in _clients[:3]})
+      and all(k["smlm_activation_key_base_channel"] in mlm["smlm"]["smlm_channels"]
+              and k["smlm_activation_key_auto_child_channels"] == "true"
+              and "smlm_activation_key_child_channels" not in k for k in _keys.values()))
+check("registration points at the lab's own server",
+      mlm["client_registration"]["client_registration_server"] == "smlm.m.lab")
 check("the server is sized for the volumes its documentation asks for",
       int(mlm["nodes"]["smlm.m.lab"]["VM_DSK"]) >= sizing.PRODUCTS["smlm"]["extra_disk_gb"])
+uy = wizard.build("multi-linux", {"name": "u", "product": "uyuni", "clients": 3, "registered": 3},
+                  images=_ML_IMAGES + ["Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2"])
+_uy_clients = [uy["nodes"]["client{}.u.lab".format(i)] for i in range(1, 4)]
+_uy_keys = uy["uyuni"]["uyuni_activation_keys"]
+check("Uyuni: clients boot only images of systems it has common channels for, the first a SUSE one",
+      all(os_channels.supports(os_channels.os_of(c["SOURCE_IMAGE"]), "uyuni") for c in _uy_clients)
+      and _uy_clients[0]["SOURCE_IMAGE"].startswith("Leap-16.0"))
+_uy_oses = {e["key"]: e for e in (os_channels.os_of(c["SOURCE_IMAGE"]) for c in _uy_clients)}
+check("Uyuni: one key per client system on its base channel, created with spacewalk-common-channels",
+      {k["uyuni_activation_key"]: k["uyuni_activation_key_base_channel"] for k in _uy_keys}
+      == {key: e["uyuni_base"] for key, e in _uy_oses.items()}
+      and uy["uyuni"]["uyuni_common_channels"] == os_channels.common_channels(list(_uy_oses.values()))
+      and "smlm" not in uy and uy["client_registration"]["client_registration_server"] == "uyuni.u.lab")
+check("the Multi-Linux workflow asks how many to register, and nothing about an activation key or other add-ons",
+      [st["name"] for st in wizard.steps("multi-linux", images=_ML_IMAGES)
+       if st["name"] in ("registered", "activation_key", "apps")] == ["registered"])
 
-no_key = wizard.build("multi-linux", {"name": "m", "clients": 1, "activation_key": ""})
-check("without a key the clients are still built, and nothing claims to register them",
-      "client_registration" not in no_key and not no_key["nodes"]["client1.m.lab"].get("addons"))
+none = wizard.build("multi-linux", {"name": "m", "clients": 1, "registered": 0}, images=_ML_IMAGES)
+check("with none to register the clients are still built, and nothing claims to register them",
+      "client_registration" not in none and not none["nodes"]["client1.m.lab"].get("addons")
+      and "smlm_activation_keys" not in none["smlm"])
+unknown = wizard.build("multi-linux", {"name": "m", "clients": 1}, images=["unknown-os.qcow2"])
+check("with no reported image of a known system the clients keep the lab's own image and are not registered",
+      "SOURCE_IMAGE" not in unknown["nodes"]["client1.m.lab"] and "client_registration" not in unknown)
+
+# ── os_channels: which system an image is, and what its clients register with ──
+check("os_of: image file names of the examples are told apart",
+      [os_channels.os_of(i).get("key") for i in ("SLES15-SP7-Minimal-VM.x86_64-Cloud-GM.qcow2",
+                                                   "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
+                                                   "Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2",
+                                                   "AlmaLinux-10-GenericCloud-latest.x86_64.qcow2",
+                                                   "ubuntu-24.04-server-cloudimg-amd64.img")]
+      == ["sles15sp7", "slmicro61", "leap16", "alma10", "ubuntu2404"])
+check("os_of: an image of another architecture is not one this registers",
+      os_channels.os_of("debian-13-genericcloud-arm64.qcow2") == {})
+check("supports: SLES needs SCC, so SMLM only; Leap Micro has common channels on Uyuni only",
+      os_channels.supports(os_channels.os_of("SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2"), "smlm")
+      and not os_channels.supports(os_channels.os_of("SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2"), "uyuni")
+      and os_channels.supports(os_channels.os_of("openSUSE-Leap-Micro.x86_64-6.1-Base-qcow.qcow2"), "uyuni")
+      and not os_channels.supports(os_channels.os_of("openSUSE-Leap-Micro.x86_64-6.1-Base-qcow.qcow2"), "smlm"))
+check("common_channels: the sections of every entry, in order, each once",
+      os_channels.common_channels([os_channels.os_of("AlmaLinux-10-GenericCloud-latest.x86_64.qcow2")] * 2)
+      == ["almalinux10", "almalinux10-appstream", "almalinux10-uyuni-client"])
+check("every system has a base channel on some server, and every Uyuni one names the label its sections create",
+      all(e.get("smlm") or e.get("uyuni") for e in os_channels.OSES)
+      and all(e.get("uyuni_base") for e in os_channels.OSES if e.get("uyuni")))
 
 harv = wizard.build("virtualization", {"name": "v", "product": "harvester", "nodes": 1})
 check("Harvester is a kcluster of its own type, sized by its own documentation",
