@@ -1,0 +1,209 @@
+#!/usr/bin/env python3.11
+# Part of lab-in-a-box, it will install Chroma (vector database, for RAG/embedding-search demos)
+# Author/s: Raul Mahiques
+# License: GPLv3
+#
+# Schema version: 1.0
+#
+# JSON section: "chromadb" — Chroma vector database (RAG/embedding search), on a kcluster or as a podman container on a node
+#   chromadb_deployment    : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
+#                            when a kcluster lists "chromadb" in its addons[], "podman" when only a node does
+#                            (options: podman, kubernetes)
+#   chromadb_image         : [OPTIONAL] container image (default: docker.io/chromadb/chroma)
+#   chromadb_image_tag     : [OPTIONAL] tag of that image (default: 1.5.9)
+#   chromadb_port          : [OPTIONAL] port the Service answers on, or the host port in podman mode (default: 8000)
+#   chromadb_ns            : [OPTIONAL] namespace (default: chromadb)
+#   chromadb_storage_size  : [OPTIONAL] size of the PersistentVolumeClaim holding the collections (default: 10Gi)
+#   chromadb_shorthn       : [OPTIONAL] hostname prefix of the ingress (default: chromadb)
+#   chromadb_ingress_class : [OPTIONAL] ingressClassName of the ingress. Unset takes the kcluster's own ingress
+#                            controller; "none" leaves the class off the ingress entirely
+#   chromadb_data_dir      : [OPTIONAL] host directory holding the collections, in podman mode, so a new container
+#                            keeps them (default: /var/lib/chromadb)
+#
+# Kubernetes mode is one Deployment of Chroma's single-node server on the first server node's kcluster, with its
+# collections on a PersistentVolumeClaim, an in-cluster Service at chromadb.<chromadb_ns>.svc.cluster.local and an
+# ingress at http://<chromadb_shorthn>.<kcluster>.<domain>. Chroma publishes no single-node Helm chart, so the
+# manifests are this add-on's own (templates/addons/chromadb/).
+#
+# In podman mode Chroma runs as one container on every node that lists "chromadb" in its own addons[], at
+# http://<node>:<chromadb_port>. chromadb_ns, chromadb_storage_size, chromadb_shorthn and chromadb_ingress_class
+# apply in kubernetes mode, chromadb_data_dir in podman mode.
+#
+# Neither mode sets a token: Chroma's server has no authentication of its own, so keep the port on the lab network.
+# Anonymized telemetry is turned off in both.
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "chromadb",
+    # kubernetes mode is a Deployment behind an ingress, podman mode one container on a node.
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
+    "requires_kubernetes": None,
+    # The collections live on a PersistentVolumeClaim, and the API is reached through an ingress from outside.
+    "requires_cluster": ["storageclass", "ingress"],
+    "aux_services": [],
+    "check": True,
+}
+
+import re
+import shlex
+import sys
+from pathlib import Path
+
+for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().parent.parent / "libs")):
+    if Path(_candidate).is_dir() and _candidate not in sys.path:
+        sys.path.insert(0, _candidate)
+
+import addon_common as ac  # noqa: E402
+import apps  # noqa: E402
+import k8s  # noqa: E402
+import placement  # noqa: E402
+import podman_service as ps  # noqa: E402
+import primary  # noqa: E402
+from lab_creation import process_template, ssh_output, ssh_run  # noqa: E402
+
+DEFAULT_IMAGE = "docker.io/chromadb/chroma"
+DEFAULT_IMAGE_TAG = "1.5.9"
+DEFAULT_NS = "chromadb"
+DEFAULT_STORAGE_SIZE = "10Gi"
+DEFAULT_SHORTHN = "chromadb"
+DEFAULT_DATA_DIR = "/var/lib/chromadb"
+CONTAINER = "chromadb"
+# The port the image listens on and where its configuration keeps the collections (its /config.yaml).
+CONTAINER_PORT = 8000
+CONTAINER_DATA = "/data"
+HEARTBEAT = "/api/v2/heartbeat"
+# How long a fresh container gets to answer.
+START_WAIT = 300
+_SIZE_RE = re.compile(r"^[1-9][0-9]*(Mi|Gi|Ti)$")
+
+
+def image(cfg: dict) -> str:
+    """The image and tag the lab runs."""
+    return "{}:{}".format(cfg.get("chromadb_image") or DEFAULT_IMAGE, cfg.get("chromadb_image_tag") or DEFAULT_IMAGE_TAG)
+
+
+def fqdn(cfg: dict, clu_name: str, mydomain: str) -> str:
+    """The hostname the ingress answers for."""
+    return ".".join(p for p in (str(cfg.get("chromadb_shorthn") or DEFAULT_SHORTHN), clu_name, mydomain) if p)
+
+
+def template_variables(cfg: dict, host: str, ingress_class: str) -> dict:
+    """Everything the manifest template needs."""
+    return {
+        "chromadb_ns": ac.require_k8s_name(cfg, "chromadb_ns", DEFAULT_NS),
+        "chromadb_image": str(cfg.get("chromadb_image") or DEFAULT_IMAGE),
+        "chromadb_image_tag": str(cfg.get("chromadb_image_tag") or DEFAULT_IMAGE_TAG),
+        "chromadb_port": str(cfg.get("chromadb_port") or CONTAINER_PORT),
+        "chromadb_container_port": str(CONTAINER_PORT),
+        "chromadb_container_data": CONTAINER_DATA,
+        "chromadb_storage_size": str(cfg.get("chromadb_storage_size") or DEFAULT_STORAGE_SIZE),
+        "chromadb_fqdn": host,
+        # An empty class leaves the ingress without ingressClassName, so the cluster's default controller serves it.
+        "chromadb_ingress_class_line": "ingressClassName: {}".format(ingress_class) if ingress_class else "",
+    }
+
+
+# ── installing ───────────────────────────────────────────────────────────────
+
+def setup_chromadb(hostname: str, clu_name: str, mydomain: str, cfg: dict, templ_addons_loc: str,
+                   ingress_class: str = "") -> str:
+    """Install Chroma on the kcluster `hostname` belongs to, and return the hostname its ingress answers for."""
+    ns = ac.require_k8s_name(cfg, "chromadb_ns", DEFAULT_NS)
+    host = fqdn(cfg, clu_name, mydomain)
+    port = cfg.get("chromadb_port") or CONTAINER_PORT
+    ssh_run(hostname, "kubectl create namespace {} --dry-run=client -o yaml | kubectl apply -f -".format(
+        shlex.quote(ns)))
+    print("- Deploying Chroma {} in namespace {}, behind {}".format(image(cfg), ns, host))
+    ssh_run(hostname, "kubectl apply -f -", input_text=process_template(
+        "{}/chromadb/chromadb.yml.tmpl".format(str(templ_addons_loc).rstrip("/")),
+        template_variables(cfg, host, ingress_class)))
+    print("Chroma installed. Namespace: {}".format(ns))
+    print("In-cluster endpoint: http://chromadb.{}.svc.cluster.local:{}  From outside: http://{}".format(
+        ns, port, host))
+    return host
+
+
+def setup_chromadb_podman(hostname: str, cfg: dict) -> str:
+    """Run Chroma as a podman container on `hostname` from the section `cfg`; returns its URL."""
+    port = int(cfg.get("chromadb_port") or CONTAINER_PORT)
+    data_dir = str(cfg.get("chromadb_data_dir") or DEFAULT_DATA_DIR)
+    ssh_run(hostname, "mkdir -p {}".format(shlex.quote(data_dir)))
+    ps.deploy(hostname, CONTAINER, image(cfg), description="Chroma vector database (lab-in-a-box)",
+              ports=["{}:{}".format(port, CONTAINER_PORT)], env={"ANONYMIZED_TELEMETRY": "FALSE"},
+              volumes=["{}:{}:Z".format(data_dir, CONTAINER_DATA)])
+    ps.wait_for_http(hostname, "http://127.0.0.1:{}{}".format(port, HEARTBEAT), timeout=START_WAIT, what="Chroma")
+    url = placement.node_url(hostname, port)
+    print("Chroma on {}: {}".format(hostname, url))
+    print("The node itself must allow traffic on port {}: this add-on manages no firewall or security "
+          "group".format(port))
+    return url
+
+
+# ── --check ──────────────────────────────────────────────────────────────────
+
+def _check(c):
+    """Compare the deployed Chroma with the lab's own "chromadb" section."""
+    cfg = c.definition.get("chromadb", {}) or {}
+    host = c.vm_name
+    if not host:
+        c.fail("no target node to check: $_vm_name names none")
+        return
+    if placement.deployment(c.definition, "chromadb", cfg) != placement.KUBERNETES:
+        node_cfg = k8s.addon_node_config(c.definition, "chromadb", host)
+        c.expect("the chromadb container on {}".format(host), "running",
+                 "running" if ps.is_running(host, CONTAINER) else "absent")
+        c.expect("the image of the chromadb container", image(node_cfg), ps.container_image(host, CONTAINER))
+        return
+    ns = str(cfg.get("chromadb_ns") or DEFAULT_NS)
+    ready = ssh_output(host, "kubectl -n {} get deployment chromadb -o jsonpath='{{.status.readyReplicas}}' "
+                             "2>/dev/null".format(shlex.quote(ns))) or "0"
+    c.expect("the ready chromadb pods in {}".format(ns), "1", ready)
+    deployed = ssh_output(host, "kubectl -n {} get deployment chromadb -o jsonpath="
+                                "'{{.spec.template.spec.containers[0].image}}' 2>/dev/null".format(shlex.quote(ns)))
+    c.expect("the image of the chromadb deployment", image(cfg), deployed)
+
+
+# ── validation ───────────────────────────────────────────────────────────────
+
+def _validate(v):
+    cfg = v.definition.get("chromadb", {}) or {}
+    v.vns("chromadb")
+    v.vport("chromadb", "chromadb_port")
+    placement.validate(v, "chromadb")
+    size = cfg.get("chromadb_storage_size")
+    if size not in (None, "") and not _SIZE_RE.match(str(size)):
+        v.errors.append("[ERROR] chromadb.chromadb_storage_size '{}' is invalid: a whole number of Mi, Gi or Ti, "
+                        "e.g. 10Gi".format(size))
+
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN, check_fn=_check)
+
+    if len(sys.argv) < 2:
+        print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
+        sys.exit(1)
+    definition = primary.load_definition(sys.argv[1])
+    cfg = definition.get("chromadb", {}) or {}
+    if placement.deployment(definition, "chromadb", cfg) != placement.KUBERNETES:
+        for vm_name in placement.podman_nodes(definition, "chromadb"):
+            setup_chromadb_podman(vm_name, k8s.addon_node_config(definition, "chromadb", vm_name))
+        return
+
+    target = k8s.first_server_node(definition)
+    if not target:
+        sys.exit(1)
+    vm_name, _ssh_cmd = target
+    clu_name = k8s.get_vm_kcluster(definition, vm_name)
+    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
+    ingress_class = cfg.get("chromadb_ingress_class") or (
+        k8s.cluster_choice(definition, clu_name, apps.CLUSTER_INGRESS) if clu_name else "")
+    host = setup_chromadb(vm_name, clu_name, clu_cfg.get("mydomain", ""), cfg,
+                          primary.load_defaults().get("_templ_addons_loc", "/usr/share/lab_creation/templates/addons/"),
+                          ingress_class="" if ingress_class == "none" else ingress_class)
+    ac.register_service_dns(definition, clu_name, host)
+
+
+if __name__ == "__main__":
+    main()

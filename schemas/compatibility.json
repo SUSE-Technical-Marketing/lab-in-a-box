@@ -67,6 +67,9 @@
    {"version": "1.1", "breaking": false, "changes": "podman mode: cerebras_deployment, and cerebras_image, cerebras_image_tag and cerebras_port for the LiteLLM container a node runs when it lists cerebras in its own addons[]"},
    {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'cerebras' credential (credential: cerebras): cerebras_account names one, else the only one in the store is used, so cerebras_api_key is no longer required in the lab."}
   ],
+  "addon:chromadb": [
+   {"version": "1.0", "breaking": false, "changes": "Chroma vector database, on a kcluster or as a podman container on a node"}
+  ],
   "addon:client_registration": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: client_registration_admin_pass, client_registration_server_ip, client_registration_server_node, client_registration_server_type."},
