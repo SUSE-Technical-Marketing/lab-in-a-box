@@ -333,6 +333,9 @@
    {"version": "1.1", "breaking": false, "changes": "podman mode: novita_deployment, and novita_image, novita_image_tag and novita_port for the LiteLLM container a node runs when it lists novita in its own addons[]"},
    {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'novita' credential (credential: novita): novita_account names one, else the only one in the store is used, so novita_api_key is no longer required in the lab."}
   ],
+  "addon:ntfy": [
+   {"version": "1.0", "breaking": false, "changes": "ntfy push-notification server, on a kcluster or as a podman container on a node"}
+  ],
   "addon:nv-demo-helm": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
   ],

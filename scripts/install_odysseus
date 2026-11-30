@@ -35,7 +35,9 @@
 # Wiring, read from where the lab runs each add-on (in-cluster Services on the same kcluster, otherwise the
 # ingress or the node): the lab's ollama (or a model add-on that brings one) becomes OLLAMA_BASE_URL, which
 # Odysseus scans for models; searxng becomes SEARXNG_INSTANCE, its web search; chromadb becomes CHROMADB_HOST and
-# CHROMADB_PORT, its vector memory. An add-on the lab does not install is left out, and Odysseus works without it.
+# CHROMADB_PORT, its vector memory; ntfy is added as its ntfy integration (Settings > Integrations), through
+# Odysseus's own code run inside the container, unless one is already there. An add-on the lab does not install is
+# left out, and Odysseus works without it.
 # No Docker socket is mounted, so Odysseus's own container-launching features are not available.
 
 __version__ = "__LABVERSION__"
@@ -71,7 +73,7 @@ import ollama_common  # noqa: E402
 import placement  # noqa: E402
 import podman_service as ps  # noqa: E402
 import primary  # noqa: E402
-from lab_creation import process_template, ssh_output, ssh_run  # noqa: E402
+from lab_creation import process_template, ssh_output, ssh_run, warn  # noqa: E402
 
 DEFAULT_IMAGE = "ghcr.io/odysseus-dev/odysseus"
 DEFAULT_IMAGE_TAG = "latest"
@@ -95,6 +97,19 @@ PASSWORD_MIN = 8
 # The ports of the add-ons it is wired to, as their own defaults.
 SEARXNG_PORT = 8080
 CHROMADB_PORT = 8000
+NTFY_PORT = 8091
+# The user the image runs Odysseus as (its PUID/PGID default), which owns what is written under /app/data.
+APP_USER = "1000:1000"
+# Adds the lab's ntfy (sys.argv[1]) as Odysseus's ntfy integration through its own add_integration(), run inside
+# the container, unless one is already there; prints "added" or "kept".
+REGISTER_NTFY = (
+    "import sys\n"
+    "from src.integrations import load_integrations, add_integration\n"
+    "if any(i.get('preset') == 'ntfy' for i in load_integrations()):\n"
+    "    print('kept')\n"
+    "else:\n"
+    "    add_integration({'preset': 'ntfy', 'name': 'ntfy', 'base_url': sys.argv[1]})\n"
+    "    print('added')\n")
 # How long a fresh container gets to answer: the image is large and its first start prepares its data.
 START_WAIT = 600
 
@@ -114,19 +129,23 @@ def fqdn(cfg: dict, clu_name: str, mydomain: str) -> str:
     return ".".join(p for p in (str(cfg.get("odysseus_shorthn") or DEFAULT_SHORTHN), clu_name, mydomain) if p)
 
 
+def _outside(definition: dict, addon: str, clu_name: str) -> bool:
+    """Whether an Odysseus on kcluster `clu_name` ("" with podman) reaches `addon` from outside its kcluster."""
+    return not clu_name or placement.location(definition, addon) != (placement.KUBERNETES, clu_name)
+
+
 def wiring(definition: dict, clu_name: str = "", node: str = "") -> dict:
     """
     The environment that points Odysseus at the lab's own add-ons, for an Odysseus on kcluster `clu_name` or, with
     podman, on `node`: in-cluster Services for an add-on on the same kcluster, otherwise its ingress or its node.
     """
-    def outside(addon: str) -> bool:
-        return not clu_name or placement.location(definition, addon) != (placement.KUBERNETES, clu_name)
-
     env = {}
-    host, port = placement.endpoint(definition, "searxng", SEARXNG_PORT, outside_cluster=outside("searxng"))
+    host, port = placement.endpoint(definition, "searxng", SEARXNG_PORT,
+                                    outside_cluster=_outside(definition, "searxng", clu_name))
     if host:
         env["SEARXNG_INSTANCE"] = "http://{}:{}".format(host, port)
-    host, port = placement.endpoint(definition, "chromadb", CHROMADB_PORT, outside_cluster=outside("chromadb"))
+    host, port = placement.endpoint(definition, "chromadb", CHROMADB_PORT,
+                                    outside_cluster=_outside(definition, "chromadb", clu_name))
     if host:
         env["CHROMADB_HOST"], env["CHROMADB_PORT"] = host, str(port)
     if clu_name:
@@ -138,6 +157,28 @@ def wiring(definition: dict, clu_name: str = "", node: str = "") -> dict:
         # Odysseus scans the host and the port of this URL for models, so an ingress URL names its port.
         env["OLLAMA_BASE_URL"] = ollama if ollama.count(":") > 1 else ollama + ":80"
     return env
+
+
+def ntfy_url(definition: dict, clu_name: str = "", node: str = "") -> str:
+    """The lab's ntfy as an Odysseus on kcluster `clu_name` or, with podman, on `node` reaches it; "" without one."""
+    host, port = placement.endpoint(definition, "ntfy", NTFY_PORT, outside_cluster=_outside(definition, "ntfy", clu_name))
+    return "http://{}:{}".format(host, port) if host else ""
+
+
+def register_ntfy(hostname: str, exec_prefix: str, url: str) -> None:
+    """
+    Make the lab's ntfy at `url` Odysseus's ntfy integration, by running REGISTER_NTFY with `exec_prefix`, the
+    command that runs a program in the Odysseus container as its own user, on `hostname`. A failure is warned about,
+    with how to add it by hand: Odysseus works without it.
+    """
+    result = ssh_run(hostname, "{} python -c {} {}".format(exec_prefix, shlex.quote(REGISTER_NTFY), shlex.quote(url)),
+                     check=False, capture=True)
+    if result.returncode != 0:
+        warn("odysseus: could not add the lab's ntfy ({}) as its ntfy integration; add it under Settings > "
+             "Integrations with the ntfy preset".format(url))
+        return
+    print("  ntfy: {} ({})".format(url, "already set" if "kept" in (result.stdout or "") else "added as its ntfy "
+                                         "integration; choose ntfy as the reminder channel in its settings"))
 
 
 def environment(definition: dict, cfg: dict, public_url: str, clu_name: str = "", node: str = "") -> dict:
@@ -210,6 +251,12 @@ def setup_odysseus(hostname: str, clu_name: str, mydomain: str, definition: dict
         "{}/odysseus/odysseus.yml.tmpl".format(str(templ_addons_loc).rstrip("/")),
         template_variables(cfg, host, ingress_class, env)))
     _print_wiring(env)
+    ntfy = ntfy_url(definition, clu_name=clu_name)
+    if ntfy:
+        ssh_run(hostname, "kubectl -n {} rollout status deployment/odysseus --timeout={}s".format(
+            shlex.quote(ns), START_WAIT), check=False)
+        register_ntfy(hostname, "kubectl -n {} exec deployment/odysseus -- gosu {}".format(shlex.quote(ns), APP_USER),
+                      ntfy)
     print("Odysseus installed at http://{} (user {})".format(host, admin_user(cfg)))
     if not cfg.get("odysseus_admin_password"):
         lab_secrets.report("odysseus admin password, user {} ({})".format(admin_user(cfg), host), password)
@@ -231,6 +278,9 @@ def setup_odysseus_podman(hostname: str, definition: dict, cfg: dict) -> str:
               volumes=["{}/{}:{}:Z".format(data_dir, sub, path) for sub, path in MOUNTS])
     ps.wait_for_http(hostname, "http://127.0.0.1:{}{}".format(port, HEALTH), timeout=START_WAIT, what="Odysseus")
     _print_wiring(env)
+    ntfy = ntfy_url(definition, node=hostname)
+    if ntfy:
+        register_ntfy(hostname, "podman exec -u {} {}".format(APP_USER, CONTAINER), ntfy)
     print("Odysseus on {}: {} (user {})".format(hostname, url, admin_user(cfg)))
     print("The node itself must allow traffic on port {}: this add-on manages no firewall or security "
           "group".format(port))
