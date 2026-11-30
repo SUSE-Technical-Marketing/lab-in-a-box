@@ -974,7 +974,7 @@ setup_lab.py --keep rancher-cluster.json
 <p><strong>在虚拟化主机上。</strong> <code>setup_harvester_cluster.py</code> 使用它自己的独立配置文件，而不是实验室定义（<code>templates/harvester-cluster.json.example</code> 列出了全部键），其 <code>install_method</code> 键在这里可用的两种方式之间选择。<code>pxe</code> 通过 HTTP 提供安装程序，不在虚拟化主机上准备任何东西；<code>iso</code> 把发布的 ISO、内核和 initrd 放入 <code>ISO_LOC</code> 并据此引导每个节点，完全不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用 Harvester 项目公布的 sha512 校验，已校验的副本不会再次下载。指定了该目标无法使用的方式时会给出警告，并替换为可用的方式，因此为某个目标写的配置在另一个目标上仍能构建。版本来自 <code>harvester_version</code>；省略时安装 Harvester 项目列出的最新稳定版。</p>
 <p><strong>在云上。</strong> 带 <code>clu_type: &quot;harvester&quot;</code> 的 <code>kclusters</code> 条目用云实例构建集群。每个节点以你在 <code>SOURCE_IMAGE</code> 中指定的、已构建好的 Harvester 镜像启动（SUSE 不发布这类镜像；<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> 说明了如何用 Harvester ISO 构建 AMI），并在首次启动时根据 lab-in-a-box 作为 user-data 传入的 Harvester 配置自行安装。文件中集群的第一个节点创建集群，其余节点通过集群 VIP 加入。集群版本写在 <code>clu_rel</code> 中，这与其他所有发行版取版本的字段相同，形式为 <code>v1.9.1</code> 这样的发布标签；这里不接受通道名称。下面的示例是 AWS，在那里还必须启用嵌套虚拟化。</p>
 <pre><code class="language-json">{
-  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;cloud_account&quot;: &quot;aws-main&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
+  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
               &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
   &quot;nodes&quot;: {

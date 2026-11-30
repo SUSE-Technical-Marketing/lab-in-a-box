@@ -41,12 +41,7 @@
   "lh_shorthn": "longhorn"
 },
 
-"appcollection": {
-  "appcollection_account": "appcollection"
-},
-
 "suse_ai": {
-  "appcollection_account": "appcollection",
   "suse_ai_gpu": "true",
   "suse_ai_ollama_models": "llama3.1:8b",
   "suse_ai_shorthn": "ai"

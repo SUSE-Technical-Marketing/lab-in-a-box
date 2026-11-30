@@ -217,7 +217,6 @@
     "pluto.mydemo.lab": {
       "backend": "aws",
       "cloud_instance_type": "g4dn.xlarge",
-      "cloud_account": "aws-tmm",
       "aws_open_ports": [
         "80",
         "443",
@@ -1259,7 +1258,6 @@
         "xccdf_profile_id": "xccdf_org.ssgproject.content_profile_pci-dss-4"
       }
     ],
-    "vhm_aws_account": "vhm_aws-tmm",
     "smlm_virtual_host_managers": [
       {
         "label": "solar-system-aws-vhm",

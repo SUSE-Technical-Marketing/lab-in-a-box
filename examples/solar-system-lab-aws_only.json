@@ -89,8 +89,7 @@
           "client_registration": {
             "client_registration_activation_key": "1-sles16"
           }
-        },
-        "bci_website"
+        }
       ]
     },
     "earth.mydemoaws.lab": {
@@ -1244,7 +1243,6 @@
         "xccdf_profile_id": "xccdf_org.ssgproject.content_profile_pci-dss-4"
       }
     ],
-    "vhm_aws_account": "vhm_aws-tmm",
     "smlm_virtual_host_managers": [
       {
         "label": "solar-system-aws-vhm",
@@ -1507,14 +1505,9 @@
   "open_webui": {
     "open_webui_source": "upstream"
   },
-  "bci_website": {
-    "bci_website_title": "Solar System Lab",
-    "bci_website_message": "This page is served by nginx inside a SUSE BCI container."
-  },
   "schema_versions": {
     "lab": "3.0",
     "addon:ansible_control_node": "1.1",
-    "addon:bci_website": "1.0",
     "addon:client_registration": "1.2",
     "addon:grafana": "1.2",
     "addon:ollama": "2.0",
