@@ -4,7 +4,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.1
+# Schema version: 3.0
 #
 # JSON section: "kagent" — Framework for AI agents on Kubernetes, with a web UI
 #   kagent_version      : [OPTIONAL] chart version of both kagent-crds and kagent (empty = latest)
@@ -14,10 +14,24 @@
 #   kagent_provider     : [OPTIONAL] model provider of the default model configuration (default: openAI) (options: openAI, anthropic, gemini, azureOpenAI, ollama)
 #   kagent_model        : [OPTIONAL] model name (empty = the chart's default for that provider, e.g. gpt-4.1-mini, llama3.2).
 #                         Agents call tools, so the model must support tool calling (with ollama e.g. qwen2.5 or llama3.2, not gemma)
-#   kagent_api_key      : [OPTIONAL] API key of the provider; stored in the namespace's kagent-<provider> secret. Without it, agents
-#                         cannot answer until the secret is filled. Not used by ollama
+#   openai_api_key      : (credential: openai, secret) [OPTIONAL] OpenAI API key, for kagent_provider openAI. Unset, the
+#                         one of an "openai" credential (openai_account, else the only such file in the store)
+#   openai_account      : [OPTIONAL] name of an "openai" credential file holding openai_api_key
+#   anthropic_api_key   : (credential: anthropic, secret) [OPTIONAL] Anthropic API key, for kagent_provider anthropic.
+#                         Unset, the one of an "anthropic" credential (anthropic_account, else the only such file)
+#   anthropic_account   : [OPTIONAL] name of an "anthropic" credential file holding anthropic_api_key
+#   gemini_api_key      : (credential: gemini, secret) [OPTIONAL] Google Gemini API key, for kagent_provider gemini. Unset,
+#                         the one of a "gemini" credential (gemini_account, else the only such file)
+#   gemini_account      : [OPTIONAL] name of a "gemini" credential file holding gemini_api_key
+#   azure_openai_api_key : (credential: azure_openai, secret) [OPTIONAL] Azure OpenAI API key, for kagent_provider
+#                         azureOpenAI. Unset, the one of an "azure_openai" credential (azure_openai_account, else the only
+#                         such file)
+#   azure_openai_account : [OPTIONAL] name of an "azure_openai" credential file holding azure_openai_api_key
 #   kagent_ollama_host  : [OPTIONAL] host:port of an Ollama server, for kagent_provider ollama
 #                         (default: ollama.ollama.svc.cluster.local:11434, where the ollama addon installs it)
+#
+# Only the key of kagent_provider is read. It is stored in the namespace's kagent-<provider> secret; without one,
+# agents cannot answer until that secret is filled. ollama needs none.
 
 __version__ = "__LABVERSION__"
 
@@ -54,6 +68,17 @@ _PROVIDER_SECRETS = {
     "azureOpenAI": ("kagent-azure-openai", "AZUREOPENAI_API_KEY"),
     "ollama": None,
 }
+# provider: the credential kind of its API key, whose field is <kind>_api_key.
+PROVIDER_KINDS = {"openAI": "openai", "anthropic": "anthropic", "gemini": "gemini", "azureOpenAI": "azure_openai"}
+
+
+def api_key(cfg: dict) -> str:
+    """The API key of cfg's kagent_provider: the lab's <kind>_api_key, or a credential of that kind's; "" for ollama."""
+    kind = PROVIDER_KINDS.get(cfg.get("kagent_provider") or "openAI")
+    if not kind:
+        return ""
+    field = "{}_api_key".format(kind)
+    return str(ac.with_credential(cfg, kind, (field,))[field] or "")
 
 
 def _validate(v):
@@ -77,17 +102,18 @@ def provider_values(cfg: dict) -> list:
 
 
 def api_key_secret(hostname: str, ns: str, cfg: dict) -> bool:
-    """Write kagent_api_key to the provider's secret (the key travels in an environment variable, never on a command line);
-    returns False when the provider needs a key and none is set."""
+    """Write the provider's api_key() to its secret (the key travels in an environment variable, never on a command
+    line); returns False when the provider needs a key and none is set."""
     secret = _PROVIDER_SECRETS[cfg.get("kagent_provider") or "openAI"]
     if secret is None:
         return True
-    if not cfg.get("kagent_api_key"):
+    key_value = api_key(cfg)
+    if not key_value:
         return False
     name, key = secret
     cmd = ("kubectl create secret generic {} -n {} --from-literal={}=\"$KAGENT_API_KEY\" --dry-run=client -o yaml "
            "| kubectl apply -f -").format(name, shlex.quote(ns), key)
-    ssh_run(hostname, "KAGENT_API_KEY={} bash -c {}".format(shlex.quote(cfg["kagent_api_key"]), shlex.quote(cmd)))
+    ssh_run(hostname, "KAGENT_API_KEY={} bash -c {}".format(shlex.quote(key_value), shlex.quote(cmd)))
     return True
 
 
@@ -113,9 +139,10 @@ def setup_kagent(hostname: str, clu_name: str, mydomain: str, cfg: dict) -> str:
     if not has_key:
         provider = cfg.get("kagent_provider") or "openAI"
         name, key = _PROVIDER_SECRETS[provider]
-        print("No kagent_api_key for provider {}: agents cannot answer until secret '{}' (key {}) in namespace '{}' holds "
-              "one. Set kagent_api_key and re-run, or: kubectl create secret generic {} -n {} --from-literal={}=<key>".format(
-                  provider, name, key, ns, name, ns, key))
+        kind = PROVIDER_KINDS[provider]
+        print("No {0}_api_key for provider {1}: agents cannot answer until secret '{2}' (key {3}) in namespace '{4}' "
+              "holds one. Set {0}_api_key or store a '{0}' credential and re-run, or: kubectl create secret generic {2} "
+              "-n {4} --from-literal={3}=<key>".format(kind, provider, name, key, ns))
     return fqdn
 
 

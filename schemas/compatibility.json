@@ -230,7 +230,8 @@
   "addon:kagent": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "2.0", "breaking": true, "changes": "Charts install from the OCI registry kagent_registry (kagent-crds, then kagent); kagent_rel and kagent_repo_url removed. New kagent_provider, kagent_model, kagent_api_key and kagent_ollama_host select the default model provider. The web UI gets an ingress and a DNS record.", "migration": "kagent_2_0"},
-   {"version": "2.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."}
+   {"version": "2.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
+   {"version": "3.0", "breaking": true, "changes": "The provider's API key is a credential of that provider's own: <kind>_api_key and <kind>_account for kagent_provider (openai, anthropic, gemini, azure_openai) replace kagent_api_key, which is renamed on load.", "migration": "kagent_3_0"}
   ],
   "addon:keycloak": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -575,7 +576,8 @@
    {"version": "2.0", "breaking": true, "changes": "The credential store holds external accounts only: the ds389 and searxng kinds and hermes_dashboard_password are removed, since those are secrets of what the lab creates, set in the lab or generated.", "migration": "credentials_2_0"},
    {"version": "3.0", "breaking": true, "changes": "The hermes kind is replaced by the services it held keys of: openrouter (openrouter_api_key), openai (openai_api_key) and telegram (telegram_token); an Anthropic key is the existing anthropic kind.", "migration": "credentials_3_0"},
    {"version": "3.1", "breaking": false, "changes": "The kinds and their fields come from the add-on schemas' (credential: <kind>) marks, with scc for the project's own tools; no field of a credential file is required. Adds the antseed and buffer kinds."},
-   {"version": "3.2", "breaking": false, "changes": "A kind for each hosted LLM provider add-on, with its key field (<provider>_api_key, huggingface_token for Hugging Face)."}
+   {"version": "3.2", "breaking": false, "changes": "A kind for each hosted LLM provider add-on, with its key field (<provider>_api_key, huggingface_token for Hugging Face)."},
+   {"version": "3.3", "breaking": false, "changes": "The azure_openai kind (azure_openai_api_key), read by kagent."}
   ],
   "config:harvester-cluster.json": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},

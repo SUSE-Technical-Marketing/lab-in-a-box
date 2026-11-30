@@ -36,8 +36,14 @@ KINDS = {kind: {name for name, *_ in fields} | {"{}_account".format(kind)}
 
 
 def prefixed(field):
-    """The credential field `field` would be without an add-on prefix in front of it, or "" when it has none."""
-    for own in sorted({f for names in KINDS.values() for f in names}, key=len, reverse=True):
+    """
+    The credential field `field` would be without an add-on prefix in front of it, or "" when it has none: a field
+    that is itself one of a kind's own names (azure_openai_api_key) has none.
+    """
+    known = {f for names in KINDS.values() for f in names}
+    if field in known:
+        return ""
+    for own in sorted(known, key=len, reverse=True):
         if field.endswith("_" + own) and field != own:
             return own
     return ""
@@ -46,7 +52,8 @@ def prefixed(field):
 check("the credential kinds were read", {"scc", "appcollection", "huggingface", "vhm_aws"} <= set(KINDS))
 check("a prefixed field is told from the credential file's own name",
       prefixed("lh_appcollection_user") == "appcollection_user" and prefixed("appcollection_user") == ""
-      and prefixed("vhm_aws_account") == "" and prefixed("smlm_scc_product") == "")
+      and prefixed("vhm_aws_account") == "" and prefixed("smlm_scc_product") == ""
+      and prefixed("azure_openai_api_key") == "" and prefixed("kagent_openai_api_key") == "openai_api_key")
 
 addons = sorted(p for p in (_REPO / "scripts").glob("install_*") if p.is_file())
 offenders, read = [], 0

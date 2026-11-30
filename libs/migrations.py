@@ -391,6 +391,28 @@ def hermes_2_0(definition: dict) -> list:
     return changes
 
 
+def kagent_3_0(definition: dict) -> list:
+    """
+    addon:kagent 3.0: the provider's API key is a credential of that provider's own: kagent_api_key becomes
+    <kind>_api_key for the section's kagent_provider (default openAI): openai, anthropic, gemini or azure_openai.
+    """
+    kinds = {"openAI": "openai", "anthropic": "anthropic", "gemini": "gemini", "azureOpenAI": "azure_openai"}
+    main = definition.get("kagent") if isinstance(definition.get("kagent"), dict) else {}
+    changes = []
+    for cfg in _section_configs(definition, "kagent"):
+        if "kagent_api_key" not in cfg:
+            continue
+        provider = str(cfg.get("kagent_provider") or main.get("kagent_provider") or "openAI")
+        value = cfg.pop("kagent_api_key")
+        if provider in kinds:
+            new = "{}_api_key".format(kinds[provider])
+            cfg.setdefault(new, value)
+            changes.append("kagent: kagent_api_key renamed to {}".format(new))
+        else:
+            changes.append("kagent: kagent_api_key removed; provider {} takes no key".format(provider))
+    return changes
+
+
 def credentials_3_0(data: dict) -> list:
     """config:credentials 3.0: the "hermes" kind is gone; its two keys belong to the LLM provider and to Telegram."""
     if str(data.get("credential_kind") or "") != "hermes":
@@ -459,6 +481,7 @@ MIGRATIONS = {
     "huggingface_2_0": _rename_keys("huggingface", "2.0", {"huggingface_api_key": "huggingface_token"},
                                     "a Hugging Face token has one name, the 'huggingface' credential's own"),
     "kagent_2_0": kagent_2_0,
+    "kagent_3_0": kagent_3_0,
     "keycloak_2_0": keycloak_2_0,
     "kimi_2_0": _litellm_2_0("kimi"),
     "lab_3_0": lab_3_0,
