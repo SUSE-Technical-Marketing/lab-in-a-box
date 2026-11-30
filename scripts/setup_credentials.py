@@ -18,7 +18,9 @@ Usage:
     setup_credentials.py
         Interactive: pick cloud provider or external service, fill in its
         fields, write a new <provider-or-kind>-<account>.yaml, encrypted by
-        default.
+        default. The service kinds are those the installed add-ons declare;
+        "other" takes a kind none declares, named by you with its fields
+        (<kind>_<field>), whose values are then entered without echo.
 
     setup_credentials.py --encrypt-existing <file>
         Encrypt the sensitive fields (password/secret/token-shaped keys) of
@@ -223,13 +225,32 @@ def write_credential_file(out_path: Path, kind: str, fields: dict, encrypt: bool
     return _write_file(out_path, {"credential_kind": kind}, fields, encrypt, passphrase)
 
 
-def _interactive(credentials_dir: str, title: str, noun: str, table: dict, write, reference: str) -> Path:
+OTHER_KIND = "other: a kind no add-on declares"
+
+
+def _new_kind(known: set) -> tuple:
+    """Prompt for a credential kind none of `known` is and its field names; (kind, rows), every field secret."""
+    import credential_kinds
+    kind = input("New credential kind (lowercase, e.g. acme): ").strip()
+    names = [n.strip() for n in input("Its field names, comma separated, each {}_<field>: ".format(kind)).split(",")
+             if n.strip()]
+    problems = credential_kinds.new_kind_problems(kind, names, known)
+    if problems:
+        die("; ".join(problems))
+    return kind, [(n, False, True) for n in names]
+
+
+def _interactive(credentials_dir: str, title: str, noun: str, table: dict, write, reference: str,
+                 custom=None) -> Path:
     """
     Prompt for an entry of `table` (picked under `title`), an account name and every field, then write
     <entry>-<account>.yaml in `credentials_dir` with `write` (encrypted unless declined). `noun` names the entry in the
     file-name hint; `reference` is the hint printed after writing, formatted with the file's stem and the entry.
+    With `custom`, a callable returning (entry, rows), the list also offers OTHER_KIND, which calls it.
     """
-    name = _choose(title, sorted(table))
+    names = sorted(table)
+    choice = _choose(title, names + [OTHER_KIND] if custom else names)
+    name, rows = custom() if choice == OTHER_KIND else (choice, table[choice])
     account_name = input("Account name (the file will be named <{}>-<name>.yaml — that whole name is what "
                          "you'll reference in the lab JSON): ".format(noun)).strip()
     if not account_name:
@@ -238,7 +259,7 @@ def _interactive(credentials_dir: str, title: str, noun: str, table: dict, write
     out_path = Path(credentials_dir) / "{}.yaml".format(stem)
     if out_path.exists() and input("{} already exists — overwrite? [y/N] ".format(out_path)).strip().lower() != "y":
         die("Aborted — not overwriting {}".format(out_path))
-    fields = _prompt_fields(name, table[name])
+    fields = _prompt_fields(name, rows)
     encrypt = input("\nEncrypt this file? [Y/n] ").strip().lower() != "n"
     write(out_path, name, fields, encrypt)
     print("\nWrote {} ({}).".format(out_path, "encrypted" if encrypt else "UNENCRYPTED"))
@@ -254,9 +275,12 @@ def interactive_build(credentials_dir: str) -> Path:
 
 def interactive_build_service(credentials_dir: str) -> Path:
     """Mode C: an external-service credentials file, <kind>-<account>.yaml, referenced e.g. as scc_account."""
-    return _interactive(credentials_dir, "Service credential kind:", "kind", service_kinds(), write_credential_file,
+    kinds = service_kinds()
+    known = set(kinds) | set(PROVIDER_FIELDS)
+    return _interactive(credentials_dir, "Service credential kind:", "kind", kinds, write_credential_file,
                         "Reference it in your lab JSON as, e.g.:  \"scc_account\": \"{stem}\"  (or leave unset "
-                        "to auto-discover it when it is the only '{name}' credential file)")
+                        "to auto-discover it when it is the only '{name}' credential file)",
+                        custom=lambda: _new_kind(known))
 
 
 def encrypt_existing(path):

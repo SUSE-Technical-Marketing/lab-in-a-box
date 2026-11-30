@@ -12,10 +12,14 @@ its schema ("(credential: <kind>, secret)" for a value never shown back), and th
 
     from_schemas(schemas, core)   {kind: [{"name", "secret"}]}, from add-on schema dicts
     from_directory(directory, core)  the same, for the add-ons installed in `directory`
+    new_kind_problems(kind, fields, known)  why a kind no add-on declares, typed in by an operator, is refused
 
 Nothing here reads a credential file.
 """
+import re
 from typing import Dict, Iterable, List
+
+_NAME = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 
 
 def from_schemas(schemas: Iterable[dict], core: Dict[str, List[dict]] = None) -> Dict[str, List[dict]]:
@@ -45,3 +49,28 @@ def from_directory(directory: str, core: Dict[str, List[dict]] = None) -> Dict[s
     """from_schemas() for the add-ons apps.addon_files() finds in `directory`, through apps.describe_many()."""
     import apps
     return from_schemas(apps.describe_many(apps.addon_files(directory).values()).values(), core)
+
+
+def new_kind_problems(kind: str, fields: Iterable[str], known: Iterable[str] = ()) -> List[str]:
+    """
+    Why credential kind `kind` with field names `fields` cannot be written as a new kind; [] when it can. The kind is
+    lowercase words joined by single underscores and none of `known` (the kinds and cloud providers that exist); each
+    field is named <kind>_<field>, which is how an add-on reads it, and none is <kind>_account, which names the file.
+    """
+    out = []
+    if not _NAME.match(kind or ""):
+        out.append("a credential kind is lowercase letters and digits, words joined by single underscores: {!r}".format(kind))
+        return out
+    if kind in set(known):
+        out.append("{!r} is already a kind: choose it from the list".format(kind))
+    fields = list(fields)
+    if not fields:
+        out.append("a credential has at least one field")
+    for name in fields:
+        if name == "{}_account".format(kind):
+            out.append("{} names the credential file in a lab and is not one of its fields".format(name))
+        elif not (_NAME.match(name) and name.startswith(kind + "_")):
+            out.append("a field of credential kind {0!r} is named {0}_<field>, lowercase: {1!r}".format(kind, name))
+    if len(set(fields)) != len(fields):
+        out.append("each field is given once")
+    return out

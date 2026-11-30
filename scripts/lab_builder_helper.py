@@ -17,7 +17,9 @@ Usage: lab-builder-helper <command> [argument]
                               {"kind": "cloud"|"service", "type": "<provider or
                               service kind>", "account": "<name>", "fields":
                               {...}, "passphrase": "<passphrase>" or null for a
-                              plaintext file}
+                              plaintext file}; with "custom": true, a service
+                              kind no add-on declares, its fields the ones given
+                              (libs/credential_kinds.py new_kind_problems())
   credentials-encrypt FILE    write FILE's ".encrypted.yaml" copy with its
                               secret-looking fields encrypted; stdin:
                               {"passphrase": "..."}
@@ -99,6 +101,7 @@ for _candidate in ("/usr/local/bin", str(Path(__file__).resolve().parent)):
     if Path(_candidate, "setup_credentials.py").is_file() and _candidate not in sys.path:
         sys.path.append(_candidate)
 
+import credential_kinds  # noqa: E402
 import crypto_store  # noqa: E402
 import lab_examples  # noqa: E402
 import primary  # noqa: E402
@@ -214,11 +217,16 @@ def credentials_add(req: dict) -> dict:
     kind = req.get("kind")
     table = registry(kind)
     ctype = req.get("type")
+    given = {k: str(v) for k, v in (req.get("fields") or {}).items() if str(v) != ""}
+    if kind == "service" and req.get("custom"):
+        problems = credential_kinds.new_kind_problems(ctype, list(given), set(table) | set(registry("cloud")))
+        if problems:
+            raise Refused("; ".join(problems))
+        table = {ctype: [(n, False, True) for n in given]}
     if ctype not in table:
         raise Refused("unknown {} type {!r}".format(kind, ctype))
     account = safe_name(req.get("account", ""), "account")
     known = {n: r for n, r, _ in table[ctype]}
-    given = {k: str(v) for k, v in (req.get("fields") or {}).items() if str(v) != ""}
     unknown = sorted(set(given) - set(known))
     if unknown:
         raise Refused("{} takes no field {}".format(ctype, ", ".join(unknown)))

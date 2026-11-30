@@ -104,6 +104,18 @@ check("from_schemas: the core kinds first, then each marked field once, secret w
       _kinds == {"base": [{"name": "base_key", "secret": True}],
                  "acme": [{"name": "acme_user", "secret": False}, {"name": "acme_token", "secret": True}]})
 
+check("new_kind_problems: a new lowercase kind with <kind>_<field> fields is accepted",
+      credential_kinds.new_kind_problems("acme_cloud", ["acme_cloud_token", "acme_cloud_user"], {"scc"}) == [])
+check("new_kind_problems: an existing kind or cloud provider is refused",
+      credential_kinds.new_kind_problems("aws", ["aws_key"], {"scc", "aws"}) != [])
+check("new_kind_problems: a name that cannot be part of <kind>-<account>.yaml is refused",
+      credential_kinds.new_kind_problems("acme-x", ["acme-x_key"]) != []
+      and credential_kinds.new_kind_problems("Acme", ["Acme_key"]) != [])
+_p = credential_kinds.new_kind_problems("acme", ["token", "acme_account", "acme_t", "acme_t"])
+check("new_kind_problems: a field without the kind's prefix, <kind>_account and a repeated field are each refused",
+      len(_p) == 3 and "acme_account" in _p[1])
+check("new_kind_problems: a kind with no field is refused", credential_kinds.new_kind_problems("acme", []) != [])
+
 if failures:
     print("{} check(s) failed".format(len(failures)))
     sys.exit(1)

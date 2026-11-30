@@ -619,7 +619,9 @@ on the static GitHub Pages build they are hidden, and Credentials is greyed out.
   the only record of which identity asked.</li>
 <li><strong>Credentials</strong> — lists the cloud accounts (<code>cloud_account</code>) and service credentials (SCC, SUSE
   Application Collection, …) stored on the automation node, never their values. <em>Add a credential</em> writes
-  <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>, encrypted with a passphrase unless you untick it.
+  <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>, encrypted with a passphrase unless you untick it. The
+  services listed are the credential kinds the installed add-ons declare; <em>Other</em> takes one none declares, with
+  the kind and each field (<code>&lt;kind&gt;_&lt;field&gt;</code>) named in the form and every value entered masked.
   <em>Encrypt…</em> writes an <code>.encrypted.yaml</code> copy of a file with plaintext secrets and keeps the original
   until you delete it. <em>Delete</em> removes a file.</li>
 <li><strong>Stop or start a lab</strong> — each row of <strong>Saved labs…</strong> carries <em>Status</em>,

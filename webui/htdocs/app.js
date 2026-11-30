@@ -2823,13 +2823,54 @@ function renderCredTypes() {
   const prev = presetKind ? preset : sel.value;
   sel.innerHTML = "";
   Object.keys((state.credTypes || {})[kind] || {}).sort().forEach((t) => sel.appendChild(new Option(t, t)));
+  if (kind === "service") sel.appendChild(new Option("Other: a kind no add-on declares", NEW_KIND));
   if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
   renderCredFields();
+}
+
+// The #credType value of a service kind no add-on declares; never a kind's name (credential_kinds.new_kind_problems()).
+const NEW_KIND = "_new";
+
+// One field row of a new kind: its name and its value, the value never echoed since nothing says which are secret.
+function newKindRow() {
+  const row = el("div", "cred-grid");
+  const name = el("label", "field");
+  name.appendChild(el("span", "f-name", "Field name (<kind>_<field>)"));
+  const n = el("input");
+  n.dataset.credName = "";
+  name.appendChild(n);
+  const value = el("label", "field");
+  value.appendChild(el("span", "f-name", "Value"));
+  const v = el("input");
+  v.type = "password";
+  v.autocomplete = "off";
+  value.appendChild(v);
+  row.append(name, value);
+  return row;
+}
+
+function renderNewKind(box) {
+  const lab = el("label", "field");
+  lab.appendChild(el("span", "f-name", "New kind *"));
+  const kind = el("input");
+  kind.id = "credNewKind";
+  kind.required = true;
+  kind.pattern = "[a-z][a-z0-9]*(_[a-z0-9]+)*";
+  kind.title = "Lowercase letters and digits, words joined by single underscores";
+  lab.appendChild(kind);
+  const rows = el("div");
+  rows.id = "credNewFields";
+  rows.appendChild(newKindRow());
+  const more = el("button", "btn", "Add a field");
+  more.type = "button";
+  more.addEventListener("click", () => rows.appendChild(newKindRow()));
+  box.append(lab, rows, more);
 }
 
 function renderCredFields() {
   const box = $("#credFields");
   box.innerHTML = "";
+  if ($("#credType").value === NEW_KIND) { renderNewKind(box); return; }
   ((((state.credTypes || {})[$("#credKind").value]) || {})[$("#credType").value] || []).forEach((f) => {
     const lab = el("label", "field");
     lab.appendChild(el("span", "f-name", f.name + (f.required ? " *" : "")));
@@ -2853,13 +2894,19 @@ function passphraseFrom(a, b) {
 
 async function addCredential() {
   const fields = {};
+  const custom = $("#credType").value === NEW_KIND;
   document.querySelectorAll("#credFields [data-cred]").forEach((i) => { if (i.value !== "") fields[i.dataset.cred] = i.value; });
+  document.querySelectorAll("#credNewFields [data-cred-name]").forEach((n) => {
+    const value = n.closest(".cred-grid").querySelector("input[type=password]").value;
+    if (n.value.trim() !== "" && value !== "") fields[n.value.trim()] = value;
+  });
   const encrypt = $("#credEncrypt").checked;
   const passphrase = encrypt ? passphraseFrom("#credPass", "#credPass2") : null;
   if (encrypt && passphrase === null) return;
   try {
     const r = await adminCall("credentials-add", {
-      kind: $("#credKind").value, type: $("#credType").value, account: $("#credAccount").value.trim(), fields, passphrase,
+      kind: $("#credKind").value, type: custom ? $("#credNewKind").value.trim() : $("#credType").value,
+      account: $("#credAccount").value.trim(), fields, passphrase, custom,
     });
     toast("Saved " + r.file);
     ["#credAccount", "#credPass", "#credPass2"].forEach((s) => { $(s).value = ""; });

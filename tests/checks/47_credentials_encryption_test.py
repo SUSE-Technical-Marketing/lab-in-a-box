@@ -218,6 +218,20 @@ loaded, err = primary.try_load_service_credential(
     "scc-main", config={"CREDENTIALS_PATH": str(path.parent)}, passphrase_prompt=lambda *a, **k: "pass-phrase-1")
 check("interactive_build_service: the encrypted file loads back with its fields",
       err is None and loaded.get("scc_user") == "user1" and loaded.get("scc_password") == "sccpw")
+answers = [str(len(kinds) + 1), "acme", "acme_user, acme_token", "lab", "n"]  # other, kind, its fields, account,
+                                                                              # no encryption
+path, data = interactive(sc.interactive_build_service, answers, ["u1", "t1"])
+check("interactive_build_service: \"other\" writes a kind no add-on declares, with the fields named, values unechoed",
+      path.name == "acme-lab.yaml" and data == {"credential_kind": "acme", "schema_version": sc.CREDENTIALS_SCHEMA_VERSION,
+                                                "unencrypted": True, "acme_user": "u1", "acme_token": "t1"})
+with mock.patch("builtins.input", side_effect=[str(len(kinds) + 1), "scc", "scc_x"]), \
+        mock.patch.object(sc, "die", side_effect=SystemExit("bad")) as died:
+    try:
+        sc.interactive_build_service(tempfile.mkdtemp())
+    except SystemExit:
+        pass
+check("interactive_build_service: \"other\" refuses a kind that already exists",
+      died.called and "already a kind" in died.call_args[0][0])
 with mock.patch("builtins.input", side_effect=["99"]), mock.patch.object(sc, "die", side_effect=SystemExit("bad")) as died:
     try:
         sc.interactive_build(tempfile.mkdtemp())
