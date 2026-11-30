@@ -698,7 +698,8 @@ python3.11 webui/run-local.py            # → http://localhost:8677/
 <p><code>disabled_nodes</code> 接受与 <code>nodes</code> 完全相同形式的条目，用于属于实验室设计但不予部署的节点。没有任何代码读取它们：不会创建虚拟机，不会添加 DNS 记录，也不会运行任何插件。把节点停放在这里而不是删除，这样当它等待的条件得到满足时（后端没有对应的镜像、某个发行版已终止支持、硬件尚未到位），只需把该条目原样移回 <code>nodes</code> 即可。</p>
 <figure class="diagram"><img class="diagram--light" src="media/diagrams/lab-format.svg" alt="Lab definition format: nodes, common, kclusters and add-on sections that reference each other" loading="lazy"><img class="diagram--dark" src="media/diagrams/lab-format-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
 <aside class="callout callout-note"><p><code>.yaml</code>/<code>.yml</code> 文件同样可用：格式根据扩展名识别（如果文件不是有效的 JSON，则尝试按 YAML 解析），在 <code>setup_lab.py</code> 的预检、<code>install_&lt;addon&gt; --validate</code> 以及每个附加组件自身的加载过程中都相同。YAML 输入需要在自动化虚拟机上安装 <code>pyyaml</code>（<code>pip install pyyaml</code>）；缺少它时会得到提示安装的明确错误，而不是只接受 JSON 的静默失败。</p></aside>
-<aside class="callout callout-note"><p><code>myip</code> 和 <code>mymac</code> 可以省略。省略时，地址取自 <code>common.mygw</code> 与 <code>common.mymask</code> 已经描述的网络，因此无需另外维护一个要与网关和 DNS 服务器保持一致的地址范围。选择由节点自身的名称决定，所以同一份定义总会解析出相同的地址，重建的实验室也能保留其 DNS 记录、PXE 条目和 kubeconfig。网关、DNS 服务器、本自动化节点自身的地址、实验室中的其他节点、实验室 DNS 中已有记录的地址以及任何响应 ping 的地址，都会被事先排除；运行会把所选地址写在实验室文件旁边，而不是覆盖它。预检在创建任何东西之前就会说明每个节点将获得的地址，lab-builder 的 <em>Addresses automatically</em> 复选框在浏览器中做同样的事。没有地址的实验室定义可以在任何地方运行，这正是 <code>examples/</code> 下的文件能够在不同站点之间迁移的原因。</p></aside>
+<aside class="callout callout-note"><p><code>myip</code> 和 <code>mymac</code> 可以省略。省略时，地址取自 <code>common.mygw</code> 与 <code>common.mymask</code> 已经描述的网络，因此无需另外维护一个要与网关和 DNS 服务器保持一致的地址范围。选择由节点自身的名称决定，所以同一份定义总会解析出相同的地址，重建的实验室也能保留其 DNS 记录、PXE 条目和 kubeconfig。网关、DNS 服务器、本自动化节点自身的地址、实验室中的其他节点、实验室 DNS 中已有记录的地址以及任何响应 ping 的地址，都会被事先排除；运行会把所选地址写在实验室文件旁边，而不是覆盖它。预检在创建任何东西之前就会说明每个节点将获得的地址，lab-builder 的 <em>Addresses automatically</em> 复选框在浏览器中做同样的事。没有地址的实验室定义可以在任何地方运行，这正是 <code>examples/</code> 下的文件能够在不同站点之间迁移的原因。 当节点和 <code>common</code> 都没有提供 <code>mygw</code> 和 <code>mymask</code> 时，<code>setup_lab.py</code>（因此也包括 lab builder 中的 Create lab）会在虚拟机所在的 KVM 主机上，从虚拟机连接的网桥（<code>BRIDGE</code>，默认 <code>br0</code>）读取它们：主机的默认路由经过该网桥时取主机的默认网关，否则取网桥自身的地址，例如 <code>virbr0</code> 这样的 NAT 网桥。所有这类虚拟机位于同一网络时写入 <code>common</code>，否则写入每台虚拟机，保存在 <code>&lt;文件&gt;.system_modified.json</code> 中。Harvester 虚拟机仍需在实验室中提供它们。</p></aside>
+<aside class="callout callout-note"><p><code>mydomain</code> 也可以省略。在任何位置（<code>common</code>、某个节点或 Kubernetes 集群，或 FQDN 节点名）指定了域名的实验室会继续使用该域名。没有指定任何域名的实验室，在 lab builder 中首次保存、下载、发送或创建时，或由 <code>setup_lab.py</code> 运行时（写入 <code>&lt;文件&gt;.system_modified.json</code>），会在 <code>common.mydomain</code> 中获得 <code>&lt;实验室名称&gt;-&lt;6 个随机字符&gt;.lab</code>，此后一直使用该域名。没有自己 <code>mydomain</code> 的 Kubernetes 集群使用 <code>common.mydomain</code>；如果它也为空，则按同样方式填写，节点名共享同一域名时使用该域名。</p></aside>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
     &quot;node101.mydemo.lab&quot;: {
@@ -973,7 +974,7 @@ setup_lab.py --keep rancher-cluster.json
 <p><strong>在虚拟化主机上。</strong> <code>setup_harvester_cluster.py</code> 使用它自己的独立配置文件，而不是实验室定义（<code>templates/harvester-cluster.json.example</code> 列出了全部键），其 <code>install_method</code> 键在这里可用的两种方式之间选择。<code>pxe</code> 通过 HTTP 提供安装程序，不在虚拟化主机上准备任何东西；<code>iso</code> 把发布的 ISO、内核和 initrd 放入 <code>ISO_LOC</code> 并据此引导每个节点，完全不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用 Harvester 项目公布的 sha512 校验，已校验的副本不会再次下载。指定了该目标无法使用的方式时会给出警告，并替换为可用的方式，因此为某个目标写的配置在另一个目标上仍能构建。版本来自 <code>harvester_version</code>；省略时安装 Harvester 项目列出的最新稳定版。</p>
 <p><strong>在云上。</strong> 带 <code>clu_type: &quot;harvester&quot;</code> 的 <code>kclusters</code> 条目用云实例构建集群。每个节点以你在 <code>SOURCE_IMAGE</code> 中指定的、已构建好的 Harvester 镜像启动（SUSE 不发布这类镜像；<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> 说明了如何用 Harvester ISO 构建 AMI），并在首次启动时根据 lab-in-a-box 作为 user-data 传入的 Harvester 配置自行安装。文件中集群的第一个节点创建集群，其余节点通过集群 VIP 加入。集群版本写在 <code>clu_rel</code> 中，这与其他所有发行版取版本的字段相同，形式为 <code>v1.9.1</code> 这样的发布标签；这里不接受通道名称。下面的示例是 AWS，在那里还必须启用嵌套虚拟化。</p>
 <pre><code class="language-json">{
-  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;cloud_account&quot;: &quot;aws-main&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
+  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
               &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
   &quot;nodes&quot;: {
@@ -1274,6 +1275,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <hr />
 <h2 id="available-addons">可用附加组件</h2>
 <p>附加组件通过名称在 kcluster 或节点的 <code>addons</code> 数组中引用。对应的 <code>install_&lt;name&gt;</code> 脚本必须位于 <code>PATH</code> 中。</p>
+<p>可以两种方式运行的附加组件取决于实验室把它列在哪里：列在 kcluster 的 <code>addons</code> 中，它就是该 kcluster 上的 Kubernetes 工作负载；列在节点自己的 <code>addons</code> 中，它就是该节点上的 podman 容器，通过节点名称和其 <code>&lt;addon&gt;_port</code> 字段设置的端口访问。其 <code>&lt;addon&gt;_deployment</code> 字段（<code>kubernetes</code> 或 <code>podman</code>）可覆盖这一选择。</p>
 <p><sub>跳转到：<a href="#addons-k8s">Kubernetes 与 GitOps</a> · <a href="#addons-security">安全与合规</a> · <a href="#addons-smlm">SUSE Multi-Linux Manager / Uyuni</a> · <a href="#addons-storage">存储与数据库</a> · <a href="#addons-collaboration">协作与文件共享</a> · <a href="#addons-cicd">CI/CD 与工具</a> · <a href="#addons-ai">AI / ML</a> · <a href="#addons-virt">虚拟化</a> · <a href="#addons-desktop">桌面</a> · <a href="#addons-demos">演示应用</a> · <a href="#addons-games">游戏</a></sub></p>
 <p><a id="addons-k8s"></a></p>
 <details open>
@@ -1425,11 +1427,11 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Uyuni 服务器（上游）：激活密钥、组织、RBAC、Content Lifecycle Management、Ansible 集成、SCAP/CVE 审计、dev/QA/prod 环境拓扑；完整字段列表请参阅 <code>install_uyuni --schema</code></td>
+<td>Uyuni 服务器（上游）：激活密钥、组织、RBAC、Content Lifecycle Management、Ansible 集成、SCAP/CVE 审计、dev/QA/prod 环境拓扑；完整字段列表请参阅 <code>install_uyuni --schema</code>。具备 <code>smlm</code> podman 部署的全部功能，字段前缀为 <code>uyuni_</code>。它还使用 <code>spacewalk-common-channels</code> 为无需 SCC 的客户端创建频道（<code>uyuni_common_channels</code>），激活密钥可以从服务器读取其子频道（<code>uyuni_activation_key_auto_child_channels</code>）。</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
-<td>SUSE Multi-Linux Manager 服务器：功能与 <code>uyuni</code> 相同，可用 Helm 部署在 Kubernetes 上，或设置 <code>smlm_deployment: "podman"</code> 后由 <code>mgradm</code> 直接部署到主机或虚拟机上。还可自动安装 SUSE Linux 16 和 openSUSE Leap 16：带 <code>agama_profile</code> 的 <code>smlm_kickstart_profiles</code> 条目提供 Agama JSON 配置文件，带 <code>iso_url</code> 的 <code>smlm_distributions</code> 条目从 ISO 导入安装树 它和 <code>uyuni</code> 还可以安装你自己的 Salt 状态和公式：<code>smlm_salt_states</code>/<code>uyuni_salt_states</code> 的条目会把 tarball、单个 <code>.sls</code> 或 Salt 公式 RPM 放入服务器的持久化 <code>/srv/salt</code>（RPM 只解包、从不安装，因为 <code>/usr/share/salt-formulas</code> 无法在服务器升级后保留）</td>
+<td>SUSE Multi-Linux Manager 服务器：功能与 <code>uyuni</code> 相同，可用 Helm 部署在 Kubernetes 上，或设置 <code>smlm_deployment: "podman"</code> 后由 <code>mgradm</code> 直接部署到主机或虚拟机上。还可自动安装 SUSE Linux 16 和 openSUSE Leap 16：带 <code>agama_profile</code> 的 <code>smlm_kickstart_profiles</code> 条目提供 Agama JSON 配置文件，带 <code>iso_url</code> 的 <code>smlm_distributions</code> 条目从 ISO 导入安装树 它和 <code>uyuni</code> 还可以安装你自己的 Salt 状态和公式：<code>smlm_salt_states</code>/<code>uyuni_salt_states</code> 的条目会把 tarball、单个 <code>.sls</code> 或 Salt 公式 RPM 放入服务器的持久化 <code>/srv/salt</code>（RPM 只解包、从不安装，因为 <code>/usr/share/salt-formulas</code> 无法在服务器升级后保留）。两者还运行 OpenSCAP 审计（<code>smlm_scap_content</code>、<code>smlm_scap_policies</code>、<code>smlm_scap_scans</code>）：SCAP 内容来自固定的 ComplianceAsCode 版本或您自己的 URL，策略和扫描通过 SUSE Multi-Linux Manager 5.2 及更高版本的 API 进行，较旧的服务器则使用传统的 <code>xccdf_path</code> 扫描。</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm_proxy</code></a></td>
@@ -1569,7 +1571,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://ollama.com/"><code>ollama</code></a></td>
-<td>本地 LLM 运行时</td>
+<td>本地 LLM 运行时。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://docs.vllm.ai/"><code>vllm</code></a></td>
@@ -1577,107 +1579,107 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/open-webui/mcpo"><code>mcpo</code></a></td>
-<td>将 MCP 服务器发布为 OpenAPI 工具端点</td>
+<td>将 MCP 服务器发布为 OpenAPI 工具端点。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://studio.ai21.com"><code>ai21</code></a></td>
-<td>AI21 API 代理（LiteLLM）</td>
+<td>AI21 API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://cloud.cerebras.ai"><code>cerebras</code></a></td>
-<td>Cerebras API 代理（LiteLLM）</td>
+<td>Cerebras API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://dashboard.cohere.com"><code>cohere</code></a></td>
-<td>Cohere API 代理（LiteLLM）</td>
+<td>Cohere API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://dashscope.console.aliyun.com"><code>dashscope</code></a></td>
-<td>Alibaba Cloud DashScope API 代理（LiteLLM）</td>
+<td>Alibaba Cloud DashScope API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://deepinfra.com/dash/api_keys"><code>deepinfra</code></a></td>
-<td>DeepInfra API 代理（LiteLLM）</td>
+<td>DeepInfra API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://console.bce.baidu.com"><code>ernie</code></a></td>
-<td>Baidu ERNIE API 代理（LiteLLM）</td>
+<td>Baidu ERNIE API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://fireworks.ai"><code>fireworks</code></a></td>
-<td>Fireworks AI API 代理（LiteLLM）</td>
+<td>Fireworks AI API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://console.groq.com"><code>groq</code></a></td>
-<td>Groq API 代理（LiteLLM）</td>
+<td>Groq API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://huggingface.co/settings/tokens"><code>huggingface</code></a></td>
-<td>Hugging Face Inference API 代理（LiteLLM）</td>
+<td>Hugging Face Inference API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://app.hyperbolic.xyz"><code>hyperbolic</code></a></td>
-<td>Hyperbolic API 代理（LiteLLM）</td>
+<td>Hyperbolic API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://jina.ai"><code>jina</code></a></td>
-<td>Jina AI 嵌入 API 代理（LiteLLM）</td>
+<td>Jina AI 嵌入 API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://studio.nebius.com"><code>nebius</code></a></td>
-<td>Nebius AI Studio API 代理（LiteLLM）</td>
+<td>Nebius AI Studio API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://novita.ai"><code>novita</code></a></td>
-<td>Novita AI API 代理（LiteLLM）</td>
+<td>Novita AI API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://openrouter.ai/keys"><code>openrouter</code></a></td>
-<td>OpenRouter API 代理（LiteLLM）</td>
+<td>OpenRouter API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://www.perplexity.ai/settings/api"><code>perplexity</code></a></td>
-<td>Perplexity API 代理（LiteLLM）</td>
+<td>Perplexity API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://replicate.com/account/api-tokens"><code>replicate</code></a></td>
-<td>Replicate API 代理（LiteLLM）</td>
+<td>Replicate API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://cloud.sambanova.ai"><code>sambanova</code></a></td>
-<td>SambaNova Cloud API 代理（LiteLLM）</td>
+<td>SambaNova Cloud API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://api.together.ai"><code>together</code></a></td>
-<td>Together AI API 代理（LiteLLM）</td>
+<td>Together AI API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://dash.voyageai.com"><code>voyage</code></a></td>
-<td>Voyage AI 嵌入 API 代理（LiteLLM）</td>
+<td>Voyage AI 嵌入 API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://console.x.ai"><code>xai</code></a></td>
-<td>xAI Grok API 代理（LiteLLM）</td>
+<td>xAI Grok API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://z.ai"><code>zai</code></a></td>
-<td>Z.ai GLM API 代理（LiteLLM）</td>
+<td>Z.ai GLM API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://www.deepseek.com/"><code>deepseek</code></a></td>
-<td>DeepSeek 模型，通过 Ollama 提供</td>
+<td>DeepSeek 模型，通过 Ollama 提供。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://www.swiss-ai.org/apertus"><code>apertus</code></a></td>
-<td>Apertus（Swiss AI Initiative）模型，通过 Ollama 提供</td>
+<td>Apertus（Swiss AI Initiative）模型，通过 Ollama 提供。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://ai.google.dev/gemini-api"><code>gemini</code></a></td>
-<td>Google Gemini API 代理（LiteLLM）</td>
+<td>Google Gemini API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/"><code>anthropic</code></a></td>
-<td>Anthropic Claude API 代理（LiteLLM）</td>
+<td>Anthropic Claude API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/claude-code"><code>anthropic_tools</code></a></td>
@@ -1693,15 +1695,15 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://openai.com/"><code>openai</code></a></td>
-<td>OpenAI API 代理（LiteLLM）</td>
+<td>OpenAI API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://www.moonshot.ai/"><code>kimi</code></a></td>
-<td>Moonshot AI Kimi API 代理（LiteLLM）</td>
+<td>Moonshot AI Kimi API 代理（LiteLLM）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://openwebui.com/"><code>open_webui</code></a></td>
-<td>用于 Ollama 和 OpenAI 兼容端点的聊天前端</td>
+<td>用于 Ollama 和 OpenAI 兼容端点的聊天前端。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://searxng.org/"><code>searxng</code></a></td>
@@ -1709,7 +1711,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/NousResearch/hermes-agent"><code>hermes</code></a></td>
-<td>Hermes Agent：Nous Research 的自我改进型个人 AI 智能体（Telegram/Discord/Slack 机器人 + Web 仪表板）</td>
+<td>Hermes Agent：Nous Research 的自我改进型个人 AI 智能体（Telegram/Discord/Slack 机器人 + Web 仪表板）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://github.com/NVIDIA/OpenShell"><code>openshell</code></a></td>
@@ -1725,7 +1727,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qdrant.tech/"><code>qdrant</code></a></td>
-<td>Qdrant 向量数据库（RAG/向量检索）</td>
+<td>Qdrant 向量数据库（RAG/向量检索）。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://weaviate.io/"><code>weaviate</code></a></td>
@@ -1737,19 +1739,19 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qwenlm.github.io/"><code>qwen</code></a></td>
-<td>Qwen2.5 模型，通过 Ollama 提供</td>
+<td>Qwen2.5 模型，通过 Ollama 提供。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://mistral.ai/"><code>mistral</code></a></td>
-<td>Mistral 模型，通过 Ollama 提供</td>
+<td>Mistral 模型，通过 Ollama 提供。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://github.com/meta-llama/codellama"><code>codellama</code></a></td>
-<td>Code Llama 模型，通过 Ollama 提供</td>
+<td>Code Llama 模型，通过 Ollama 提供。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://github.com/bigcode-project/starcoder2"><code>starcoder2</code></a></td>
-<td>StarCoder2 模型，通过 Ollama 提供</td>
+<td>StarCoder2 模型，通过 Ollama 提供。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 </tbody>
 </table>
@@ -1879,7 +1881,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/edisgreat/skynet-simulator"><code>skynet_simulator</code></a></td>
-<td>Skynet Simulator，可自行托管的开源浏览器解谜/放置游戏</td>
+<td>Skynet Simulator，可自行托管的开源浏览器解谜/放置游戏。在 kcluster 上运行，或列在节点上时作为 podman 容器运行</td>
 </tr>
 <tr>
 <td><a href="https://github.com/leandrodreamer/BeepSaber"><code>open_saber</code></a></td>
@@ -1971,7 +1973,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p><strong>一次运行使用哪个账户</strong>也可以在执行时决定：<code>setup_lab.py</code>、<code>setup_vm.py</code>、<code>destroy_lab.py</code> 和 <code>destroy_vm.py</code> 上的 <code>--cloud-account &lt;名称&gt;</code> 适用于该次运行的所有云节点，并优先于实验定义中的 <code>cloud_account</code>，因此同一个实验文件仍可在各自拥有账户的操作者之间共享。当有多个凭据文件与某个节点的后端匹配时，此选项是必需的：它们是彼此独立的平台，各有自己的区域、网络、安全组、镜像和地址，没有可以猜测的正确答案，因此运行会拒绝执行而不是自行选择。只要一次运行选中了多个账户，就会警告：不同账户下的节点不在同一网络中，只能通过<a href="#overlay">叠加网络</a>相互访问。</p>
 <p>加密方式（请参阅 <code>libs/crypto_store.py</code>）：口令先经过 <strong>Argon2id</strong>（一种故意设计得缓慢且耗内存的 KDF；对于用口令加密的文件，真正的安全边界是它，而不是密码算法）派生出 512 位主密钥；随后 <strong>HKDF-SHA512</strong> 派生出两个独立的 256 位子密钥（按标签进行域分离，而不只是一分为二）；数据<strong>先用 AES-256-GCM、再用 ChaCha20-Poly1305 级联</strong>加密，这是两种结构不同、密钥独立的 AEAD 算法，因此即使其中一种算法被彻底攻破，单靠它也不够。任何需要凭据的工具（<code>setup_lab.py</code>、<code>setup_vm.py</code> 等）都会通过 <code>libs/primary.py</code> 的 <code>try_load_cloud_account()</code>（所有调用都经过的唯一函数）在每次运行时询问一次口令（只缓存在进程内存中，从不写入任何地方）。 无法交互询问的运行（Web UI 的 <strong>Create lab</strong>、计划任务、流水线）会改用 <code>LAB_CREDENTIALS_PASSPHRASE</code> 中的口令，只尝试一次，且不会写到任何地方；设置新口令始终会交互询问，因此该变量不会悄悄加密文件。</p>
 <p>文件可以在顶层设置 <code>unencrypted: true</code> 来放弃加密（这不是默认设置，<code>setup_credentials.py</code> 在写入这种文件前会询问）。<code>--encrypt-existing</code> 只就地加密看起来敏感的字段（名称像密钥、密码或令牌的字段），让 <code>AWS_REGION</code>/<code>AWS_PROFILE</code> 等保持可读，并且从不覆盖输入文件：它会在旁边写出 <code>&lt;name&gt;.encrypted.yaml</code>，供您检查后放到正确位置。需要在自动化虚拟机上安装 Python 包 <code>cryptography</code>（<code>python311-cryptography</code>，或 <code>pip install cryptography</code>，Argon2id 需要 ≥41）；它只在实际处理加密文件时才会被导入，因此从不设置 <code>cloud_account</code> 的实验室不需要任何新依赖。</p>
-<p><strong>外部服务凭据（SCC、SUSE Application Collection、Hermes 等）。</strong>同一个 <code>/etc/lab_creation/credentials/</code> 存储、同样的加密和同一个 <code>setup_credentials.py</code> 工具也适用于非云的外部服务凭据，而不仅限于云提供商。这类文件用 <code>credential_kind</code>（例如 <code>scc</code>、<code>appcollection</code>、<code>hermes</code>）而非 <code>cloudtype</code> 标记，因此两种概念共用目录和格式，但永不冲突。每个需要外部服务凭据的附加组件都会说明自己的可选字段 <code>&lt;field&gt;_account</code>（例如 <code>smlm_scc_account</code>、<code>suse_ai_registry_account</code>、<code>hermes_account</code>），用于显式指定凭据；未设置时，与 <code>cloud_account</code> 一样，会自动使用唯一匹配该 <code>credential_kind</code> 的文件。<strong>在实验室 JSON 中写明文凭据仍然完全有效</strong>：此存储只是凭据的可选替代方案，绝非必需；即使您从不使用凭据存储，每个附加组件自己的明文字段（<code>smlm_scc_user</code>、<code>suse_ai_registry_user</code>、<code>hermes_llm_api_key</code> 等）也照常工作。</p>
+<p><strong>外部服务凭据（SCC、SUSE Application Collection、Anthropic 等）。</strong>同一个 <code>/etc/lab_creation/credentials/</code> 存储、同样的加密和同一个 <code>setup_credentials.py</code> 工具也适用于非云的外部服务凭据，而不仅限于云提供商。这类文件用 <code>credential_kind</code>（例如 <code>scc</code>、<code>appcollection</code>、<code>anthropic</code>）而非 <code>cloudtype</code> 标记，因此两种概念共用目录和格式，但永不冲突。每个需要外部服务凭据的附加组件都会说明自己的可选字段 <code>&lt;kind&gt;_account</code>（例如 <code>scc_account</code>、<code>appcollection_account</code>、<code>anthropic_account</code>），用于显式指定凭据；未设置时，与 <code>cloud_account</code> 一样，会自动使用唯一匹配该 <code>credential_kind</code> 的文件。<strong>在实验室 JSON 中写明文凭据仍然完全有效</strong>：此存储只是凭据的可选替代方案，绝非必需；即使您从不使用凭据存储，每个附加组件自己的明文字段（<code>scc_user</code>、<code>appcollection_user</code>、<code>anthropic_api_key</code> 等）也照常工作。<strong>该存储只保存外部账户</strong>：实验室所创建内容的机密（管理员密码、其自身客户端发送的密钥等）从不从中读取；每一项都在实验室中设置，未设置时自动生成。<strong>凭据类型来自附加组件本身</strong>：附加组件用 <code>(credential: &lt;kind&gt;)</code> 标记每个可从凭据获取的字段，<code>setup_credentials.py</code> 和 lab-builder 的 Credentials 表单会提供每个被标记的类型及其字段。对于没有任何附加组件声明的服务，选择 <em>other</em> 并命名类型及其字段（<code>&lt;kind&gt;_&lt;field&gt;</code>）。写成 <code>"??&lt;field&gt;"</code> 的凭据字段（<code>"scc_password": "??scc_password"</code>）表示需要该凭据：附加组件使用存储中的凭据，存储中没有时预检会报告 <code>[NEED-CREDENTIAL] &lt;kind&gt;</code>。占位符从不被当作值使用：在其他任何字段中，它被视为未设置，预检会给出警告，并使用默认值或生成的值。rodeo-cli 会在移交实验室之前解析它自己的 <code>??</code> 占位符。</p>
 <pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
 </code></pre>
 <p>每种类型一个凭据文件，即可供所有需要该类型的附加组件重复使用（例如一个 <code>scc</code> 文件即可涵盖任意附加组件的 SCC 凭据），与各附加组件 JSON 字段的前缀无关；底层机制请参阅 <code>libs/addon_common.py</code> 的 <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> 以及 <code>libs/primary.py</code> 的 <code>*_service_credential*</code> 函数。</p>
@@ -2064,6 +2066,18 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>spacecmd_common.py</code></td>
 <td><code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code> 使用的 SUSE Multi-Linux Manager/Uyuni 共享自动化（激活密钥、组织、RBAC、CLM、Ansible、SCAP/CVE）</td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td>使用 <code>mgradm</code> 安装的 SUSE Multi-Linux Manager 或 Uyuni 服务器启动后获得的配置，由 <code>install_smlm</code>（podman）和 <code>install_uyuni</code> 共用：频道、同步监视器、每个配置步骤以及触发选项</td>
+</tr>
+<tr>
+<td><code>os_channels.py</code></td>
+<td>根据文件名判断源镜像是哪种操作系统，以及其客户端在 SUSE Multi-Linux Manager（SUSE 产品树）或 Uyuni（<code>spacewalk-common-channels</code> 的节）上注册所用的基础频道；由分步构建器的 Multi-Linux 工作流使用</td>
+</tr>
+<tr>
+<td><code>netinstall.py</code></td>
+<td>通过网络引导（iPXE）或其 ISO，将只能用自身安装程序安装的产品安装到 KVM 虚拟机管理程序上的实验室节点：经校验和验证的文件、iPXE 脚本以及 PXE 服务设置；由 Harvester kcluster 使用</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>

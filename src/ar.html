@@ -519,7 +519,8 @@ python3.11 webui/run-local.py            # → http://localhost:8677/
     Nodes -. &quot;addons&quot; .-&gt; AddonSections
 </pre>
 <aside class="callout callout-note"><p>يعمل ملف <code>.yaml</code>/<code>.yml</code> أيضًا: تُكتشف الصيغة من الامتداد (أو تُجرَّب YAML إن لم يكن الملف JSON صالحًا)، بالطريقة نفسها في الفحص المسبق لـ <code>setup_lab.py</code> وفي <code>install_&lt;addon&gt; --validate</code> وفي مسار التحميل الخاص بكل إضافة. يتطلب إدخال YAML وجود <code>pyyaml</code> (<code>pip install pyyaml</code>) على آلة الأتمتة الافتراضية؛ ودونه تظهر رسالة خطأ واضحة تطلب تثبيته، لا فشل صامت يقبل JSON فقط.</p></aside>
-<aside class="callout callout-note"><p>يمكن حذف <code>myip</code> و<code>mymac</code>. حينها تُؤخذ العنوان من الشبكة التي يصفها <code>common.mygw</code> و<code>common.mymask</code> أصلًا، فلا يوجد مدى عناوين آخر يلزم إبقاؤه متوافقًا مع البوابة وخادم DNS. والاختيار مشتقّ من اسم العقدة نفسه، فالتعريف الواحد يُفضي دائمًا إلى العناوين ذاتها، ويحتفظ المختبر المُعاد بناؤه بسجلات DNS وبمدخلات PXE وبملفات kubeconfig الخاصة به. وتُستثنى مسبقًا البوابة وخادم DNS وعناوين عقدة الأتمتة هذه وبقية عقد المختبر وكل عنوان له سجل في DNS المختبر وكل ما يستجيب لأمر ping؛ ويكتب التشغيل ما اختاره بجانب ملف المختبر لا فوقه. ويذكر التحقق المسبق عنوان كل عقدة قبل إنشاء أي شيء، ويفعل مربع الاختيار <em>Addresses automatically</em> في lab-builder الأمر نفسه في المتصفح. وتعريف المختبر الخالي من العناوين يعمل في أي مكان، وهذا ما يجعل ملفات <code>examples/</code> قابلة للنقل بين المواقع.</p></aside>
+<aside class="callout callout-note"><p>يمكن حذف <code>myip</code> و<code>mymac</code>. حينها تُؤخذ العنوان من الشبكة التي يصفها <code>common.mygw</code> و<code>common.mymask</code> أصلًا، فلا يوجد مدى عناوين آخر يلزم إبقاؤه متوافقًا مع البوابة وخادم DNS. والاختيار مشتقّ من اسم العقدة نفسه، فالتعريف الواحد يُفضي دائمًا إلى العناوين ذاتها، ويحتفظ المختبر المُعاد بناؤه بسجلات DNS وبمدخلات PXE وبملفات kubeconfig الخاصة به. وتُستثنى مسبقًا البوابة وخادم DNS وعناوين عقدة الأتمتة هذه وبقية عقد المختبر وكل عنوان له سجل في DNS المختبر وكل ما يستجيب لأمر ping؛ ويكتب التشغيل ما اختاره بجانب ملف المختبر لا فوقه. ويذكر التحقق المسبق عنوان كل عقدة قبل إنشاء أي شيء، ويفعل مربع الاختيار <em>Addresses automatically</em> في lab-builder الأمر نفسه في المتصفح. وتعريف المختبر الخالي من العناوين يعمل في أي مكان، وهذا ما يجعل ملفات <code>examples/</code> قابلة للنقل بين المواقع. عندما لا تعطي العقدة ولا <code>common</code> قيمتي <code>mygw</code> و<code>mymask</code>، يقرؤهما <code>setup_lab.py</code> (وبالتالي Create lab في lab builder) من الجسر الذي تتصل به الآلة الافتراضية (<code>BRIDGE</code>، و<code>br0</code> افتراضيًا) على مضيف KVM الذي تعمل عليه: البوابة الافتراضية للمضيف عندما يمر مساره الافتراضي عبر ذلك الجسر، وإلا فعنوان الجسر نفسه، كما في جسر NAT مثل <code>virbr0</code>. تُكتبان في <code>common</code> عندما تكون كل هذه الآلات على الشبكة نفسها، وإلا على كل آلة، في <code>&lt;الملف&gt;.system_modified.json</code>. لا تزال آلة Harvester الافتراضية تحتاجهما في المختبر.</p></aside>
+<aside class="callout callout-note"><p>يمكن حذف <code>mydomain</code> أيضًا. المختبر الذي يسمّي نطاقًا في أي مكان، في <code>common</code> أو على عقدة أو عنقود Kubernetes أو في أسماء عقد FQDN، يواصل استخدامه. أما المختبر الذي لا يسمّي أي نطاق فيُعطى <code>&lt;اسم المختبر&gt;-&lt;6 أحرف عشوائية&gt;.lab</code> في <code>common.mydomain</code> عند أول حفظ أو تنزيل أو إرسال أو إنشاء له في lab builder، أو عند تشغيله بـ <code>setup_lab.py</code> (يُكتب في <code>&lt;الملف&gt;.system_modified.json</code>)، ويحتفظ بهذا النطاق بعد ذلك. عنقود Kubernetes الذي ليس له <code>mydomain</code> خاص يستخدم <code>common.mydomain</code>؛ وإذا كان فارغًا أيضًا فيُملأ بالطريقة نفسها، بالنطاق الذي تشترك فيه أسماء العقد عندما تشترك في نطاق واحد.</p></aside>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
     &quot;node101.mydemo.lab&quot;: {
@@ -797,7 +798,7 @@ setup_lab.py --keep rancher-cluster.json
 <p><strong>على مضيف افتراضية.</strong> يستخدم <code>setup_harvester_cluster.py</code> ملف إعداد مستقلًا خاصًا به، لا تعريف مختبر (يسرد <code>templates/harvester-cluster.json.example</code> كل المفاتيح)، ويختار مفتاحه <code>install_method</code> بين الطريقتين المتاحتين هنا. تقدّم <code>pxe</code> المثبّت عبر HTTP ولا تجهّز شيئًا على المضيف؛ أما <code>iso</code> فتضع صورة ISO للإصدار ونواته وinitrd في <code>ISO_LOC</code> وتُقلع كل عقدة منها، وهذا لا يحتاج أي خدمة PXE أو DHCP لكنه ينقل أكثر من 8 غيغابايت إلى المضيف مرة واحدة لكل إصدار. يُتحقق من كل ملف مقابل قيمة sha512 التي ينشرها مشروع Harvester، والنسخة المتحقق منها لا تُنزَّل مرة أخرى. وإذا طُلبت طريقة لا يمكن استخدامها على هذا الهدف فيُنبَّه إلى ذلك وتُستبدل بطريقة تعمل، فيبقى الإعداد المكتوب لهدف واحد قابلًا للبناء على هدف آخر. تأتي النسخة من <code>harvester_version</code>؛ وعند إغفالها يُثبَّت أحدث إصدار مستقر يسرده مشروع Harvester.</p>
 <p><strong>على سحابة.</strong> يبني مدخل <code>kclusters</code> الذي يحمل <code>clu_type: &quot;harvester&quot;</code> العنقود من نسخ سحابية. تُقلع كل عقدة من صورة Harvester مبنية مسبقًا تحددها في <code>SOURCE_IMAGE</code> (لا تنشر SUSE أي صورة؛ ويوثّق <a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> بناء صورة AMI من صورة ISO الخاصة بـ Harvester)، وتثبّت نفسها عند أول إقلاع من إعداد Harvester الذي يمرّره lab-in-a-box كـ user-data. تنشئ أول عقدة في الملف العنقود، وتنضم البقية عبر عنوان VIP للعنقود. تُكتب نسخة العنقود في <code>clu_rel</code>، وهو الحقل نفسه الذي تأخذ منه كل التوزيعات الأخرى نسختها، على صورة وسم إصدار مثل <code>v1.9.1</code>؛ ولا يُقبل اسم قناة هناك. المثال التالي على AWS، حيث يجب أيضًا تمكين الافتراضية المتداخلة.</p>
 <pre><code class="language-json">{
-  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;cloud_account&quot;: &quot;aws-main&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
+  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
               &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
   &quot;nodes&quot;: {
@@ -1100,6 +1101,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <hr />
 <h2 id="available-addons">الإضافات المتاحة</h2>
 <p>يُشار إلى الإضافات بأسمائها في مصفوفة <code>addons</code> لعنقود kcluster أو لعقدة. ويجب أن يكون السكربت <code>install_&lt;name&gt;</code> المقابل في <code>PATH</code>.</p>
+<p>الإضافة التي يمكن تشغيلها بالطريقتين تتبع المكان الذي يدرجها فيه المختبر: في <code>addons</code> الخاصة بـ kcluster تكون حمل عمل Kubernetes على ذلك الـ kcluster، وفي <code>addons</code> الخاصة بعقدة تكون حاوية podman على تلك العقدة، يمكن الوصول إليها باسم العقدة والمنفذ الذي يحدده حقلها <code>&lt;addon&gt;_port</code>. ويتجاوز حقلها <code>&lt;addon&gt;_deployment</code> (<code>kubernetes</code> أو <code>podman</code>) ذلك.</p>
 <p><sub>انتقل إلى: <a href="#addons-k8s">Kubernetes وGitOps</a> · <a href="#addons-security">الأمن والامتثال</a> · <a href="#addons-smlm">SUSE Multi-Linux Manager / Uyuni</a> · <a href="#addons-storage">التخزين وقواعد البيانات</a> · <a href="#addons-collaboration">التعاون ومشاركة الملفات</a> · <a href="#addons-cicd">CI/CD والأدوات</a> · <a href="#addons-ai">الذكاء الاصطناعي / تعلم الآلة</a> · <a href="#addons-virt">المحاكاة الافتراضية</a> · <a href="#addons-desktop">سطح المكتب</a> · <a href="#addons-demos">التطبيقات التجريبية</a> · <a href="#addons-games">الألعاب</a></sub></p>
 <p><a id="addons-k8s"></a></p>
 <details open>
@@ -1251,11 +1253,11 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>خادم Uyuni (المشروع الأصلي): مفاتيح التفعيل، والمؤسسات، وRBAC، وContent Lifecycle Management، والتكامل مع Ansible، وتدقيق SCAP/CVE، وطوبولوجيا بيئات dev/QA/prod؛ راجع <code>install_uyuni --schema</code> لقائمة الحقول الكاملة</td>
+<td>خادم Uyuni (المشروع الأصلي): مفاتيح التفعيل، والمؤسسات، وRBAC، وContent Lifecycle Management، والتكامل مع Ansible، وتدقيق SCAP/CVE، وطوبولوجيا بيئات dev/QA/prod؛ راجع <code>install_uyuni --schema</code> لقائمة الحقول الكاملة. يتضمن كل ميزات نشر <code>smlm</code> عبر podman، بالبادئة <code>uyuni_</code>. كما ينشئ قنوات للعملاء الذين لا يحتاجون إلى SCC باستخدام <code>spacewalk-common-channels</code> (<code>uyuni_common_channels</code>)، ويمكن لمفتاح التفعيل قراءة قنواته الفرعية من الخادم (<code>uyuni_activation_key_auto_child_channels</code>).</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
-<td>خادم SUSE Multi-Linux Manager: الميزات نفسها التي في <code>uyuni</code>، يُنشر بـ Helm على Kubernetes أو، مع <code>smlm_deployment: "podman"</code>، بواسطة <code>mgradm</code> مباشرة على مضيف أو جهاز افتراضي. ويثبّت تلقائياً أيضاً SUSE Linux 16 وopenSUSE Leap 16: تقدّم مدخلات <code>smlm_kickstart_profiles</code> التي تحتوي <code>agama_profile</code> ملف تعريف Agama بصيغة JSON، وتستورد مدخلات <code>smlm_distributions</code> التي تحتوي <code>iso_url</code> شجرة التثبيت من ملف ISO وهو و<code>uyuni</code> يثبّتان أيضًا حالات Salt وصيغه الخاصة بك: مدخلات <code>smlm_salt_states</code>/<code>uyuni_salt_states</code> تضع أرشيف tar أو ملف <code>.sls</code> واحدًا أو حزمة RPM لصيغة Salt في <code>/srv/salt</code> الدائم على الخادم (تُفك حزمة RPM ولا تُثبّت أبدًا، لأن <code>/usr/share/salt-formulas</code> لا يصمد أمام ترقية الخادم)</td>
+<td>خادم SUSE Multi-Linux Manager: الميزات نفسها التي في <code>uyuni</code>، يُنشر بـ Helm على Kubernetes أو، مع <code>smlm_deployment: "podman"</code>، بواسطة <code>mgradm</code> مباشرة على مضيف أو جهاز افتراضي. ويثبّت تلقائياً أيضاً SUSE Linux 16 وopenSUSE Leap 16: تقدّم مدخلات <code>smlm_kickstart_profiles</code> التي تحتوي <code>agama_profile</code> ملف تعريف Agama بصيغة JSON، وتستورد مدخلات <code>smlm_distributions</code> التي تحتوي <code>iso_url</code> شجرة التثبيت من ملف ISO وهو و<code>uyuni</code> يثبّتان أيضًا حالات Salt وصيغه الخاصة بك: مدخلات <code>smlm_salt_states</code>/<code>uyuni_salt_states</code> تضع أرشيف tar أو ملف <code>.sls</code> واحدًا أو حزمة RPM لصيغة Salt في <code>/srv/salt</code> الدائم على الخادم (تُفك حزمة RPM ولا تُثبّت أبدًا، لأن <code>/usr/share/salt-formulas</code> لا يصمد أمام ترقية الخادم). ويُجري كلاهما أيضًا عمليات تدقيق OpenSCAP (<code>smlm_scap_content</code> و<code>smlm_scap_policies</code> و<code>smlm_scap_scans</code>): محتوى SCAP من إصدار مثبّت من ComplianceAsCode أو من عناوين URL خاصة بك، والسياسات والفحوصات عبر واجهة برمجة SUSE Multi-Linux Manager 5.2 وما بعده، وفحوصات <code>xccdf_path</code> القديمة على الخوادم الأقدم.</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm_proxy</code></a></td>
@@ -1395,7 +1397,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://ollama.com/"><code>ollama</code></a></td>
-<td>بيئة تشغيل محلية لنماذج اللغة الكبيرة</td>
+<td>بيئة تشغيل محلية لنماذج اللغة الكبيرة. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://docs.vllm.ai/"><code>vllm</code></a></td>
@@ -1403,107 +1405,107 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/open-webui/mcpo"><code>mcpo</code></a></td>
-<td>ينشر خوادم MCP كنقاط نهاية أدوات OpenAPI</td>
+<td>ينشر خوادم MCP كنقاط نهاية أدوات OpenAPI. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://studio.ai21.com"><code>ai21</code></a></td>
-<td>وكيل لواجهة AI21 البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة AI21 البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://cloud.cerebras.ai"><code>cerebras</code></a></td>
-<td>وكيل لواجهة Cerebras البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Cerebras البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://dashboard.cohere.com"><code>cohere</code></a></td>
-<td>وكيل لواجهة Cohere البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Cohere البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://dashscope.console.aliyun.com"><code>dashscope</code></a></td>
-<td>وكيل لواجهة Alibaba Cloud DashScope البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Alibaba Cloud DashScope البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://deepinfra.com/dash/api_keys"><code>deepinfra</code></a></td>
-<td>وكيل لواجهة DeepInfra البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة DeepInfra البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://console.bce.baidu.com"><code>ernie</code></a></td>
-<td>وكيل لواجهة Baidu ERNIE البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Baidu ERNIE البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://fireworks.ai"><code>fireworks</code></a></td>
-<td>وكيل لواجهة Fireworks AI البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Fireworks AI البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://console.groq.com"><code>groq</code></a></td>
-<td>وكيل لواجهة Groq البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Groq البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://huggingface.co/settings/tokens"><code>huggingface</code></a></td>
-<td>وكيل لواجهة Hugging Face Inference البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Hugging Face Inference البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://app.hyperbolic.xyz"><code>hyperbolic</code></a></td>
-<td>وكيل لواجهة Hyperbolic البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Hyperbolic البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://jina.ai"><code>jina</code></a></td>
-<td>وكيل لواجهة تضمينات Jina AI البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة تضمينات Jina AI البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://studio.nebius.com"><code>nebius</code></a></td>
-<td>وكيل لواجهة Nebius AI Studio البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Nebius AI Studio البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://novita.ai"><code>novita</code></a></td>
-<td>وكيل لواجهة Novita AI البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Novita AI البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://openrouter.ai/keys"><code>openrouter</code></a></td>
-<td>وكيل لواجهة OpenRouter البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة OpenRouter البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://www.perplexity.ai/settings/api"><code>perplexity</code></a></td>
-<td>وكيل لواجهة Perplexity البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Perplexity البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://replicate.com/account/api-tokens"><code>replicate</code></a></td>
-<td>وكيل لواجهة Replicate البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Replicate البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://cloud.sambanova.ai"><code>sambanova</code></a></td>
-<td>وكيل لواجهة SambaNova Cloud البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة SambaNova Cloud البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://api.together.ai"><code>together</code></a></td>
-<td>وكيل لواجهة Together AI البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Together AI البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://dash.voyageai.com"><code>voyage</code></a></td>
-<td>وكيل لواجهة تضمينات Voyage AI البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة تضمينات Voyage AI البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://console.x.ai"><code>xai</code></a></td>
-<td>وكيل لواجهة xAI Grok البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة xAI Grok البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://z.ai"><code>zai</code></a></td>
-<td>وكيل لواجهة Z.ai GLM البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Z.ai GLM البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://www.deepseek.com/"><code>deepseek</code></a></td>
-<td>نموذج DeepSeek، يُقدَّم عبر Ollama</td>
+<td>نموذج DeepSeek، يُقدَّم عبر Ollama. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://www.swiss-ai.org/apertus"><code>apertus</code></a></td>
-<td>نموذج Apertus ‏(Swiss AI Initiative)، يُقدَّم عبر Ollama</td>
+<td>نموذج Apertus ‏(Swiss AI Initiative)، يُقدَّم عبر Ollama. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://ai.google.dev/gemini-api"><code>gemini</code></a></td>
-<td>وكيل لواجهة Google Gemini البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Google Gemini البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/"><code>anthropic</code></a></td>
-<td>وكيل لواجهة Anthropic Claude البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة Anthropic Claude البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/claude-code"><code>anthropic_tools</code></a></td>
@@ -1519,15 +1521,15 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://openai.com/"><code>openai</code></a></td>
-<td>وكيل لواجهة OpenAI البرمجية (LiteLLM)</td>
+<td>وكيل لواجهة OpenAI البرمجية (LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://www.moonshot.ai/"><code>kimi</code></a></td>
-<td>وكيل لواجهة Kimi البرمجية من Moonshot AI ‏(LiteLLM)</td>
+<td>وكيل لواجهة Kimi البرمجية من Moonshot AI ‏(LiteLLM). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://openwebui.com/"><code>open_webui</code></a></td>
-<td>واجهة دردشة لـ Ollama ونقاط النهاية المتوافقة مع OpenAI</td>
+<td>واجهة دردشة لـ Ollama ونقاط النهاية المتوافقة مع OpenAI. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://searxng.org/"><code>searxng</code></a></td>
@@ -1535,7 +1537,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/NousResearch/hermes-agent"><code>hermes</code></a></td>
-<td>Hermes Agent: وكيل الذكاء الاصطناعي الشخصي ذاتي التحسن من Nous Research (روبوت Telegram/Discord/Slack + لوحة معلومات ويب)</td>
+<td>Hermes Agent: وكيل الذكاء الاصطناعي الشخصي ذاتي التحسن من Nous Research (روبوت Telegram/Discord/Slack + لوحة معلومات ويب). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://github.com/NVIDIA/OpenShell"><code>openshell</code></a></td>
@@ -1551,7 +1553,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qdrant.tech/"><code>qdrant</code></a></td>
-<td>قاعدة بيانات المتجهات Qdrant ‏(RAG/البحث بالتضمينات)</td>
+<td>قاعدة بيانات المتجهات Qdrant ‏(RAG/البحث بالتضمينات). على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://weaviate.io/"><code>weaviate</code></a></td>
@@ -1563,19 +1565,19 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qwenlm.github.io/"><code>qwen</code></a></td>
-<td>نموذج Qwen2.5، يُقدَّم عبر Ollama</td>
+<td>نموذج Qwen2.5، يُقدَّم عبر Ollama. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://mistral.ai/"><code>mistral</code></a></td>
-<td>نموذج Mistral، يُقدَّم عبر Ollama</td>
+<td>نموذج Mistral، يُقدَّم عبر Ollama. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://github.com/meta-llama/codellama"><code>codellama</code></a></td>
-<td>نموذج Code Llama، يُقدَّم عبر Ollama</td>
+<td>نموذج Code Llama، يُقدَّم عبر Ollama. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://github.com/bigcode-project/starcoder2"><code>starcoder2</code></a></td>
-<td>نموذج StarCoder2، يُقدَّم عبر Ollama</td>
+<td>نموذج StarCoder2، يُقدَّم عبر Ollama. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 </tbody>
 </table>
@@ -1705,7 +1707,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/edisgreat/skynet-simulator"><code>skynet_simulator</code></a></td>
-<td>Skynet Simulator، لعبة ألغاز/خمول مفتوحة المصدر في المتصفح تستضيفها بنفسك</td>
+<td>Skynet Simulator، لعبة ألغاز/خمول مفتوحة المصدر في المتصفح تستضيفها بنفسك. على kcluster، أو كحاوية podman عند إدراجها على عقدة</td>
 </tr>
 <tr>
 <td><a href="https://github.com/leandrodreamer/BeepSaber"><code>open_saber</code></a></td>
@@ -1797,7 +1799,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p><strong>أي حساب يستخدمه التشغيل</strong> يمكن تحديده أيضًا عند التنفيذ: الخيار <code>--cloud-account &lt;الاسم&gt;</code> في <code>setup_lab.py</code> و<code>setup_vm.py</code> و<code>destroy_lab.py</code> و<code>destroy_vm.py</code> ينطبق على كل عقدة سحابية في ذلك التشغيل، وله أسبقية على <code>cloud_account</code> في تعريف المعمل، بحيث يبقى ملف المعمل الواحد قابلاً للمشاركة بين مشغّلين لكل منهم حسابه. والخيار إلزامي عندما تطابق عدة ملفات بيانات اعتماد الخلفية الخاصة بعقدة ما: فهي منصات منفصلة، لكل منها منطقتها وشبكتها ومجموعة الأمان والصور والعناوين الخاصة بها، فلا يوجد اختيار صحيح يمكن تخمينه، ومن ثم يرفض التشغيل بدلاً من الاختيار. وكلما اختار تشغيل واحد أكثر من حساب، يحذّر من أن العقد التابعة لحسابات مختلفة ليست على شبكة واحدة ولا تتصل ببعضها إلا عبر <a href="#overlay">الشبكة التراكبية</a>.</p>
 <p>التشفير (راجع <code>libs/crypto_store.py</code>): تمر عبارة المرور عبر <strong>Argon2id</strong> (دالة اشتقاق مفاتيح بطيئة ومستهلكة للذاكرة عمدًا؛ وهي، لا خوارزمية التشفير، حدّ الأمان الحقيقي لملف مشفّر بعبارة مرور) لاشتقاق سر رئيسي بطول 512 بت؛ ثم تشتق <strong>HKDF-SHA512</strong> مفتاحين فرعيين مستقلين بطول 256 بت (مفصولين بوسم، لا مجرد تقسيم إلى نصفين)؛ وتُشفَّر البيانات بـ <strong>AES-256-GCM ثم ChaCha20-Poly1305 على التوالي</strong>، وهما خوارزميتا AEAD مختلفتان بنيويًا وبمفاتيح مستقلة، فلا يكفي كسر إحداهما كسرًا كاملًا وحده. تطلب كل أداة تحتاج إلى بيانات اعتماد (<code>setup_lab.py</code> و<code>setup_vm.py</code> وغيرهما) عبارة المرور مرة واحدة في كل تشغيل (تُحفظ في ذاكرة العملية فقط ولا تُكتب في أي مكان) عبر <code>try_load_cloud_account()</code> في <code>libs/primary.py</code>، وهي الدالة الوحيدة التي يمر بها كل شيء. أما التشغيل الذي لا يمكن سؤاله — <strong>Create lab</strong> في واجهة الويب، أو تشغيل مُجدول، أو خط إنتاج — فيأخذ عبارة المرور من <code>LAB_CREDENTIALS_PASSPHRASE</code>، وتُجرّب مرة واحدة ولا تُكتب في أي مكان؛ أما تعيين عبارة مرور جديدة فيُسأل عنه دائمًا، فلا يمكن للمتغير أن يشفّر ملفًا بصمت.</p>
 <p>يمكن للملف أن يتخلى عن التشفير بـ <code>unencrypted: true</code> في المستوى الأعلى (ليس الافتراضي: يسأل <code>setup_credentials.py</code> قبل كتابة ملف كهذا). يشفّر <code>--encrypt-existing</code> في مكانها الحقول التي تبدو حساسة فقط (الأسماء الشبيهة بسر أو كلمة مرور أو رمز مميز)، ويترك مثلًا <code>AWS_REGION</code>/<code>AWS_PROFILE</code> مقروءة، ولا يكتب أبدًا فوق ملف الإدخال: بل يكتب <code>&lt;name&gt;.encrypted.yaml</code> بجانبه لتراجعه وتضعه في مكانه. يتطلب حزمة Python ‏<code>cryptography</code> ‏(<code>python311-cryptography</code>، أو <code>pip install cryptography</code>، الإصدار 41 أو أحدث لـ Argon2id) على آلة الأتمتة الافتراضية؛ ولا تُستورد إلا عند استخدام ملف مشفّر فعلًا، فلا يحتاج مختبر لا يضبط <code>cloud_account</code> أبدًا إلى أي اعتمادية جديدة.</p>
-<p><strong>بيانات اعتماد الخدمات الخارجية (SCC وSUSE Application Collection وHermes وغيرها).</strong> يغطي المخزن نفسه <code>/etc/lab_creation/credentials/</code> والتشفير نفسه والأداة نفسها <code>setup_credentials.py</code> أيضًا بيانات اعتماد الخدمات الخارجية غير السحابية، لا مزودي السحابة وحدهم. يُعلَّم الملف بـ <code>credential_kind</code> (مثل <code>scc</code> و<code>appcollection</code> و<code>hermes</code>) بدلًا من <code>cloudtype</code>، فيتشارك المفهومان المجلد والصيغة دون أي تعارض. توثّق كل إضافة تحتاج إلى بيانات اعتماد خدمة خارجية حقلها الاختياري <code>&lt;field&gt;_account</code> (مثل <code>smlm_scc_account</code> و<code>suse_ai_registry_account</code> و<code>hermes_account</code>) لتحديده صراحة؛ وإن لم يُضبط، يُكتشف تلقائيًا الملف الوحيد المطابق لـ <code>credential_kind</code> بالطريقة نفسها المتبعة مع <code>cloud_account</code>. <strong>يبقى وضع بيانات الاعتماد نصًا صريحًا في ملف JSON للمختبر صالحًا تمامًا</strong>: هذا المخزن بديل اختياري لا شرط؛ وتظل الحقول النصية الصريحة لكل إضافة (<code>smlm_scc_user</code> و<code>suse_ai_registry_user</code> و<code>hermes_llm_api_key</code> وغيرها) تعمل دون تغيير إن لم تستخدم مخزن بيانات الاعتماد أبدًا.</p>
+<p><strong>بيانات اعتماد الخدمات الخارجية (SCC وSUSE Application Collection وAnthropic وغيرها).</strong> يغطي المخزن نفسه <code>/etc/lab_creation/credentials/</code> والتشفير نفسه والأداة نفسها <code>setup_credentials.py</code> أيضًا بيانات اعتماد الخدمات الخارجية غير السحابية، لا مزودي السحابة وحدهم. يُعلَّم الملف بـ <code>credential_kind</code> (مثل <code>scc</code> و<code>appcollection</code> و<code>anthropic</code>) بدلًا من <code>cloudtype</code>، فيتشارك المفهومان المجلد والصيغة دون أي تعارض. توثّق كل إضافة تحتاج إلى بيانات اعتماد خدمة خارجية حقلها الاختياري <code>&lt;kind&gt;_account</code> (مثل <code>scc_account</code> و<code>appcollection_account</code> و<code>anthropic_account</code>) لتحديده صراحة؛ وإن لم يُضبط، يُكتشف تلقائيًا الملف الوحيد المطابق لـ <code>credential_kind</code> بالطريقة نفسها المتبعة مع <code>cloud_account</code>. <strong>يبقى وضع بيانات الاعتماد نصًا صريحًا في ملف JSON للمختبر صالحًا تمامًا</strong>: هذا المخزن بديل اختياري لا شرط؛ وتظل الحقول النصية الصريحة لكل إضافة (<code>scc_user</code> و<code>appcollection_user</code> و<code>anthropic_api_key</code> وغيرها) تعمل دون تغيير إن لم تستخدم مخزن بيانات الاعتماد أبدًا. <strong>لا يحفظ المخزن إلا الحسابات الخارجية</strong>: أسرار ما ينشئه المختبر (كلمة مرور المسؤول، أو مفتاح يرسله عملاؤه) لا تُقرأ منه أبدًا؛ يُضبط كل منها في المختبر، أو يُولَّد إن لم يُضبط. <strong>الأنواع هي أنواع الإضافات نفسها</strong>: تُعلِّم الإضافة كل حقل يمكنها أخذه من بيانات اعتماد بـ <code>(credential: &lt;kind&gt;)</code>، ويعرض <code>setup_credentials.py</code> ونموذج Credentials في lab-builder كل نوع مُعلَّم مع حقوله. لخدمة لا تُعلنها أي إضافة، اختر <em>other</em> وسمِّ النوع وحقوله (<code>&lt;kind&gt;_&lt;field&gt;</code>). حقل بيانات الاعتماد المكتوب بالشكل <code>"??&lt;field&gt;"</code> (<code>"scc_password": "??scc_password"</code>) يطلب بيانات الاعتماد تلك: تستخدم الإضافة ما في المخزن، ويُبلغ الفحص المسبق عن <code>[NEED-CREDENTIAL] &lt;kind&gt;</code> حين لا يحوي المخزن أيًّا منها. لا يُستخدم العنصر النائب قيمةً أبدًا: في أي حقل آخر يُعامل على أنه غير مضبوط، مع تحذير من الفحص المسبق، فتُستخدم القيمة الافتراضية أو قيمة مُولَّدة. يحل rodeo-cli عناصره النائبة <code>??</code> بنفسه قبل تسليم المختبر.</p>
 <pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
 </code></pre>
 <p>يمكن إعادة استخدام ملف بيانات اعتماد واحد لكل نوع في كل إضافة تحتاج إلى ذلك النوع (مثلًا يغطي ملف <code>scc</code> واحد بيانات اعتماد SCC لأي إضافة)، أيًا كانت بادئة حقول JSON في كل إضافة؛ راجع <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> في <code>libs/addon_common.py</code> ودوال <code>*_service_credential*</code> في <code>libs/primary.py</code> للآلية الأساسية.</p>
@@ -1890,6 +1892,18 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>spacecmd_common.py</code></td>
 <td>أتمتة مشتركة لـ SUSE Multi-Linux Manager/Uyuni (مفاتيح التفعيل والمؤسسات وRBAC وCLM وAnsible وSCAP/CVE) يستخدمها <code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code></td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td>ما يحصل عليه خادم SUSE Multi-Linux Manager أو Uyuni المثبّت بواسطة <code>mgradm</code> بعد تشغيله، ويشترك فيه <code>install_smlm</code> (podman) و<code>install_uyuni</code>: القنوات، ومراقبات المزامنة، وكل خطوة تهيئة، وخيارات التشغيل</td>
+</tr>
+<tr>
+<td><code>os_channels.py</code></td>
+<td>نظام التشغيل الذي تمثله صورة المصدر، مستنتجًا من اسم ملفها، والقناة الأساسية التي يسجّل بها عملاؤها في SUSE Multi-Linux Manager (شجرة منتجات SUSE) أو Uyuni (أقسام <code>spacewalk-common-channels</code>)؛ يستخدمه مسار Multi-Linux في منشئ الخطوات</td>
+</tr>
+<tr>
+<td><code>netinstall.py</code></td>
+<td>يثبّت على عُقد المختبر في مضيف KVM منتجًا لا يُثبَّت إلا بمثبّته الخاص، عبر الإقلاع من الشبكة (iPXE) أو من ملف ISO الخاص به: ملفات متحقَّق منها بمجموع اختباري، وسكربت iPXE، وإعدادات خدمة PXE؛ تستخدمه kclusters الخاصة بـ Harvester</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>

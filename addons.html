@@ -303,7 +303,7 @@ footer.site {
   ],
   "capabilities": {
     "targets": ["container"], "layers": ["kubernetes"], "requires_kubernetes": null,
-    "aux_services": [], "versions": {}
+    "aux_services": [], "server_images": [], "versions": {}
   }
 }
 </code></pre>
@@ -320,6 +320,7 @@ footer.site {
   <li><code>requires_cluster</code>: what the kcluster must already have for it to work: <code>ingress</code> (an ingress controller), <code>storageclass</code> (a default storage class). The kcluster's <code>clu_ingress</code> and <code>clu_storage</code> supply what its distribution does not bring, before the add-ons that need it; an add-on placed on a cluster that has neither is refused by the preflight, naming the field that fixes it.</li>
 <li><code>provides_cluster</code>: the same values, for an add-on that supplies one — <code>nginx</code> and <code>traefik</code> provide <code>ingress</code>, <code>longhorn</code> and <code>local_path</code> provide <code>storageclass</code>.</li>
 <li><code>aux_services</code>: lab services it needs on the automation VM (e.g. <code>pxe</code>).</li>
+<li><code>server_images</code>: for an add-on that is a server of its own, the systems its node boots, best first, as <code>libs/os_channels.py</code> keys (<code>smlm</code>: SL Micro 6.2, 6.1, then SLES 16 and 15 SP7; <code>uyuni</code>: openSUSE Leap 16, then 15.6). The step builder gives that node the newest reported image of the first one it finds, and asks for an image only when it finds none.</li>
   <li><code>versions</code>: optional version matrix; see <a href="index.html#add-on-version-matrix">Add-on version matrix</a>.</li>
   <li><code>status</code>: <code>stable</code> (the default when absent) or <code>under-construction</code>, for an add-on that is known not to work fully yet. An under-construction add-on still runs: <code>--help</code> starts with a <code>STATUS:</code> line, every run and the <code>setup_lab.py</code> preflight print a warning, and the web UI marks it with an "under construction" badge.</li>
   <li><code>status_note</code>: required when <code>status</code> is <code>under-construction</code>: what does not work yet. It is the text of the warning and of the badge's tooltip.</li>
@@ -354,6 +355,7 @@ def main():
 <ul>
 <li><code>[MANDATORY]</code> or <code>[OPTIONAL]</code>; a <code># MANDATORY</code> line makes every following field required, until a <code># OPTIONAL</code> line.</li>
 <li><code>(default: value)</code>, <code>(options: a, b, c)</code> (the <code>enum</code>), <code>(pattern: regex)</code>, <code>(min: N)</code>, <code>(max: N)</code>.</li>
+<li><code>(credential: &lt;kind&gt;)</code>, or <code>(credential: &lt;kind&gt;, secret)</code> for a value never shown back, on a field that is one of an <strong>external</strong> credential's own fields: an account at a service outside the lab, never a secret of something the lab creates. The field is named <code>&lt;kind&gt;_&lt;field&gt;</code>, the add-on also declares <code>&lt;kind&gt;_account</code> to name the credential file, and reads both with <code>addon_common.with_credential(cfg, "&lt;kind&gt;", fields)</code>. These marks are the only list of credential kinds: <code>setup_credentials.py</code> and the lab-builder's Credentials form offer every kind they name, with those fields, so an add-on that needs a new service declares its fields and nothing else changes. <code>tests/checks/161_credential_field_names.sh</code> checks the names.</li>
 <li>A default is the literal value the add-on uses when the field is unset; surrounding quotes are dropped. It must be valid for the field's type (<code>check_addon.py</code> checks integer, port, boolean, namespace, url and version). Explanations go in the description, outside the parentheses. A default the add-on computes, such as a generated password or a value taken from another field, is described in the text ("when unset, …") and has no <code>(default: …)</code>. In a field that holds a JSON object or list, write a sub-key's default as "(X when unset)": a <code>(default: …)</code> there would become the whole field's default.</li>
 <li>The type comes from the name's suffix, for example: <code>_ns</code>/<code>_namespace</code> namespace, <code>_version</code>/<code>_ver</code> version, <code>_url</code> url, <code>_port</code> port, <code>_pass</code>/<code>_pwd</code>/<code>_password</code> password, <code>_enabled</code> boolean, <code>_replicas</code> integer; anything else is a string.</li>
 </ul>
@@ -365,9 +367,12 @@ def main():
 unaffected) and <code>"appcollection"</code>, then ask <code>appco_common.from_appcollection(cfg, prefix)</code>
 and, when it is true, call <code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code>
 — it creates the image pull secret, logs Helm in and returns the OCI chart reference plus the
-<code>--set global.imagePullSecrets[0]=</code> flag to pass to <code>helm upgrade -i</code>. The account is resolved
-like every other external-service credential (<code>&lt;prefix&gt;_appcollection_user</code>/<code>_password</code>,
-or <code>_account</code> naming a credential file of kind <code>appcollection</code>).
+<code>--set global.imagePullSecrets[0]=</code> flag to pass to <code>helm upgrade -i</code>. The account comes from
+<code>appco_common.credentials(cfg)</code>, like every other external-service credential: the fields
+<code>appcollection_user</code>/<code>appcollection_password</code>, or <code>appcollection_account</code> naming a
+credential file of kind <code>appcollection</code>. <strong>A credential field carries the credential file's own name,
+with no add-on prefix</strong> (<code>&lt;kind&gt;_&lt;field&gt;</code>, and <code>&lt;kind&gt;_account</code> for
+the file), so the same names work in every add-on's section and a credential file needs no mapping to them.
 <code>scripts/install_longhorn</code> is the worked example (SUSE Storage, slug <code>suse-storage</code>).</p>
 <p>Nine add-ons install from the Collection <strong>by default</strong>: <code>argocd</code>,
 <code>coredns</code>, <code>fluentd</code>, <code>harbor</code>, <code>longhorn</code>, <code>milvus</code>,

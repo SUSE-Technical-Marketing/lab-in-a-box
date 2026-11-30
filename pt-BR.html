@@ -698,7 +698,8 @@ python3.11 webui/run-local.py            # → http://localhost:8677/
 <p><code>disabled_nodes</code> aceita entradas exatamente na forma de <code>nodes</code>, para nós que fazem parte do projeto de um laboratório mas não são implantados. Nada as lê: nenhuma VM é criada, nenhum registro DNS é adicionado e nenhum complemento é executado. Um nó fica estacionado ali em vez de ser excluído, para que aquilo que ele aguarda, uma imagem para a qual o backend não tem equivalente, uma versão em fim de vida, hardware ainda indisponível, possa ser resolvido devolvendo sua entrada para <code>nodes</code> sem alteração.</p>
 <figure class="diagram"><img class="diagram--light" src="media/diagrams/lab-format.svg" alt="Lab definition format: nodes, common, kclusters and add-on sections that reference each other" loading="lazy"><img class="diagram--dark" src="media/diagrams/lab-format-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
 <aside class="callout callout-note"><p>Um arquivo <code>.yaml</code>/<code>.yml</code> também funciona: o formato é detectado pela extensão (ou, se o arquivo não for um JSON válido, tenta-se YAML), da mesma forma na verificação prévia do <code>setup_lab.py</code>, em <code>install_&lt;addon&gt; --validate</code> e no carregamento de cada complemento. A entrada YAML exige <code>pyyaml</code> (<code>pip install pyyaml</code>) na VM de automação; sem ele você recebe um erro claro pedindo para instalá-lo, e não uma falha silenciosa que só aceita JSON.</p></aside>
-<aside class="callout callout-note"><p><code>myip</code> e <code>mymac</code> podem ser omitidos. O endereço vem então da rede que <code>common.mygw</code> e <code>common.mymask</code> já descrevem, de modo que não há faixa alguma para manter em sintonia com o gateway e o servidor DNS. A escolha sai do próprio nome do nó: a mesma definição resolve sempre para os mesmos endereços e um laboratório reconstruído mantém seus registros DNS, suas entradas PXE e seus kubeconfigs. O gateway, o servidor DNS, os endereços próprios deste nó de automação, os demais nós do laboratório, todo endereço com registro no DNS do laboratório e qualquer um que responda a um ping são descartados antes; a execução grava o que escolheu ao lado do arquivo do laboratório, nunca sobre ele. A verificação prévia informa o endereço de cada nó antes de criar qualquer coisa, e a caixa <em>Addresses automatically</em> do lab-builder faz o mesmo no navegador. Uma definição sem endereços roda em qualquer lugar, e é isso que torna os arquivos de <code>examples/</code> portáveis entre sites.</p></aside>
+<aside class="callout callout-note"><p><code>myip</code> e <code>mymac</code> podem ser omitidos. O endereço vem então da rede que <code>common.mygw</code> e <code>common.mymask</code> já descrevem, de modo que não há faixa alguma para manter em sintonia com o gateway e o servidor DNS. A escolha sai do próprio nome do nó: a mesma definição resolve sempre para os mesmos endereços e um laboratório reconstruído mantém seus registros DNS, suas entradas PXE e seus kubeconfigs. O gateway, o servidor DNS, os endereços próprios deste nó de automação, os demais nós do laboratório, todo endereço com registro no DNS do laboratório e qualquer um que responda a um ping são descartados antes; a execução grava o que escolheu ao lado do arquivo do laboratório, nunca sobre ele. A verificação prévia informa o endereço de cada nó antes de criar qualquer coisa, e a caixa <em>Addresses automatically</em> do lab-builder faz o mesmo no navegador. Uma definição sem endereços roda em qualquer lugar, e é isso que torna os arquivos de <code>examples/</code> portáveis entre sites. Quando nem o nó nem <code>common</code> dão um <code>mygw</code> e um <code>mymask</code>, o <code>setup_lab.py</code> (e portanto o Create lab no lab builder) os lê da bridge à qual a VM se conecta (<code>BRIDGE</code>, <code>br0</code> por padrão) no host KVM onde ela roda: o gateway padrão do host quando sua rota padrão sai por essa bridge, senão o endereço da própria bridge, como em uma bridge NAT como <code>virbr0</code>. Eles são gravados em <code>common</code> quando todas essas VMs estão na mesma rede, senão em cada VM, em <code>&lt;arquivo&gt;.system_modified.json</code>. Uma VM do Harvester ainda precisa deles no laboratório.</p></aside>
+<aside class="callout callout-note"><p><code>mydomain</code> também pode ser omitido. Um laboratório que nomeia um domínio em qualquer lugar, em <code>common</code>, em um nó ou cluster Kubernetes, ou em nomes de nó FQDN, continua usando esse domínio. Um que não nomeia nenhum recebe <code>&lt;nome do laboratório&gt;-&lt;6 caracteres aleatórios&gt;.lab</code> em <code>common.mydomain</code> na primeira vez que é salvo, baixado, enviado ou criado no lab builder, ou executado pelo <code>setup_lab.py</code> (gravado em <code>&lt;arquivo&gt;.system_modified.json</code>), e mantém esse domínio daí em diante. Um cluster Kubernetes sem <code>mydomain</code> próprio usa <code>common.mydomain</code>; quando esse também está vazio, é preenchido da mesma forma, com o domínio que os nomes de nó compartilham quando compartilham um.</p></aside>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
     &quot;node101.mydemo.lab&quot;: {
@@ -976,7 +977,7 @@ setup_lab.py --keep rancher-cluster.json
 <p><strong>Em um hipervisor.</strong> O <code>setup_harvester_cluster.py</code> usa seu próprio arquivo de configuração independente, não uma definição de laboratório (<code>templates/harvester-cluster.json.example</code> lista todas as chaves), e sua chave <code>install_method</code> escolhe entre os dois métodos disponíveis ali. <code>pxe</code> serve o instalador por HTTP e não prepara nada no hipervisor; <code>iso</code> coloca a ISO, o kernel e o initrd da versão em <code>ISO_LOC</code> e inicia cada nó a partir deles, o que não exige nenhum serviço PXE ou DHCP, mas transfere mais de 8 GB para o hipervisor uma vez por versão. Cada arquivo é verificado com o sha512 publicado pelo projeto Harvester, e uma cópia já verificada nunca é baixada de novo. Um método que não pode ser usado nesse destino é avisado e substituído por um que funcione, de modo que uma configuração escrita para um destino continua funcionando em outro. A versão vem de <code>harvester_version</code>; se for omitida, instala-se a versão estável mais recente que o projeto Harvester lista.</p>
 <p><strong>Em uma nuvem.</strong> Uma entrada de <code>kclusters</code> com <code>clu_type: &quot;harvester&quot;</code> constrói o cluster a partir de instâncias na nuvem. Cada nó inicia uma imagem Harvester já construída que você indica em <code>SOURCE_IMAGE</code> (a SUSE não publica nenhuma; <a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> documenta como construir uma AMI a partir da ISO do Harvester) e se instala na primeira inicialização com a configuração do Harvester que o lab-in-a-box passa como user-data. O primeiro nó do cluster no arquivo o cria; os demais entram pela VIP do cluster. A versão do cluster vai em <code>clu_rel</code>, o mesmo campo de onde todas as outras distribuições tiram sua versão, como uma etiqueta de versão como <code>v1.9.1</code>; ali não se aceita um nome de canal. O exemplo abaixo é da AWS, onde também é preciso ativar a virtualização aninhada.</p>
 <pre><code class="language-json">{
-  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;cloud_account&quot;: &quot;aws-main&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
+  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
               &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
   &quot;nodes&quot;: {
@@ -1279,6 +1280,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <hr />
 <h2 id="available-addons">Complementos disponíveis</h2>
 <p>Os complementos são referenciados pelo nome na lista <code>addons</code> de um kcluster ou de um nó. O script <code>install_&lt;name&gt;</code> correspondente precisa estar no <code>PATH</code>.</p>
+<p>Um addon que pode rodar das duas formas segue o lugar onde o lab o lista: nos <code>addons</code> de um kcluster, é uma carga de trabalho do Kubernetes nesse kcluster; nos <code>addons</code> próprios de um nó, um contêiner podman nesse nó, acessível pelo nome do nó e pela porta definida no seu campo <code>&lt;addon&gt;_port</code>. O seu campo <code>&lt;addon&gt;_deployment</code> (<code>kubernetes</code> ou <code>podman</code>) substitui essa escolha.</p>
 <p><sub>Ir para: <a href="#addons-k8s">Kubernetes e GitOps</a> · <a href="#addons-security">Segurança e conformidade</a> · <a href="#addons-smlm">SUSE Multi-Linux Manager / Uyuni</a> · <a href="#addons-storage">Armazenamento e bancos de dados</a> · <a href="#addons-collaboration">Colaboração e compartilhamento de arquivos</a> · <a href="#addons-cicd">CI/CD e ferramentas</a> · <a href="#addons-ai">IA / ML</a> · <a href="#addons-virt">Virtualização</a> · <a href="#addons-desktop">Área de trabalho</a> · <a href="#addons-demos">Aplicações de demonstração</a> · <a href="#addons-games">Jogos</a></sub></p>
 <p><a id="addons-k8s"></a></p>
 <details open>
@@ -1430,11 +1432,11 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Servidor Uyuni (projeto original): chaves de ativação, organizações, RBAC, Content Lifecycle Management, integração com Ansible, auditoria SCAP/CVE, topologia de ambientes dev/QA/prod; veja <code>install_uyuni --schema</code> para a lista completa de campos</td>
+<td>Servidor Uyuni (projeto original): chaves de ativação, organizações, RBAC, Content Lifecycle Management, integração com Ansible, auditoria SCAP/CVE, topologia de ambientes dev/QA/prod; veja <code>install_uyuni --schema</code> para a lista completa de campos. Tem todos os recursos da implantação podman do <code>smlm</code>, com o prefixo <code>uyuni_</code>. Também cria canais para clientes sem SCC com <code>spacewalk-common-channels</code> (<code>uyuni_common_channels</code>), e uma chave de ativação pode ler seus canais filhos do servidor (<code>uyuni_activation_key_auto_child_channels</code>).</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
-<td>Servidor SUSE Multi-Linux Manager: os mesmos recursos do <code>uyuni</code>, implantado com Helm no Kubernetes ou, com <code>smlm_deployment: "podman"</code>, pelo <code>mgradm</code> diretamente em um host ou VM. Também instala automaticamente o SUSE Linux 16 e o openSUSE Leap 16: entradas de <code>smlm_kickstart_profiles</code> com <code>agama_profile</code> servem um perfil JSON do Agama, e entradas de <code>smlm_distributions</code> com <code>iso_url</code> importam a árvore de instalação de uma ISO Tanto ele quanto o <code>uyuni</code> também instalam os seus próprios estados e fórmulas Salt: as entradas de <code>smlm_salt_states</code>/<code>uyuni_salt_states</code> colocam um tarball, um único <code>.sls</code> ou um RPM de fórmula Salt no <code>/srv/salt</code> persistente do servidor (um RPM é desempacotado, nunca instalado, porque <code>/usr/share/salt-formulas</code> não sobrevive a uma atualização do servidor)</td>
+<td>Servidor SUSE Multi-Linux Manager: os mesmos recursos do <code>uyuni</code>, implantado com Helm no Kubernetes ou, com <code>smlm_deployment: "podman"</code>, pelo <code>mgradm</code> diretamente em um host ou VM. Também instala automaticamente o SUSE Linux 16 e o openSUSE Leap 16: entradas de <code>smlm_kickstart_profiles</code> com <code>agama_profile</code> servem um perfil JSON do Agama, e entradas de <code>smlm_distributions</code> com <code>iso_url</code> importam a árvore de instalação de uma ISO Tanto ele quanto o <code>uyuni</code> também instalam os seus próprios estados e fórmulas Salt: as entradas de <code>smlm_salt_states</code>/<code>uyuni_salt_states</code> colocam um tarball, um único <code>.sls</code> ou um RPM de fórmula Salt no <code>/srv/salt</code> persistente do servidor (um RPM é desempacotado, nunca instalado, porque <code>/usr/share/salt-formulas</code> não sobrevive a uma atualização do servidor). Ambos também executam auditorias OpenSCAP (<code>smlm_scap_content</code>, <code>smlm_scap_policies</code>, <code>smlm_scap_scans</code>): conteúdo SCAP de uma versão fixada do ComplianceAsCode ou de suas próprias URLs, políticas e varreduras pela API do SUSE Multi-Linux Manager 5.2 e posteriores, e as varreduras legadas com <code>xccdf_path</code> em servidores mais antigos.</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm_proxy</code></a></td>
@@ -1574,7 +1576,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://ollama.com/"><code>ollama</code></a></td>
-<td>Ambiente local de execução de LLM</td>
+<td>Ambiente local de execução de LLM. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://docs.vllm.ai/"><code>vllm</code></a></td>
@@ -1582,107 +1584,107 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/open-webui/mcpo"><code>mcpo</code></a></td>
-<td>Publica servidores MCP como endpoints de ferramentas OpenAPI</td>
+<td>Publica servidores MCP como endpoints de ferramentas OpenAPI. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://studio.ai21.com"><code>ai21</code></a></td>
-<td>Proxy da API da AI21 (LiteLLM)</td>
+<td>Proxy da API da AI21 (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://cloud.cerebras.ai"><code>cerebras</code></a></td>
-<td>Proxy da API da Cerebras (LiteLLM)</td>
+<td>Proxy da API da Cerebras (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://dashboard.cohere.com"><code>cohere</code></a></td>
-<td>Proxy da API da Cohere (LiteLLM)</td>
+<td>Proxy da API da Cohere (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://dashscope.console.aliyun.com"><code>dashscope</code></a></td>
-<td>Proxy da API da Alibaba Cloud DashScope (LiteLLM)</td>
+<td>Proxy da API da Alibaba Cloud DashScope (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://deepinfra.com/dash/api_keys"><code>deepinfra</code></a></td>
-<td>Proxy da API da DeepInfra (LiteLLM)</td>
+<td>Proxy da API da DeepInfra (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://console.bce.baidu.com"><code>ernie</code></a></td>
-<td>Proxy da API da Baidu ERNIE (LiteLLM)</td>
+<td>Proxy da API da Baidu ERNIE (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://fireworks.ai"><code>fireworks</code></a></td>
-<td>Proxy da API da Fireworks AI (LiteLLM)</td>
+<td>Proxy da API da Fireworks AI (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://console.groq.com"><code>groq</code></a></td>
-<td>Proxy da API da Groq (LiteLLM)</td>
+<td>Proxy da API da Groq (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://huggingface.co/settings/tokens"><code>huggingface</code></a></td>
-<td>Proxy da API da Hugging Face Inference (LiteLLM)</td>
+<td>Proxy da API da Hugging Face Inference (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://app.hyperbolic.xyz"><code>hyperbolic</code></a></td>
-<td>Proxy da API da Hyperbolic (LiteLLM)</td>
+<td>Proxy da API da Hyperbolic (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://jina.ai"><code>jina</code></a></td>
-<td>Proxy da API de embeddings da Jina AI (LiteLLM)</td>
+<td>Proxy da API de embeddings da Jina AI (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://studio.nebius.com"><code>nebius</code></a></td>
-<td>Proxy da API da Nebius AI Studio (LiteLLM)</td>
+<td>Proxy da API da Nebius AI Studio (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://novita.ai"><code>novita</code></a></td>
-<td>Proxy da API da Novita AI (LiteLLM)</td>
+<td>Proxy da API da Novita AI (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://openrouter.ai/keys"><code>openrouter</code></a></td>
-<td>Proxy da API da OpenRouter (LiteLLM)</td>
+<td>Proxy da API da OpenRouter (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://www.perplexity.ai/settings/api"><code>perplexity</code></a></td>
-<td>Proxy da API da Perplexity (LiteLLM)</td>
+<td>Proxy da API da Perplexity (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://replicate.com/account/api-tokens"><code>replicate</code></a></td>
-<td>Proxy da API da Replicate (LiteLLM)</td>
+<td>Proxy da API da Replicate (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://cloud.sambanova.ai"><code>sambanova</code></a></td>
-<td>Proxy da API da SambaNova Cloud (LiteLLM)</td>
+<td>Proxy da API da SambaNova Cloud (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://api.together.ai"><code>together</code></a></td>
-<td>Proxy da API da Together AI (LiteLLM)</td>
+<td>Proxy da API da Together AI (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://dash.voyageai.com"><code>voyage</code></a></td>
-<td>Proxy da API de embeddings da Voyage AI (LiteLLM)</td>
+<td>Proxy da API de embeddings da Voyage AI (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://console.x.ai"><code>xai</code></a></td>
-<td>Proxy da API da xAI Grok (LiteLLM)</td>
+<td>Proxy da API da xAI Grok (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://z.ai"><code>zai</code></a></td>
-<td>Proxy da API da Z.ai GLM (LiteLLM)</td>
+<td>Proxy da API da Z.ai GLM (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://www.deepseek.com/"><code>deepseek</code></a></td>
-<td>Modelo DeepSeek, servido pelo Ollama</td>
+<td>Modelo DeepSeek, servido pelo Ollama. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://www.swiss-ai.org/apertus"><code>apertus</code></a></td>
-<td>Modelo Apertus (Swiss AI Initiative), servido pelo Ollama</td>
+<td>Modelo Apertus (Swiss AI Initiative), servido pelo Ollama. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://ai.google.dev/gemini-api"><code>gemini</code></a></td>
-<td>Proxy da API do Google Gemini (LiteLLM)</td>
+<td>Proxy da API do Google Gemini (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/"><code>anthropic</code></a></td>
-<td>Proxy da API do Anthropic Claude (LiteLLM)</td>
+<td>Proxy da API do Anthropic Claude (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/claude-code"><code>anthropic_tools</code></a></td>
@@ -1698,15 +1700,15 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://openai.com/"><code>openai</code></a></td>
-<td>Proxy da API da OpenAI (LiteLLM)</td>
+<td>Proxy da API da OpenAI (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://www.moonshot.ai/"><code>kimi</code></a></td>
-<td>Proxy da API Kimi da Moonshot AI (LiteLLM)</td>
+<td>Proxy da API Kimi da Moonshot AI (LiteLLM). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://openwebui.com/"><code>open_webui</code></a></td>
-<td>Interface de chat para Ollama e endpoints compatíveis com OpenAI</td>
+<td>Interface de chat para Ollama e endpoints compatíveis com OpenAI. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://searxng.org/"><code>searxng</code></a></td>
@@ -1714,7 +1716,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/NousResearch/hermes-agent"><code>hermes</code></a></td>
-<td>Hermes Agent: o agente de IA pessoal e autoaperfeiçoável da Nous Research (bot de Telegram/Discord/Slack + painel web)</td>
+<td>Hermes Agent: o agente de IA pessoal e autoaperfeiçoável da Nous Research (bot de Telegram/Discord/Slack + painel web). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://github.com/NVIDIA/OpenShell"><code>openshell</code></a></td>
@@ -1730,7 +1732,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qdrant.tech/"><code>qdrant</code></a></td>
-<td>Banco de dados vetorial Qdrant (RAG/busca por embeddings)</td>
+<td>Banco de dados vetorial Qdrant (RAG/busca por embeddings). Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://weaviate.io/"><code>weaviate</code></a></td>
@@ -1742,19 +1744,19 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qwenlm.github.io/"><code>qwen</code></a></td>
-<td>Modelo Qwen2.5, servido pelo Ollama</td>
+<td>Modelo Qwen2.5, servido pelo Ollama. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://mistral.ai/"><code>mistral</code></a></td>
-<td>Modelo Mistral, servido pelo Ollama</td>
+<td>Modelo Mistral, servido pelo Ollama. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://github.com/meta-llama/codellama"><code>codellama</code></a></td>
-<td>Modelo Code Llama, servido pelo Ollama</td>
+<td>Modelo Code Llama, servido pelo Ollama. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://github.com/bigcode-project/starcoder2"><code>starcoder2</code></a></td>
-<td>Modelo StarCoder2, servido pelo Ollama</td>
+<td>Modelo StarCoder2, servido pelo Ollama. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 </tbody>
 </table>
@@ -1884,7 +1886,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/edisgreat/skynet-simulator"><code>skynet_simulator</code></a></td>
-<td>Skynet Simulator, um jogo de navegador de quebra-cabeça/idle de código aberto, hospedado por você</td>
+<td>Skynet Simulator, um jogo de navegador de quebra-cabeça/idle de código aberto, hospedado por você. Em um kcluster ou, listado em um nó, como contêiner podman</td>
 </tr>
 <tr>
 <td><a href="https://github.com/leandrodreamer/BeepSaber"><code>open_saber</code></a></td>
@@ -1976,7 +1978,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p><strong>Qual conta uma execução usa</strong> também pode ser decidido no ponto de execução: <code>--cloud-account &lt;nome&gt;</code> em <code>setup_lab.py</code>, <code>setup_vm.py</code>, <code>destroy_lab.py</code> e <code>destroy_vm.py</code> vale para todos os nós em nuvem daquela execução e tem precedência sobre <code>cloud_account</code> na definição do laboratório, de modo que um mesmo arquivo continua compartilhável entre operadores com contas próprias. É obrigatória quando vários arquivos de credenciais correspondem ao backend de um nó: são plataformas separadas, cada uma com sua região, sua rede, seu grupo de segurança, suas imagens e seus endereços, portanto não há uma escolha certa a adivinhar e a execução recusa em vez de escolher. Sempre que uma única execução seleciona mais de uma conta, ela avisa que nós de contas diferentes não estão na mesma rede e só se alcançam pela <a href="#overlay">rede de sobreposição</a>.</p>
 <p>Criptografia (veja <code>libs/crypto_store.py</code>): a senha passa pelo <strong>Argon2id</strong> (uma KDF propositalmente lenta e pesada em memória; é ela, e não a cifra, a verdadeira barreira de segurança de um arquivo criptografado por senha) para derivar um segredo mestre de 512 bits; o <strong>HKDF-SHA512</strong> então deriva duas subchaves independentes de 256 bits (separadas por rótulo, e não simplesmente divididas ao meio); os dados são criptografados com <strong>AES-256-GCM e depois ChaCha20-Poly1305 em cascata</strong>, duas cifras AEAD estruturalmente diferentes e com chaves independentes, de modo que quebrar totalmente um único algoritmo não basta. Toda ferramenta que precisa de uma credencial (<code>setup_lab.py</code>, <code>setup_vm.py</code>, …) pede a senha uma vez por execução (guardada só na memória do processo, nunca gravada em lugar nenhum) por meio de <code>try_load_cloud_account()</code> de <code>libs/primary.py</code>, a única função pela qual tudo passa. Uma execução que não pode ser perguntada — <strong>Create lab</strong> na interface web, uma execução agendada, um pipeline — pega a senha em <code>LAB_CREDENTIALS_PASSPHRASE</code>, tentada uma única vez e nunca escrita em lugar algum; definir uma senha nova sempre pergunta, então a variável nunca pode cifrar um arquivo silenciosamente.</p>
 <p>Um arquivo pode dispensar a criptografia com <code>unencrypted: true</code> no nível superior (não é o padrão: o <code>setup_credentials.py</code> pergunta antes de gravar um assim). <code>--encrypt-existing</code> criptografa no lugar apenas os campos que parecem sensíveis (nomes com cara de segredo, senha ou token), deixa legíveis por exemplo <code>AWS_REGION</code>/<code>AWS_PROFILE</code> e nunca sobrescreve a entrada: grava <code>&lt;name&gt;.encrypted.yaml</code> ao lado para você revisar e colocar no lugar. Exige o pacote Python <code>cryptography</code> (<code>python311-cryptography</code>, ou <code>pip install cryptography</code>, ≥41 para o Argon2id) na VM de automação; ele só é importado quando um arquivo realmente criptografado é usado, então um laboratório que nunca define <code>cloud_account</code> não precisa de nenhuma dependência nova.</p>
-<p><strong>Credenciais de serviços externos (SCC, SUSE Application Collection, Hermes, …).</strong> O mesmo armazenamento <code>/etc/lab_creation/credentials/</code>, a mesma criptografia e a mesma ferramenta <code>setup_credentials.py</code> também cobrem credenciais de serviços externos que não são de nuvem. Um arquivo é marcado com <code>credential_kind</code> (por exemplo <code>scc</code>, <code>appcollection</code>, <code>hermes</code>) em vez de <code>cloudtype</code>, de modo que os dois conceitos compartilham diretório e formato sem nunca colidir. Cada complemento que precisa de uma credencial de serviço externo documenta seu próprio campo opcional <code>&lt;field&gt;_account</code> (por exemplo <code>smlm_scc_account</code>, <code>suse_ai_registry_account</code>, <code>hermes_account</code>) para indicá-la explicitamente; se não for definido, um único arquivo com o <code>credential_kind</code> correspondente é detectado automaticamente, como acontece com <code>cloud_account</code>. <strong>Credenciais em texto puro no JSON do laboratório continuam totalmente válidas</strong>: este armazenamento é uma alternativa opcional, nunca uma exigência; os campos em texto puro de cada complemento (<code>smlm_scc_user</code>, <code>suse_ai_registry_user</code>, <code>hermes_llm_api_key</code>, …) continuam funcionando sem mudanças se você nunca usar o armazenamento de credenciais.</p>
+<p><strong>Credenciais de serviços externos (SCC, SUSE Application Collection, Anthropic, …).</strong> O mesmo armazenamento <code>/etc/lab_creation/credentials/</code>, a mesma criptografia e a mesma ferramenta <code>setup_credentials.py</code> também cobrem credenciais de serviços externos que não são de nuvem. Um arquivo é marcado com <code>credential_kind</code> (por exemplo <code>scc</code>, <code>appcollection</code>, <code>anthropic</code>) em vez de <code>cloudtype</code>, de modo que os dois conceitos compartilham diretório e formato sem nunca colidir. Cada complemento que precisa de uma credencial de serviço externo documenta seu próprio campo opcional <code>&lt;kind&gt;_account</code> (por exemplo <code>scc_account</code>, <code>appcollection_account</code>, <code>anthropic_account</code>) para indicá-la explicitamente; se não for definido, um único arquivo com o <code>credential_kind</code> correspondente é detectado automaticamente, como acontece com <code>cloud_account</code>. <strong>Credenciais em texto puro no JSON do laboratório continuam totalmente válidas</strong>: este armazenamento é uma alternativa opcional, nunca uma exigência; os campos em texto puro de cada complemento (<code>scc_user</code>, <code>appcollection_user</code>, <code>anthropic_api_key</code>, …) continuam funcionando sem mudanças se você nunca usar o armazenamento de credenciais. <strong>O armazenamento guarda apenas contas externas</strong>: os segredos do que um laboratório cria (uma senha de administrador, uma chave que seus próprios clientes enviam) nunca são lidos dele; cada um é definido no laboratório ou gerado quando não definido. <strong>Os tipos são os dos complementos</strong>: um complemento marca cada campo que pode obter de uma credencial com <code>(credential: &lt;kind&gt;)</code>, e o <code>setup_credentials.py</code> e o formulário Credentials do lab-builder oferecem cada tipo marcado, com esses campos. Para um serviço que nenhum complemento declara, escolha <em>other</em> e nomeie o tipo e seus campos (<code>&lt;kind&gt;_&lt;field&gt;</code>). Um campo de credencial escrito como <code>"??&lt;field&gt;"</code> (<code>"scc_password": "??scc_password"</code>) pede essa credencial: o complemento usa a do repositório, e a verificação prévia informa <code>[NEED-CREDENTIAL] &lt;kind&gt;</code> quando o repositório não tem nenhuma. Um marcador nunca é usado como valor: em qualquer outro campo ele é lido como não definido, com um aviso da verificação prévia, e o valor padrão ou um gerado é usado. O rodeo-cli resolve seus próprios marcadores <code>??</code> antes de entregar um laboratório.</p>
 <pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
 </code></pre>
 <p>Um arquivo de credenciais por tipo serve para todos os complementos que precisam desse tipo (por exemplo, um único arquivo <code>scc</code> cobre as credenciais SCC de qualquer complemento), independentemente do prefixo dos campos JSON de cada um; veja <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> em <code>libs/addon_common.py</code> e as funções <code>*_service_credential*</code> de <code>libs/primary.py</code> para o mecanismo por trás.</p>
@@ -2069,6 +2071,18 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>spacecmd_common.py</code></td>
 <td>Automação compartilhada do SUSE Multi-Linux Manager/Uyuni (chaves de ativação, organizações, RBAC, CLM, Ansible, SCAP/CVE) usada por <code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code></td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td>O que um servidor SUSE Multi-Linux Manager ou Uyuni instalado com <code>mgradm</code> recebe depois de iniciar, compartilhado por <code>install_smlm</code> (podman) e <code>install_uyuni</code>: canais, os monitores de sincronização, cada etapa de provisionamento e as opções de disparo</td>
+</tr>
+<tr>
+<td><code>os_channels.py</code></td>
+<td>Qual sistema operacional é uma imagem de origem, lido do nome do arquivo, e o canal base com que seus clientes se registram no SUSE Multi-Linux Manager (a árvore de produtos da SUSE) ou no Uyuni (seções do <code>spacewalk-common-channels</code>); usado pelo fluxo Multi-Linux do assistente de etapas</td>
+</tr>
+<tr>
+<td><code>netinstall.py</code></td>
+<td>Instala em nós do laboratório num hipervisor KVM um produto que só se instala com o próprio instalador, por boot de rede (iPXE) ou a partir da ISO: arquivos verificados por checksum, o script iPXE e as configurações do serviço PXE; usado pelos kclusters Harvester</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>

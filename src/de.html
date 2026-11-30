@@ -450,7 +450,8 @@ python3.11 webui/run-local.py            # → http://localhost:8677/
     Nodes -. &quot;addons&quot; .-&gt; AddonSections
 </pre>
 <aside class="callout callout-note"><p>Auch eine Datei <code>.yaml</code>/<code>.yml</code> funktioniert. Das Format wird anhand der Dateiendung erkannt (oder, falls eine Datei kein gültiges JSON ist, durch Rückgriff auf YAML). Dasselbe gilt für die Prüfung durch den Preflight von <code>setup_lab.py</code>, für <code>install_&lt;addon&gt; --validate</code> und für den Ladepfad jedes Add-ons. YAML-Eingaben benötigen <code>pyyaml</code> (<code>pip install pyyaml</code>) auf der Automatisierungs-VM. Ohne dieses Paket erhalten Sie eine klare Fehlermeldung mit dem Hinweis, es zu installieren, und keinen stillen Ausfall, der nur JSON versteht.</p></aside>
-<aside class="callout callout-note"><p><code>myip</code> und <code>mymac</code> können weggelassen werden. Die Adresse kommt dann aus dem Netz, das <code>common.mygw</code> und <code>common.mymask</code> bereits beschreiben, es gibt also keinen Adressbereich, der mit Gateway und DNS-Server abgeglichen werden muss. Die Wahl ergibt sich aus dem Namen des Knotens: dieselbe Definition führt immer zu denselben Adressen, und ein neu gebautes Lab behält seine DNS-Einträge, seine PXE-Einträge und seine kubeconfigs. Gateway, DNS-Server, die eigenen Adressen dieses Automatisierungsknotens, die anderen Knoten des Labs, jede Adresse mit einem Eintrag im Lab-DNS und alles, was auf einen Ping antwortet, werden zuvor ausgeschlossen; der Lauf schreibt die gewählten Adressen neben die Lab-Datei, nicht darüber. Der Preflight nennt die Adresse jedes Knotens, bevor etwas erzeugt wird, und das Kontrollkästchen <em>Addresses automatically</em> im Lab-Builder tut dasselbe im Browser. Eine Lab-Definition ohne Adressen läuft überall, und genau das macht die Dateien unter <code>examples/</code> zwischen Standorten übertragbar.</p></aside>
+<aside class="callout callout-note"><p><code>myip</code> und <code>mymac</code> können weggelassen werden. Die Adresse kommt dann aus dem Netz, das <code>common.mygw</code> und <code>common.mymask</code> bereits beschreiben, es gibt also keinen Adressbereich, der mit Gateway und DNS-Server abgeglichen werden muss. Die Wahl ergibt sich aus dem Namen des Knotens: dieselbe Definition führt immer zu denselben Adressen, und ein neu gebautes Lab behält seine DNS-Einträge, seine PXE-Einträge und seine kubeconfigs. Gateway, DNS-Server, die eigenen Adressen dieses Automatisierungsknotens, die anderen Knoten des Labs, jede Adresse mit einem Eintrag im Lab-DNS und alles, was auf einen Ping antwortet, werden zuvor ausgeschlossen; der Lauf schreibt die gewählten Adressen neben die Lab-Datei, nicht darüber. Der Preflight nennt die Adresse jedes Knotens, bevor etwas erzeugt wird, und das Kontrollkästchen <em>Addresses automatically</em> im Lab-Builder tut dasselbe im Browser. Eine Lab-Definition ohne Adressen läuft überall, und genau das macht die Dateien unter <code>examples/</code> zwischen Standorten übertragbar. Geben weder der Knoten noch <code>common</code> ein <code>mygw</code> und <code>mymask</code> an, liest <code>setup_lab.py</code> (und damit „Create lab“ im Lab-Builder) sie von der Bridge, an die die VM angeschlossen wird (<code>BRIDGE</code>, standardmäßig <code>br0</code>), auf dem KVM-Host, auf dem sie läuft: das Standard-Gateway des Hosts, wenn seine Standardroute über diese Bridge geht, sonst die eigene Adresse der Bridge, wie bei einer NAT-Bridge wie <code>virbr0</code>. Sie werden in <code>common</code> geschrieben, wenn alle diese VMs im selben Netz liegen, sonst an jede VM, in <code>&lt;Datei&gt;.system_modified.json</code>. Eine Harvester-VM braucht sie weiterhin im Lab.</p></aside>
+<aside class="callout callout-note"><p>Auch <code>mydomain</code> darf fehlen. Ein Lab, das irgendwo eine Domain nennt, in <code>common</code>, an einem Knoten oder einem Kubernetes-Cluster oder in FQDN-Knotennamen, behält sie. Ein Lab, das keine nennt, erhält <code>&lt;Labname&gt;-&lt;6 Zufallszeichen&gt;.lab</code> in <code>common.mydomain</code>, sobald es im Lab-Builder zum ersten Mal gespeichert, heruntergeladen, gesendet oder erstellt oder von <code>setup_lab.py</code> ausgeführt wird (geschrieben nach <code>&lt;Datei&gt;.system_modified.json</code>), und behält diese Domain danach. Ein Kubernetes-Cluster ohne eigenes <code>mydomain</code> verwendet <code>common.mydomain</code>; ist auch das leer, wird es auf dieselbe Weise gefüllt, mit der gemeinsamen Domain der Knotennamen, wenn sie eine teilen.</p></aside>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
     &quot;node101.mydemo.lab&quot;: {
@@ -716,7 +717,7 @@ setup_lab.py --keep rancher-cluster.json
 <p><strong>Auf einem Hypervisor.</strong> <code>setup_harvester_cluster.py</code> verwendet seine eigene, eigenständige Konfigurationsdatei, keine Labordefinition (<code>templates/harvester-cluster.json.example</code> führt jeden Schlüssel auf), und sein Schlüssel <code>install_method</code> wählt zwischen den beiden dort verfügbaren Methoden. <code>pxe</code> liefert den Installer über HTTP aus und legt nichts auf dem Hypervisor ab; <code>iso</code> legt ISO, Kernel und Initrd des Release in <code>ISO_LOC</code> und startet jeden Knoten daraus, was keinen PXE- oder DHCP-Dienst braucht, aber einmal pro Release über 8 GB auf den Hypervisor überträgt. Jede Datei wird gegen die sha512 geprüft, die das Harvester-Projekt veröffentlicht, und eine geprüfte Kopie wird nie erneut geholt. Eine Methode, die auf diesem Ziel nicht möglich ist, wird gemeldet und durch eine ersetzt, die funktioniert, sodass eine für ein Ziel geschriebene Konfiguration auch auf einem anderen baut. Die Version kommt aus <code>harvester_version</code>; ohne Angabe wird das neueste stabile Release installiert, das das Harvester-Projekt auflistet.</p>
 <p><strong>In einer Cloud.</strong> Ein <code>kclusters</code>-Eintrag mit <code>clu_type: &quot;harvester&quot;</code> baut den Cluster aus Cloud-Instanzen. Jeder Knoten startet ein vorgefertigtes Harvester-Image, das Sie als <code>SOURCE_IMAGE</code> angeben (SUSE veröffentlicht keines; <a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> dokumentiert, wie man aus der Harvester-ISO eine AMI baut), und installiert sich beim ersten Start aus der Harvester-Konfiguration, die lab-in-a-box als User-Data übergibt. Der erste Knoten des Clusters in der Datei erstellt ihn; die übrigen treten über die Cluster-VIP bei. Die Version des Clusters steht in <code>clu_rel</code>, demselben Feld, aus dem jede andere Distribution ihre Version nimmt, als Release-Tag wie <code>v1.9.1</code>; ein Kanalname wird dort nicht angenommen. Das Beispiel unten ist AWS, wo zusätzlich verschachtelte Virtualisierung aktiv sein muss.</p>
 <pre><code class="language-json">{
-  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;cloud_account&quot;: &quot;aws-main&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
+  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
               &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
   &quot;nodes&quot;: {
@@ -1007,6 +1008,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <hr />
 <h2 id="available-addons">Verfügbare Add-ons</h2>
 <p>Add-ons werden über ihren Namen im Array <code>addons</code> eines kclusters oder Knotens referenziert. Das passende Skript <code>install_&lt;name&gt;</code> muss im <code>PATH</code> liegen.</p>
+<p>Ein Addon, das auf beide Arten laufen kann, richtet sich danach, wo das Lab es aufführt: in den <code>addons</code> eines kclusters ist es ein Kubernetes-Workload auf diesem kcluster, in den eigenen <code>addons</code> eines Knotens ein podman-Container auf diesem Knoten, erreichbar unter dem Namen des Knotens und dem Port, den sein Feld <code>&lt;addon&gt;_port</code> festlegt. Sein Feld <code>&lt;addon&gt;_deployment</code> (<code>kubernetes</code> oder <code>podman</code>) überschreibt das.</p>
 <p><sub>Direkt zu: <a href="#addons-k8s">Kubernetes &amp; GitOps</a> · <a href="#addons-security">Sicherheit &amp; Compliance</a> · <a href="#addons-smlm">SUSE Multi-Linux Manager / Uyuni</a> · <a href="#addons-storage">Speicher &amp; Datenbanken</a> · <a href="#addons-collaboration">Zusammenarbeit &amp; Dateifreigabe</a> · <a href="#addons-cicd">CI/CD &amp; Entwicklerwerkzeuge</a> · <a href="#addons-ai">KI / ML</a> · <a href="#addons-virt">Virtualisierung</a> · <a href="#addons-desktop">Desktop</a> · <a href="#addons-demos">Demo-Anwendungen</a> · <a href="#addons-games">Spiele</a></sub></p>
 <p><a id="addons-k8s"></a></p>
 <details open>
@@ -1158,11 +1160,11 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Uyuni-Server (Upstream): Aktivierungsschlüssel, Organisationen, RBAC, Content Lifecycle Management, Ansible-Integration, SCAP-/CVE-Audits, Topologie mit Dev-/QA-/Prod-Umgebungen. Die vollständige Feldliste steht in <code>install_uyuni --schema</code></td>
+<td>Uyuni-Server (Upstream): Aktivierungsschlüssel, Organisationen, RBAC, Content Lifecycle Management, Ansible-Integration, SCAP-/CVE-Audits, Topologie mit Dev-/QA-/Prod-Umgebungen. Die vollständige Feldliste steht in <code>install_uyuni --schema</code>. Es bietet jede Funktion der Podman-Bereitstellung von <code>smlm</code>, mit dem Präfix <code>uyuni_</code>. Außerdem legt es mit <code>spacewalk-common-channels</code> Kanäle für Clients ohne SCC an (<code>uyuni_common_channels</code>), und ein Aktivierungsschlüssel kann seine Unterkanäle vom Server lesen (<code>uyuni_activation_key_auto_child_channels</code>).</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
-<td>SUSE-Multi-Linux-Manager-Server, derselbe Funktionsumfang wie <code>uyuni</code>, per Helm auf Kubernetes bereitgestellt oder mit <code>smlm_deployment: "podman"</code> per <code>mgradm</code> direkt auf einem Host oder einer VM. Außerdem installiert er SUSE Linux 16 und openSUSE Leap 16 automatisch: Einträge in <code>smlm_kickstart_profiles</code> mit <code>agama_profile</code> liefern ein Agama-JSON-Profil aus, Einträge in <code>smlm_distributions</code> mit <code>iso_url</code> importieren den Installationsbaum aus einem ISO Sowohl dieses Add-on als auch <code>uyuni</code> installieren außerdem eigene Salt-States und -Formeln: Einträge in <code>smlm_salt_states</code>/<code>uyuni_salt_states</code> legen ein Tarball, eine einzelne <code>.sls</code>-Datei oder ein Salt-Formel-RPM im persistenten <code>/srv/salt</code> des Servers ab (ein RPM wird entpackt, nie installiert, denn <code>/usr/share/salt-formulas</code> übersteht ein Server-Upgrade nicht)</td>
+<td>SUSE-Multi-Linux-Manager-Server, derselbe Funktionsumfang wie <code>uyuni</code>, per Helm auf Kubernetes bereitgestellt oder mit <code>smlm_deployment: "podman"</code> per <code>mgradm</code> direkt auf einem Host oder einer VM. Außerdem installiert er SUSE Linux 16 und openSUSE Leap 16 automatisch: Einträge in <code>smlm_kickstart_profiles</code> mit <code>agama_profile</code> liefern ein Agama-JSON-Profil aus, Einträge in <code>smlm_distributions</code> mit <code>iso_url</code> importieren den Installationsbaum aus einem ISO Sowohl dieses Add-on als auch <code>uyuni</code> installieren außerdem eigene Salt-States und -Formeln: Einträge in <code>smlm_salt_states</code>/<code>uyuni_salt_states</code> legen ein Tarball, eine einzelne <code>.sls</code>-Datei oder ein Salt-Formel-RPM im persistenten <code>/srv/salt</code> des Servers ab (ein RPM wird entpackt, nie installiert, denn <code>/usr/share/salt-formulas</code> übersteht ein Server-Upgrade nicht). Beide führen außerdem OpenSCAP-Audits aus (<code>smlm_scap_content</code>, <code>smlm_scap_policies</code>, <code>smlm_scap_scans</code>): SCAP-Inhalte aus einer festgelegten ComplianceAsCode-Version oder eigenen URLs, Richtlinien und Scans über die API von SUSE Multi-Linux Manager 5.2 und neuer, und auf älteren Servern die bisherigen <code>xccdf_path</code>-Scans.</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm_proxy</code></a></td>
@@ -1302,7 +1304,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://ollama.com/"><code>ollama</code></a></td>
-<td>Lokale Laufzeitumgebung für LLMs</td>
+<td>Lokale Laufzeitumgebung für LLMs. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://docs.vllm.ai/"><code>vllm</code></a></td>
@@ -1310,107 +1312,107 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/open-webui/mcpo"><code>mcpo</code></a></td>
-<td>Stellt MCP-Server als OpenAPI-Werkzeug-Endpunkte bereit</td>
+<td>Stellt MCP-Server als OpenAPI-Werkzeug-Endpunkte bereit. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://studio.ai21.com"><code>ai21</code></a></td>
-<td>Proxy für die AI21-API (LiteLLM)</td>
+<td>Proxy für die AI21-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://cloud.cerebras.ai"><code>cerebras</code></a></td>
-<td>Proxy für die Cerebras-API (LiteLLM)</td>
+<td>Proxy für die Cerebras-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://dashboard.cohere.com"><code>cohere</code></a></td>
-<td>Proxy für die Cohere-API (LiteLLM)</td>
+<td>Proxy für die Cohere-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://dashscope.console.aliyun.com"><code>dashscope</code></a></td>
-<td>Proxy für die Alibaba Cloud DashScope-API (LiteLLM)</td>
+<td>Proxy für die Alibaba Cloud DashScope-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://deepinfra.com/dash/api_keys"><code>deepinfra</code></a></td>
-<td>Proxy für die DeepInfra-API (LiteLLM)</td>
+<td>Proxy für die DeepInfra-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://console.bce.baidu.com"><code>ernie</code></a></td>
-<td>Proxy für die Baidu ERNIE-API (LiteLLM)</td>
+<td>Proxy für die Baidu ERNIE-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://fireworks.ai"><code>fireworks</code></a></td>
-<td>Proxy für die Fireworks AI-API (LiteLLM)</td>
+<td>Proxy für die Fireworks AI-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://console.groq.com"><code>groq</code></a></td>
-<td>Proxy für die Groq-API (LiteLLM)</td>
+<td>Proxy für die Groq-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://huggingface.co/settings/tokens"><code>huggingface</code></a></td>
-<td>Proxy für die Hugging Face Inference-API (LiteLLM)</td>
+<td>Proxy für die Hugging Face Inference-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://app.hyperbolic.xyz"><code>hyperbolic</code></a></td>
-<td>Proxy für die Hyperbolic-API (LiteLLM)</td>
+<td>Proxy für die Hyperbolic-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://jina.ai"><code>jina</code></a></td>
-<td>Proxy für die Embeddings-API von Jina AI (LiteLLM)</td>
+<td>Proxy für die Embeddings-API von Jina AI (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://studio.nebius.com"><code>nebius</code></a></td>
-<td>Proxy für die Nebius AI Studio-API (LiteLLM)</td>
+<td>Proxy für die Nebius AI Studio-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://novita.ai"><code>novita</code></a></td>
-<td>Proxy für die Novita AI-API (LiteLLM)</td>
+<td>Proxy für die Novita AI-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://openrouter.ai/keys"><code>openrouter</code></a></td>
-<td>Proxy für die OpenRouter-API (LiteLLM)</td>
+<td>Proxy für die OpenRouter-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://www.perplexity.ai/settings/api"><code>perplexity</code></a></td>
-<td>Proxy für die Perplexity-API (LiteLLM)</td>
+<td>Proxy für die Perplexity-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://replicate.com/account/api-tokens"><code>replicate</code></a></td>
-<td>Proxy für die Replicate-API (LiteLLM)</td>
+<td>Proxy für die Replicate-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://cloud.sambanova.ai"><code>sambanova</code></a></td>
-<td>Proxy für die SambaNova Cloud-API (LiteLLM)</td>
+<td>Proxy für die SambaNova Cloud-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://api.together.ai"><code>together</code></a></td>
-<td>Proxy für die Together AI-API (LiteLLM)</td>
+<td>Proxy für die Together AI-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://dash.voyageai.com"><code>voyage</code></a></td>
-<td>Proxy für die Embeddings-API von Voyage AI (LiteLLM)</td>
+<td>Proxy für die Embeddings-API von Voyage AI (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://console.x.ai"><code>xai</code></a></td>
-<td>Proxy für die xAI Grok-API (LiteLLM)</td>
+<td>Proxy für die xAI Grok-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://z.ai"><code>zai</code></a></td>
-<td>Proxy für die Z.ai GLM-API (LiteLLM)</td>
+<td>Proxy für die Z.ai GLM-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://www.deepseek.com/"><code>deepseek</code></a></td>
-<td>DeepSeek-Modell, bereitgestellt über Ollama</td>
+<td>DeepSeek-Modell, bereitgestellt über Ollama. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://www.swiss-ai.org/apertus"><code>apertus</code></a></td>
-<td>Apertus-Modell (Swiss AI Initiative), bereitgestellt über Ollama</td>
+<td>Apertus-Modell (Swiss AI Initiative), bereitgestellt über Ollama. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://ai.google.dev/gemini-api"><code>gemini</code></a></td>
-<td>Proxy für die Google-Gemini-API (LiteLLM)</td>
+<td>Proxy für die Google-Gemini-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/"><code>anthropic</code></a></td>
-<td>Proxy für die Anthropic-Claude-API (LiteLLM)</td>
+<td>Proxy für die Anthropic-Claude-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/claude-code"><code>anthropic_tools</code></a></td>
@@ -1426,15 +1428,15 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://openai.com/"><code>openai</code></a></td>
-<td>Proxy für die OpenAI-API (LiteLLM)</td>
+<td>Proxy für die OpenAI-API (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://www.moonshot.ai/"><code>kimi</code></a></td>
-<td>Proxy für die Kimi-API von Moonshot AI (LiteLLM)</td>
+<td>Proxy für die Kimi-API von Moonshot AI (LiteLLM). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://openwebui.com/"><code>open_webui</code></a></td>
-<td>Chat-Oberfläche für Ollama bzw. OpenAI-kompatible Endpunkte</td>
+<td>Chat-Oberfläche für Ollama bzw. OpenAI-kompatible Endpunkte. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://searxng.org/"><code>searxng</code></a></td>
@@ -1442,7 +1444,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/NousResearch/hermes-agent"><code>hermes</code></a></td>
-<td>Hermes Agent, der sich selbst verbessernde persönliche KI-Agent von Nous Research (Bot für Telegram/Discord/Slack plus Web-Dashboard)</td>
+<td>Hermes Agent, der sich selbst verbessernde persönliche KI-Agent von Nous Research (Bot für Telegram/Discord/Slack plus Web-Dashboard). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://github.com/NVIDIA/OpenShell"><code>openshell</code></a></td>
@@ -1458,7 +1460,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qdrant.tech/"><code>qdrant</code></a></td>
-<td>Qdrant-Vektordatenbank (RAG/Embedding-Suche)</td>
+<td>Qdrant-Vektordatenbank (RAG/Embedding-Suche). Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://weaviate.io/"><code>weaviate</code></a></td>
@@ -1470,19 +1472,19 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qwenlm.github.io/"><code>qwen</code></a></td>
-<td>Qwen2.5-Modell, bereitgestellt über Ollama</td>
+<td>Qwen2.5-Modell, bereitgestellt über Ollama. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://mistral.ai/"><code>mistral</code></a></td>
-<td>Mistral-Modell, bereitgestellt über Ollama</td>
+<td>Mistral-Modell, bereitgestellt über Ollama. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://github.com/meta-llama/codellama"><code>codellama</code></a></td>
-<td>Code-Llama-Modell, bereitgestellt über Ollama</td>
+<td>Code-Llama-Modell, bereitgestellt über Ollama. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://github.com/bigcode-project/starcoder2"><code>starcoder2</code></a></td>
-<td>StarCoder2-Modell, bereitgestellt über Ollama</td>
+<td>StarCoder2-Modell, bereitgestellt über Ollama. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 </tbody>
 </table>
@@ -1612,7 +1614,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/edisgreat/skynet-simulator"><code>skynet_simulator</code></a></td>
-<td>Skynet Simulator, ein selbst gehostetes Open-Source-Puzzle-/Idle-Spiel im Browser</td>
+<td>Skynet Simulator, ein selbst gehostetes Open-Source-Puzzle-/Idle-Spiel im Browser. Auf einem kcluster oder, bei einem Knoten aufgeführt, als podman-Container</td>
 </tr>
 <tr>
 <td><a href="https://github.com/leandrodreamer/BeepSaber"><code>open_saber</code></a></td>
@@ -1695,7 +1697,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p><strong>Welches Konto ein Lauf verwendet</strong>, lässt sich auch beim Aufruf entscheiden: <code>--cloud-account &lt;name&gt;</code> bei <code>setup_lab.py</code>, <code>setup_vm.py</code>, <code>destroy_lab.py</code> und <code>destroy_vm.py</code> gilt für jeden Cloud-Knoten dieses Laufs und hat Vorrang vor <code>cloud_account</code> in der Lab-Definition. So bleibt eine Lab-Datei zwischen Personen mit eigenen Konten austauschbar. Die Option ist erforderlich, wenn mehrere Anmeldedateien zum Backend eines Knotens passen: Das sind getrennte Plattformen mit eigener Region, eigenem Netz, eigener Sicherheitsgruppe, eigenen Abbildern und Adressen. Es gibt also keine richtige Wahl zu erraten, und der Lauf verweigert statt zu wählen. Wählt ein einzelner Lauf mehr als ein Konto, wird gewarnt, dass Knoten verschiedener Konten nicht in einem Netz liegen und sich nur über das <a href="#overlay">Overlay</a> erreichen.</p>
 <p>Verschlüsselung (siehe <code>libs/crypto_store.py</code>): Die Passphrase läuft durch <strong>Argon2id</strong>, eine bewusst langsame, speicherintensive Schlüsselableitung. Diese ist bei einer passphrasengeschützten Datei die eigentliche Sicherheitsgrenze, nicht die Chiffre. Daraus wird ein 512-Bit-Hauptgeheimnis abgeleitet. <strong>HKDF-SHA512</strong> leitet danach zwei unabhängige 256-Bit-Teilschlüssel ab, die durch ihr Label getrennt sind und nicht einfach halbiert werden. Die Daten werden mit <strong>AES-256-GCM und danach ChaCha20-Poly1305 hintereinandergeschaltet</strong> verschlüsselt. Das sind zwei strukturell verschiedene, unabhängig geschlüsselte AEAD-Chiffren, sodass auch ein vollständiger Bruch einer einzelnen Algorithmus-Familie allein nicht ausreicht. Jedes Werkzeug, das eine Zugangsdaten braucht (<code>setup_lab.py</code>, <code>setup_vm.py</code>, …), fragt die Passphrase einmal pro Lauf ab. Sie wird nur im Arbeitsspeicher des Prozesses zwischengespeichert und nirgends geschrieben. Den Zugriff übernimmt <code>try_load_cloud_account()</code> in <code>libs/primary.py</code>, die zentrale Funktion, über die alles läuft. Ein Lauf, der nicht gefragt werden kann — <strong>Create lab</strong> in der Weboberfläche, ein geplanter Lauf, eine Pipeline — nimmt die Passphrase aus <code>LAB_CREDENTIALS_PASSPHRASE</code>. Sie wird einmal probiert und nirgends geschrieben; eine neue Passphrase wird immer erfragt, die Variable kann also keine Datei stillschweigend verschlüsseln.</p>
 <p>Eine Datei kann die Verschlüsselung mit einem obersten Eintrag <code>unencrypted: true</code> abschalten. Das ist nicht der Standard, und <code>setup_credentials.py</code> fragt vor dem Schreiben einer so angelegten Datei nach. <code>--encrypt-existing</code> verschlüsselt nur die sensibel aussehenden Felder (Namen mit secret, password oder token) direkt in der Datei. Dabei bleiben z. B. <code>AWS_REGION</code>/<code>AWS_PROFILE</code> lesbar. Die Eingabedatei wird nie überschrieben. Stattdessen wird <code>&lt;name&gt;.encrypted.yaml</code> daneben geschrieben, damit Sie sie prüfen und dann an den richtigen Ort verschieben können. Dafür braucht die Automatisierungs-VM das Python-Paket <code>cryptography</code> (<code>python311-cryptography</code>, oder <code>pip install cryptography</code>, Version ≥ 41 für Argon2id). Es wird erst geladen, wenn tatsächlich eine verschlüsselte Datei angefasst wird. Ein Lab, das nie <code>cloud_account</code> setzt, braucht deshalb keine neue Abhängigkeit.</p>
-<p><strong>Zugangsdaten für externe Dienste (SCC, SUSE Application Collection, Hermes, …).</strong> Derselbe Speicher unter <code>/etc/lab_creation/credentials/</code>, dieselbe Verschlüsselung und dasselbe Werkzeug <code>setup_credentials.py</code> decken auch Zugangsdaten für externe Dienste ab, die keine Cloud-Anbieter sind. Eine Datei wird über <code>credential_kind</code> (z. B. <code>scc</code>, <code>appcollection</code>, <code>hermes</code>) statt <code>cloudtype</code> gekennzeichnet. So teilen sich beide Konzepte Verzeichnis und Format, ohne sich zu überschneiden. Jedes Add-on, das eine Zugangsdaten für externe Dienste braucht, dokumentiert seinen eigenen optionalen Schlüssel <code>&lt;field&gt;_account</code> (z. B. <code>smlm_scc_account</code>, <code>suse_ai_registry_account</code>, <code>hermes_account</code>), um eine Datei ausdrücklich zu benennen. Ohne Angabe wird eine einzige passende Datei mit <code>credential_kind</code> automatisch gefunden, genau wie bei <code>cloud_account</code>. <strong>Klartext in der Lab-JSON bleibt in jedem Fall vollständig gültig.</strong> Dieser Speicher ist eine optionale Alternative für die Zugangsdaten, nie eine Pflicht. Die Klartextfelder jedes Add-ons (<code>smlm_scc_user</code>, <code>suse_ai_registry_user</code>, <code>hermes_llm_api_key</code>, …) funktionieren unverändert weiter, wenn Sie den Zugangsdatenspeicher gar nicht nutzen.</p>
+<p><strong>Zugangsdaten für externe Dienste (SCC, SUSE Application Collection, Anthropic, …).</strong> Derselbe Speicher unter <code>/etc/lab_creation/credentials/</code>, dieselbe Verschlüsselung und dasselbe Werkzeug <code>setup_credentials.py</code> decken auch Zugangsdaten für externe Dienste ab, die keine Cloud-Anbieter sind. Eine Datei wird über <code>credential_kind</code> (z. B. <code>scc</code>, <code>appcollection</code>, <code>anthropic</code>) statt <code>cloudtype</code> gekennzeichnet. So teilen sich beide Konzepte Verzeichnis und Format, ohne sich zu überschneiden. Jedes Add-on, das eine Zugangsdaten für externe Dienste braucht, dokumentiert seinen eigenen optionalen Schlüssel <code>&lt;kind&gt;_account</code> (z. B. <code>scc_account</code>, <code>appcollection_account</code>, <code>anthropic_account</code>), um eine Datei ausdrücklich zu benennen. Ohne Angabe wird eine einzige passende Datei mit <code>credential_kind</code> automatisch gefunden, genau wie bei <code>cloud_account</code>. <strong>Klartext in der Lab-JSON bleibt in jedem Fall vollständig gültig.</strong> Dieser Speicher ist eine optionale Alternative für die Zugangsdaten, nie eine Pflicht. Die Klartextfelder jedes Add-ons (<code>scc_user</code>, <code>appcollection_user</code>, <code>anthropic_api_key</code>, …) funktionieren unverändert weiter, wenn Sie den Zugangsdatenspeicher gar nicht nutzen. <strong>Der Speicher enthält nur externe Konten</strong>: Geheimnisse dessen, was ein Lab erstellt (ein Administratorpasswort, ein Schlüssel, den seine eigenen Clients senden), werden nie daraus gelesen; jedes wird im Lab gesetzt oder erzeugt, wenn es fehlt. <strong>Die Arten stammen aus den Add-ons</strong>: Ein Add-on markiert jedes Feld, das es aus einer Zugangsdatei nehmen kann, mit <code>(credential: &lt;kind&gt;)</code>, und <code>setup_credentials.py</code> sowie das Credentials-Formular des Lab-Builders bieten jede markierte Art mit diesen Feldern an. Für einen Dienst, den kein Add-on deklariert, wählen Sie <em>other</em> und benennen die Art und ihre Felder (<code>&lt;kind&gt;_&lt;field&gt;</code>). Ein Zugangsdatenfeld der Form <code>"??&lt;field&gt;"</code> (<code>"scc_password": "??scc_password"</code>) verlangt diese Zugangsdaten: Das Add-on nimmt die aus dem Speicher, und die Vorabprüfung meldet <code>[NEED-CREDENTIAL] &lt;kind&gt;</code>, wenn der Speicher keine enthält. Ein Platzhalter wird nie als Wert verwendet: In jedem anderen Feld gilt er als nicht gesetzt, mit einer Warnung der Vorabprüfung, und der Standardwert oder ein erzeugter Wert wird verwendet. rodeo-cli löst seine eigenen <code>??</code>-Platzhalter auf, bevor es ein Lab übergibt.</p>
 <pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
 </code></pre>
 <p>Eine Zugangsdatendatei pro Art kann von jedem Add-on genutzt werden, das diese Art braucht. Eine einzige Datei <code>scc</code> deckt zum Beispiel die SCC-Zugangsdaten jedes Add-ons ab, unabhängig vom JSON-Präfix des jeweiligen Felds. Die zugrunde liegende Logik steht in <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> in <code>libs/addon_common.py</code> und in den Funktionen <code>*_service_credential*</code> in <code>libs/primary.py</code>.</p>
@@ -1790,6 +1792,18 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>spacecmd_common.py</code></td>
 <td>Gemeinsame Automatisierung für SUSE Multi-Linux Manager/Uyuni (Aktivierungsschlüssel, Organisationen, RBAC, CLM, Ansible, SCAP/CVE), genutzt von <code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code></td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td>Was ein mit <code>mgradm</code> installierter SUSE Multi-Linux Manager- oder Uyuni-Server nach dem Start erhält, gemeinsam genutzt von <code>install_smlm</code> (Podman) und <code>install_uyuni</code>: Kanäle, die Synchronisationsmonitore, jeder Bereitstellungsschritt und die Auslöser-Optionen</td>
+</tr>
+<tr>
+<td><code>os_channels.py</code></td>
+<td>Welches Betriebssystem ein Quell-Image ist, aus seinem Dateinamen gelesen, und der Basiskanal, mit dem sich seine Clients bei SUSE Multi-Linux Manager (SUSEs Produktbaum) oder Uyuni (Abschnitte von <code>spacewalk-common-channels</code>) registrieren; vom Multi-Linux-Ablauf des Schritt-Assistenten verwendet</td>
+</tr>
+<tr>
+<td><code>netinstall.py</code></td>
+<td>Installiert ein Produkt, das sich nur mit seinem eigenen Installer installieren lässt, per Netzwerkstart (iPXE) oder von seinem ISO auf Lab-Knoten eines KVM-Hypervisors: prüfsummengeprüfte Dateien, das iPXE-Skript und die Einstellungen des PXE-Dienstes; von Harvester-kclusters verwendet</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>
