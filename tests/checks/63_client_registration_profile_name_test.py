@@ -62,10 +62,10 @@ pinned = []
 sc.socket.gethostbyname = lambda name: "10.9.9.9"
 sc.ssh_run = lambda host, cmd, check=True, capture=False, input_text=None: pinned.append(cmd) or R()
 _real_resolve("c.lab", "smlm.rodeo.lab", "192.168.123.20")
-check("explicit server IP pinned", any("192.168.123.20 smlm.rodeo.lab" in c for c in pinned))
+check("explicit server IP pinned", any("name=smlm.rodeo.lab\naddress=192.168.123.20\nexplicit=1\n" in c for c in pinned))
 pinned.clear()
 _real_resolve("c.lab", "smlm.rodeo.lab")
-check("without it the name is resolved locally", any("10.9.9.9 smlm.rodeo.lab" in c for c in pinned))
+check("without it the name is resolved locally", any("name=smlm.rodeo.lab\naddress=10.9.9.9\nexplicit=0\n" in c for c in pinned))
 
 # The addon passes the per-node field through.
 seen = {}

@@ -6,7 +6,9 @@ import base64
 import hashlib
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -2255,29 +2257,76 @@ check("saltkey_accept: dies on failure", died)
 
 
 # -- _ensure_client_can_resolve_server -----------------------------------
-# The server name is resolved on the automation node, and a static /etc/hosts entry is pushed to the client, which may not
-# resolve it through its own DNS.
+# The script sent to the client is run for real, by sh, against a temporary hosts file. A stand-in getent reads that file first
+# and then a "DNS" file, in the order of a client's "hosts: files dns".
 _real_gethostbyname = sc.socket.gethostbyname
-sc.socket.gethostbyname = lambda fqdn: "3.71.46.122" if fqdn == "sol.mydemo.lab" else (_ for _ in ()).throw(
-    sc.socket.gaierror("simulated: not found"))
+_PIN_NAME = "sol.mydemo.lab"
+_PIN = "{} " + _PIN_NAME + " # lab-in-a-box\n"
+_BASE = "127.0.0.1 localhost\n10.0.0.9 other.mydemo.lab\n"
 
-fake = FakeSSH()
-sc.ssh_run = fake
-sc._ensure_client_can_resolve_server("saturn.mydemo.lab", "sol.mydemo.lab")
-check("_ensure_client_can_resolve_server: runs against the CLIENT host, not the server",
-      len(fake.calls) == 1 and fake.calls[0][0] == "saturn.mydemo.lab")
-check("_ensure_client_can_resolve_server: pushes the real resolved IP paired with the FQDN",
-      "3.71.46.122 sol.mydemo.lab" in fake.calls[0][1])
-check("_ensure_client_can_resolve_server: idempotent — checks /etc/hosts first, doesn't just append blindly",
-      fake.calls[0][1].startswith("grep -qF") and "/etc/hosts" in fake.calls[0][1])
 
-fake = FakeSSH()
-sc.ssh_run = fake
-sc._ensure_client_can_resolve_server("saturn.mydemo.lab", "unresolvable.mydemo.lab")
-check("_ensure_client_can_resolve_server: silently no-ops when the automation node itself can't "
-      "resolve the server either (nothing more it can do — the real bootstrap attempt right "
-      "after reports its own clear error instead)",
-      len(fake.calls) == 0)
+def _automation_resolves(address):
+    def _lookup(fqdn):
+        if address is None:
+            raise sc.socket.gaierror("simulated: not found")
+        return address
+    sc.socket.gethostbyname = _lookup
+
+
+def _run_pin(hosts_text, dns_address, server_ip=None):
+    """Return (reported change, resulting hosts text) of one run against a client with the given hosts file and DNS answer."""
+    with tempfile.TemporaryDirectory() as tmp:
+        hosts = Path(tmp, "hosts")
+        hosts.write_text(hosts_text)
+        dns = Path(tmp, "dns")
+        dns.write_text("{} {}\n".format(dns_address, _PIN_NAME) if dns_address else "")
+        getent = Path(tmp, "getent")
+        getent.write_text("#!/bin/sh\ncat '{}' '{}' | awk -v n=\"$2\" '$2 == n {{ print $1; exit }}'\n".format(hosts, dns))
+        getent.chmod(0o755)
+
+        def _local_sh(hostname, cmd, **kwargs):
+            r = subprocess.run(["sh", "-c", cmd.replace("hosts=/etc/hosts", "hosts={}".format(hosts))],
+                               env={"PATH": "{}:/usr/bin:/bin".format(tmp)}, universal_newlines=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            return FakeResult(r.returncode, r.stdout, r.stderr)
+
+        sc.ssh_run = _local_sh
+        changed = sc._ensure_client_can_resolve_server("saturn.mydemo.lab", _PIN_NAME, server_ip)
+        return changed, hosts.read_text()
+
+
+_automation_resolves("3.71.46.122")
+check("server pin: a client whose DNS resolves the server gets no pin",
+      _run_pin(_BASE, "172.31.0.5") == (False, _BASE))
+check("server pin: a stale managed pin is removed once DNS answers",
+      _run_pin(_BASE + _PIN.format("18.0.0.1"), "172.31.0.5") == (True, _BASE))
+check("server pin: a client that cannot resolve the server is pinned to the automation node's answer",
+      _run_pin(_BASE, None) == (True, _BASE + _PIN.format("3.71.46.122")))
+check("server pin: a loopback answer does not count as resolving",
+      _run_pin(_BASE, "127.0.0.2") == (True, _BASE + _PIN.format("3.71.46.122")))
+check("server pin: an outdated pin is replaced, not appended to",
+      _run_pin(_BASE + _PIN.format("18.0.0.1"), None) == (True, _BASE + _PIN.format("3.71.46.122")))
+check("server pin: an unchanged pin reports no change",
+      _run_pin(_PIN.format("3.71.46.122") + _BASE, None) == (False, _PIN.format("3.71.46.122") + _BASE))
+check("server pin: an unmarked line is left alone without server_ip",
+      _run_pin(_BASE + "18.0.0.1 sol.mydemo.lab\n", "172.31.0.5") == (False, _BASE + "18.0.0.1 sol.mydemo.lab\n"))
+check("server pin: server_ip wins over DNS and replaces the managed pin and two-field lines, in place",
+      _run_pin("18.0.0.1 sol.mydemo.lab\n" + _BASE + _PIN.format("18.0.0.2"), "172.31.0.5", "192.168.1.2")
+      == (True, _PIN.format("192.168.1.2") + _BASE))
+check("server pin: an unchanged server_ip pin reports no change",
+      _run_pin(_PIN.format("192.168.1.2") + _BASE, None, "192.168.1.2")
+      == (False, _PIN.format("192.168.1.2") + _BASE))
+check("server pin: a line with aliases is left alone with server_ip",
+      _run_pin("127.0.0.1 sol.mydemo.lab sol\n", None, "192.168.1.2")
+      == (True, "127.0.0.1 sol.mydemo.lab sol\n" + _PIN.format("192.168.1.2")))
+
+_automation_resolves(None)
+check("server pin: when neither side resolves the server, the old pin is kept",
+      _run_pin(_BASE + _PIN.format("18.0.0.1"), None) == (False, _BASE + _PIN.format("18.0.0.1")))
+
+sc.ssh_run = FakeSSH(responses=[("hosts=/etc/hosts", FakeResult(returncode=1, stderr="read-only file system"))])
+check("server pin: a failure on the client reports no change",
+      sc._ensure_client_can_resolve_server("saturn.mydemo.lab", _PIN_NAME) is False)
 
 sc.socket.gethostbyname = _real_gethostbyname
 
@@ -2288,9 +2337,8 @@ _reboot_waits = []
 sc.boot_id = lambda hostname: "boot-1"
 sc.wait_for_reboot = lambda hostname, old: _reboot_waits.append((hostname, old)) or True
 
-# Already accepted AND genuinely healthy (system.getId matches, package count clears the
-# threshold): pure no-op, no bootstrap curl issued — confirms
-# _ensure_client_can_resolve_server() isn't even attempted for a client that's really done.
+# Already accepted AND genuinely healthy (system.getId matches, package count clears the threshold): no bootstrap. The
+# client's resolution of the server is still checked, and the minion is restarted only when /etc/hosts changed.
 fake = FakeSSH(responses=[
     ("saltkey.acceptedList", FakeResult(stdout="['client1.mydemo.lab']")),
     ("system.getId", FakeResult(returncode=0, stdout=json.dumps([{"id": 1, "name": "client1.mydemo.lab"}]))),
@@ -2299,8 +2347,18 @@ fake = FakeSSH(responses=[
 ])
 sc.ssh_run = fake
 sc.ensure_client_registered("srv1", "mgrctl exec --", "client1.mydemo.lab", "uyuni.mydemo.lab", "1-key")
-check("ensure_client_registered: already-accepted AND healthy client is a pure no-op, no bootstrap",
+check("ensure_client_registered: already-accepted AND healthy client gets no bootstrap",
       not any("curl -Sks" in c[1] for c in fake.calls))
+check("ensure_client_registered: a healthy client's resolution of the server is still checked",
+      any(c[0] == "client1.mydemo.lab" and "hosts=/etc/hosts" in c[1] for c in fake.calls))
+check("ensure_client_registered: no minion restart when /etc/hosts did not change",
+      not any("systemctl restart" in c[1] for c in fake.calls))
+
+fake = FakeSSH(responses=[("hosts=/etc/hosts", FakeResult(stdout="changed\n"))] + fake.responses)
+sc.ssh_run = fake
+sc.ensure_client_registered("srv1", "mgrctl exec --", "client1.mydemo.lab", "uyuni.mydemo.lab", "1-key")
+check("ensure_client_registered: a healthy client's minion is restarted when /etc/hosts changed",
+      any(c[0] == "client1.mydemo.lab" and "systemctl restart" in c[1] for c in fake.calls))
 
 # Accepted key, but NOT a real healthy system (the live bug found on saturn.mydemoaws.lab, 2026-11-10:
 # a VM destroyed and recreated under the same hostname leaves its old minion's key accepted while the
