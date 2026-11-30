@@ -475,6 +475,15 @@ function renderWizardSoFar(show) {
   if (!(wiz.steps || []).length) {
     box.appendChild(el("p", "wizard-help", "Nothing answered yet."));
   }
+  const totals = wizardTotalsText(wiz.totals);
+  if (totals) box.appendChild(el("p", "wizard-totals", totals));
+}
+
+/* What the lab adds up to, from the server's totals of the answers so far ({vms, vcpu, ram_mib, disk_gib}), or "". */
+function wizardTotalsText(totals) {
+  if (!totals || !totals.vms) return "";
+  const ram = Math.round((totals.ram_mib / 1024) * 10) / 10;
+  return `${totals.vms} VM${totals.vms === 1 ? "" : "s"} · ${totals.vcpu} vCPU · ${ram} GiB RAM · ${totals.disk_gib} GiB disk`;
 }
 
 /* Go back to a question already answered. Forward is Next's job: an answer can change which questions follow, so
@@ -517,6 +526,7 @@ async function startWizardWorkflow(name) {
   wiz.answers = {};
   wiz.index = 0;
   wiz.steps = [];
+  wiz.totals = null;
   if (!(await loadWizardSteps())) wiz.workflow = "";
   renderWizard();
 }
@@ -529,6 +539,7 @@ async function loadWizardSteps() {
     const data = await wizardCall("wizard-steps", undefined, { name: wiz.workflow, answers: JSON.stringify(wiz.answers) });
     wiz.steps = data.steps || [];
     wiz.prerequisites = data.prerequisites || [];
+    wiz.totals = data.totals || null;
     return true;
   } catch (e) {
     toastError(e.message);

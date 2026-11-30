@@ -665,6 +665,22 @@ for name in offered:
 check("and each one is handed over exactly as written: {}".format(", ".join(unchanged) or "all unchanged"),
       not unchanged)
 
+# ── "Your lab so far": the totals wizard_steps() adds up on every answer ─────────────────────────────────────────────
+import discovery  # noqa: E402
+from unittest import mock  # noqa: E402
+
+_installation = {"catalogue": [], "addable_addons": None, "examples": [], "lab_network": {}, "_image_names": [],
+                 "_host_names": []}
+with mock.patch.multiple(discovery, **{k: (lambda v=v: v) for k, v in _installation.items()}):
+    _steps = discovery.wizard_steps("kubernetes", {}, cloud_accounts=[], service_accounts={})
+    _lab = discovery.wizard_build("kubernetes", {}, cloud_accounts=[], service_accounts={})["config"]
+    _cpu, _mem, _disk = lc.total_lab_resources(_lab)
+    check("wizard_steps: the totals are the VM count and summed sizes of the lab wizard_build() makes of the answers",
+          _steps["totals"] == {"vms": len(_lab["nodes"]), "vcpu": _cpu, "ram_mib": _mem, "disk_gib": _disk}
+          and _steps["totals"]["vms"] > 0 and _cpu > 0)
+    check("wizard_steps: answers that cannot make a lab yet give no totals, and the steps still come back",
+          discovery.wizard_steps("example", {}, cloud_accounts=[], service_accounts={})["totals"] is None)
+
 if failures:
     print("{} check(s) failed".format(len(failures)))
     sys.exit(1)

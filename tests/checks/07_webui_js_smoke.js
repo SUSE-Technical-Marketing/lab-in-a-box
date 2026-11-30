@@ -1071,6 +1071,11 @@ const domChecks = (async () => {
   await wizardCreateChecks();
   credentialLinkChecks();
   await jobSecretsChecks();
+  check("wizard totals: VMs, vCPU, RAM in GiB and disk, read off the server's totals",
+        sandbox.wizardTotalsText({ vms: 3, vcpu: 12, ram_mib: 24576, disk_gib: 240 }) === "3 VMs · 12 vCPU · 24 GiB RAM · 240 GiB disk"
+        && sandbox.wizardTotalsText({ vms: 1, vcpu: 2, ram_mib: 1536, disk_gib: 20 }) === "1 VM · 2 vCPU · 1.5 GiB RAM · 20 GiB disk");
+  check("wizard totals: nothing while there is no lab yet",
+        sandbox.wizardTotalsText(null) === "" && sandbox.wizardTotalsText({ vms: 0 }) === "");
 })();
 
 Promise.all([urlParamChecks(), credentialChecks, domChecks]).then(() => {

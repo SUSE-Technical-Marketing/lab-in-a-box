@@ -645,11 +645,16 @@ def wizard_steps(workflow, answers=None, cloud_accounts=None, service_accounts=N
     """
     `workflow`'s questions, with every option filled in from what this installation has, and narrowed by what has
     been answered so far: a later question can depend on an earlier one, so a caller re-reads these after each
-    answer.
+    answer. "totals" is what the lab these answers describe adds up to, wizard_totals(), the unanswered questions
+    taking their defaults; None while the answers cannot make a lab yet.
     """
     wizard = _wizard()
     accounts = service_accounts if service_accounts is not None else globals()["service_accounts"]()
     clouds = cloud_accounts if cloud_accounts is not None else globals()["cloud_accounts"]()
+    try:
+        totals = wizard_totals(_wizard_definition(workflow, answers or {}, clouds, accounts))
+    except ValueError:
+        totals = None
     return {
         "workflow": workflow,
         "prerequisites": wizard.prerequisites(workflow, accounts, answers=answers or {}),
@@ -657,7 +662,25 @@ def wizard_steps(workflow, answers=None, cloud_accounts=None, service_accounts=N
                               images=_image_names(), addable=addable_addons(),
                               service_accounts=accounts, examples=examples(), answers=answers or {},
                               hosts=_host_names()),
+        "totals": totals,
     }
+
+
+def wizard_totals(definition):
+    """{"vms", "vcpu", "ram_mib", "disk_gib"} of lab `definition`: its node count and their summed sizes."""
+    cpu, mem, disk = _lab_creation_lib().total_lab_resources(definition)
+    return {"vms": len(definition.get("nodes") or {}), "vcpu": cpu, "ram_mib": mem, "disk_gib": disk}
+
+
+def _wizard_definition(workflow, answers, clouds, accounts):
+    """The lab definition `answers` describe, the accounts being the ones the caller may name."""
+    # An example lab is the definition the builder hands back, so it is read here, where libs/lab_examples.py
+    # already resolves a name to its file; wizard.py reads no files of its own.
+    chosen = str(answers.get("example") or "")
+    definition = example(chosen) if workflow == "example" and chosen else None
+    return _wizard().build(workflow, answers, network=lab_network(), catalogue=catalogue(), accounts=clouds,
+                           images=_image_names(), addable=addable_addons(), service_accounts=accounts,
+                           examples=examples(), example_definition=definition, hosts=_host_names())
 
 
 def wizard_build(workflow, answers, cloud_accounts=None, service_accounts=None):
@@ -665,17 +688,9 @@ def wizard_build(workflow, answers, cloud_accounts=None, service_accounts=None):
     The lab definition these answers describe, ready for the canvas and for Validate. The accounts come from the
     caller for the same reason wizard_steps()' do.
     """
-    wizard = _wizard()
     accounts = service_accounts if service_accounts is not None else globals()["service_accounts"]()
     clouds = cloud_accounts if cloud_accounts is not None else globals()["cloud_accounts"]()
-    # An example lab is the definition the builder hands back, so it is read here, where libs/lab_examples.py
-    # already resolves a name to its file; wizard.py reads no files of its own.
-    chosen = str((answers or {}).get("example") or "")
-    definition = example(chosen) if workflow == "example" and chosen else None
-    return {"config": wizard.build(workflow, answers or {}, network=lab_network(), catalogue=catalogue(),
-                                   accounts=clouds, images=_image_names(),
-                                   addable=addable_addons(), service_accounts=accounts,
-                                   examples=examples(), example_definition=definition, hosts=_host_names())}
+    return {"config": _wizard_definition(workflow, answers or {}, clouds, accounts)}
 
 
 _lab_creation = None
