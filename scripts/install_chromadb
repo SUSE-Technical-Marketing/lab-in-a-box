@@ -46,7 +46,6 @@ PLUGIN = {
     "check": True,
 }
 
-import re
 import shlex
 import sys
 from pathlib import Path
@@ -76,7 +75,6 @@ CONTAINER_DATA = "/data"
 HEARTBEAT = "/api/v2/heartbeat"
 # How long a fresh container gets to answer.
 START_WAIT = 300
-_SIZE_RE = re.compile(r"^[1-9][0-9]*(Mi|Gi|Ti)$")
 
 
 def image(cfg: dict) -> str:
@@ -168,14 +166,10 @@ def _check(c):
 # ── validation ───────────────────────────────────────────────────────────────
 
 def _validate(v):
-    cfg = v.definition.get("chromadb", {}) or {}
     v.vns("chromadb")
     v.vport("chromadb", "chromadb_port")
     placement.validate(v, "chromadb")
-    size = cfg.get("chromadb_storage_size")
-    if size not in (None, "") and not _SIZE_RE.match(str(size)):
-        v.errors.append("[ERROR] chromadb.chromadb_storage_size '{}' is invalid: a whole number of Mi, Gi or Ti, "
-                        "e.g. 10Gi".format(size))
+    v.vsize("chromadb", "chromadb_storage_size")
 
 
 def main():

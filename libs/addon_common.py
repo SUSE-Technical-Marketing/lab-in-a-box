@@ -180,6 +180,13 @@ class Validator:
         if v and not re.match(r'^[0-9]+$', str(v)):
             self.errors.append("[ERROR] {}.{}='{}': must be a port number".format(section, field, v))
 
+    def vsize(self, section, field):
+        """<section>.<field>, if set, must be a Kubernetes storage size in whole Mi, Gi or Ti (10Gi)."""
+        v = self._get(section, field)
+        if v and not re.match(r'^[1-9][0-9]*(Mi|Gi|Ti)$', str(v)):
+            self.errors.append("[ERROR] {}.{}='{}': must be a whole number of Mi, Gi or Ti, e.g. 10Gi".format(
+                section, field, v))
+
     def vreq_or_credential(self, section, field, kind, account_field=None):
         """
         Like vreq(), but also satisfied by the external-service credential store (see resolve_credential() below):
