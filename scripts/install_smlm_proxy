@@ -5,7 +5,7 @@
 #
 # Reference: https://documentation.suse.com/multi-linux-manager/5.2/en/docs/specialized-guides/kubernetes-guide/proxy-kubernetes-deployment.html
 #
-# Schema version: 1.2
+# Schema version: 2.0
 #
 # ─── JSON section: "smlm_proxy" — SMLM proxy
 #
@@ -14,8 +14,8 @@
 #                             (e.g. "proxy.cluster2.mydemo.lab")
 #   smlm_proxy_server       : FQDN of the parent SMLM server; when unset,
 #                             "smlm".smlm_fqdn from the same JSON
-#   smlm_proxy_scc_user     : SCC username; when unset, "smlm".smlm_scc_user
-#   smlm_proxy_scc_password : SCC password; when unset, "smlm".smlm_scc_password
+#   scc_user     : SCC username; when unset, "smlm".scc_user
+#   scc_password : SCC password; when unset, "smlm".scc_password
 #
 # OPTIONAL – parent server access (proxy config generation via spacecmd)
 #   smlm_proxy_server_node  : SSH host of the Kubernetes node running the SMLM
@@ -100,8 +100,8 @@ def _validate(v):
 
     v.vreq("smlm_proxy", "smlm_proxy_fqdn")
     vfall("smlm_proxy_server", "smlm_fqdn")
-    vfall("smlm_proxy_scc_user", "smlm_scc_user")
-    vfall("smlm_proxy_scc_password", "smlm_scc_password")
+    vfall("scc_user", "scc_user")
+    vfall("scc_password", "scc_password")
     v.vns("smlm_proxy")
     v.vver("smlm_proxy")
     v.vport("smlm_proxy", "smlm_proxy_ssh_port")
@@ -135,8 +135,8 @@ def setup_smlm_proxy_prereqs(hostname, cfg):
             "kubectl create secret docker-registry scc-secret "
             "-n {} --docker-server={} --docker-username='{}' --docker-password='{}' "
             "--dry-run=client -o yaml | kubectl apply -f -".format(
-                ns, cfg.get("smlm_proxy_registry") or "registry.suse.com", cfg.get("smlm_proxy_scc_user", ""),
-                cfg.get("smlm_proxy_scc_password", "")))
+                ns, cfg.get("smlm_proxy_registry") or "registry.suse.com", cfg.get("scc_user", ""),
+                cfg.get("scc_password", "")))
 
     print("  Generating self-signed TLS certificates")
     ssh_run(hostname, (
@@ -322,10 +322,10 @@ def main():
     smlm_cfg = definition.get("smlm", {}) or {}
     if not cfg.get("smlm_proxy_server"):
         cfg["smlm_proxy_server"] = smlm_cfg.get("smlm_fqdn", "")
-    if not cfg.get("smlm_proxy_scc_user"):
-        cfg["smlm_proxy_scc_user"] = smlm_cfg.get("smlm_scc_user", "")
-    if not cfg.get("smlm_proxy_scc_password"):
-        cfg["smlm_proxy_scc_password"] = smlm_cfg.get("smlm_scc_password", "")
+    if not cfg.get("scc_user"):
+        cfg["scc_user"] = smlm_cfg.get("scc_user", "")
+    if not cfg.get("scc_password"):
+        cfg["scc_password"] = smlm_cfg.get("scc_password", "")
     if not cfg.get("smlm_proxy_admin_user"):
         cfg["smlm_proxy_admin_user"] = smlm_cfg.get("smlm_admin_user") or "admin"
     if not cfg.get("smlm_proxy_admin_pass"):
@@ -338,13 +338,13 @@ def main():
         print("ERROR: smlm_proxy_server is required in the 'smlm_proxy' JSON section (or smlm_fqdn in 'smlm')",
               file=sys.stderr)
         sys.exit(1)
-    if not cfg.get("smlm_proxy_scc_user"):
-        print("ERROR: smlm_proxy_scc_user is required in the 'smlm_proxy' JSON section (or smlm_scc_user in 'smlm')",
+    if not cfg.get("scc_user"):
+        print("ERROR: scc_user is required in the 'smlm_proxy' JSON section (or scc_user in 'smlm')",
               file=sys.stderr)
         sys.exit(1)
-    if not cfg.get("smlm_proxy_scc_password"):
-        print("ERROR: smlm_proxy_scc_password is required in the 'smlm_proxy' JSON section "
-              "(or smlm_scc_password in 'smlm')", file=sys.stderr)
+    if not cfg.get("scc_password"):
+        print("ERROR: scc_password is required in the 'smlm_proxy' JSON section "
+              "(or scc_password in 'smlm')", file=sys.stderr)
         sys.exit(1)
 
     target = k8s.first_server_node(definition)

@@ -124,7 +124,7 @@ check("setup_uyuni: uyuni_preinstalled skips the repository and the tooling inst
 calls, inputs, _ = run_uyuni({
     "uyuni_password": "pw", "uyuni_salt_auto_accept": "true",
     "uyuni_bootstrap_scripts": [{"name": "b.sh", "url": "https://e/b.sh"}],
-    "uyuni_scc_user": "su", "uyuni_scc_password": "sp", "uyuni_channels": ["chan-a"],
+    "scc_user": "su", "scc_password": "sp", "uyuni_channels": ["chan-a"],
     "uyuni_activation_keys": [{"uyuni_activation_key": "k", "uyuni_activation_key_base_channel": "chan-a",
                                "uyuni_activation_key_child_channels": "tools"}],
     "uyuni_image_stores": [{"label": "s"}], "uyuni_mcp_server": {}})
@@ -252,7 +252,7 @@ except Died as e:
     check("install_uyuni --cve-audit without a CVE names the missing argument", "needs an argument" in str(e))
 
 ism.die = _die
-smlm_k8s = {"smlm": {"smlm_fqdn": "s", "smlm_scc_user": "u", "smlm_scc_password": "p"},
+smlm_k8s = {"smlm": {"smlm_fqdn": "s", "scc_user": "u", "scc_password": "p"},
             "nodes": {"srv.lab": {"kcluster": "c1", "KUBERNETES_NODE_TYPE": "server", "myip": "10.0.0.1"}},
             "kclusters": {"c1": {"clu_type": "rke2", "mydomain": "lab"}}, "common": {}}
 try:

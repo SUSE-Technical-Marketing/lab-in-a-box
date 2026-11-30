@@ -6,7 +6,7 @@
 #
 # Reference: https://documentation.suse.com/multi-linux-manager/5.2/en/docs/specialized-guides/kubernetes-guide/server-kubernetes-deployment.html
 #
-# Schema version: 1.7
+# Schema version: 2.0
 #
 # ─── JSON section: "smlm" — SUSE Multi-Linux Manager server
 #
@@ -18,22 +18,22 @@
 #
 # Required for "kubernetes"
 #   smlm_fqdn              : fully-qualified domain name of the server (e.g. "smlm.cluster1.mydemo.lab")
-#   smlm_scc_user          : SUSE Customer Center account, used to log in to registry.suse.com for the chart images
-#   smlm_scc_password      : SUSE Customer Center account password
+#   scc_user          : SUSE Customer Center account, used to log in to registry.suse.com for the chart images
+#   scc_password      : SUSE Customer Center account password
 #
 # Required for "podman"
-#   smlm_scc_regcode       : SUSE Customer Center registration code of the subscription. It registers the base
+#   scc_regcode       : SUSE Customer Center registration code of the subscription. It registers the base
 #                            product (SUSEConnect -r) and the SMLM module (SUSEConnect -p <product> -r <code>).
 #
 # Optional for "podman"
 #   smlm_coco_replicas     : replicas of the confidential-computing attestation container. Unset omits the flag.
 #   smlm_coco_image        : image of that container (default: "suse/multi-linux-manager/5.2/x86_64/server-attestation")
 #   smlm_coco_tag          : tag override for that image
-#   smlm_scc_account       : name of an encrypted credential file (credential_kind "scc") under
-#                            /etc/lab_creation/credentials/ to read smlm_scc_user, smlm_scc_password and
-#                            smlm_scc_regcode from. If unset and exactly one "scc" file exists, it is used.
+#   scc_account       : name of an encrypted credential file (credential_kind "scc") under
+#                            /etc/lab_creation/credentials/ to read scc_user, scc_password and
+#                            scc_regcode from. If unset and exactly one "scc" file exists, it is used.
 #                            Plaintext fields above remain valid.
-#   smlm_scc_user / smlm_scc_password
+#   scc_user / scc_password
 #                          : also used for the podman login to registry.suse.com, and for "mgr-sync add
 #                            credentials". That step is required when smlm_channels or smlm_activation_keys is set,
 #                            and setup_smlm_podman() fails with a clear message when they are missing. Without
@@ -66,13 +66,13 @@
 #
 # SUSE's server image ("podman")
 #   smlm_byos              : "true" when the node boots SUSE's SMLM server BYOS image (qcow2 for KVM, or a cloud
-#                            marketplace image). The image is registered with smlm_scc_regcode only. It needs no
+#                            marketplace image). The image is registered with scc_regcode only. It needs no
 #                            containers module, no SMLM extension and no tooling install. (default: false)
 #
 # Pre-built server images ("podman")
 #   smlm_preinstalled      : "true" when the image already contains an installed, channel-synced server. When the
 #                            uyuni-server container exists, SCC registration and the tooling install are skipped,
-#                            smlm_scc_regcode is not required, and channels already on the server are not re-added.
+#                            scc_regcode is not required, and channels already on the server are not re-added.
 #                            (default: false)
 #   smlm_image_admin_pass  : admin password the image was built with. When set and smlm_admin_pass does not log in,
 #                            the admin password is changed to smlm_admin_pass before any other step.
@@ -138,8 +138,8 @@
 #
 # Channels ("podman")
 #   smlm_channels          : software channel labels (list or space-separated string), added with "mgr-sync add
-#                            channels", together with every activation key's child channels. Needs smlm_scc_user
-#                            and smlm_scc_password.
+#                            channels", together with every activation key's child channels. Needs scc_user
+#                            and scc_password.
 #   smlm_sync_channels     : channels to ensure are synced (via "mgr-sync add channel <label>" when not already
 #                            present) before the activation key is created.
 #   smlm_beta_channels     : BETA-flagged channel labels. They are merged into smlm_channels and treated identically.
@@ -158,12 +158,12 @@
 #                                  "secret_access_key"}, {"label", "type": "libvirt", "uri", "sasl_username",
 #                                  "sasl_password"}]
 #                            The "aws" credentials are usually left out of the entry and resolved from a
-#                            long-lived IAM key, see smlm_vhm_aws_account below. A key on the entry overrides the
+#                            long-lived IAM key, see vhm_aws_account below. A key on the entry overrides the
 #                            resolved one for that manager only. The gatherer polls for ever, so it needs a key
 #                            that does not expire, not an SSO or STS session. For "libvirt", sasl fields are
 #                            optional and can be omitted for SSH-key auth, e.g.
 #                            "qemu+ssh://root@nuc6.mydemo.lab/system".
-#   smlm_vhm_aws_account   : name of a 'vhm_aws' credential file under /etc/lab_creation/credentials/ with
+#   vhm_aws_account   : name of a 'vhm_aws' credential file under /etc/lab_creation/credentials/ with
 #                            vhm_aws_access_key_id and vhm_aws_secret_access_key. Auto-discovered when it is the only
 #                            such file and this is unset.
 #
@@ -484,7 +484,7 @@ def _registry_login(hostname, scc_user, scc_password):
         ssh_run(hostname, "echo {} | podman login -u {} --password-stdin registry.suse.com".format(
             shlex.quote(scc_password), shlex.quote(scc_user)), check=False)
     else:
-        print("- smlm_scc_user/smlm_scc_password not set — skipping podman login to "
+        print("- scc_user/scc_password not set — skipping podman login to "
               "registry.suse.com; relying on SUSEConnect registration alone to authorize "
               "the image pull (see setup_smlm_podman()'s own docstring)")
 
@@ -500,11 +500,11 @@ def _register_byos_image(hostname, virt_srv, regcode):
     if ssh_run(hostname, "command -v mgradm", check=False).returncode != 0:
         die("smlm_byos is set, but '{}' has no mgradm — boot it from SUSE's SUSE Multi-Linux "
             "Manager Server BYOS image".format(hostname))
-    print("- smlm_byos: registering SUSE's SMLM Server image with smlm_scc_regcode")
+    print("- smlm_byos: registering SUSE's SMLM Server image with scc_regcode")
     transactional = ssh_run(hostname, "command -v transactional-update", check=False).returncode == 0
     cmd = "transactional-update --quiet register -r {}" if transactional else "SUSEConnect -r {}"
     if ssh_run(hostname, cmd.format(shlex.quote(regcode)), check=False).returncode != 0:
-        die("could not register '{}' with smlm_scc_regcode".format(hostname))
+        die("could not register '{}' with scc_regcode".format(hostname))
     if transactional:
         reboot_vm(virt_srv, hostname)
         time.sleep(5)
@@ -517,9 +517,9 @@ def _validate(v):
         # Traditional mgradm/podman deployment (see setup_smlm_podman()) — no
         # Kubernetes cluster/fqdn-for-ingress fields apply here at all.
         # smlm_scc_product has a real, confirmed default (see the JSON
-        # section comment above) so it's not required here; smlm_scc_regcode
+        # section comment above) so it's not required here; scc_regcode
         # has no possible default (per-customer) and always is.
-        # smlm_scc_user/smlm_scc_password are recommended (needed for
+        # scc_user/scc_password are recommended (needed for
         # `podman login registry.suse.com`) but not unconditionally
         # required — setup_smlm_podman() degrades to relying on SUSEConnect
         # alone if they're absent, per the official docs' own framing of the
@@ -533,15 +533,15 @@ def _validate(v):
         # credentials can be required up front — setup_smlm_podman() still
         # dies at runtime if channels turn out to be missing.
         if not ms.is_true(cfg.get("smlm_preinstalled")):
-            v.vreq_or_credential("smlm", "smlm_scc_regcode", "scc", account_field="smlm_scc_account")
+            v.vreq_or_credential("smlm", "scc_regcode", "scc")
         if ((cfg.get("smlm_channels") or cfg.get("smlm_activation_keys") or ms.has_auto_child_channels(cfg, "smlm"))
                 and not ms.is_true(cfg.get("smlm_preinstalled"))):
-            v.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
-            v.vreq_or_credential("smlm", "smlm_scc_password", "scc", account_field="smlm_scc_account")
+            v.vreq_or_credential("smlm", "scc_user", "scc")
+            v.vreq_or_credential("smlm", "scc_password", "scc")
     else:
         v.vreq("smlm", "smlm_fqdn")
-        v.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
-        v.vreq_or_credential("smlm", "smlm_scc_password", "scc", account_field="smlm_scc_account")
+        v.vreq_or_credential("smlm", "scc_user", "scc")
+        v.vreq_or_credential("smlm", "scc_password", "scc")
     v.vns("smlm")
     v.vver("smlm")
     v.vbool("smlm", "smlm_super_privileged")
@@ -567,10 +567,10 @@ def setup_smlm_podman(hostname, virt_srv, cfg, lab_file=None):
     pulled from registry.suse.com are the licensed product. install_uyuni uses Uyuni's community OBS repository instead.
 
     Options (smlm_*, see the module reference):
-      - smlm_scc_regcode registers the base product with SUSEConnect -r. It is also passed to the module registration
+      - scc_regcode registers the base product with SUSEConnect -r. It is also passed to the module registration
         (SUSEConnect -p <product> -r <code>).
       - smlm_scc_product is the SCC identifier of the SMLM module. The default is "Multi-Linux-Manager-Server-SLE/5.2/x86_64".
-      - smlm_scc_user and smlm_scc_password are the SCC account for "podman login registry.suse.com". The login is skipped with a
+      - scc_user and scc_password are the SCC account for "podman login registry.suse.com". The login is skipped with a
         warning when they are unset.
       - On plain SLES 15 SP7, podman is not preinstalled. The function enables the containers module (SUSEConnect -p
         sle-module-containers/15.7/x86_64), installs podman and enables its socket. SL Micro ships podman already.
@@ -579,10 +579,10 @@ def setup_smlm_podman(hostname, virt_srv, cfg, lab_file=None):
 
     admin = cfg.get("smlm_admin_user") or "admin"
     password = cfg.get("smlm_admin_pass") or "Smlm12345"
-    regcode = cfg.get("smlm_scc_regcode")
+    regcode = cfg.get("scc_regcode")
     product = cfg.get("smlm_scc_product") or "Multi-Linux-Manager-Server-SLE/5.2/x86_64"
-    scc_user = cfg.get("smlm_scc_user")
-    scc_password = cfg.get("smlm_scc_password")
+    scc_user = cfg.get("scc_user")
+    scc_password = cfg.get("scc_password")
     # A pre-built image (smlm_preinstalled) already contains the registered tooling and the installed server, so SCC
     # registration is skipped and no regcode is needed. The uyuni-server unit creates its container when it starts,
     # which can be after SSH answers on a freshly booted image, so the unit is started (it returns once the container
@@ -595,7 +595,7 @@ def setup_smlm_podman(hostname, virt_srv, cfg, lab_file=None):
               "and mgradm tooling install")
     elif not regcode:
         print("ERROR: smlm_preinstalled is set but '{}' has no uyuni-server container, and no "
-              "smlm_scc_regcode is set to install one".format(hostname), file=sys.stderr)
+              "scc_regcode is set to install one".format(hostname), file=sys.stderr)
         sys.exit(1)
     elif ms.is_true(cfg.get("smlm_byos")):
         _register_byos_image(hostname, virt_srv, regcode)
@@ -665,7 +665,7 @@ def setup_smlm_podman(hostname, virt_srv, cfg, lab_file=None):
     if channels or (not preinstalled and (cfg.get("smlm_activation_keys") or auto)):
         # mgr-sync finds the entitled channels and products only through the server's SCC organization credentials.
         if not (scc_user and scc_password):
-            die("smlm_channels/smlm_activation_keys are set but smlm_scc_user/smlm_scc_password "
+            die("smlm_channels/smlm_activation_keys are set but scc_user/scc_password "
                 "are not — mgr-sync cannot see any entitled channels without the SCC organization "
                 "credentials registered on '{}' first (`mgr-sync add credentials`)".format(hostname))
         ms.add_mirror_credentials(hostname, admin, password, scc_user, scc_password)
@@ -705,8 +705,8 @@ def setup_smlm_prereqs(hostname, cfg):
             "kubectl create secret docker-registry scc-credentials "
             "-n {} --docker-server={} --docker-username='{}' --docker-password='{}' "
             "--dry-run=client -o yaml | kubectl apply -f -".format(
-                ns, cfg.get("smlm_registry") or "registry.suse.com", cfg.get("smlm_scc_user", ""),
-                cfg.get("smlm_scc_password", "")))
+                ns, cfg.get("smlm_registry") or "registry.suse.com", cfg.get("scc_user", ""),
+                cfg.get("scc_password", "")))
 
     k8s.create_basic_auth_secret(hostname, ns, "db-admin-credentials",
                                   cfg.get("smlm_db_admin_user") or "mlmadmin",
@@ -1165,22 +1165,14 @@ def main():
     flag = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] in ms.TRIGGERS else None
     argument = sys.argv[3] if flag and len(sys.argv) > 3 else None
 
-    cfg = definition.get("smlm", {}) or {}
-    # smlm_scc_user, smlm_scc_password and smlm_scc_regcode may come from an encrypted "scc" credential file instead
-    # (smlm_scc_account). They are resolved once, into a copy, so every step below sees the same values.
-    scc_creds = ac.resolve_credential(cfg, "scc", {
-        "scc_user": "smlm_scc_user", "scc_password": "smlm_scc_password",
-        "scc_regcode": "smlm_scc_regcode",
-    }, account_key="smlm_scc_account")
-    cfg = dict(cfg)
-    cfg["smlm_scc_user"] = scc_creds["scc_user"]
-    cfg["smlm_scc_password"] = scc_creds["scc_password"]
-    cfg["smlm_scc_regcode"] = scc_creds["scc_regcode"]
+    # scc_user, scc_password and scc_regcode may come from an encrypted "scc" credential file instead
+    # (scc_account). They are resolved once, into a copy, so every step below sees the same values.
+    cfg = ac.with_credential(definition.get("smlm", {}) or {}, "scc", ("scc_user", "scc_password", "scc_regcode"))
 
     # "podman": mgradm on every node that lists "smlm" in addons[], with no Kubernetes cluster.
     if (cfg.get("smlm_deployment") or "kubernetes") == "podman":
-        if not cfg.get("smlm_scc_regcode") and not ms.is_true(cfg.get("smlm_preinstalled")):
-            print("ERROR: smlm_scc_regcode is required in the 'smlm' JSON section "
+        if not cfg.get("scc_regcode") and not ms.is_true(cfg.get("smlm_preinstalled")):
+            print("ERROR: scc_regcode is required in the 'smlm' JSON section "
                   "when smlm_deployment is 'podman' and smlm_preinstalled is not set", file=sys.stderr)
             sys.exit(1)
 
@@ -1206,11 +1198,11 @@ def main():
     if not cfg.get("smlm_fqdn"):
         print("ERROR: smlm_fqdn is required in the 'smlm' JSON section", file=sys.stderr)
         sys.exit(1)
-    if not cfg.get("smlm_scc_user"):
-        print("ERROR: smlm_scc_user is required in the 'smlm' JSON section", file=sys.stderr)
+    if not cfg.get("scc_user"):
+        print("ERROR: scc_user is required in the 'smlm' JSON section", file=sys.stderr)
         sys.exit(1)
-    if not cfg.get("smlm_scc_password"):
-        print("ERROR: smlm_scc_password is required in the 'smlm' JSON section", file=sys.stderr)
+    if not cfg.get("scc_password"):
+        print("ERROR: scc_password is required in the 'smlm' JSON section", file=sys.stderr)
         sys.exit(1)
 
     target = k8s.first_server_node(definition)

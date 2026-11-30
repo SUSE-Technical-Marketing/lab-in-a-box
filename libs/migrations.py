@@ -330,6 +330,14 @@ def _appcollection_names(name: str, version: str, prefix: str):
                         "a credential field carries the credential file's own name")
 
 
+def _scc_names(name: str, version: str, prefix: str, scc=("user", "password", "regcode", "account"),
+               vhm=("account", "access_key_id", "secret_access_key")):
+    """The step that gives an add-on's SCC (and vhm_aws) credential fields the credential file's own names."""
+    renames = {"{}_scc_{}".format(prefix, s): "scc_{}".format(s) for s in scc}
+    renames.update({"{}_vhm_aws_{}".format(prefix, s): "vhm_aws_{}".format(s) for s in vhm})
+    return _rename_keys(name, version, renames, "a credential field carries the credential file's own name")
+
+
 def _appcollection_default_2_0(name: str, prefix: str = ""):
     """
     The step for an add-on whose chart now comes from the SUSE Application Collection by default. It writes
@@ -396,12 +404,17 @@ MIGRATIONS = {
     "openshell_2_0": _appcollection_names("openshell", "2.0", "openshell"),
     "postgresql_2_0": postgresql_2_0,
     "rancher_2_0": rancher_2_0,
+    "smlm_2_0": _scc_names("smlm", "2.0", "smlm"),
+    "smlm_proxy_2_0": _scc_names("smlm_proxy", "2.0", "smlm_proxy", scc=("user", "password"), vhm=()),
     "suse_ai_2_0": _rename_keys("suse_ai", "2.0", {"suse_ai_registry_{}".format(s): "appcollection_{}".format(s)
                                                    for s in ("user", "password", "account")},
+                                "a credential field carries the credential file's own name"),
+    "suse_ai_3_0": _rename_keys("suse_ai", "3.0", {"suse_ai_scc_account": "scc_account", "suse_ai_regcode": "scc_regcode"},
                                 "a credential field carries the credential file's own name"),
     "traefik_2_0": _appcollection_default_2_0("traefik"),
     "traefik_3_0": _appcollection_names("traefik", "3.0", "traefik"),
     "trento_2_0": trento_2_0,
+    "uyuni_2_0": _scc_names("uyuni", "2.0", "uyuni", scc=("user", "password", "account")),
     "vllm_2_0": _appcollection_names("vllm", "2.0", "vllm"),
 }
 

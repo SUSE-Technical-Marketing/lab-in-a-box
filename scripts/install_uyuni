@@ -7,7 +7,7 @@
 # dedicated host VM with mgradm, as a podman container deployment. The target VM must run openSUSE Leap 15.6 or SLE Micro with
 # podman available.
 #
-# Schema version: 1.6
+# Schema version: 2.0
 #
 # JSON section: "uyuni" — Uyuni server (upstream)
 #   uyuni_admin         : admin username (default: admin)
@@ -161,11 +161,11 @@
 #                            published under /pub/bootstrap/<name> (mode 0755). name is a plain file name.
 #
 # Channels
-#   uyuni_scc_user         : SUSE Customer Center organization (mirror) credentials, registered with "mgr-sync add
+#   scc_user         : SUSE Customer Center organization (mirror) credentials, registered with "mgr-sync add
 #                            credentials" when set, so mgr-sync also lists the SUSE products this organization is entitled to
-#   uyuni_scc_password     : password of uyuni_scc_user
-#   uyuni_scc_account      : name of an encrypted credential file (credential_kind "scc") to read uyuni_scc_user and
-#                            uyuni_scc_password from. Uyuni needs no SCC account, so no file is read unless this is set.
+#   scc_password     : password of scc_user
+#   scc_account      : name of an encrypted credential file (credential_kind "scc") to read scc_user and
+#                            scc_password from. Uyuni needs no SCC account, so no file is read unless this is set.
 #   uyuni_beta_channels    : BETA-flagged channel labels, merged into uyuni_channels
 #                            uyuni_channels, uyuni_beta_channels and every activation key's child channels are added with
 #                            "mgr-sync add channels" after a "mgr-sync refresh". A channel-sync monitor and a bootstrap
@@ -191,7 +191,7 @@
 #   uyuni_image_builds         : image builds, run with --build-images
 #   uyuni_mcp_server           : the Uyuni MCP server as a podman container next to uyuni-server, {"version", "port", ...}
 #   uyuni_virtual_host_managers: [{"label", "type": "aws" | "libvirt", ...}]
-#   uyuni_vhm_aws_account      : 'vhm_aws' credential file for the "aws" managers
+#   vhm_aws_account      : 'vhm_aws' credential file for the "aws" managers
 #   uyuni_virtual_guests       : guests to create on a registered host, run with --provision-guests
 #   uyuni_recurring_actions    : [{"name", "entity_type", "entity", "cron_expr", "schedule_type", "states"}]
 #   uyuni_maintenance_calendars: [{"label", "ical"} or {"label", "url"}], also pushed with --sync-maintenance-calendars
@@ -328,9 +328,9 @@ def setup_uyuni(hostname, virt_srv, cfg, lab_file=None):
     if preinstalled and channels:
         present = ms.existing_channels(hostname, admin, password)
         channels = [c for c in channels if c not in present]
-    scc = bool(cfg.get("uyuni_scc_user") and cfg.get("uyuni_scc_password"))
+    scc = bool(cfg.get("scc_user") and cfg.get("scc_password"))
     if scc:
-        ms.add_mirror_credentials(hostname, admin, password, cfg["uyuni_scc_user"], cfg["uyuni_scc_password"])
+        ms.add_mirror_credentials(hostname, admin, password, cfg["scc_user"], cfg["scc_password"])
     common = cfg.get("uyuni_common_channels")
     if common:
         ms.add_common_channels(hostname, common, cfg.get("uyuni_common_channels_archs") or "x86_64,amd64-deb",
@@ -353,15 +353,11 @@ def _validate(v):
 
 
 def _resolved(cfg):
-    """A copy of `cfg` with uyuni_scc_user and uyuni_scc_password read from uyuni_scc_account's credential file when
+    """A copy of `cfg` with scc_user and scc_password read from scc_account's credential file when
     that field is set, else left as given."""
-    if not cfg.get("uyuni_scc_account"):
+    if not cfg.get("scc_account"):
         return dict(cfg)
-    creds = ac.resolve_credential(cfg, "scc", {"scc_user": "uyuni_scc_user", "scc_password": "uyuni_scc_password"},
-                                  account_key="uyuni_scc_account")
-    out = dict(cfg)
-    out["uyuni_scc_user"], out["uyuni_scc_password"] = creds["scc_user"], creds["scc_password"]
-    return out
+    return ac.with_credential(cfg, "scc", ("scc_user", "scc_password"))
 
 
 def main():

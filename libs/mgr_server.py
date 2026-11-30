@@ -471,17 +471,13 @@ def ensure_bootstrap_repo_monitor(hostname: str, prefix: str) -> None:
                      "Retry bootstrap repositories that failed to build", "15min")
 
 
-def resolve_vhm_credentials(cfg: dict, prefix: str, virtual_host_managers: list) -> None:
+def resolve_vhm_credentials(cfg: dict, virtual_host_managers: list) -> None:
     """
     Fill every "aws" entry of `virtual_host_managers` that has no access_key_id/secret_access_key of its own from the
-    'vhm_aws' credential named by <prefix>_vhm_aws_account (or the only such file), or from
-    <prefix>_vhm_aws_access_key_id/_secret_access_key. The gatherer polls for ever, so the key must not expire.
+    'vhm_aws' credential named by vhm_aws_account (or the only such file), or from vhm_aws_access_key_id/
+    vhm_aws_secret_access_key. The gatherer polls for ever, so the key must not expire.
     """
-    creds = ac.resolve_credential(
-        cfg, "vhm_aws",
-        {"vhm_aws_access_key_id": "{}_vhm_aws_access_key_id".format(prefix),
-         "vhm_aws_secret_access_key": "{}_vhm_aws_secret_access_key".format(prefix)},
-        account_key="{}_vhm_aws_account".format(prefix))
+    creds = ac.with_credential(cfg, "vhm_aws", ("vhm_aws_access_key_id", "vhm_aws_secret_access_key"))
     for vhm in virtual_host_managers:
         if (vhm.get("type") or "aws") == "aws":
             vhm.setdefault("access_key_id", creds["vhm_aws_access_key_id"])
@@ -541,7 +537,7 @@ def provision(hostname: str, cfg: dict, prefix: str, script: str, lab_file: str 
     admin, password = cfg["{}_admin_user".format(p)], cfg["{}_admin_pass".format(p)]
     vhms = cfg.get("{}_virtual_host_managers".format(p)) or []
     if vhms:
-        rps("vhm credentials", resolve_vhm_credentials, cfg, p, vhms)
+        rps("vhm credentials", resolve_vhm_credentials, cfg, vhms)
     rps("channels sync", sc.ensure_channels_synced, hostname, e, (cfg.get("{}_sync_channels".format(p)) or "").split())
     rps("config channels", sc.ensure_config_channels, hostname, e, cfg, p)
     rps("salt states", sc.ensure_salt_states, hostname, e, cfg, p)

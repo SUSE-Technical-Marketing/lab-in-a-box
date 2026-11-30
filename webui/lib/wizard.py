@@ -599,7 +599,7 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
             common["SOURCE_IMAGE"] = preferred
         account = str(_answer(answers, "scc_account", spec) or "")
         if account:
-            sections[product]["{}_scc_account".format(product)] = account
+            sections[product]["scc_account"] = account
         clients = _count(answers, "clients", spec)
         registered = min(_count(answers, "registered", spec), clients)
         keys = []

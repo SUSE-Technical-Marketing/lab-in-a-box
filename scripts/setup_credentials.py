@@ -116,7 +116,7 @@ PROVIDER_FIELDS = {
 # libs/addon_common.py's resolve_credential()) so the two concepts never
 # collide: a file is either a cloud account or a service credential, never
 # both. One credential file per kind is reusable across every addon that
-# needs it (e.g. a single "scc" file for install_smlm's smlm_scc_user
+# needs it (e.g. a single "scc" file for install_smlm's scc_user
 # AND any other addon that later wants SCC credentials too), regardless of
 # each addon's own JSON-field prefix — see each field's own canonical name.
 SERVICE_CREDENTIAL_FIELDS = {
@@ -282,9 +282,9 @@ def interactive_build(credentials_dir: str) -> Path:
 
 
 def interactive_build_service(credentials_dir: str) -> Path:
-    """Mode C: an external-service credentials file, <kind>-<account>.yaml, referenced e.g. as smlm_scc_account."""
+    """Mode C: an external-service credentials file, <kind>-<account>.yaml, referenced e.g. as scc_account."""
     return _interactive(credentials_dir, "Service credential kind:", "kind", SERVICE_CREDENTIAL_FIELDS, write_credential_file,
-                        "Reference it in your lab JSON as, e.g.:  \"smlm_scc_account\": \"{stem}\"  (or leave unset "
+                        "Reference it in your lab JSON as, e.g.:  \"scc_account\": \"{stem}\"  (or leave unset "
                         "to auto-discover it when it is the only '{name}' credential file)")
 
 
@@ -383,7 +383,7 @@ def main():
     try:
         print("What kind of credential?")
         print("  1) Cloud provider (creates and manages VMs, as cloud_account)")
-        print("  2) External service (SCC, SUSE Application Collection, … — e.g. smlm_scc_account)")
+        print("  2) External service (SCC, SUSE Application Collection, … — e.g. scc_account)")
         choice = input("Choice: ").strip()
         if choice == "2":
             interactive_build_service(credentials_dir)

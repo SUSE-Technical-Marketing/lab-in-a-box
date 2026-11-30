@@ -570,7 +570,7 @@ def resolve_credential(cfg, kind, field_map, account_key=None, config=None):
     kind      : credential_kind to look for, e.g. "scc", "appcollection".
     field_map : {canonical_field: cfg_key} — canonical_field is the kind's
                 own credential-file field name (e.g. "scc_user"), cfg_key is
-                this addon's own lab-JSON field (e.g. "smlm_scc_user") that
+                this addon's own lab-JSON field (e.g. "scc_user") that
                 a plaintext fallback (or a mismatched/missing credential
                 file's own field) reads. One credential file's canonical
                 fields work unchanged across every addon that needs that
@@ -598,6 +598,15 @@ def resolve_credential(cfg, kind, field_map, account_key=None, config=None):
         return {canon: (data.get(canon) or cfg.get(cfg_key) or "")
                 for canon, cfg_key in field_map.items()}
     return {canon: (cfg.get(cfg_key) or "") for canon, cfg_key in field_map.items()}
+
+
+def with_credential(cfg: dict, kind: str, fields) -> dict:
+    """
+    A copy of an add-on's section `cfg` with each of `fields`, a credential's own field names (scc_user, ...),
+    resolved by resolve_credential(): from the "<kind>" credential file cfg's <kind>_account names, or the only one
+    in the store, else as the section sets it.
+    """
+    return dict(cfg, **resolve_credential(cfg, kind, {field: field for field in fields}))
 
 
 # ── Service DNS ──────────────────────────────────────────────────────────────

@@ -49,7 +49,7 @@ class FakeResult:
 podman_def = {
     "smlm": {
         "smlm_deployment": "podman",
-        "smlm_scc_regcode": "REGCODE",
+        "scc_regcode": "REGCODE",
         "smlm_scc_product": "PRODUCT",
     }
 }
@@ -60,26 +60,26 @@ check("_validate: podman mode with regcode+product set has no errors", v.errors 
 podman_missing = {"smlm": {"smlm_deployment": "podman"}}
 v2 = ac.Validator(podman_missing)
 ism._validate(v2)
-check("_validate: podman mode without smlm_scc_regcode reports it missing",
-      any("smlm_scc_regcode" in e for e in v2.errors))
+check("_validate: podman mode without scc_regcode reports it missing",
+      any("scc_regcode" in e for e in v2.errors))
 check("_validate: podman mode does NOT require smlm_scc_product (has a real default)",
       not any("smlm_scc_product" in e for e in v2.errors))
-check("_validate: podman mode does NOT require smlm_fqdn/smlm_scc_user/smlm_scc_password",
-      not any("smlm_fqdn" in e or "smlm_scc_user" in e or "smlm_scc_password" in e for e in v2.errors))
+check("_validate: podman mode does NOT require smlm_fqdn/scc_user/scc_password",
+      not any("smlm_fqdn" in e or "scc_user" in e or "scc_password" in e for e in v2.errors))
 
 podman_channels_no_creds = {
     "smlm": {
         "smlm_deployment": "podman",
-        "smlm_scc_regcode": "REGCODE",
+        "scc_regcode": "REGCODE",
         "smlm_channels": "some-channel",
     }
 }
 v2b = ac.Validator(podman_channels_no_creds)
 ism._validate(v2b)
 check("_validate: podman mode with smlm_channels set but no scc_user/password reports both missing",
-      any("smlm_scc_user" in e for e in v2b.errors) and any("smlm_scc_password" in e for e in v2b.errors))
+      any("scc_user" in e for e in v2b.errors) and any("scc_password" in e for e in v2b.errors))
 
-k8s_def = {"smlm": {"smlm_fqdn": "smlm.lab", "smlm_scc_user": "u", "smlm_scc_password": "p"}}
+k8s_def = {"smlm": {"smlm_fqdn": "smlm.lab", "scc_user": "u", "scc_password": "p"}}
 v3 = ac.Validator(k8s_def)
 ism._validate(v3)
 check("_validate: default (kubernetes) mode with fqdn/scc_user/scc_password set has no errors", v3.errors == [])
@@ -88,8 +88,8 @@ k8s_missing = ac.Validator({"smlm": {}})
 ism._validate(k8s_missing)
 check("_validate: default (kubernetes) mode without required fields reports smlm_fqdn missing",
       any("smlm_fqdn" in e for e in k8s_missing.errors))
-check("_validate: default (kubernetes) mode does NOT require smlm_scc_regcode/product",
-      not any("smlm_scc_regcode" in e or "smlm_scc_product" in e for e in k8s_missing.errors))
+check("_validate: default (kubernetes) mode does NOT require scc_regcode/product",
+      not any("scc_regcode" in e or "smlm_scc_product" in e for e in k8s_missing.errors))
 
 
 # ── setup_smlm_podman(): SCC registration + package-install branching ──────
@@ -144,10 +144,10 @@ def run_setup_smlm_podman(cfg, transactional, already_initialized=False):
 
 
 cfg = {
-    "smlm_scc_regcode": "REGCODE123",
+    "scc_regcode": "REGCODE123",
     "smlm_scc_product": "SUSE-Manager-Server/5.2/x86_64",
-    "smlm_scc_user": "sccuser",
-    "smlm_scc_password": "sccpass",
+    "scc_user": "sccuser",
+    "scc_password": "sccpass",
     "smlm_email": "admin@lab.local",
     "smlm_admin": "admin",
     "smlm_password": "Smlm12345",
@@ -168,7 +168,7 @@ check("setup_smlm_podman: the containers module is registered BEFORE the SMLM ex
       "if attempted in the other order)",
       calls.index("SUSEConnect -p sle-module-containers/15.7/x86_64")
       < calls.index("SUSEConnect -p SUSE-Manager-Server/5.2/x86_64 -r REGCODE123"))
-check("setup_smlm_podman: logs into registry.suse.com when smlm_scc_user/password are set",
+check("setup_smlm_podman: logs into registry.suse.com when scc_user/password are set",
       any("podman login -u sccuser --password-stdin registry.suse.com" in c for c in calls))
 check("setup_smlm_podman: transactional host uses transactional-update pkg install",
       any(c.startswith("transactional-update --quiet pkg install") and "mgradm" in c for c in calls))
@@ -224,9 +224,9 @@ check("setup_smlm_podman: non-transactional host explicitly installs podman itse
 check("setup_smlm_podman: non-transactional host enables the podman socket",
       any("podman.socket" in c for c in calls2))
 
-cfg_no_registry_creds = {k: v for k, v in cfg.items() if k not in ("smlm_scc_user", "smlm_scc_password")}
+cfg_no_registry_creds = {k: v for k, v in cfg.items() if k not in ("scc_user", "scc_password")}
 calls3, _, _, _, _ = run_setup_smlm_podman(cfg_no_registry_creds, transactional=True)
-check("setup_smlm_podman: with no smlm_scc_user/password, skips the registry login (no podman login call)",
+check("setup_smlm_podman: with no scc_user/password, skips the registry login (no podman login call)",
       not any("podman login" in c for c in calls3))
 
 cfg_no_product = {k: v for k, v in cfg.items() if k != "smlm_scc_product"}
@@ -459,16 +459,16 @@ check("channel-sync-monitor script's error check logs loudly and exits non-zero 
       monitor_script_call is not None
       and "log \"spacecmd call failed:" in monitor_script_call and "exit 1" in monitor_script_call)
 
-cfg_keys_no_creds = {k: v for k, v in cfg_with_keys.items() if k not in ("smlm_scc_user", "smlm_scc_password")}
+cfg_keys_no_creds = {k: v for k, v in cfg_with_keys.items() if k not in ("scc_user", "scc_password")}
 died = []
 ism.die = lambda m: died.append(m) or (_ for _ in ()).throw(SystemExit)
 try:
     run_setup_smlm_podman(cfg_keys_no_creds, transactional=True)
 except SystemExit:
     pass
-check("setup_smlm_podman: activation_keys set but smlm_scc_user/password missing -> dies clearly "
+check("setup_smlm_podman: activation_keys set but scc_user/password missing -> dies clearly "
       "instead of silently failing to sync any channels",
-      any("smlm_scc_user" in m and "smlm_scc_password" in m for m in died))
+      any("scc_user" in m and "scc_password" in m for m in died))
 ism.die = original_die
 
 
@@ -476,7 +476,7 @@ ism.die = original_die
 podman_definition = {
     "smlm": {
         "smlm_deployment": "podman",
-        "smlm_scc_regcode": "REGCODE",
+        "scc_regcode": "REGCODE",
         "smlm_scc_product": "PRODUCT",
     },
     "nodes": {"sol.mydemo.lab": {"addons": ["smlm"]}},
@@ -485,7 +485,7 @@ podman_definition = {
 # The VHM credential resolution runs through rps(), so a missing credential file skips only that step. This test uses the real
 # function, because setup_smlm_podman is stubbed later for the main() tests.
 cfg_vhm_bad_creds = dict(cfg)
-cfg_vhm_bad_creds["smlm_vhm_aws_account"] = "does-not-exist"
+cfg_vhm_bad_creds["vhm_aws_account"] = "does-not-exist"
 cfg_vhm_bad_creds["smlm_virtual_host_managers"] = [
     {"label": "test-vhm", "region": "eu-central-1", "zone": "eu-central-1a"}]
 cfg_vhm_bad_creds["smlm_config_channels"] = [{"label": "test-channel"}]
@@ -619,7 +619,7 @@ ism.sc.ensure_action_chains = lambda *a, **kw: _only_step_calls.append("<ensure_
 ism.sc.run_forever_retry_worker = lambda key, attempt: (_only_step_calls.append(key), attempt())
 _worker_code = "unset"
 ism.primary.load_definition = lambda path: {
-    "smlm": {"smlm_deployment": "podman", "smlm_scc_regcode": "R", "smlm_action_chains": [{"label": "ac1"}]},
+    "smlm": {"smlm_deployment": "podman", "scc_regcode": "R", "smlm_action_chains": [{"label": "ac1"}]},
     "nodes": {"sol.mydemo.lab": {"addons": ["smlm"]}}}
 podman_calls.clear()
 _old_argv = sys.argv

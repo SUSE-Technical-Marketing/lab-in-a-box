@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 3.0
 #
 # JSON section: "suse_ai" — SUSE's own Ollama + Open WebUI + Milvus AI stack
 #   appcollection_user      : [MANDATORY] SUSE Application Collection user. This is an Application Collection entitlement, separate
@@ -12,10 +12,10 @@
 #   appcollection_account   : [OPTIONAL] name of an encrypted credential file of kind "appcollection" under
 #                                /etc/lab_creation/credentials/ for the registry user and token. It is auto-discovered when exactly
 #                                one such file exists and this is unset. The plaintext fields remain valid.
-#   suse_ai_regcode            : [OPTIONAL] SCC registration code of a SUSE AI subscription, for registry.suse.com. When set, a second
+#   scc_regcode            : [OPTIONAL] SCC registration code of a SUSE AI subscription, for registry.suse.com. When set, a second
 #                                pull secret (suse-ai-registry) is created and Helm logs in to registry.suse.com as "regcode".
-#   suse_ai_scc_account        : [OPTIONAL] name of an encrypted credential file of kind "scc" whose scc_regcode is used as
-#                                suse_ai_regcode. Never auto-discovered: an SCC file usually holds a SLES code, not a SUSE AI one.
+#   scc_account        : [OPTIONAL] name of an encrypted credential file of kind "scc" whose scc_regcode is used as
+#                                scc_regcode. Never auto-discovered: an SCC file usually holds a SLES code, not a SUSE AI one.
 #   suse_ai_registry           : OCI registry host (default: dp.apps.rancher.io)
 #   suse_ai_ns                 : namespace, SUSE's documented default (default: suse-private-ai)
 #   suse_ai_components         : space-separated components (default: "ollama open-webui"). Add "milvus" for local RAG vector search.
@@ -138,10 +138,10 @@ def setup_suse_ai_component(hostname: str, registry: str, component: str, ns: st
 
 
 def suse_regcode(cfg: dict) -> str:
-    """suse_ai_regcode, or scc_regcode from the "scc" credential file named by suse_ai_scc_account; "" when neither is set."""
-    if cfg.get("suse_ai_scc_account"):
-        return primary.load_service_credential(cfg["suse_ai_scc_account"]).get("scc_regcode") or ""
-    return cfg.get("suse_ai_regcode") or ""
+    """scc_regcode, or scc_regcode from the "scc" credential file named by scc_account; "" when neither is set."""
+    if cfg.get("scc_account"):
+        return primary.load_service_credential(cfg["scc_account"]).get("scc_regcode") or ""
+    return cfg.get("scc_regcode") or ""
 
 
 def setup_suse_ai(hostname: str, clu_name: str, mydomain: str, cfg: dict) -> str:

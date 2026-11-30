@@ -1005,7 +1005,7 @@ with tempfile.TemporaryDirectory() as tmp:
         '{"common": {}, "nodes": {"srv1.mydemo.lab": {"myip": "10.0.0.1", "kcluster": "c1", '
         '"KUBERNETES_NODE_TYPE": "server"}}, "kclusters": {"c1": {"clu_type": "rke2", '
         '"mydomain": "mydemo.lab"}}, "smlm": {"smlm_fqdn": "smlm.mydemo.lab", '
-        '"smlm_scc_user": "u", "smlm_scc_password": "p"}}'
+        '"scc_user": "u", "scc_password": "p"}}'
     )
     install_smlm.setup_helm = lambda *a, **kw: None
     install_smlm.setup_smlm_traefik = lambda *a, **kw: None

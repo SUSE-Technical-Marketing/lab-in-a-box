@@ -2906,7 +2906,7 @@ function labSummary(lab) {
 // here, and the server materialises it for the run and removes it afterwards.
 // Which stored credentials a lab actually names: every value in it that matches a credential the server listed.
 // Matching on the listed names rather than on a list of field names here means a cloud_account, an add-on's
-// service account (smlm_scc_account and the like) and anything added later are all found without this knowing
+// service account (scc_account and the like) and anything added later are all found without this knowing
 // which fields those are.
 function labCredentials(lab, listed) {
   const names = new Set((listed || []).map((c) => c.name));

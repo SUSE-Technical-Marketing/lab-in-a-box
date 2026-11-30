@@ -947,7 +947,7 @@ const passphraseChecks = async () => {
         nodes["#createPassRow"].hidden === false && nodes["#createPass"].required === true
         && nodes["#createPassNote"].textContent.includes("aws-locked"));
 
-  await sandbox.setCreatePassphrase({ common: {}, smlm: { smlm_scc_account: "scc-partly" } });
+  await sandbox.setCreatePassphrase({ common: {}, smlm: { scc_account: "scc-partly" } });
   check("a per-field encrypted credential counts, wherever in the lab it is named",
         nodes["#createPassRow"].hidden === false
         && nodes["#createPassNote"].textContent.includes("scc-partly"));

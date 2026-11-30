@@ -346,7 +346,7 @@ check("no other workflow asks for anything this installation might not have",
 mlm = wizard.build("multi-linux", {"name": "m", "clients": 1}, service_accounts=SERVICE_ACCOUNTS)
 check("the server is told the name it will answer to, which the wizard knows and its --validate insists on",
       mlm["smlm"]["smlm_fqdn"] == "smlm.m.lab")
-check("...and the credential the operator chose", mlm["smlm"]["smlm_scc_account"] == "scc-sweep")
+check("...and the credential the operator chose", mlm["smlm"]["scc_account"] == "scc-sweep")
 check("an add-on that needs a credential is not offered as an application either",
       ADDABLE is None or "longhorn" not in ADDABLE)
 check("the probe answered for the add-ons of this checkout, and half of them do need configuration",

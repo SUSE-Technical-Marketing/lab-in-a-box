@@ -112,13 +112,13 @@ check("setup: cert-manager is left alone when its CRDs exist", [c.split()[3] for
 cmds, _, _ = run({"suse_ai_tls_source": "secret"})
 check("setup: no cert-manager with suse_ai_tls_source=secret",
       not any(c.startswith("kubectl get crd") for c in cmds) and "cert-manager" not in " ".join(installs(cmds)))
-cmds, inputs, _ = run({"suse_ai_scc_account": "scc-ai"}, crd_present=True)
+cmds, inputs, _ = run({"scc_account": "scc-ai"}, crd_present=True)
 check("setup: the SCC account's regcode adds the suse-ai-registry secret, a registry.suse.com login and a second pull secret",
       any("create secret docker-registry suse-ai-registry --docker-server=registry.suse.com --docker-username=regcode" in c
           for c in cmds)
       and any(c.startswith("helm registry login registry.suse.com --username regcode") for c in cmds) and "AIREG" in inputs
       and all("--set 'global.imagePullSecrets[1]'=suse-ai-registry" in c for c in installs(cmds)))
-check("suse_regcode: plaintext suse_ai_regcode when no SCC account is named", sa.suse_regcode({"suse_ai_regcode": "X"}) == "X")
+check("suse_regcode: plaintext scc_regcode when no SCC account is named", sa.suse_regcode({"scc_regcode": "X"}) == "X")
 _, _, code = run({}, login_rc=1)
 check("setup: a failed registry login exits 1", code == 1)
 
