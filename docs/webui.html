@@ -528,7 +528,10 @@ the Apache config):</p>
    <code>VM_MEM</code> below its minimum, a value outside a field's declared list). Its host checks are off, so a
    node's reachability and the source image on the KVM host are not checked here. Credential files are never read
    by it: a <code>cloud_account</code> is only looked for, and its type is taken from its
-   <code>&lt;type&gt;-&lt;account&gt;</code> file name.<br>
+   <code>&lt;type&gt;-&lt;account&gt;</code> file name, and so is a service credential's kind. A credential the lab
+   needs and the store lacks (a <code>"??&lt;field&gt;"</code> placeholder, or a required credential field left
+   unset) is reported as <code>[NEED-CREDENTIAL] &lt;kind&gt;</code>, with an <em>Add &lt;kind&gt;</em> button under
+   the report that opens Credentials with that kind chosen.<br>
    When the lab uses a <code>cloud_account</code> and you can log in (HTTPS, a login set up), Validate runs the full
    preflight as root instead, through <code>lab-builder-helper</code>, with its credentials read: host checks on, and
    encrypted credentials decrypted. If they are encrypted, it asks for their passphrase, which is used for that
@@ -554,7 +557,7 @@ the Apache config):</p>
 <li><strong>An example lab is taken as it is written.</strong> The example workflow asks which example and what to call the file, nothing else: where it is built, how big its nodes are and what it installs are the example's own answers. It is copied, so changing it on the canvas never changes the example.</li>
 <li><strong>What the installation is missing is said where it matters.</strong> A SUSE Multi-Linux Manager server needs a registration credential of kind <code>scc</code>; once that server is chosen and the store holds none, the questions that follow say so, with a link that opens Credentials in a new tab, rather than building a lab that fails its own preflight. Uyuni needs none.</li>
 </ul>
-<p>It ends with the lab summarised and four endings: <strong>Download</strong>, which saves the definition as a file and needs no login; <strong>Save to server</strong>, which keeps it among the saved labs; <strong>Open in the canvas</strong>, which loads it exactly as an example or an opened file would, so every field can still be changed; and <strong>Create lab</strong>, which puts the lab on the canvas, runs its Validate there (with the credentials, through the login, for a lab with a cloud account) and stops with the report when the lab is refused; a lab it accepts goes on to the canvas's own Create lab, with the same save and the same job to follow.</p>
+<p>It ends with the lab summarised and four endings: <strong>Download</strong>, which saves the definition as a file and needs no login; <strong>Save to server</strong>, which keeps it among the saved labs; <strong>Open in the canvas</strong>, which loads it exactly as an example or an opened file would, so every field can still be changed; and <strong>Create lab</strong>, which puts the lab on the canvas, runs its Validate there (with the credentials, through the login, for a lab with a cloud account) and stops with the report when the lab is refused; a lab it accepts goes on to the canvas's own Create lab, with the same save and the same job to follow. The canvas's Create lab validates the same way first, and a credential the store lacks opens Credentials on that kind.</p>
 <p>The questions and the definition they build live in <code>webui/lib/wizard.py</code>, on the server rather than in the browser, for two reasons: a generated lab is checked by the same preflight a hand-written one goes through, and <code>tests/checks/151_wizard.sh</code> walks every answer of every workflow, builds each lab and validates it, so a question whose answer produces an invalid lab fails there rather than in front of you.</p>
 
 <h2 id="links-and-embedding">Links and embedding</h2>

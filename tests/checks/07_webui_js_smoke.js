@@ -114,6 +114,16 @@ check("pattern match accepted",
       dataset: { ftype: "items" }, _field: field })) === JSON.stringify(["/k.pub"]));
 }
 
+// -- missingCredentialKinds: the kinds a validation report says the store lacks --
+check("missingCredentialKinds: each kind once, sorted, from the [NEED-CREDENTIAL] lines only",
+  JSON.stringify(sandbox.missingCredentialKinds(
+    "  [ERROR] addon 'buffer': [NEED-CREDENTIAL] buffer buffer.buffer_api_key: needs...\n"
+    + "  [ERROR] addon 'smlm': [NEED-CREDENTIAL] scc smlm.scc_user: needs...\n"
+    + "  [ERROR] addon 'smlm': [NEED-CREDENTIAL] scc smlm.scc_password: needs...\n"
+    + "  [ERROR] addon 'x': several 'acme' credentials are stored")) === '["buffer","scc"]');
+check("missingCredentialKinds: none in a clean report", sandbox.missingCredentialKinds("✓ Valid").length === 0
+  && sandbox.missingCredentialKinds(undefined).length === 0);
+
 // -- Validate with credentials: passphrase asked again when wrong, 3 wrong ends it --
 const credentialChecks = (async () => {
   const lab = { common: {}, nodes: { a: { cloud_account: "aws-main" } } };

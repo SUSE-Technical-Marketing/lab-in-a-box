@@ -716,8 +716,7 @@ async function wizardCreate() {
   // own Create lab, which saves the definition, asks for the passphrase it needs and follows the job: one path,
   // whichever way the lab was written.
   wizardToCanvas();
-  if (!(await validateLab())) return;
-  await openCreate();
+  await createLab();
 }
 
 // ---- hypervisor status panel (read-only) ------------------------------------
@@ -2463,8 +2462,33 @@ function askPassphrase(failed) {
   });
 }
 
-// Validates the canvas's lab and shows the report; resolves whether it is valid.
-async function validateLab() {
+// The credential kinds validation report `output` says the store lacks: its "[NEED-CREDENTIAL] <kind> ..." lines.
+function missingCredentialKinds(output) {
+  const kinds = [...String(output || "").matchAll(/\[NEED-CREDENTIAL\] ([a-z][a-z0-9_]*) /g)].map((m) => m[1]);
+  return [...new Set(kinds)].sort();
+}
+
+// Under the report, a button per credential kind in `kinds` opening Credentials with that kind chosen.
+function renderCredentialNeeds(kinds) {
+  const box = $("#validateNeeds");
+  box.innerHTML = "";
+  box.hidden = !kinds.length;
+  if (!kinds.length) return;
+  box.appendChild(el("span", "", "The credential store holds none of: "));
+  const lock = serverLock();
+  kinds.forEach((kind) => {
+    const b = el("button", "btn", "Add " + kind);
+    b.type = "button";
+    b.disabled = !!lock;
+    b.title = lock || `Opens Credentials with a '${kind}' credential to fill in`;
+    b.addEventListener("click", () => openCredentials(kind));
+    box.appendChild(b);
+  });
+}
+
+// Validates the canvas's lab and shows the report; resolves whether it is valid. With `openMissing`, a credential the
+// store lacks opens Credentials on the first such kind.
+async function validateLab(openMissing) {
   const box = $("#validateResult");
   try {
     // A lab with a cloud account is validated with its credentials when the server actions can be used: through the
@@ -2485,6 +2509,9 @@ async function validateLab() {
     box.textContent = r.ok
       ? "✓ Valid lab definition." + (r.output ? "\n" + r.output : "")
       : (r.output || "Validation failed.");
+    const missing = missingCredentialKinds(r.output);
+    renderCredentialNeeds(missing);
+    if (openMissing === true && missing.length && !serverLock()) openCredentials(missing[0]);
     return !!r.ok;
   } catch (e) { toastError("Validate error: " + e.message); return false; }
 }
@@ -2818,6 +2845,9 @@ function renderCredTypes() {
   const preset = state.credPreset || "";
   const presetKind = preset && Object.keys(state.credTypes || {}).find((k) => (state.credTypes[k] || {})[preset]);
   if (presetKind) { $("#credKind").value = presetKind; state.credPreset = ""; }
+  // A kind no add-on declares: "Other", with its name filled in.
+  const newKind = preset && !presetKind && Object.keys(state.credTypes || {}).length ? preset : "";
+  if (newKind) { $("#credKind").value = "service"; state.credPreset = ""; }
   const kind = $("#credKind").value;
   const sel = $("#credType");
   const prev = presetKind ? preset : sel.value;
@@ -2825,7 +2855,9 @@ function renderCredTypes() {
   Object.keys((state.credTypes || {})[kind] || {}).sort().forEach((t) => sel.appendChild(new Option(t, t)));
   if (kind === "service") sel.appendChild(new Option("Other: a kind no add-on declares", NEW_KIND));
   if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  if (newKind) sel.value = NEW_KIND;
   renderCredFields();
+  if (newKind) $("#credNewKind").value = newKind;
 }
 
 // The #credType value of a service kind no add-on declares; never a kind's name (credential_kinds.new_kind_problems()).
@@ -3014,6 +3046,15 @@ async function setCreatePassphrase(definition) {
   }
 }
 
+// Create lab for the canvas's lab: its Validate first, since a lab the preflight refuses would only fail on the
+// server. The report stays on the canvas, and a credential the store lacks opens Credentials.
+async function createLab() {
+  if ($("#createBtn").disabled) return;
+  fillCanvasDomain();
+  if (!(await validateLab(true))) return;
+  await openCreate();
+}
+
 async function openCreate(example) {
   if (!example && $("#createBtn").disabled) return;
   if (!example) fillCanvasDomain();
@@ -3159,7 +3200,7 @@ window.addEventListener("DOMContentLoaded", () => {
   $("#credType").addEventListener("change", renderCredFields);
   $("#credEncrypt").addEventListener("change", (e) => { $("#credPassBox").hidden = !e.target.checked; });
   $("#credAddForm").addEventListener("submit", (e) => { e.preventDefault(); addCredential(); });
-  $("#createBtn").addEventListener("click", openCreate);
+  $("#createBtn").addEventListener("click", createLab);
   $("#createGo").addEventListener("click", startCreate);
   $("#createClose").addEventListener("click", () => { clearTimeout(watchJob._t); closeDialog("#createDialog"); });
   $("#refreshImagesBtn").addEventListener("click", refreshImages);

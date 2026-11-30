@@ -441,7 +441,8 @@ def list_service_credentials(config=None):
 
     Each file's credential_kind, or kind, is read. That marker differs from the cloud account marker, cloudtype. The two concepts share
     the directory, file format and encryption, and a file is one or the other. Unparseable files and files without a marker are
-    skipped, as in list_cloud_accounts().
+    skipped, as in list_cloud_accounts(). A file the caller may not read (they are root's) counts under the kind its
+    <kind>-<account> name gives, so a caller without root, the lab-builder's public Validate, still sees what is stored.
     """
     creds = []
     seen = set()
@@ -456,6 +457,14 @@ def list_service_credentials(config=None):
                     continue
                 try:
                     text = p.read_text()
+                except PermissionError:
+                    if "-" in name:
+                        creds.append((name, name.split("-", 1)[0]))
+                        seen.add(name)
+                    continue
+                except OSError:
+                    continue
+                try:
                     if ext == ".json":
                         data = json.loads(text)
                     elif ext in (".yaml", ".yml"):

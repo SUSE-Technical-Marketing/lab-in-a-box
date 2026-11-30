@@ -216,6 +216,7 @@ h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mu
 .validate-result{margin:.6rem 1rem 0;padding:.55rem .7rem;border-radius:7px;font-size:.82rem;white-space:pre-wrap}
 .validate-result.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .validate-result.err{background:color-mix(in srgb,var(--danger) 15%,transparent);color:var(--danger)}
+.validate-needs{margin:.4rem 1rem 0;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;font-size:.82rem}
 .lab-actions{display:flex;gap:.4rem;padding:.8rem 1rem;border-top:1px solid var(--line);flex-wrap:wrap}
 #labName{flex:1;min-width:80px;padding:.4rem .55rem;border:1px solid var(--line);border-radius:7px;background:var(--field-bg);color:var(--ink)}
 .hint{color:var(--muted);font-size:.72rem;padding:0 1rem .8rem;margin:0}

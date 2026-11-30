@@ -123,6 +123,25 @@ check("placeholder_warnings: each placeholder outside a credential field, the la
       == ["common.VM_ROOT_PASS", "nodes.n1.addons.0.rancher.rancher_initial_pwd", "rancher.rancher_initial_pwd"])
 check("placeholder_warnings: says the value is read as unset", all("read as unset" in w for w in warnings))
 
+# ── a caller that may not read the files (the lab-builder's public Validate) still sees what is stored ──────────
+d = Path(tempfile.mkdtemp())
+for name in ("scc-main.yaml", "buffer-lab.json"):
+    (d / name).write_text("{}")
+_read = Path.read_text
+
+
+def _root_only(self, *a, **kw):
+    if self.parent == d:
+        raise PermissionError(13, "Permission denied", str(self))
+    return _read(self, *a, **kw)
+
+
+with mock.patch.object(primary, "_DEFAULT_CREDENTIALS_DIRS", [str(d)]), mock.patch.object(Path, "read_text", _root_only):
+    listed = primary.list_service_credentials()
+    found = primary.find_service_credential_for_kind("scc")
+check("list_service_credentials: an unreadable file counts under the kind its <kind>-<account> name gives",
+      sorted(listed) == [("buffer-lab", "buffer"), ("scc-main", "scc")] and found == ("scc-main", ["scc-main"]))
+
 if failures:
     print("{} check(s) failed".format(len(failures)))
     sys.exit(1)
