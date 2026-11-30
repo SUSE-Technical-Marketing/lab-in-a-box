@@ -129,6 +129,9 @@ if __name__ == "__main__":
    fields from those marks only. Read them with `ac.with_credential(cfg, "<kind>", fields)`; for an
    Application Collection account, `appco_common.credentials(cfg)`. Only external accounts are
    credentials: a password or key of something the lab creates is set in the lab or generated.
+   A required credential field is checked with `v.vreq_or_credential(section, field, kind)`;
+   `ac.given(value)` reads a lab value with a `"??name"` placeholder as unset. Every marked field
+   holding a placeholder is checked for its credential by `--validate` on its own.
 5. **DNS**: once the service has an FQDN, call `ac.register_service_dns(definition,
    clu_name, fqdn)` — don't construct DNS records by hand; that function already knows
    about the on-prem-vs-cloud-DNS-VM distinction (see `conventions.md`).
