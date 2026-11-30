@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "novita" — Novita AI API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   novita_api_key       : [MANDATORY] Novita AI API key (from https://novita.ai)
+#   novita_api_key       : (credential: novita, secret) [OPTIONAL] Novita AI API key (from https://novita.ai).
+#                          Required unless a "novita" credential holds it.
+#   novita_account       : [OPTIONAL] name of a "novita" credential file holding novita_api_key; unset, the only such
+#                          file in the store is used
 #   novita_model         : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                           "novita/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                           project guessed would fail at the provider long after this add-on reported

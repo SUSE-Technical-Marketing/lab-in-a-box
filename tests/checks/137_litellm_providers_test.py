@@ -33,6 +33,9 @@ def _load(path):
 
 _schema = _load(_REPO / "scripts" / "lab_schema")
 
+# The credential store is empty unless a check says otherwise.
+mock.patch.object(ac.primary, "find_service_credential_for_kind", return_value=(None, [])).start()
+
 
 def run_install(section, cfg, clu="c1", domain="mydemo.lab"):
     """install_provider() against mocked SSH; returns (commands, printed, registered DNS names, fqdn)."""
@@ -83,19 +86,22 @@ for name, path in sorted(scripts.items()):
     schema = _schema.parse_script(str(path))
     fields = dict((f["name"], f) for f in schema["fields"])
     check("{}: its JSON section is the provider name".format(name), schema["section"] == name)
-    shape = ("api_key", "model", "api_base", "version", "chart", "ns", "shorthn")
+    key = ll.key_field(name)
+    shape = ("account", "model", "api_base", "version", "chart", "ns", "shorthn")
     podman_shape = ("deployment", "image", "image_tag", "port")
     check("{}: documents exactly the fields of this shape, with the podman-mode ones when it offers that mode".format(
               name),
-          sorted(fields) == sorted("{}_{}".format(name, s) for s in
-                                   shape + (podman_shape if "vm" in module.PLUGIN["targets"] else ())))
+          sorted(fields) == sorted([key] + ["{}_{}".format(name, s) for s in
+                                            shape + (podman_shape if "vm" in module.PLUGIN["targets"] else ())]))
     check("{}: offered on nodes exactly when it documents the podman-mode fields".format(name),
           ("vm" in module.PLUGIN["targets"]) == ("standalone-container" in module.PLUGIN["layers"])
           == ("{}_deployment".format(name) in fields))
-    check("{}: the key and the model are both mandatory, so nothing is guessed".format(name),
-          fields["{}_api_key".format(name)]["required"] and fields["{}_model".format(name)]["required"])
+    check("{}: the key is a secret of a credential of the provider's own kind, so the lab or the store may hold it"
+          .format(name),
+          fields[key].get("credential") == name and fields[key].get("secret") and not fields[key]["required"])
+    check("{}: the model is mandatory, so nothing is guessed".format(name), fields["{}_model".format(name)]["required"])
     check("{}: its key field says where the key is obtained, since nothing can guess that".format(name),
-          "http" in fields["{}_api_key".format(name)]["description"])
+          "http" in fields[key]["description"])
     check("{}: its model field points at LiteLLM's own provider list, since this project pins no model id".format(
               name),
           "docs.litellm.ai" in fields["{}_model".format(name)]["description"])
@@ -115,6 +121,13 @@ check("a missing key is an error", any("groq_api_key" in e for e in errors("groq
 check("a missing model is an error, rather than a default nobody checked",
       any("groq_model" in e for e in errors("groq", {"groq_api_key": "k"})))
 check("an empty section fails on both", len(errors("groq", {})) == 2)
+with mock.patch.object(ac.primary, "find_service_credential_for_kind", return_value=("groq-lab", ["groq-lab"])):
+    check("the only 'groq' credential in the store stands for the key", errors("groq", {"groq_model": "m"}) == [])
+check("a 'groq' credential named in groq_account stands for the key",
+      errors("groq", {"groq_model": "m", "groq_account": "groq-lab"}) == [])
+check("Hugging Face's key is huggingface_token, the 'huggingface' credential's field vllm reads too",
+      ll.key_field("huggingface") == "huggingface_token"
+      and any("huggingface_token" in e for e in errors("huggingface", {"huggingface_model": "m"})))
 check("a non-URL api_base is refused",
       any("groq_api_base" in e for e in errors("groq", dict(good, groq_api_base="api.groq.com"))))
 check("a URL api_base is accepted",
@@ -166,6 +179,21 @@ cmds, printed, dns, fqdn = run_install("xai", {"xai_api_key": "k", "xai_model": 
                                                "xai_version": "0.1.2"})
 helm = next(c for c in cmds if c.startswith("helm upgrade --install "))
 check("a pinned chart version is passed through", "--version 0.1.2" in helm)
+
+with mock.patch.object(ac.primary, "find_service_credential_for_kind", return_value=("groq-lab", ["groq-lab"])), \
+        mock.patch.object(ac.primary, "load_service_credential", return_value={"groq_api_key": "sk-store"}):
+    cmds, printed, dns, fqdn = run_install("groq", {"groq_model": "groq/some-model"})
+check("the key of the only 'groq' credential reaches the proxy's Secret",
+      any(c.startswith("PROVIDER_API_KEY=sk-store ") for c in cmds))
+seen = []
+with mock.patch.object(ac.primary, "find_service_credential_for_kind", return_value=("groq-lab", ["groq-lab"])), \
+        mock.patch.object(ac.primary, "load_service_credential", return_value={"groq_api_key": "sk-store"}), \
+        mock.patch.object(ll, "setup_litellm_podman",
+                          side_effect=lambda h, sec, n, m, k, c, api_base="": seen.append(k)), \
+        mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(k8s, "log"):
+    ll.install_provider({"kclusters": {}, "nodes": {"ws1.mydemo.lab": {"addons": ["groq"]}},
+                         "groq": {"groq_model": "groq/m"}}, "groq")
+check("podman: the credential's key reaches each node's proxy too", seen == ["sk-store"])
 
 for missing in ({"groq_model": "groq/m"}, {"groq_api_key": "k"}):
     try:

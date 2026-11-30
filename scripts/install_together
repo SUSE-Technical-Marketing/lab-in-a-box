@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "together" — Together AI API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   together_api_key     : [MANDATORY] Together AI API key (from https://api.together.ai)
+#   together_api_key     : (credential: together, secret) [OPTIONAL] Together AI API key (from
+#                          https://api.together.ai). Required unless a "together" credential holds it.
+#   together_account     : [OPTIONAL] name of a "together" credential file holding together_api_key; unset, the only
+#                          such file in the store is used
 #   together_model       : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                             "together_ai/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                             project guessed would fail at the provider long after this add-on reported

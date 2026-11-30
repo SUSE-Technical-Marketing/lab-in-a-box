@@ -7,7 +7,8 @@
   ],
   "addon:ai21": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: ai21_deployment, and ai21_image, ai21_image_tag and ai21_port for the LiteLLM container a node runs when it lists ai21 in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: ai21_deployment, and ai21_image, ai21_image_tag and ai21_port for the LiteLLM container a node runs when it lists ai21 in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'ai21' credential (credential: ai21): ai21_account names one, else the only one in the store is used, so ai21_api_key is no longer required in the lab."}
   ],
   "addon:ansible_control_node": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -21,7 +22,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "2.0", "breaking": true, "changes": "The LiteLLM proxy installs from the OCI chart anthropic_chart (default oci://ghcr.io/berriai/litellm-helm); anthropic_rel and anthropic_repo_url removed. No database; clients use the master key in the anthropic-proxy-master-key secret; the API key is kept in a secret; the ingress uses the chart's ingress.hosts.", "migration": "anthropic_2_0"},
    {"version": "2.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.2", "breaking": false, "changes": "podman mode: anthropic_deployment, and anthropic_image, anthropic_image_tag and anthropic_port for the LiteLLM container a node runs when it lists anthropic in its own addons[]"}
+   {"version": "2.2", "breaking": false, "changes": "podman mode: anthropic_deployment, and anthropic_image, anthropic_image_tag and anthropic_port for the LiteLLM container a node runs when it lists anthropic in its own addons[]"},
+   {"version": "2.3", "breaking": false, "changes": "The provider key may come from a 'anthropic' credential (credential: anthropic): anthropic_account names one, else the only one in the store is used, so anthropic_api_key is no longer required in the lab."}
   ],
   "addon:anthropic_tools": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -62,7 +64,8 @@
   ],
   "addon:cerebras": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: cerebras_deployment, and cerebras_image, cerebras_image_tag and cerebras_port for the LiteLLM container a node runs when it lists cerebras in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: cerebras_deployment, and cerebras_image, cerebras_image_tag and cerebras_port for the LiteLLM container a node runs when it lists cerebras in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'cerebras' credential (credential: cerebras): cerebras_account names one, else the only one in the store is used, so cerebras_api_key is no longer required in the lab."}
   ],
   "addon:client_registration": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -77,7 +80,8 @@
   ],
   "addon:cohere": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: cohere_deployment, and cohere_image, cohere_image_tag and cohere_port for the LiteLLM container a node runs when it lists cohere in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: cohere_deployment, and cohere_image, cohere_image_tag and cohere_port for the LiteLLM container a node runs when it lists cohere in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'cohere' credential (credential: cohere): cohere_account names one, else the only one in the store is used, so cohere_api_key is no longer required in the lab."}
   ],
   "addon:colt": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -97,11 +101,13 @@
   ],
   "addon:dashscope": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: dashscope_deployment, and dashscope_image, dashscope_image_tag and dashscope_port for the LiteLLM container a node runs when it lists dashscope in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: dashscope_deployment, and dashscope_image, dashscope_image_tag and dashscope_port for the LiteLLM container a node runs when it lists dashscope in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'dashscope' credential (credential: dashscope): dashscope_account names one, else the only one in the store is used, so dashscope_api_key is no longer required in the lab."}
   ],
   "addon:deepinfra": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: deepinfra_deployment, and deepinfra_image, deepinfra_image_tag and deepinfra_port for the LiteLLM container a node runs when it lists deepinfra in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: deepinfra_deployment, and deepinfra_image, deepinfra_image_tag and deepinfra_port for the LiteLLM container a node runs when it lists deepinfra in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'deepinfra' credential (credential: deepinfra): deepinfra_account names one, else the only one in the store is used, so deepinfra_api_key is no longer required in the lab."}
   ],
   "addon:deepseek": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -116,11 +122,13 @@
   ],
   "addon:ernie": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: ernie_deployment, and ernie_image, ernie_image_tag and ernie_port for the LiteLLM container a node runs when it lists ernie in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: ernie_deployment, and ernie_image, ernie_image_tag and ernie_port for the LiteLLM container a node runs when it lists ernie in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'ernie' credential (credential: ernie): ernie_account names one, else the only one in the store is used, so ernie_api_key is no longer required in the lab."}
   ],
   "addon:fireworks": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: fireworks_deployment, and fireworks_image, fireworks_image_tag and fireworks_port for the LiteLLM container a node runs when it lists fireworks in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: fireworks_deployment, and fireworks_image, fireworks_image_tag and fireworks_port for the LiteLLM container a node runs when it lists fireworks in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'fireworks' credential (credential: fireworks): fireworks_account names one, else the only one in the store is used, so fireworks_api_key is no longer required in the lab."}
   ],
   "addon:fleet": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version: configures Fleet in Rancher (workspace, cluster labels, cluster groups, GitRepos, and the documented rancher/fleet-examples repo)."}
@@ -140,7 +148,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "2.0", "breaking": true, "changes": "The LiteLLM proxy installs from the OCI chart gemini_chart (default oci://ghcr.io/berriai/litellm-helm); gemini_rel and gemini_repo_url removed. No database; clients use the master key in the gemini-proxy-master-key secret; the API key is kept in a secret; the ingress uses the chart's ingress.hosts. The default model is gemini/gemini-2.5-flash (gemini-1.5-flash is retired).", "migration": "gemini_2_0"},
    {"version": "2.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.2", "breaking": false, "changes": "podman mode: gemini_deployment, and gemini_image, gemini_image_tag and gemini_port for the LiteLLM container a node runs when it lists gemini in its own addons[]"}
+   {"version": "2.2", "breaking": false, "changes": "podman mode: gemini_deployment, and gemini_image, gemini_image_tag and gemini_port for the LiteLLM container a node runs when it lists gemini in its own addons[]"},
+   {"version": "2.3", "breaking": false, "changes": "The provider key may come from a 'gemini' credential (credential: gemini): gemini_account names one, else the only one in the store is used, so gemini_api_key is no longer required in the lab."}
   ],
   "addon:gitlab": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -162,7 +171,8 @@
   ],
   "addon:groq": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: groq_deployment, and groq_image, groq_image_tag and groq_port for the LiteLLM container a node runs when it lists groq in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: groq_deployment, and groq_image, groq_image_tag and groq_port for the LiteLLM container a node runs when it lists groq in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'groq' credential (credential: groq): groq_account names one, else the only one in the store is used, so groq_api_key is no longer required in the lab."}
   ],
   "addon:harbor": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -190,11 +200,13 @@
   ],
   "addon:huggingface": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: huggingface_deployment, and huggingface_image, huggingface_image_tag and huggingface_port for the LiteLLM container a node runs when it lists huggingface in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: huggingface_deployment, and huggingface_image, huggingface_image_tag and huggingface_port for the LiteLLM container a node runs when it lists huggingface in its own addons[]"},
+   {"version": "2.0", "breaking": true, "changes": "The token is huggingface_token, the 'huggingface' credential's own field, as vllm reads it, and may come from that credential: huggingface_account names one, else the only one in the store is used; huggingface_api_key is renamed on load.", "migration": "huggingface_2_0"}
   ],
   "addon:hyperbolic": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: hyperbolic_deployment, and hyperbolic_image, hyperbolic_image_tag and hyperbolic_port for the LiteLLM container a node runs when it lists hyperbolic in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: hyperbolic_deployment, and hyperbolic_image, hyperbolic_image_tag and hyperbolic_port for the LiteLLM container a node runs when it lists hyperbolic in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'hyperbolic' credential (credential: hyperbolic): hyperbolic_account names one, else the only one in the store is used, so hyperbolic_api_key is no longer required in the lab."}
   ],
   "addon:hyperframes": [
    {"version": "1.0", "breaking": false, "changes": "HyperFrames video rendering on a node, with connectors for Claude Code, the Copilot CLI, the Gemini CLI and the agents upstream gives skills for"}
@@ -212,7 +224,8 @@
   ],
   "addon:jina": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: jina_deployment, and jina_image, jina_image_tag and jina_port for the LiteLLM container a node runs when it lists jina in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: jina_deployment, and jina_image, jina_image_tag and jina_port for the LiteLLM container a node runs when it lists jina in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'jina' credential (credential: jina): jina_account names one, else the only one in the store is used, so jina_api_key is no longer required in the lab."}
   ],
   "addon:kagent": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -229,7 +242,8 @@
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: kimi_api_base."},
    {"version": "2.0", "breaking": true, "changes": "The LiteLLM proxy installs from the OCI chart kimi_chart (default oci://ghcr.io/berriai/litellm-helm); kimi_rel and kimi_repo_url removed. No database; clients use the master key in the kimi-proxy-master-key secret; the API key is kept in a secret; the ingress uses the chart's ingress.hosts.", "migration": "kimi_2_0"},
    {"version": "2.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.2", "breaking": false, "changes": "podman mode: kimi_deployment, and kimi_image, kimi_image_tag and kimi_port for the LiteLLM container a node runs when it lists kimi in its own addons[]"}
+   {"version": "2.2", "breaking": false, "changes": "podman mode: kimi_deployment, and kimi_image, kimi_image_tag and kimi_port for the LiteLLM container a node runs when it lists kimi in its own addons[]"},
+   {"version": "2.3", "breaking": false, "changes": "The provider key may come from a 'kimi' credential (credential: kimi): kimi_account names one, else the only one in the store is used, so kimi_api_key is no longer required in the lab."}
   ],
   "addon:kubectl_apply": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
@@ -293,7 +307,8 @@
   ],
   "addon:nebius": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: nebius_deployment, and nebius_image, nebius_image_tag and nebius_port for the LiteLLM container a node runs when it lists nebius in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: nebius_deployment, and nebius_image, nebius_image_tag and nebius_port for the LiteLLM container a node runs when it lists nebius in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'nebius' credential (credential: nebius): nebius_account names one, else the only one in the store is used, so nebius_api_key is no longer required in the lab."}
   ],
   "addon:neuvector": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -311,7 +326,8 @@
   ],
   "addon:novita": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: novita_deployment, and novita_image, novita_image_tag and novita_port for the LiteLLM container a node runs when it lists novita in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: novita_deployment, and novita_image, novita_image_tag and novita_port for the LiteLLM container a node runs when it lists novita in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'novita' credential (credential: novita): novita_account names one, else the only one in the store is used, so novita_api_key is no longer required in the lab."}
   ],
   "addon:nv-demo-helm": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
@@ -344,14 +360,16 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "2.0", "breaking": true, "changes": "The LiteLLM proxy installs from the OCI chart openai_chart (default oci://ghcr.io/berriai/litellm-helm); openai_rel and openai_repo_url removed. No database; clients use the master key in the openai-proxy-master-key secret; the API key is kept in a secret; the ingress uses the chart's ingress.hosts.", "migration": "openai_2_0"},
    {"version": "2.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
-   {"version": "2.2", "breaking": false, "changes": "podman mode: openai_deployment, and openai_image, openai_image_tag and openai_port for the LiteLLM container a node runs when it lists openai in its own addons[]"}
+   {"version": "2.2", "breaking": false, "changes": "podman mode: openai_deployment, and openai_image, openai_image_tag and openai_port for the LiteLLM container a node runs when it lists openai in its own addons[]"},
+   {"version": "2.3", "breaking": false, "changes": "The provider key may come from a 'openai' credential (credential: openai): openai_account names one, else the only one in the store is used, so openai_api_key is no longer required in the lab."}
   ],
   "addon:openldap": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
   ],
   "addon:openrouter": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: openrouter_deployment, and openrouter_image, openrouter_image_tag and openrouter_port for the LiteLLM container a node runs when it lists openrouter in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: openrouter_deployment, and openrouter_image, openrouter_image_tag and openrouter_port for the LiteLLM container a node runs when it lists openrouter in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'openrouter' credential (credential: openrouter): openrouter_account names one, else the only one in the store is used, so openrouter_api_key is no longer required in the lab."}
   ],
   "addon:openshell": [
    {"version": "1.0", "breaking": false, "changes": "Initial openshell addon: kubernetes (Helm chart) and host (upstream installer) modes"},
@@ -361,7 +379,8 @@
   ],
   "addon:perplexity": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: perplexity_deployment, and perplexity_image, perplexity_image_tag and perplexity_port for the LiteLLM container a node runs when it lists perplexity in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: perplexity_deployment, and perplexity_image, perplexity_image_tag and perplexity_port for the LiteLLM container a node runs when it lists perplexity in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'perplexity' credential (credential: perplexity): perplexity_account names one, else the only one in the store is used, so perplexity_api_key is no longer required in the lab."}
   ],
   "addon:postgresql": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -392,7 +411,8 @@
   ],
   "addon:replicate": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: replicate_deployment, and replicate_image, replicate_image_tag and replicate_port for the LiteLLM container a node runs when it lists replicate in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: replicate_deployment, and replicate_image, replicate_image_tag and replicate_port for the LiteLLM container a node runs when it lists replicate in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'replicate' credential (credential: replicate): replicate_account names one, else the only one in the store is used, so replicate_api_key is no longer required in the lab."}
   ],
   "addon:rodeo_cli": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -405,7 +425,8 @@
   ],
   "addon:sambanova": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: sambanova_deployment, and sambanova_image, sambanova_image_tag and sambanova_port for the LiteLLM container a node runs when it lists sambanova in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: sambanova_deployment, and sambanova_image, sambanova_image_tag and sambanova_port for the LiteLLM container a node runs when it lists sambanova in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'sambanova' credential (credential: sambanova): sambanova_account names one, else the only one in the store is used, so sambanova_api_key is no longer required in the lab."}
   ],
   "addon:seafile": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -474,7 +495,8 @@
   ],
   "addon:together": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: together_deployment, and together_image, together_image_tag and together_port for the LiteLLM container a node runs when it lists together in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: together_deployment, and together_image, together_image_tag and together_port for the LiteLLM container a node runs when it lists together in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'together' credential (credential: together): together_account names one, else the only one in the store is used, so together_api_key is no longer required in the lab."}
   ],
   "addon:traefik": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -513,7 +535,8 @@
   ],
   "addon:voyage": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: voyage_deployment, and voyage_image, voyage_image_tag and voyage_port for the LiteLLM container a node runs when it lists voyage in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: voyage_deployment, and voyage_image, voyage_image_tag and voyage_port for the LiteLLM container a node runs when it lists voyage in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'voyage' credential (credential: voyage): voyage_account names one, else the only one in the store is used, so voyage_api_key is no longer required in the lab."}
   ],
   "addon:weaviate": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -528,14 +551,16 @@
   ],
   "addon:xai": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: xai_deployment, and xai_image, xai_image_tag and xai_port for the LiteLLM container a node runs when it lists xai in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: xai_deployment, and xai_image, xai_image_tag and xai_port for the LiteLLM container a node runs when it lists xai in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'xai' credential (credential: xai): xai_account names one, else the only one in the store is used, so xai_api_key is no longer required in the lab."}
   ],
   "addon:xfce": [
    {"version": "1.0", "breaking": false, "changes": "Initial xfce addon: XFCE from the distribution's own packages, console/xrdp/vnc access"}
   ],
   "addon:zai": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
-   {"version": "1.1", "breaking": false, "changes": "podman mode: zai_deployment, and zai_image, zai_image_tag and zai_port for the LiteLLM container a node runs when it lists zai in its own addons[]"}
+   {"version": "1.1", "breaking": false, "changes": "podman mode: zai_deployment, and zai_image, zai_image_tag and zai_port for the LiteLLM container a node runs when it lists zai in its own addons[]"},
+   {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'zai' credential (credential: zai): zai_account names one, else the only one in the store is used, so zai_api_key is no longer required in the lab."}
   ],
   "config:automation.cfg": [
    {"version": "1.0", "breaking": false, "changes": "First version: split from the old config:lab.cfg. The automation node's own identity (network, hostname, vm/container/kubernetes shape) -- needed regardless of whether a KVM host is even involved."},
@@ -549,7 +574,8 @@
    {"version": "1.4", "breaking": false, "changes": "Added the huggingface credential kind, for the token a gated model is downloaded with"},
    {"version": "2.0", "breaking": true, "changes": "The credential store holds external accounts only: the ds389 and searxng kinds and hermes_dashboard_password are removed, since those are secrets of what the lab creates, set in the lab or generated.", "migration": "credentials_2_0"},
    {"version": "3.0", "breaking": true, "changes": "The hermes kind is replaced by the services it held keys of: openrouter (openrouter_api_key), openai (openai_api_key) and telegram (telegram_token); an Anthropic key is the existing anthropic kind.", "migration": "credentials_3_0"},
-   {"version": "3.1", "breaking": false, "changes": "The kinds and their fields come from the add-on schemas' (credential: <kind>) marks, with scc for the project's own tools; no field of a credential file is required. Adds the antseed and buffer kinds."}
+   {"version": "3.1", "breaking": false, "changes": "The kinds and their fields come from the add-on schemas' (credential: <kind>) marks, with scc for the project's own tools; no field of a credential file is required. Adds the antseed and buffer kinds."},
+   {"version": "3.2", "breaking": false, "changes": "A kind for each hosted LLM provider add-on, with its key field (<provider>_api_key, huggingface_token for Hugging Face)."}
   ],
   "config:harvester-cluster.json": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},

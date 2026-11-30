@@ -3,10 +3,14 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 2.0
 #
 # JSON section: "huggingface" — Hugging Face Inference API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   huggingface_api_key  : [MANDATORY] Hugging Face Inference API key (from https://huggingface.co/settings/tokens)
+#   huggingface_token    : (credential: huggingface, secret) [OPTIONAL] Hugging Face Inference API key (from
+#                          https://huggingface.co/settings/tokens). Required unless a "huggingface" credential holds
+#                          it.
+#   huggingface_account  : [OPTIONAL] name of a "huggingface" credential file holding huggingface_token; unset, the
+#                          only such file in the store is used
 #   huggingface_model    : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                                "huggingface/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                                project guessed would fail at the provider long after this add-on reported

@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.2
+# Schema version: 2.3
 #
 # JSON section: "openai" — OpenAI API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   openai_api_key   : [MANDATORY] OpenAI API key (from https://platform.openai.com)
+#   openai_api_key   : (credential: openai, secret) [OPTIONAL] OpenAI API key (from https://platform.openai.com).
+#                      Required unless a "openai" credential holds it.
+#   openai_account   : [OPTIONAL] name of a "openai" credential file holding openai_api_key; unset, the only such file
+#                      in the store is used
 #   openai_model     : [OPTIONAL] default model (default: openai/gpt-5)
 #                       Examples: openai/gpt-5-mini, openai/gpt-5-nano, openai/o5
 #   openai_version   : [OPTIONAL] litellm-helm chart version (empty = latest)
@@ -55,7 +58,7 @@ from lab_creation import setup_helm  # noqa: E402
 
 
 def _validate(v):
-    v.vreq("openai", "openai_api_key")
+    litellm_common.validate_key(v, "openai")
     v.vns("openai")
     v.vver("openai")
     litellm_common.validate_podman(v, "openai")
@@ -79,7 +82,7 @@ def main():
         sys.exit(1)
     lab_file = sys.argv[1]
     definition = primary.load_definition(lab_file)
-    cfg = definition.get("openai", {}) or {}
+    cfg = litellm_common.with_key("openai", definition.get("openai", {}) or {})
     if placement.deployment(definition, "openai", cfg) != placement.KUBERNETES:
         litellm_common.install_podman_nodes(definition, "openai", "gpt",
                                             default_model="openai/gpt-5")
@@ -93,7 +96,8 @@ def main():
     clu_name = k8s.get_vm_kcluster(definition, vm_name)
     clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
     if not cfg.get("openai_api_key"):
-        print("ERROR: openai.openai_api_key is mandatory.", file=sys.stderr)
+        print("ERROR: openai.openai_api_key is mandatory: set it, set openai_account to a 'openai' credential file, or keep "
+              "exactly one such file in the store.", file=sys.stderr)
         sys.exit(1)
 
     setup_helm(vm_name, clu_name, online=definition.get("common", {}).get("online") == "1")

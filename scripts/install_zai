@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "zai" — Z.ai GLM API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   zai_api_key          : [MANDATORY] Z.ai GLM API key (from https://z.ai)
+#   zai_api_key          : (credential: zai, secret) [OPTIONAL] Z.ai GLM API key (from https://z.ai). Required unless
+#                          a "zai" credential holds it.
+#   zai_account          : [OPTIONAL] name of a "zai" credential file holding zai_api_key; unset, the only such file
+#                          in the store is used
 #   zai_model            : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                        "zai/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                        project guessed would fail at the provider long after this add-on reported

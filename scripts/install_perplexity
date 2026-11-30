@@ -3,10 +3,14 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "perplexity" — Perplexity API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   perplexity_api_key   : [MANDATORY] Perplexity API key (from https://www.perplexity.ai/settings/api)
+#   perplexity_api_key   : (credential: perplexity, secret) [OPTIONAL] Perplexity API key (from
+#                          https://www.perplexity.ai/settings/api). Required unless a "perplexity" credential holds
+#                          it.
+#   perplexity_account   : [OPTIONAL] name of a "perplexity" credential file holding perplexity_api_key; unset, the
+#                          only such file in the store is used
 #   perplexity_model     : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                               "perplexity/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                               project guessed would fail at the provider long after this add-on reported

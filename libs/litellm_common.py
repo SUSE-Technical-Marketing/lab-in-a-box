@@ -11,6 +11,10 @@ Listed in a node's own addons[] instead, the proxy is a podman container on that
 at http://<node>:<section>_port/v1 (HOST_PORTS gives every add-on its own default, so several share a node). Its
 configuration is /etc/litellm/<section>/config.yaml there, and both keys are in /etc/litellm/<section>/env, a root-only
 file podman reads itself: the master key is generated once and kept, the provider key is the lab's.
+
+The provider key is the field key_field(section) names, an external credential of kind <section>: a "<section>"
+credential file, the one <section>_account names or the only one in the store, supplies it in place of the lab
+(with_key()).
 """
 # Part of lab-in-a-box
 # Author/s: Raul Mahiques
@@ -72,6 +76,26 @@ PROVIDERS = {
 }
 
 
+# The provider key's field when it is not <section>_api_key: the name the provider's credential gives it everywhere.
+KEY_FIELDS = {"huggingface": "huggingface_token"}
+
+
+def key_field(section: str) -> str:
+    """The field of add-on `section` holding its provider's API key."""
+    return KEY_FIELDS.get(section, "{}_api_key".format(section))
+
+
+def with_key(section: str, cfg: dict) -> dict:
+    """A copy of add-on section `cfg` with its provider key resolved from a "<section>" credential (see the module)."""
+    import addon_common as ac
+    return ac.with_credential(cfg, section, (key_field(section),))
+
+
+def validate_key(v, section: str) -> None:
+    """The preflight of the provider key: set in the lab, or held by a "<section>" credential."""
+    v.vreq_or_credential(section, key_field(section), section)
+
+
 def provider(name: str) -> tuple:
     """(label, route, console URL) of the hosted provider `name`, from PROVIDERS."""
     if name not in PROVIDERS:
@@ -84,7 +108,7 @@ def validate_provider(v, section: str) -> None:
     Validate the JSON section of a provider add-on: its key and its model are both required, and the rest follows
     the shapes every add-on's fields do. The model is required rather than defaulted, see PROVIDERS.
     """
-    v.vreq(section, "{}_api_key".format(section))
+    validate_key(v, section)
     v.vreq(section, "{}_model".format(section))
     v.vns(section)
     v.vver(section)
@@ -99,13 +123,14 @@ def validate_podman(v, section: str) -> None:
 
 
 def _require(section: str, cfg: dict, default_model: str = "") -> None:
-    """Stop when `cfg` lacks the provider key, or the model when the add-on has no default for it."""
+    """Stop when `cfg`, resolved by with_key(), lacks the provider key, or the model when the add-on has no default."""
     from lab_creation import die
 
     label, console = (provider(section)[0], provider(section)[2]) if section in PROVIDERS else (section, "")
-    if not cfg.get("{}_api_key".format(section)):
-        die("{}: {}_api_key is mandatory{}".format(section, section,
-                                                  ": the {} key comes from {}".format(label, console) if console else ""))
+    if not cfg.get(key_field(section)):
+        die("{0}: {1} is mandatory: set it, set {0}_account to a '{0}' credential file, or keep exactly one such file "
+            "in the store{2}".format(section, key_field(section),
+                                     "; the {} key comes from {}".format(label, console) if console else ""))
     if not default_model and not cfg.get("{}_model".format(section)):
         die("{}: {}_model is mandatory: the model is named rather than defaulted because a guessed model id fails at "
             "the provider, not here".format(section, section))
@@ -122,7 +147,7 @@ def install_provider(definition: dict, section: str) -> str:
     from lab_creation import die, setup_helm
 
     label, _route, console = provider(section)
-    cfg = definition.get(section, {}) or {}
+    cfg = with_key(section, definition.get(section, {}) or {})
     if placement.deployment(definition, section, cfg) != placement.KUBERNETES:
         install_podman_nodes(definition, section, section)
         return ""
@@ -140,7 +165,7 @@ def install_provider(definition: dict, section: str) -> str:
                                 clu_cfg.get("mydomain", "")) if p)
     setup_litellm_proxy(vm_name, "{}-proxy".format(section.replace("_", "-")),
                         cfg.get("{}_ns".format(section)) or section, fqdn, section,
-                        str(cfg["{}_model".format(section)]), str(cfg["{}_api_key".format(section)]),
+                        str(cfg["{}_model".format(section)]), str(cfg[key_field(section)]),
                         chart=cfg.get("{}_chart".format(section)) or "",
                         version=cfg.get("{}_version".format(section)) or "",
                         api_base=cfg.get("{}_api_base".format(section)) or "")
@@ -267,10 +292,10 @@ def install_podman_nodes(definition: dict, section: str, model_name: str, defaul
 
     urls = []
     for node in placement.podman_nodes(definition, section):
-        cfg = k8s.addon_node_config(definition, section, node)
+        cfg = with_key(section, k8s.addon_node_config(definition, section, node))
         _require(section, cfg, default_model)
         urls.append(setup_litellm_podman(
             node, section, model_name, str(cfg.get("{}_model".format(section)) or default_model),
-            str(cfg["{}_api_key".format(section)]), cfg,
+            str(cfg[key_field(section)]), cfg,
             api_base=str(cfg.get("{}_api_base".format(section)) or default_api_base)))
     return urls

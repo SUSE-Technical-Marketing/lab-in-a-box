@@ -456,6 +456,8 @@ MIGRATIONS = {
     "harbor_3_0": _appcollection_names("harbor", "3.0", "harbor"),
     "harvester_cluster_2_0": harvester_cluster_2_0,
     "hermes_2_0": hermes_2_0,
+    "huggingface_2_0": _rename_keys("huggingface", "2.0", {"huggingface_api_key": "huggingface_token"},
+                                    "a Hugging Face token has one name, the 'huggingface' credential's own"),
     "kagent_2_0": kagent_2_0,
     "keycloak_2_0": keycloak_2_0,
     "kimi_2_0": _litellm_2_0("kimi"),

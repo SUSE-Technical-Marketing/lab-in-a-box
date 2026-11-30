@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "ai21" — AI21 API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   ai21_api_key         : [MANDATORY] AI21 API key (from https://studio.ai21.com)
+#   ai21_api_key         : (credential: ai21, secret) [OPTIONAL] AI21 API key (from https://studio.ai21.com). Required
+#                          unless a "ai21" credential holds it.
+#   ai21_account         : [OPTIONAL] name of a "ai21" credential file holding ai21_api_key; unset, the only such file
+#                          in the store is used
 #   ai21_model           : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                         "ai21/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                         project guessed would fail at the provider long after this add-on reported

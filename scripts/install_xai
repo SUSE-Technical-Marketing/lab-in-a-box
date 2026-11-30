@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "xai" — xAI Grok API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   xai_api_key          : [MANDATORY] xAI Grok API key (from https://console.x.ai)
+#   xai_api_key          : (credential: xai, secret) [OPTIONAL] xAI Grok API key (from https://console.x.ai). Required
+#                          unless a "xai" credential holds it.
+#   xai_account          : [OPTIONAL] name of a "xai" credential file holding xai_api_key; unset, the only such file
+#                          in the store is used
 #   xai_model            : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                        "xai/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                        project guessed would fail at the provider long after this add-on reported

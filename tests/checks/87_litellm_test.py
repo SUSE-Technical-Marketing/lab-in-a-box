@@ -12,6 +12,9 @@ sys.path.insert(0, str(_REPO / "libs"))
 import addon_common as ac  # noqa: E402
 import litellm_common as lc  # noqa: E402
 
+# The credential store is empty unless a check says otherwise.
+mock.patch.object(ac.primary, "find_service_credential_for_kind", return_value=(None, [])).start()
+
 failures = []
 
 
@@ -156,6 +159,14 @@ except SystemExit:
 
 for name in ("anthropic", "gemini", "kimi", "openai"):
     mod = load("install_" + name)
+    v = ac.Validator({name: {}})
+    mod._validate(v)
+    check("{}: without a key in the lab or the store, the key is the error".format(name),
+          any("{}_api_key".format(name) in e for e in v.errors))
+    with mock.patch.object(ac.primary, "find_service_credential_for_kind", return_value=("x", ["x"])):
+        v = ac.Validator({name: {}})
+        mod._validate(v)
+    check("{}: the only '{}' credential in the store stands for the key".format(name, name), v.errors == [])
     if "vm" not in mod.PLUGIN["targets"]:
         continue
     v = ac.Validator({name: {"{}_deployment".format(name): "docker", "{}_port".format(name): "x",

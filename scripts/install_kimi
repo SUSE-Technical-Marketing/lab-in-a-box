@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.2
+# Schema version: 2.3
 #
 # JSON section: "kimi" — Moonshot AI Kimi API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   kimi_api_key    : [MANDATORY] Moonshot AI API key (from https://platform.moonshot.ai)
+#   kimi_api_key    : (credential: kimi, secret) [OPTIONAL] Moonshot AI API key (from https://platform.moonshot.ai).
+#                     Required unless a "kimi" credential holds it.
+#   kimi_account    : [OPTIONAL] name of a "kimi" credential file holding kimi_api_key; unset, the only such file in
+#                     the store is used
 #   kimi_model      : [OPTIONAL] default model (default: moonshot/kimi-k3)
 #                      Examples: moonshot/kimi-k2.6 (cheaper), moonshot/kimi-k2.7-code (coding-focused),
 #                      moonshot/moonshot-v1-8k
@@ -69,7 +72,7 @@ from lab_creation import setup_helm  # noqa: E402
 
 
 def _validate(v):
-    v.vreq("kimi", "kimi_api_key")
+    litellm_common.validate_key(v, "kimi")
     v.vns("kimi")
     v.vver("kimi")
     litellm_common.validate_podman(v, "kimi")
@@ -94,7 +97,7 @@ def main():
         sys.exit(1)
     lab_file = sys.argv[1]
     definition = primary.load_definition(lab_file)
-    cfg = definition.get("kimi", {}) or {}
+    cfg = litellm_common.with_key("kimi", definition.get("kimi", {}) or {})
     if placement.deployment(definition, "kimi", cfg) != placement.KUBERNETES:
         litellm_common.install_podman_nodes(definition, "kimi", "kimi", default_model="moonshot/kimi-k3",
                                             default_api_base="https://api.moonshot.ai/v1")
@@ -108,7 +111,8 @@ def main():
     clu_name = k8s.get_vm_kcluster(definition, vm_name)
     clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
     if not cfg.get("kimi_api_key"):
-        print("ERROR: kimi.kimi_api_key is mandatory.", file=sys.stderr)
+        print("ERROR: kimi.kimi_api_key is mandatory: set it, set kimi_account to a 'kimi' credential file, or keep "
+              "exactly one such file in the store.", file=sys.stderr)
         sys.exit(1)
 
     setup_helm(vm_name, clu_name, online=definition.get("common", {}).get("online") == "1")

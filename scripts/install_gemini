@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.2
+# Schema version: 2.3
 #
 # JSON section: "gemini" — Google Gemini API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   gemini_api_key      : [MANDATORY] Google Gemini API key (from https://aistudio.google.com)
+#   gemini_api_key      : (credential: gemini, secret) [OPTIONAL] Google Gemini API key (from
+#                         https://aistudio.google.com). Required unless a "gemini" credential holds it.
+#   gemini_account      : [OPTIONAL] name of a "gemini" credential file holding gemini_api_key; unset, the only such
+#                         file in the store is used
 #   gemini_model        : [OPTIONAL] default Gemini model (default: gemini/gemini-2.5-flash)
 #                         Examples: gemini/gemini-2.5-pro, gemini/gemini-2.5-flash-lite
 #   gemini_version      : [OPTIONAL] litellm-helm chart version (empty = latest)
@@ -54,7 +57,7 @@ from lab_creation import setup_helm  # noqa: E402
 
 
 def _validate(v):
-    v.vreq("gemini", "gemini_api_key")
+    litellm_common.validate_key(v, "gemini")
     v.vns("gemini")
     v.vver("gemini")
     litellm_common.validate_podman(v, "gemini")
@@ -78,7 +81,7 @@ def main():
         sys.exit(1)
     lab_file = sys.argv[1]
     definition = primary.load_definition(lab_file)
-    cfg = definition.get("gemini", {}) or {}
+    cfg = litellm_common.with_key("gemini", definition.get("gemini", {}) or {})
     if placement.deployment(definition, "gemini", cfg) != placement.KUBERNETES:
         litellm_common.install_podman_nodes(definition, "gemini", "gemini",
                                             default_model="gemini/gemini-2.5-flash")
@@ -92,7 +95,8 @@ def main():
     clu_name = k8s.get_vm_kcluster(definition, vm_name)
     clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
     if not cfg.get("gemini_api_key"):
-        print("ERROR: gemini.gemini_api_key is mandatory.", file=sys.stderr)
+        print("ERROR: gemini.gemini_api_key is mandatory: set it, set gemini_account to a 'gemini' credential file, or keep "
+              "exactly one such file in the store.", file=sys.stderr)
         sys.exit(1)
 
     setup_helm(vm_name, clu_name, online=definition.get("common", {}).get("online") == "1")

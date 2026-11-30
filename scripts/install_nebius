@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "nebius" — Nebius AI Studio API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   nebius_api_key       : [MANDATORY] Nebius AI Studio API key (from https://studio.nebius.com)
+#   nebius_api_key       : (credential: nebius, secret) [OPTIONAL] Nebius AI Studio API key (from
+#                          https://studio.nebius.com). Required unless a "nebius" credential holds it.
+#   nebius_account       : [OPTIONAL] name of a "nebius" credential file holding nebius_api_key; unset, the only such
+#                          file in the store is used
 #   nebius_model         : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                           "nebius/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                           project guessed would fail at the provider long after this add-on reported

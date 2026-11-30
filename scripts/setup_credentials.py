@@ -32,7 +32,7 @@ __version__ = "1"
 
 # Version of the credentials-file schema (PROVIDER_FIELDS and service_kinds()), written to every file as
 # schema_version; see schemas/compatibility.json.
-CREDENTIALS_SCHEMA_VERSION = "3.1"
+CREDENTIALS_SCHEMA_VERSION = "3.2"
 
 import sys
 from pathlib import Path

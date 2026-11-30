@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "cerebras" — Cerebras API proxy (LiteLLM), on a kcluster or as a podman container on a node
-#   cerebras_api_key     : [MANDATORY] Cerebras API key (from https://cloud.cerebras.ai)
+#   cerebras_api_key     : (credential: cerebras, secret) [OPTIONAL] Cerebras API key (from
+#                          https://cloud.cerebras.ai). Required unless a "cerebras" credential holds it.
+#   cerebras_account     : [OPTIONAL] name of a "cerebras" credential file holding cerebras_api_key; unset, the only
+#                          such file in the store is used
 #   cerebras_model       : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                             "cerebras/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                             project guessed would fail at the provider long after this add-on reported
