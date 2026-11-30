@@ -24,7 +24,8 @@
    {"version": "2.2", "breaking": false, "changes": "podman mode: anthropic_deployment, and anthropic_image, anthropic_image_tag and anthropic_port for the LiteLLM container a node runs when it lists anthropic in its own addons[]"}
   ],
   "addon:anthropic_tools": [
-   {"version": "1.0", "breaking": false, "changes": "First recorded version."}
+   {"version": "1.0", "breaking": false, "changes": "First recorded version."},
+   {"version": "2.0", "breaking": true, "changes": "The Anthropic credential fields carry the credential file's own names: anthropic_api_key, anthropic_oauth_token and anthropic_account.", "migration": "anthropic_tools_2_0"}
   ],
   "addon:antseed": [
    {"version": "1.0", "breaking": false, "changes": "Antseed on a node: the CLI, the buyer proxy or the seller provider, the desktop app, and the applications pointed at the proxy"}
@@ -477,7 +478,8 @@
   ],
   "addon:vllm": [
    {"version": "1.0", "breaking": false, "changes": "First version: the vLLM serving engine from its upstream chart or the SUSE Application Collection, behind an ingress"},
-   {"version": "2.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "vllm_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "vllm_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The Hugging Face token fields carry the credential file's own names: huggingface_token and huggingface_account.", "migration": "vllm_3_0"}
   ],
   "addon:voicestudio": [
    {"version": "1.0", "breaking": false, "changes": "VoiceStudio as a podman container on a node, with its API, web UI and MCP endpoint on one port"}

@@ -372,6 +372,10 @@ def _appcollection_default_2_0(name: str, prefix: str = ""):
 
 MIGRATIONS = {
     "anthropic_2_0": _litellm_2_0("anthropic"),
+    "anthropic_tools_2_0": _rename_keys("anthropic_tools", "2.0", {"anthropic_tools_api_key": "anthropic_api_key",
+                                                            "anthropic_tools_oauth_token": "anthropic_oauth_token",
+                                                            "anthropic_tools_anthropic_account": "anthropic_account"},
+                                        "a credential field carries the credential file's own name"),
     "appcollection_2_0": appcollection_2_0,
     "appcollection_3_0": appcollection_3_0,
     "argocd_2_0": _appcollection_default_2_0("argocd"),
@@ -416,6 +420,8 @@ MIGRATIONS = {
     "trento_2_0": trento_2_0,
     "uyuni_2_0": _scc_names("uyuni", "2.0", "uyuni", scc=("user", "password", "account")),
     "vllm_2_0": _appcollection_names("vllm", "2.0", "vllm"),
+    "vllm_3_0": _rename_keys("vllm", "3.0", {"vllm_hf_token": "huggingface_token", "vllm_hf_token_account": "huggingface_account"},
+                             "a credential field carries the credential file's own name"),
 }
 
 

@@ -61,7 +61,7 @@
     "anthropic_tools_path": "true",
     "anthropic_tools_disable_autoupdate": "false",
     "anthropic_tools_model": "claude-opus-5",
-    "anthropic_tools_api_key": "??anthropic_tools_api_key"
+    "anthropic_api_key": "??anthropic_api_key"
   },
   "anthropic": {
     "anthropic_api_key": "??anthropic_api_key",

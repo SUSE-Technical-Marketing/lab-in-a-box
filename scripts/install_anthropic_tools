@@ -4,7 +4,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 2.0
 #
 # JSON section: "anthropic_tools" — Anthropic's client tooling on a node
 #   anthropic_tools_components : [OPTIONAL] list of what to install (default: ["claude_code"]). "claude_code" the
@@ -35,11 +35,11 @@
 #   anthropic_tools_settings : [OPTIONAL] object merged into ~/.claude/settings.json for the settings the fields
 #                            above do not name. The named fields win over the same key here, and only the keys this
 #                            add-on sets are rewritten, so the rest of an existing settings.json survives
-#   anthropic_tools_oauth_token : [OPTIONAL] a `claude setup-token` subscription token, written to the node as
+#   anthropic_oauth_token : [OPTIONAL] a `claude setup-token` subscription token, written to the node as
 #                            CLAUDE_CODE_OAUTH_TOKEN
-#   anthropic_tools_api_key : [OPTIONAL] a Claude Console API key, written to the node as ANTHROPIC_API_KEY. Claude
+#   anthropic_api_key : [OPTIONAL] a Claude Console API key, written to the node as ANTHROPIC_API_KEY. Claude
 #                            Code prefers it over a subscription token, so set one or the other
-#   anthropic_tools_anthropic_account : [OPTIONAL] name of an "anthropic" credential file holding
+#   anthropic_account : [OPTIONAL] name of an "anthropic" credential file holding
 #                            anthropic_oauth_token/anthropic_api_key, instead of either field above (one such file
 #                            in the store is found on its own). Prefer this: those two fields put a live credential
 #                            in the lab definition in plain text
@@ -201,8 +201,8 @@ def _validate(v):
     if cfg.get("anthropic_tools_mcp_servers") and "claude_code" not in comps:
         v.errors.append("[ERROR] anthropic_tools.anthropic_tools_mcp_servers needs 'claude_code' in "
                         "anthropic_tools_components: Claude Code itself registers them, in its own scope")
-    if cfg.get("anthropic_tools_oauth_token") and cfg.get("anthropic_tools_api_key"):
-        v.errors.append("[ERROR] anthropic_tools: set anthropic_tools_oauth_token or anthropic_tools_api_key, not "
+    if cfg.get("anthropic_oauth_token") and cfg.get("anthropic_api_key"):
+        v.errors.append("[ERROR] anthropic_tools: set anthropic_oauth_token or anthropic_api_key, not "
                         "both — Claude Code prefers the API key and would never use the subscription token")
 
 
@@ -518,10 +518,7 @@ def main():
     for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "anthropic_tools", vm_name=env_vm_name):
         cfg = k8s.addon_node_config(definition, "anthropic_tools", vm_name)
         require_ssh(vm_name)
-        creds = ac.resolve_credential(cfg, "anthropic", {
-            "anthropic_oauth_token": "anthropic_tools_oauth_token",
-            "anthropic_api_key": "anthropic_tools_api_key",
-        }, account_key="anthropic_tools_anthropic_account")
+        creds = ac.with_credential(cfg, "anthropic", ("anthropic_oauth_token", "anthropic_api_key"))
         setup_anthropic_tools(vm_name, cfg, credential_env(creds))
 
 

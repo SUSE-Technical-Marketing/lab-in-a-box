@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 3.0
 #
 # JSON section: "vllm" — OpenAI-compatible LLM serving engine, behind the chart's own router
 #   vllm_source         : [OPTIONAL] where the chart comes from: "upstream" (the default, the vLLM
@@ -42,10 +42,10 @@
 #   vllm_storage_size   : [OPTIONAL] size of the volume the downloaded weights are cached in, e.g.
 #                           "50Gi". Unset downloads them into the pod on every start
 #   vllm_storage_class  : [OPTIONAL] StorageClass of that volume; unset takes the cluster's default
-#   vllm_hf_token       : [OPTIONAL] Hugging Face token, needed only for a gated model (e.g. Llama).
-#                           Prefer vllm_hf_token_account: a token written into a lab definition is a
+#   huggingface_token       : [OPTIONAL] Hugging Face token, needed only for a gated model (e.g. Llama).
+#                           Prefer huggingface_account: a token written into a lab definition is a
 #                           real credential sitting in a plain file
-#   vllm_hf_token_account : [OPTIONAL] name of a "huggingface" credential file to take the token
+#   huggingface_account : [OPTIONAL] name of a "huggingface" credential file to take the token
 #                           from; one such file in the store is found on its own
 #   vllm_api_key        : [OPTIONAL] bearer token callers must present. Unset leaves the endpoint
 #                           open to anything that reaches its ingress
@@ -168,15 +168,10 @@ def fqdn(cfg: dict, clu_name: str, mydomain: str) -> str:
 def hf_token(cfg: dict) -> str:
     """
     The Hugging Face token a gated model is downloaded with: the "huggingface" credential file this lab names, or
-    one such file on its own, or vllm_hf_token from the lab definition. Empty when there is none, which is what an
+    one such file on its own, or huggingface_token from the lab definition. Empty when there is none, which is what an
     open model needs.
-
-    The field map reads {the credential file's own field: this add-on's own field}, which is the order
-    resolve_credential() looks a file up in and falls back to the lab definition with.
     """
-    resolved = ac.resolve_credential(cfg, "huggingface", {"huggingface_token": "vllm_hf_token"},
-                                     account_key="vllm_hf_token_account")
-    return str(resolved.get("huggingface_token") or "")
+    return str(ac.with_credential(cfg, "huggingface", ("huggingface_token",)).get("huggingface_token") or "")
 
 
 def model_spec(cfg: dict, hf_token: str = "") -> list:
@@ -389,9 +384,9 @@ def _validate(v):
     if cfg.get("vllm_storage_class") and not cfg.get("vllm_storage_size"):
         v.errors.append("[ERROR] vllm.vllm_storage_class names a StorageClass but vllm_storage_size asks for no "
                         "volume, so nothing would use it")
-    if cfg.get("vllm_hf_token") and cfg.get("vllm_hf_token_account"):
-        v.errors.append("[ERROR] vllm.vllm_hf_token and vllm_hf_token_account both name a Hugging Face token — "
-                        "keep the token in the credential store and name it with vllm_hf_token_account alone")
+    if cfg.get("huggingface_token") and cfg.get("huggingface_account"):
+        v.errors.append("[ERROR] vllm.huggingface_token and huggingface_account both name a Hugging Face token — "
+                        "keep the token in the credential store and name it with huggingface_account alone")
     if not model_name(cfg):
         v.errors.append("[ERROR] vllm.vllm_model_name is empty once it is reduced to a Kubernetes name — name the "
                         "model with letters and digits")
