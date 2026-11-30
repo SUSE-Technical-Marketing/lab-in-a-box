@@ -51,6 +51,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
 from lab_creation import ssh_run  # noqa: E402
@@ -225,7 +226,8 @@ def setup_ds389(hostname, mydomain, cfg):
     dm_password = cfg.get("ds389_dm_password") or ""
     if not dm_password:
         dm_password = secrets.token_urlsafe(18)
-        print("  No ds389_dm_password configured anywhere — generated one: {}".format(dm_password))
+        print("  No ds389_dm_password configured anywhere — generated one")
+        lab_secrets.report("ds389 Directory Manager password ({}, {})".format(name, basedn), dm_password)
 
     ldap_nodeport = int(cfg.get("ds389_ldap_nodeport") or 30389)
     ldaps_nodeport = int(cfg.get("ds389_ldaps_nodeport") or 30636)

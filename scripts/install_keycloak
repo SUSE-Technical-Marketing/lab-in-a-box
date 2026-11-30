@@ -41,9 +41,10 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
-from lab_creation import setup_helm, helm_repo_add, ssh_run  # noqa: E402
+from lab_creation import setup_helm, helm_repo_add, ssh_output, ssh_run  # noqa: E402
 
 
 def _validate(v):
@@ -59,7 +60,8 @@ def setup_keycloak_repo(hostname: str, keycloak_rel: str = None, keycloak_repo_u
 
 def admin_secret(hostname: str, ns: str, cfg: dict) -> None:
     """keycloak-admin with KC_BOOTSTRAP_ADMIN_USERNAME/PASSWORD: replaced when keycloak_password is set, otherwise created
-    once with a random password. The password travels in an environment variable."""
+    once with a random password, which is then read back and reported (libs/lab_secrets.py). The password travels in an
+    environment variable."""
     ssh_run(hostname, ac.namespace_command(ns))
     create = ("kubectl create secret generic keycloak-admin -n {} --from-literal=KC_BOOTSTRAP_ADMIN_USERNAME={} "
               "--from-literal=KC_BOOTSTRAP_ADMIN_PASSWORD=\"$KC_PASSWORD\"").format(
@@ -70,6 +72,11 @@ def admin_secret(hostname: str, ns: str, cfg: dict) -> None:
         cmd = "kubectl get secret keycloak-admin -n {} >/dev/null 2>&1 || {}".format(shlex.quote(ns), create)
     ssh_run(hostname, "KC_PASSWORD={} bash -c {}".format(
         shlex.quote(cfg.get("keycloak_password") or secrets.token_urlsafe(18)), shlex.quote(cmd)))
+    if not cfg.get("keycloak_password"):
+        lab_secrets.report("keycloak admin password, user {} (namespace {})".format(cfg.get("keycloak_admin") or "admin", ns),
+                           ssh_output(hostname, "kubectl get secret keycloak-admin -n {} -o "
+                                                "jsonpath='{{.data.KC_BOOTSTRAP_ADMIN_PASSWORD}}' | base64 -d".format(
+                                                    shlex.quote(ns))))
 
 
 def chart_values(fqdn: str) -> str:

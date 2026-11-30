@@ -61,6 +61,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import k8s  # noqa: E402
 import podman_service as ps  # noqa: E402
 import primary  # noqa: E402
@@ -127,6 +128,7 @@ def ensure_api_key(hostname, cfg):
     ssh_run(hostname, "test -s {f} || {{ umask 077; printf 'OMNIVOICE_API_KEY=%s\\n' "
                       "\"$(openssl rand -hex 32)\" > {f}; }}".format(f=shlex.quote(ENV_FILE)))
     log("- No voicestudio_api_key in the lab: generated one on the node, in {}".format(ENV_FILE))
+    lab_secrets.report("voicestudio API key ({})".format(hostname), ps.env_value(hostname, ENV_FILE, "OMNIVOICE_API_KEY"))
     return ""
 
 

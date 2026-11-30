@@ -78,6 +78,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
 import placement  # noqa: E402
@@ -303,7 +304,10 @@ def settings(cfg, kept_password=""):
     dashboard_password = cfg.get("hermes_dashboard_password") or kept_password
     if not dashboard_password:
         dashboard_password = secrets.token_urlsafe(18)
-        print("  No dashboard password configured anywhere — generated one: {}".format(dashboard_password))
+        print("  No dashboard password configured anywhere — generated one")
+    if not cfg.get("hermes_dashboard_password"):
+        lab_secrets.report("hermes dashboard password, user {}".format(cfg.get("hermes_dashboard_user") or "admin"),
+                           dashboard_password)
     return {"provider": provider, "api_key": api_key, "telegram_token": telegram_token,
             "telegram_allowed_users": telegram_allowed_users,
             "dashboard_user": cfg.get("hermes_dashboard_user") or "admin", "dashboard_password": dashboard_password}
