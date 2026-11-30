@@ -70,7 +70,7 @@
   },
   "hermes": {
     "hermes_registry": "registry.mydemo.lab",
-    "hermes_llm_api_key": "??hermes_llm_api_key"
+    "openrouter_api_key": "??openrouter_api_key"
   },
   "ollama": {
     "ollama_source": "upstream",

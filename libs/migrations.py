@@ -368,6 +368,38 @@ def credentials_2_0(data: dict) -> list:
     return []
 
 
+def hermes_2_0(definition: dict) -> list:
+    """
+    addon:hermes 2.0: the LLM key and the Telegram token are credentials of their own services. hermes_llm_api_key
+    becomes <provider>_api_key for the section's hermes_llm_provider (default openrouter), hermes_telegram_token becomes
+    telegram_token, and hermes_account is dropped: the "hermes" credential file it named held both services' keys.
+    """
+    main = definition.get("hermes") if isinstance(definition.get("hermes"), dict) else {}
+    changes = []
+    for cfg in _section_configs(definition, "hermes"):
+        provider = str(cfg.get("hermes_llm_provider") or main.get("hermes_llm_provider") or "openrouter")
+        for old, new in (("hermes_llm_api_key", "{}_api_key".format(provider)),
+                         ("hermes_telegram_token", "telegram_token")):
+            if old in cfg:
+                value = cfg.pop(old)
+                cfg.setdefault(new, value)
+                changes.append("hermes: {} renamed to {}".format(old, new))
+        if "hermes_account" in cfg:
+            del cfg["hermes_account"]
+            changes.append("hermes: hermes_account removed; store the keys as a '{}' and a 'telegram' credential, "
+                           "found on their own or named with {}_account and telegram_account".format(provider, provider))
+    return changes
+
+
+def credentials_3_0(data: dict) -> list:
+    """config:credentials 3.0: the "hermes" kind is gone; its two keys belong to the LLM provider and to Telegram."""
+    if str(data.get("credential_kind") or "") != "hermes":
+        return []
+    return ["a 'hermes' credential is no longer read: store hermes_llm_api_key as <provider>_api_key in a credential "
+            "of that provider's kind (openrouter, openai or anthropic), and hermes_telegram_token as telegram_token "
+            "in a 'telegram' credential"]
+
+
 def _appcollection_default_2_0(name: str, prefix: str = ""):
     """
     The step for an add-on whose chart now comes from the SUSE Application Collection by default. It writes
@@ -414,6 +446,7 @@ MIGRATIONS = {
     "coredns_2_0": _appcollection_default_2_0("coredns"),
     "coredns_3_0": _appcollection_names("coredns", "3.0", "coredns"),
     "credentials_2_0": credentials_2_0,
+    "credentials_3_0": credentials_3_0,
     "ds389_2_0": _internal_secret_2_0("ds389"),
     "fluentd_2_0": _appcollection_default_2_0("fluentd"),
     "fluentd_3_0": _appcollection_names("fluentd", "3.0", "fluentd"),
@@ -422,6 +455,7 @@ MIGRATIONS = {
     "harbor_2_0": _appcollection_default_2_0("harbor"),
     "harbor_3_0": _appcollection_names("harbor", "3.0", "harbor"),
     "harvester_cluster_2_0": harvester_cluster_2_0,
+    "hermes_2_0": hermes_2_0,
     "kagent_2_0": kagent_2_0,
     "keycloak_2_0": keycloak_2_0,
     "kimi_2_0": _litellm_2_0("kimi"),

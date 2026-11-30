@@ -171,7 +171,8 @@
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: hermes_dashboard_user, hermes_git_ref, hermes_image_tag, hermes_llm_provider, hermes_ns, hermes_shorthn, hermes_storage_class, hermes_storage_size."},
    {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
    {"version": "1.3", "breaking": false, "changes": "podman mode: hermes_deployment, and hermes_dashboard_port and hermes_data_dir for the two containers a node runs, from the image in hermes_registry, when it lists hermes in its own addons[]"},
-   {"version": "1.4", "breaking": false, "changes": "hermes_account supplies hermes_llm_api_key and hermes_telegram_token only; hermes_dashboard_password, the lab's own, is set in the lab or generated."}
+   {"version": "1.4", "breaking": false, "changes": "hermes_account supplies hermes_llm_api_key and hermes_telegram_token only; hermes_dashboard_password, the lab's own, is set in the lab or generated."},
+   {"version": "2.0", "breaking": true, "changes": "The LLM key and the Telegram token are credentials of their own services: <provider>_api_key and <provider>_account for hermes_llm_provider, telegram_token and telegram_account; hermes_llm_api_key, hermes_telegram_token and hermes_account are removed.", "migration": "hermes_2_0"}
   ],
   "addon:home_assistant": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -527,7 +528,8 @@
    {"version": "1.2", "breaking": false, "changes": "Add the searxng credential kind (searxng_secret_key)."},
    {"version": "1.3", "breaking": false, "changes": "Add the anthropic credential kind (anthropic_oauth_token, anthropic_api_key), for install_anthropic_tools."},
    {"version": "1.4", "breaking": false, "changes": "Added the huggingface credential kind, for the token a gated model is downloaded with"},
-   {"version": "2.0", "breaking": true, "changes": "The credential store holds external accounts only: the ds389 and searxng kinds and hermes_dashboard_password are removed, since those are secrets of what the lab creates, set in the lab or generated.", "migration": "credentials_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The credential store holds external accounts only: the ds389 and searxng kinds and hermes_dashboard_password are removed, since those are secrets of what the lab creates, set in the lab or generated.", "migration": "credentials_2_0"},
+   {"version": "3.0", "breaking": true, "changes": "The hermes kind is replaced by the services it held keys of: openrouter (openrouter_api_key), openai (openai_api_key) and telegram (telegram_token); an Anthropic key is the existing anthropic kind.", "migration": "credentials_3_0"}
   ],
   "config:harvester-cluster.json": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
