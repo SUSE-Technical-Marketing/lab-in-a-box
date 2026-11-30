@@ -85,7 +85,7 @@ def dispatch(action, method, params, body, user=None, https=False):
                                       "identity to %s" % (user, admin.authorized_file())}
             data = json.loads(body.decode("utf-8") or "{}") if body else {}
             try:
-                status, obj = 200, admin.dispatch(action, method, params, data)
+                status, obj = 200, admin.dispatch(action, method, params, data, user=user)
             except Exception as e:
                 admin.audit(user, action, "failed: {}".format(type(e).__name__))
                 raise

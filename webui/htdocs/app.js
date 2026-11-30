@@ -3070,6 +3070,7 @@ async function openCreate(example) {
   $("#createPass").value = "";
   $("#createMsg").hidden = true;
   $("#jobStatusLink").hidden = true;
+  $("#jobSecrets").hidden = true;
   $("#createPassRow").hidden = true;
   showDialog("#createDialog");
 
@@ -3159,7 +3160,24 @@ async function watchJob(id) {
     log.innerHTML = ansiToHtml(j.log || "");
     if (atEnd) log.scrollTop = log.scrollHeight;
     if (j.state === "running") watchJob._t = setTimeout(() => watchJob(id), 3000);
+    else showJobSecrets(id);
   } catch (e) { $("#jobState").textContent = "Cannot read the job: " + e.message; }
+}
+
+// The passwords and keys job `id`'s lab generated, which the server gives only to the user who created it; nothing
+// is shown when there are none or the server refuses.
+async function showJobSecrets(id) {
+  const box = $("#jobSecrets");
+  const list = $("#jobSecretList");
+  list.innerHTML = "";
+  box.hidden = true;
+  let secrets = {};
+  try { secrets = (await adminCall("lab-secrets", undefined, { id })).secrets || {}; } catch (e) { return; }
+  Object.keys(secrets).sort().forEach((label) => {
+    list.appendChild(el("dt", "", label));
+    list.appendChild(el("dd", "", secrets[label]));
+  });
+  box.hidden = !list.childElementCount;
 }
 
 // ---- wire up ---------------------------------------------------------------
