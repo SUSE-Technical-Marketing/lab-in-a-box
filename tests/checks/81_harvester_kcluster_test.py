@@ -227,6 +227,9 @@ with mock.patch.object(harvester.netinstall, "publish_assets", side_effect=lambd
 check("prepare_libvirt_node pxe: netboot, with the release files published under harvester/<version>",
       args == {"config_method": "netboot"} and KVM["kclusters"]["hv"]["clu_rel"]
       and published[0][1] == web / "harvester" / KVM["kclusters"]["hv"]["clu_rel"])
+check("prepare_libvirt_node pxe: the community ISO is not published, only the kernel, initrd and root image",
+      [name for name, _ in published[0][0]] == ["harvester-v1.9.1-vmlinuz-amd64", "harvester-v1.9.1-initrd-amd64",
+                                                "harvester-v1.9.1-rootfs-amd64.squashfs"])
 ipxe = (web / "harvester" / "hv" / "ipxe-h1.lab").read_text()
 check("prepare_libvirt_node pxe: the iPXE script boots the kernel with the node's configuration URL",
       ipxe.startswith("#!ipxe\ndhcp\nkernel http://192.168.88.73/lab_creation/harvester/")
@@ -237,9 +240,26 @@ check("prepare_libvirt_node pxe: the PXE service answers this node, in proxy mod
       and configured[0]["pxe"] == {"pxe_mode": "ipxe-uefi", "pxe_bridge": "eth1", "pxe_dhcp_mode": "proxy",
                                    "pxe_dhcp_proxy_subnet": "192.168.88.0"})
 written = json.loads((web / "harvester" / "hv" / "config-h1.lab.yaml").read_text())
-check("prepare_libvirt_node pxe: the configuration creates the cluster on the VIP, installing the ISO it is served",
+check("prepare_libvirt_node pxe: the configuration creates the cluster on the VIP, its ISO from the release's URL",
       written["install"]["mode"] == "create" and written["install"]["vip"] == "192.168.88.140"
-      and written["install"]["iso_url"].endswith("-amd64.iso"))
+      and written["install"]["iso_url"] == harvester.asset_url("v1.9.1", "amd64.iso"))
+check("iso_location: an http(s) ISO is downloaded by the node, a file:// one is served by this automation node",
+      harvester.iso_location("https://a/h.iso") == "https://a/h.iso"
+      and harvester.iso_location("http://a/h.iso") == "http://a/h.iso"
+      and harvester.iso_location("file:///s/h.iso") == "")
+_local = json.loads(json.dumps(KVM))
+_local["kclusters"]["hv"]["harvester_image_source"] = str(scc)
+published.clear()
+with mock.patch.object(harvester.netinstall, "publish_assets",
+                       side_effect=lambda f, w, d: published.append((f, w, d))), \
+        mock.patch.object(harvester.netinstall, "interface_towards", return_value="eth1"), \
+        mock.patch("services.get", return_value=svc):
+    harvester.prepare_libvirt_node(_local, {"mysource": "192.168.88.73"}, {"LAB_SETUP_PATH": str(web)},
+                                   "h1.lab", "52:54:00:00:00:01", ["k"], "$6$h", "kvm1")
+check("prepare_libvirt_node pxe: an ISO in a directory on this node is published and served from here",
+      "suse-virtualization-v1.9.1-amd64.iso" in [name for name, _ in published[0][0]]
+      and json.loads((web / "harvester" / "hv" / "config-h1.lab.yaml").read_text())["install"]["iso_url"]
+      == "http://192.168.88.73/lab_creation/harvester/v1.9.1/suse-virtualization-v1.9.1-amd64.iso")
 
 KVM["kclusters"]["hv"]["harvester_install_method"] = "iso"
 with mock.patch.object(harvester.netinstall, "stage_assets", return_value=["/s/h.iso", "/s/vmlinuz", "/s/initrd"]) as st:

@@ -15,7 +15,7 @@ LAB_SCHEMA_VERSION is its own schema version, recorded in schemas/compatibility.
 __version__ = "__LABVERSION__"
 
 
-LAB_SCHEMA_VERSION = "4.4"
+LAB_SCHEMA_VERSION = "4.5"
 
 # A user name an ssh_authorized_keys entry may name (libs/ssh_keys.py).
 SSH_KEY_USER_PATTERN = r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$"
@@ -199,7 +199,7 @@ def base_lab_schema():
                     {"name": "harvester_device", "required": False, "type": "string", "description": "harvester: install device (default: /dev/nvme0n1p6 in the AMI, /dev/vda on a KVM hypervisor)"},
                     {"name": "harvester_ntp_servers", "required": False, "type": "array", "description": "harvester: NTP servers (default: 169.254.169.123, the AWS time service, on AWS; 0.suse.pool.ntp.org and 1.suse.pool.ntp.org elsewhere)"},
                     {"name": "harvester_install_method", "required": False, "type": "string", "enum": ["", "pxe", "iso"], "description": "harvester: on a KVM hypervisor, how each node is installed: pxe netboots it (the default), iso boots the release ISO staged on the hypervisor (over 8 GB). A cloud node always boots its prebuilt image"},
-                    {"name": "harvester_image_source", "required": False, "type": "string", "description": "harvester: where the release's install files come from: empty for Harvester's community releases (releases.rancher.com), or the directory holding the files of a SUSE Virtualization release downloaded from SCC, as an http(s) or file:// URL or a path on the automation node; it must hold the release's .sha512 file"},
+                    {"name": "harvester_image_source", "required": False, "type": "string", "description": "harvester: where the release's install files come from: empty for Harvester's community releases (releases.rancher.com), or the directory holding the files of a SUSE Virtualization release downloaded from SCC, as an http(s) or file:// URL or a path on the automation node; it must hold the release's .sha512 file. A netbooting node downloads the ISO itself from an http(s) location, unverified; from a file:// URL or a path, this automation node verifies the ISO and serves it"},
                     {"name": "harvester_config", "required": False, "type": "object", "hidden": True, "description": "harvester: mapping merged last into every node's Harvester configuration"},
                     {"name": "harvester_settings", "required": False, "type": "object", "hidden": True, "description": "harvester: Harvester Settings (name: value) applied once the cluster is up"},
                 ],

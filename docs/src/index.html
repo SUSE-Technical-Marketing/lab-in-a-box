@@ -802,7 +802,7 @@ installer puts the appliance on them with a static address from the node's <code
 <code>mygw</code> and <code>mydns</code>; the management interface is found by the node's MAC, so the hypervisor's device naming
 does not matter. <code>harvester_install_method</code> chooses how: <code>pxe</code> (the default) serves the installer over HTTP
 from this automation node and configures the PXE service, in proxy mode on the lab's own network, so it answers only PXE requests
-on a bridge a real DHCP server also serves; <code>iso</code> stages the release ISO, kernel and initrd in <code>ISO_LOC</code> on
+on a bridge a real DHCP server also serves, and each node's installer then downloads the release ISO; <code>iso</code> stages the release ISO, kernel and initrd in <code>ISO_LOC</code> on
 the node's hypervisor and boots each node from them, which needs no PXE or DHCP service but moves over 8 GB to the hypervisor once
 per release. Each file is verified against its published sha512, and a verified copy is never fetched again. The VIP is
 <code>harvester_vip</code>, or a free address of the lab's network picked once. Nested virtualization (Harvester's nodes as VMs) is
@@ -813,7 +813,10 @@ its own standalone file (<code>templates/harvester-cluster.json.example</code>),
 them, and name the directory holding them as <code>harvester_image_source</code>: an http(s) or <code>file://</code> URL, or a path
 on the automation node. The files are found there by their SUSE Virtualization names
 (<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> and so on), else by Harvester's, and the directory must hold the release's
-<code>.sha512</code> file.</p>
+<code>.sha512</code> file. A netbooting node downloads the ISO (over 8 GB) itself from an http(s) location, the community
+release included, so this automation node holds only the kernel, initrd and root image; that ISO is protected by HTTPS alone,
+and every node downloads its own copy. From a <code>file://</code> URL or a path, this automation node verifies the ISO against
+the <code>.sha512</code> file and serves it, one copy for every node.</p>
 <p><strong>On a cloud.</strong> Each node boots a prebuilt Harvester image that you supply as <code>SOURCE_IMAGE</code> (SUSE publishes none;
 <a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> documents building an AMI from the
 Harvester ISO) and installs itself at first boot from the Harvester configuration lab-in-a-box passes as its user-data.</p>

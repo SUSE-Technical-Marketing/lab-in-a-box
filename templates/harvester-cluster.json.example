@@ -27,7 +27,7 @@
   "persistent_partition_size": "150Gi",
   "automation_ip": "192.168.88.73",
   "_comment_large_assets": "release files are multi-GB (the ISO alone is ~7-8GB): netboot serves them from LAB_SETUP_PATH/harvester/<version>, the iso method stages them in ISO_LOC on the hypervisor",
-  "_comment_image_source": "image_source -- where the release files come from: empty for Harvester's community releases, or the directory holding the files of a SUSE Virtualization release downloaded from SCC, as an http(s) or file:// URL or a path on this automation node; it must hold the release's .sha512 file",
+  "_comment_image_source": "image_source -- where the release files come from: empty for Harvester's community releases, or the directory holding the files of a SUSE Virtualization release downloaded from SCC, as an http(s) or file:// URL or a path on this automation node; it must hold the release's .sha512 file. A netbooting node downloads the ISO itself from an http(s) location, unverified; from a file:// URL or a path, this automation node verifies the ISO and serves it",
   "image_source": "",
   "create_vms": true,
   "vm_mem": 36864,

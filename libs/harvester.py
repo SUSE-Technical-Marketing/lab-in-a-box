@@ -25,7 +25,8 @@ kclusters.<name> fields read here (besides clu_type, clu_rel, mydomain):
   harvester_install_method on a KVM hypervisor, "pxe" (default) or "iso"; see choose_method()
   harvester_image_source   where the release's install files come from: empty for Harvester's community releases,
                            or the directory (an http(s) or file:// URL, or a path on the automation node) holding
-                           the files of a SUSE Virtualization release downloaded from SCC
+                           the files of a SUSE Virtualization release downloaded from SCC. A netbooting node
+                           downloads the ISO itself from an http(s) location; one on the automation node is served
 nodes.<name> field: harvester_role (default, management, worker or witness).
 
 On a KVM hypervisor (the libvirt backend) prepare_libvirt_node() installs each node by netboot or from the ISO,
@@ -84,7 +85,8 @@ LIBVIRT_NTP = ("0.suse.pool.ntp.org", "1.suse.pool.ntp.org")
 # The names a release's files carry, as <prefix>-<version>-<suffix>: SUSE Virtualization's (from SCC), then the
 # community's. A location the lab names is searched for each in turn.
 FILE_PREFIXES = ("suse-virtualization", "harvester")
-# What each method installs from. A netbooting node also fetches the ISO itself, from install.iso_url.
+# What each method installs from. A netbooting node also fetches the ISO itself, from install.iso_url: straight
+# from an http(s) location, or served by this automation node when it is one of its own files.
 PXE_FILES = ("vmlinuz-amd64", "initrd-amd64", "rootfs-amd64.squashfs", "amd64.iso")
 ISO_FILES = ("amd64.iso", "vmlinuz-amd64", "initrd-amd64")
 # One node is prepared at a time: the PXE service is rewritten with every node netbooted so far.
@@ -267,6 +269,12 @@ def static_network(definition: dict, vm_name: str, mymac: str) -> dict:
             "gateway": field("mygw"), "dns": [d for d in field("mydns").replace(",", " ").split() if d]}
 
 
+def iso_location(url: str) -> str:
+    """The URL a netbooting node downloads the release ISO at `url` from itself: `url` when it is http(s), else empty,
+    since a file:// URL names a file on this automation node, which serves it instead."""
+    return url if url.startswith(("http://", "https://")) else ""
+
+
 def node_config(definition: dict, clu_name: str, vm_name: str, vip: str, ssh_keys: list, password_hash: str,
                 network: dict = None, iso_url: str = "") -> dict:
     """
@@ -344,7 +352,8 @@ def prepare_libvirt_node(definition: dict, config: dict, defaults: dict, vm_name
 
       pxe  the files are published in LAB_SETUP_PATH/harvester/<version>, the node's configuration and iPXE script
            in LAB_SETUP_PATH/harvester/<cluster>, all served over HTTP by this automation node ("mysource"), and the
-           PXE service is configured for every node netbooted so far; config_method "netboot".
+           PXE service is configured for every node netbooted so far; config_method "netboot". An ISO at an
+           http(s) location is not published: the node's installer downloads it from there (iso_location()).
       iso  the ISO, kernel and initrd are staged in ISO_LOC on `remote_host`, the node's configuration is served
            over HTTP; config_method "kernel_iso".
     """
@@ -379,11 +388,13 @@ def prepare_libvirt_node(definition: dict, config: dict, defaults: dict, vm_name
                     "boot_cmdline": iso_kernel_args(config_url), "boot_media": iso}
 
         files, digest = release_files(version, PXE_FILES, source)
-        netinstall.publish_assets(files, Path(lab_setup_path) / "harvester" / version, digest)
+        iso_url = iso_location(files[PXE_FILES.index("amd64.iso")][1])
+        netinstall.publish_assets([f for f in files if f[1] != iso_url], Path(lab_setup_path) / "harvester" / version,
+                                  digest)
         names = {suffix: "{}/{}/{}".format(http_base, version, name) for suffix, (name, _) in zip(PXE_FILES, files)}
         (configs / "config-{}.yaml".format(vm_name)).write_text(user_data(node_config(
             definition, clu_name, vm_name, vip, ssh_keys, password_hash, network=network,
-            iso_url=names["amd64.iso"])))
+            iso_url=iso_url or names["amd64.iso"])))
         (configs / "ipxe-{}".format(vm_name)).write_text(netinstall.ipxe_script(
             names["vmlinuz-amd64"], names["initrd-amd64"],
             pxe_kernel_args(names["rootfs-amd64.squashfs"], config_url)))
