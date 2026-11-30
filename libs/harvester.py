@@ -1,19 +1,20 @@
 """
 Harvester / SUSE Virtualization clusters (kclusters entries with clu_type "harvester").
 
-A Harvester node is an appliance: the OS, RKE2, KubeVirt and Longhorn come from its image, and the cluster forms at first
-boot from a Harvester configuration passed as the node's user-data. The first node of the cluster (in the lab
-definition's order) creates it; the others join it through the cluster VIP. The nodes run on a cloud backend from a prebuilt
-Harvester image the user supplies, named as SOURCE_IMAGE; on AWS that is an AMI, and nested virtualization has to
-be on (github.com/jdreinhardt/harvester-on-aws documents building such an AMI; no code of it is used here).
-A cluster on a hypervisor is built by scripts/setup_harvester_cluster.py instead, which netboots its nodes or
-installs them from the release ISO: see methods_for() and choose_method().
+A Harvester node is an appliance: the OS, RKE2, KubeVirt and Longhorn come with it, and the cluster forms from a
+Harvester configuration each node installs from. The first node of the cluster (in the lab definition's order) creates
+it; the others join it through the cluster VIP. How a node gets Harvester depends on where it runs (methods_for(),
+choose_method()): on a KVM hypervisor Harvester's own installer runs, by netboot or from the release ISO
+(prepare_libvirt_node(), libs/netinstall.py); on a cloud the node boots a prebuilt Harvester image the user supplies,
+named as SOURCE_IMAGE, with the configuration as user-data. On AWS that image is an AMI and nested virtualization has
+to be on (github.com/jdreinhardt/harvester-on-aws documents building such an AMI; no code of it is used here).
 
 clu_rel carries the Harvester version, the same field every other distribution takes its version from; empty
 installs the newest stable release libs/releases.py lists.
 
 kclusters.<name> fields read here (besides clu_type, clu_rel, mydomain):
   harvester_token          cluster token, shared by every node (required)
+  harvester_password       password of each node's rancher user (default: the lab's ROOT_PWD_HASH)
   harvester_vip            cluster VIP; empty: a secondary private IP AWS picks on the create node
   harvester_mtu            management network MTU (default 1500; every node must use the same)
   harvester_replica_count  Longhorn replica count of the default StorageClass (create node only)
@@ -21,18 +22,28 @@ kclusters.<name> fields read here (besides clu_type, clu_rel, mydomain):
   harvester_ntp_servers    NTP servers (default 169.254.169.123, the AWS time service)
   harvester_config         mapping merged last into every node's Harvester configuration
   harvester_settings       name: value Harvester Settings applied once the cluster is up
+  harvester_install_method on a KVM hypervisor, "pxe" (default) or "iso"; see choose_method()
+  harvester_image_source   where the release's install files come from: empty for Harvester's community releases,
+                           or the directory (an http(s) or file:// URL, or a path on the automation node) holding
+                           the files of a SUSE Virtualization release downloaded from SCC
 nodes.<name> field: harvester_role (default, management, worker or witness).
+
+On a KVM hypervisor (the libvirt backend) prepare_libvirt_node() installs each node by netboot or from the ISO,
+through libs/netinstall.py, with a static address from the node's myip, mymask, mygw and mydns.
 
 Harvester blocks root SSH: the automation node reaches the nodes as "rancher", which has passwordless sudo.
 """
+import ipaddress
 import json
 import ssl
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+import netinstall
 import releases
 
 from lab_creation import die, log, ssh_run, yaml_scalar
@@ -47,12 +58,12 @@ ASSETS = ("amd64.iso", "vmlinuz-amd64", "initrd-amd64", "rootfs-amd64.squashfs")
 
 # How a Harvester cluster's nodes get installed. Every method installs the same appliance from the same release
 # assets and ends with the same cluster; they differ only in how a node reaches the installer.
-#   pxe   : netboot, the installer fetched over HTTP by iPXE (scripts/setup_harvester_cluster.py).
+#   pxe   : netboot, the installer fetched over HTTP by iPXE (libs/netinstall.py).
 #   iso   : the release ISO attached to the VM, booted through its own kernel and initrd. No PXE, no DHCP
-#           service, and nothing served to the node: everything it installs comes off the ISO.
+#           service; the node is served only its configuration, everything it installs comes off the ISO.
 #   image : a prebuilt Harvester image already in a cloud, named as the node's SOURCE_IMAGE.
-METHOD_PXE = "pxe"
-METHOD_ISO = "iso"
+METHOD_PXE = netinstall.METHOD_PXE
+METHOD_ISO = netinstall.METHOD_ISO
 METHOD_IMAGE = "image"
 METHODS = (METHOD_PXE, METHOD_ISO, METHOD_IMAGE)
 
@@ -67,6 +78,17 @@ IMAGE_ONLY_METHODS = (METHOD_IMAGE,)
 DEFAULT_MTU = 1500
 DEFAULT_DEVICE = "/dev/nvme0n1p6"
 AWS_NTP = "169.254.169.123"
+# A KVM hypervisor's virtio disk, and the NTP servers of a node that is not on AWS.
+LIBVIRT_DEVICE = "/dev/vda"
+LIBVIRT_NTP = ("0.suse.pool.ntp.org", "1.suse.pool.ntp.org")
+# The names a release's files carry, as <prefix>-<version>-<suffix>: SUSE Virtualization's (from SCC), then the
+# community's. A location the lab names is searched for each in turn.
+FILE_PREFIXES = ("suse-virtualization", "harvester")
+# What each method installs from. A netbooting node also fetches the ISO itself, from install.iso_url.
+PXE_FILES = ("vmlinuz-amd64", "initrd-amd64", "rootfs-amd64.squashfs", "amd64.iso")
+ISO_FILES = ("amd64.iso", "vmlinuz-amd64", "initrd-amd64")
+# One node is prepared at a time: the PXE service is rewritten with every node netbooted so far.
+_prepare_lock = threading.Lock()
 SSH_USER = "rancher"
 KUBECONFIG_DIR = Path("/etc/lab_creation")
 # Ports the cluster serves beyond SSH: HTTP redirect, UI/API, Kubernetes API, RKE2 supervisor.
@@ -137,6 +159,51 @@ def checksum_url(version: str) -> str:
     return "{}/{}/harvester-{}-amd64.sha512".format(ASSET_BASE, version, version)
 
 
+def pxe_kernel_args(squashfs_url: str, config_url: str, console: str = "tty1") -> str:
+    """The kernel command line that netboots the Harvester installer with its live root image from
+    `squashfs_url` and installs unattended from the node configuration at `config_url`."""
+    return " ".join([
+        "ip=dhcp", "rd.net.dhcp.retry=30", "rd.cos.disable", "rd.noverifyssl", "net.ifnames=1",
+        "root=live:{}".format(squashfs_url), "console={}".format(console),
+        "harvester.install.automatic=true", "harvester.install.skipchecks=true",
+        "harvester.install.config_url={}".format(config_url),
+    ])
+
+
+def _location(source: str) -> str:
+    """`source` as a URL: an http(s) or file:// URL as it is, a path on this node as a file:// URL."""
+    return source if "://" in source else Path(source).resolve().as_uri()
+
+
+def _readable(url: str) -> bool:
+    """Whether `url` answers with content (an http(s) or file:// URL)."""
+    try:
+        with urllib.request.urlopen(url, timeout=30) as resp:
+            return bool(resp.read(1))
+    except (OSError, ValueError):
+        return False
+
+
+def release_files(version: str, suffixes, source: str = "") -> tuple:
+    """
+    ([(file name, url), ...], checksum url) of `suffixes` of release `version`. With no `source` they are the
+    community release's files (asset_url, checksum_url). Otherwise `source` is the directory holding them
+    (harvester_image_source), and the first of FILE_PREFIXES whose sha512 file it holds names them; it dies when it
+    holds none, since no file is booted unverified.
+    """
+    if not source:
+        return [("harvester-{}-{}".format(version, s), asset_url(version, s)) for s in suffixes], \
+            checksum_url(version)
+    base = _location(source).rstrip("/")
+    for prefix in FILE_PREFIXES:
+        digest = "{}/{}-{}-amd64.sha512".format(base, prefix, version)
+        if _readable(digest):
+            return [("{}-{}-{}".format(prefix, version, s), "{}/{}-{}-{}".format(base, prefix, version, s))
+                    for s in suffixes], digest
+    die("harvester_image_source {} holds no {} checksum file for {}".format(
+        source, " or ".join("{}-{}-amd64.sha512".format(p, version) for p in FILE_PREFIXES), version))
+
+
 def cluster_cfg(definition: dict, clu_name: str) -> dict:
     """kclusters.<clu_name> as written in the lab definition ({} when absent)."""
     return (definition.get("kclusters") or {}).get(clu_name) or {}
@@ -167,25 +234,70 @@ def _merge(base: dict, extra: dict) -> dict:
     return out
 
 
-def node_config(definition: dict, clu_name: str, vm_name: str, vip: str, ssh_keys: list, password_hash: str) -> dict:
-    """The Harvester configuration (scheme_version 1) of node `vm_name`: create mode for the first node, join mode
-    through `vip` for the others."""
+def password_hash(definition: dict, clu_name: str, fallback: str) -> str:
+    """
+    The crypt (SHA-512) hash of cluster `clu_name`'s harvester_password, made by `openssl passwd -6` with the
+    password on stdin, or `fallback` (the lab's ROOT_PWD_HASH) when the cluster sets none.
+    """
+    password = str(cluster_cfg(definition, clu_name).get("harvester_password") or "")
+    if not password:
+        return fallback
+    r = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password + "\n", stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, universal_newlines=True)
+    if r.returncode != 0 or not r.stdout.startswith("$6$"):
+        die("could not hash harvester_password of cluster '{}': {}".format(clu_name, r.stderr.strip()))
+    return r.stdout.strip()
+
+
+def static_network(definition: dict, vm_name: str, mymac: str) -> dict:
+    """
+    The management network of a node with a static address, from its myip, mymask, mygw and mydns (its own, else
+    common's): the interface is found by its MAC address `mymac`, which the installer looks up itself, so the
+    hypervisor's device naming does not matter.
+    """
+    node = (definition.get("nodes") or {}).get(vm_name) or {}
+    common = definition.get("common") or {}
+
+    def field(name):
+        return str(node.get(name) or common.get(name) or "").strip()
+
+    mask = field("mymask")
+    return {"mac": mymac, "ip": field("myip") or die("Harvester node '{}' has no myip".format(vm_name)),
+            "netmask": str(ipaddress.ip_network("0.0.0.0/{}".format(mask)).netmask) if mask.isdigit() else mask,
+            "gateway": field("mygw"), "dns": [d for d in field("mydns").replace(",", " ").split() if d]}
+
+
+def node_config(definition: dict, clu_name: str, vm_name: str, vip: str, ssh_keys: list, password_hash: str,
+                network: dict = None, iso_url: str = "") -> dict:
+    """
+    The Harvester configuration (scheme_version 1) of node `vm_name`: create mode for the first node, join mode
+    through `vip` for the others. Without `network` the node takes its address by DHCP on eth0, as on a cloud; with
+    a static_network() it is installed on a KVM hypervisor, on LIBVIRT_DEVICE unless harvester_device says
+    otherwise, from `iso_url` when it netboots.
+    """
     clu = cluster_cfg(definition, clu_name)
     node = (definition.get("nodes") or {}).get(vm_name) or {}
     token = clu.get("harvester_token") or die("Harvester cluster '{}' has no harvester_token".format(clu_name))
     creating = vm_name == create_node(definition, clu_name)
+    mgmt = {
+        "interfaces": [{"name": "eth0"}],
+        "method": "dhcp",
+        "bond_options": {"mode": "active-backup", "miimon": 100},
+        "mtu": int(clu.get("harvester_mtu") or DEFAULT_MTU),
+        "default_route": True,
+    }
+    if network:
+        # The key spellings are the ones the netboot install was proven with.
+        mgmt.update({"interfaces": [{"hwAddr": network["mac"]}], "method": "static", "ip": network["ip"],
+                     "subnetmask": network["netmask"], "gateway": network["gateway"]})
     install = {
         "automatic": True,
         "mode": "create" if creating else "join",
-        "device": clu.get("harvester_device") or DEFAULT_DEVICE,
-        "management_interface": {
-            "interfaces": [{"name": "eth0"}],
-            "method": "dhcp",
-            "bond_options": {"mode": "active-backup", "miimon": 100},
-            "mtu": int(clu.get("harvester_mtu") or DEFAULT_MTU),
-            "default_route": True,
-        },
+        "device": clu.get("harvester_device") or (LIBVIRT_DEVICE if network else DEFAULT_DEVICE),
+        "management_interface": mgmt,
     }
+    if iso_url:
+        install["iso_url"] = iso_url
     if node.get("harvester_role"):
         install["role"] = node["harvester_role"]
     cfg = {"scheme_version": 1, "token": token}
@@ -198,12 +310,94 @@ def node_config(definition: dict, clu_name: str, vm_name: str, vip: str, ssh_key
     cfg["os"] = {
         "hostname": vm_name,
         "ssh_authorized_keys": list(ssh_keys),
-        "ntp_servers": list(clu.get("harvester_ntp_servers") or [AWS_NTP]),
+        "ntp_servers": list(clu.get("harvester_ntp_servers") or (LIBVIRT_NTP if network else [AWS_NTP])),
     }
+    if network:
+        # The installer refuses a static address without DNS servers.
+        cfg["os"]["dns_nameservers"] = network["dns"] or die("Harvester node '{}' has no mydns".format(vm_name))
     if password_hash:
         cfg["os"]["password"] = password_hash
     cfg["install"] = install
     return _merge(cfg, clu.get("harvester_config") or {})
+
+
+def cluster_vip(definition: dict, clu_name: str) -> str:
+    """
+    The VIP of cluster `clu_name` on a KVM hypervisor: harvester_vip, or a free address of the lab's network picked
+    once (libs/ipalloc.py) and written into the definition, so every node of the cluster joins the same one.
+    """
+    import ipalloc
+    clu = (definition.get("kclusters") or {}).get(clu_name)
+    if not clu.get("harvester_vip"):
+        clu["harvester_vip"] = ipalloc.allocate("{}-vip".format(clu_name), definition,
+                                                mydomain=clu.get("mydomain") or
+                                                (definition.get("common") or {}).get("mydomain") or "")
+    return clu["harvester_vip"]
+
+
+def prepare_libvirt_node(definition: dict, config: dict, defaults: dict, vm_name: str, mymac: str, ssh_keys: list,
+                         password_hash: str, remote_host: str) -> dict:
+    """
+    Everything Harvester node `vm_name` (MAC `mymac`) on a KVM hypervisor needs before it is created, and the
+    create_vm() arguments that install it. The release is clu_rel (the newest stable one when empty), its files come
+    from harvester_image_source (release_files()) and the method is harvester_install_method (choose_method()):
+
+      pxe  the files are published in LAB_SETUP_PATH/harvester/<version>, the node's configuration and iPXE script
+           in LAB_SETUP_PATH/harvester/<cluster>, all served over HTTP by this automation node ("mysource"), and the
+           PXE service is configured for every node netbooted so far; config_method "netboot".
+      iso  the ISO, kernel and initrd are staged in ISO_LOC on `remote_host`, the node's configuration is served
+           over HTTP; config_method "kernel_iso".
+    """
+    import services
+    clu_name = cluster_of(definition, vm_name)
+    clu = (definition.get("kclusters") or {}).get(clu_name)
+    with _prepare_lock:
+        version = str(clu.get("clu_rel") or "").strip() or releases.newest(CLU_TYPE)
+        clu["clu_rel"] = version
+        method, warning = choose_method(clu.get("harvester_install_method"), "libvirt")
+        if warning:
+            log("WARNING: Harvester cluster '{}': {}".format(clu_name, warning))
+        source = str(clu.get("harvester_image_source") or "").strip()
+        vip = cluster_vip(definition, clu_name)
+        lab_setup_path = defaults.get("LAB_SETUP_PATH", "/srv/www/htdocs/lab_creation")
+        host = config.get("mysource") or die("lab_creation.cfg has no 'mysource', the address a Harvester node "
+                                             "fetches its installer and configuration from")
+        http_base = "http://{}/lab_creation/harvester".format(host)
+        configs = Path(lab_setup_path) / "harvester" / clu_name
+        configs.mkdir(parents=True, exist_ok=True)
+        config_url = "{}/{}/config-{}.yaml".format(http_base, clu_name, vm_name)
+        network = static_network(definition, vm_name, mymac)
+
+        if method == METHOD_ISO:
+            files, digest = release_files(version, ISO_FILES, source)
+            iso, kernel, initrd = netinstall.stage_assets(remote_host, defaults.get("ISO_LOC", "/var/lib/libvirt/"
+                                                                                    "images/sources"),
+                                                          files, digest)
+            (configs / "config-{}.yaml".format(vm_name)).write_text(user_data(node_config(
+                definition, clu_name, vm_name, vip, ssh_keys, password_hash, network=network)))
+            return {"config_method": "kernel_iso", "boot_kernel": kernel, "boot_initrd": initrd,
+                    "boot_cmdline": iso_kernel_args(config_url), "boot_media": iso}
+
+        files, digest = release_files(version, PXE_FILES, source)
+        netinstall.publish_assets(files, Path(lab_setup_path) / "harvester" / version, digest)
+        names = {suffix: "{}/{}/{}".format(http_base, version, name) for suffix, (name, _) in zip(PXE_FILES, files)}
+        (configs / "config-{}.yaml".format(vm_name)).write_text(user_data(node_config(
+            definition, clu_name, vm_name, vip, ssh_keys, password_hash, network=network,
+            iso_url=names["amd64.iso"])))
+        (configs / "ipxe-{}".format(vm_name)).write_text(netinstall.ipxe_script(
+            names["vmlinuz-amd64"], names["initrd-amd64"],
+            pxe_kernel_args(names["rootfs-amd64.squashfs"], config_url)))
+        node = definition["nodes"][vm_name]
+        node["mymac"] = mymac
+        node["pxe_ipxe_url"] = "{}/{}/ipxe-{}".format(http_base, clu_name, vm_name)
+        netbooted = {n: {"mymac": c["mymac"], "pxe_ipxe_url": c["pxe_ipxe_url"]}
+                     for n, c in definition["nodes"].items() if (c or {}).get("pxe_ipxe_url")}
+        svc = services.get("pxe", lab_setup_path=lab_setup_path)
+        svc.install()
+        svc.configure({"nodes": netbooted,
+                       "pxe": netinstall.pxe_section(definition, network["gateway"], network["netmask"])}, config)
+        svc.enable()
+        return {"config_method": "netboot"}
 
 
 def user_data(cfg: dict) -> str:
@@ -213,7 +407,8 @@ def user_data(cfg: dict) -> str:
 
 def problems(definition: dict, backend_name_of) -> list:
     """What prevents the lab's Harvester clusters from being created, as sentences. `backend_name_of(vm_name)` gives a
-    node's effective backend name."""
+    node's effective backend name. A node on a KVM hypervisor is installed by Harvester's own installer; a node on a
+    cloud needs a prebuilt Harvester image as SOURCE_IMAGE."""
     out = []
     nodes = definition.get("nodes") or {}
     for clu_name, clu in (definition.get("kclusters") or {}).items():
@@ -234,17 +429,18 @@ def problems(definition: dict, backend_name_of) -> list:
             out.append("Harvester cluster '{}' names clu_rel '{}', which is not a Harvester release tag; "
                        "name one of https://github.com/harvester/harvester/releases, e.g. v1.9.1".format(
                            clu_name, named))
+        source = str(clu.get("harvester_image_source") or "").strip()
+        if source.startswith(("ftp:", "sftp:")) or ("://" in source and not source.startswith(
+                ("http://", "https://", "file://"))):
+            out.append("Harvester cluster '{}': harvester_image_source must be an http(s) or file:// URL, or a "
+                       "path on the automation node".format(clu_name))
         for vm in members:
             cfg = nodes.get(vm) or {}
             common = definition.get("common") or {}
             backend = backend_name_of(vm)
-            # A lab definition builds a Harvester cluster the one way a cloud can: from a prebuilt Harvester
-            # image already in that cloud. A node on a backend that netboots is not an error in itself, it is
-            # the wrong entry point, so the message says which one builds it.
+            # A backend that can netboot installs the node with Harvester's own installer and needs no image.
             if choose_method("", backend)[0] != METHOD_IMAGE:
-                out.append("Harvester node '{}' is on the {} backend, which boots a node by {} rather than from "
-                           "a prebuilt image; build that cluster with setup_harvester_cluster.py, or move the "
-                           "node to a cloud backend".format(vm, backend, " or ".join(methods_for(backend))))
+                continue
             if backend == "aws":
                 nested = cfg.get("aws_nested_virtualization", common.get("aws_nested_virtualization"))
                 if str(nested).lower() != "true":

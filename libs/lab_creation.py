@@ -309,6 +309,39 @@ _CAPTURE_TEXT = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "universa
 _PREFLIGHT_OWN_FIELDS = ("backend", "cloud_account", "config_method", "install_type")
 
 
+# The lab definition's own sections: a placeholder in one of them is never an add-on's credential field.
+_LAB_SECTIONS = {"common", "nodes", "disabled_nodes", "kclusters", "cluster", "pxe"}
+
+
+def placeholder_warnings(definition) -> list:
+    """
+    One warning for each "??name" placeholder of `definition` (the ones primary.drop_placeholders() took out, and any
+    still in it) that is not in a field an add-on marks as an external credential's: nothing supplies such a value, so
+    it is read as unset. A credential field's placeholder is the add-on's own --validate business.
+    """
+    import apps
+    import primary
+
+    found = dict(getattr(definition, "placeholders", None) or {})
+    found.update(primary.placeholder_paths(definition))
+    marked = {}
+    out = []
+    for path, value in sorted(found.items(), key=lambda item: [str(p) for p in item[0]]):
+        nested = len(path) == 6 and path[0] == "nodes" and path[2] == "addons"
+        section = path[4] if nested else path[0] if len(path) == 2 else None
+        if section and section not in _LAB_SECTIONS:
+            if section not in marked:
+                exe = apps.addon_installer(section)
+                schema = apps.describe_many([exe]).get(os.path.realpath(exe)) if exe else None
+                marked[section] = {f.get("name") for f in (schema or {}).get("fields") or [] if f.get("credential")}
+            if path[-1] in marked[section]:
+                continue
+        out.append("{}: {!r} is a placeholder, not a value, and only an external credential's field is filled from "
+                   "the credential store: it is read as unset, so the default or a generated value is used".format(
+                       ".".join(str(p) for p in path), value))
+    return out
+
+
 def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_node=None,
                             vm_img_loc=None, issues_out=None, host_checks=True, read_credentials=True,
                             warn_unused_fields=True):
@@ -382,11 +415,20 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     def _image(cfg):
         return image_name(cfg)
 
+    # A Harvester node on a KVM hypervisor is filled by Harvester's own installer and boots no base image.
+    import harvester as _harvester
+
+    def _installs_itself(vm, cfg):
+        backend = _jq_or(cfg.get("backend")) or _jq_or(common.get("backend"))
+        account = _jq_or(cfg.get("cloud_account")) or _jq_or(common.get("cloud_account"))
+        return bool(_harvester.cluster_of(definition, vm)) and _empty(account) and (_empty(backend)
+                                                                                     or backend == "libvirt")
+
     iso = _image(common)
     if _empty(iso):
         nodes_missing_iso = [
             n for n, cfg in (definition.get("nodes") or {}).items()
-            if _empty(_image(cfg or {}))
+            if _empty(_image(cfg or {})) and not _installs_itself(n, cfg or {})
         ]
         if nodes_missing_iso:
             err("common.SOURCE_IMAGE is required (or set SOURCE_IMAGE per-node) — missing for: {}".format(
@@ -520,21 +562,26 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
         if _empty(myip) and not is_cloud_node:
             # A lab may leave myip out and let the run allocate one from the network it already describes
             # (libs/ipalloc.py). The choice is deterministic, so the address named here is the one the run will
-            # use. Without a mygw and mymask there is nothing to take it from, and the field is still required.
+            # use. A node with no mygw and mymask of its own or in common has its network read from its hypervisor
+            # by setup_lab.py before this runs; without host checks that is still to come.
             import ipalloc
+            node_net = ipalloc.node_network(definition, node)
             would_get = (ipalloc.allocate(node, definition, used=_previewed_ips,
                                           mydomain=str(common.get("mydomain") or ""), probe=False)
-                         if ipalloc.lab_network(common) else None)
+                         if node_net else None)
             if would_get:
                 # Each node's address is held against the next one's, as the run itself does by writing each
                 # allocation into the definition before moving on.
                 _previewed_ips.add(would_get)
-            if would_get:
-                warn("nodes.{}: no 'myip' — {} will be allocated from {}".format(
-                    node, would_get, ipalloc.lab_network(common)))
+                warn("nodes.{}: no 'myip' — {} will be allocated from {}".format(node, would_get, node_net))
+            elif node_net is None and not host_checks:
+                warn("nodes.{}: no 'myip' — its network is read from its hypervisor when the lab is created, and "
+                     "an address allocated from it".format(node))
+            elif node_net is None:
+                err("nodes.{}: 'myip' is required — neither the lab ('mygw' and 'mymask') nor its hypervisor's "
+                    "bridge gives a network to allocate one from".format(node))
             else:
-                err("nodes.{}: 'myip' is required — the lab has no 'mygw' and 'mymask' to allocate one "
-                    "from".format(node))
+                err("nodes.{}: 'myip' is required — no free address is left in {}".format(node, node_net))
 
         if not _empty(myip):
             if myip in seen_ips:
@@ -667,14 +714,14 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
         clu_cfg = kclusters.get(clu) or {}
         ctype = _jq_or(clu_cfg.get("clu_type"))
         crel = _jq_or(clu_cfg.get("clu_rel"))
-        cdomain = _jq_or(clu_cfg.get("mydomain"))
+        cdomain = _jq_or(clu_cfg.get("mydomain")) or _jq_or(common.get("mydomain"))
 
         if _empty(ctype):
             err("kclusters.{}: 'clu_type' is required (rke2, k3s or harvester)".format(clu))
         if _empty(crel):
             err("kclusters.{}: 'clu_rel' is required (e.g. stable)".format(clu))
         if _empty(cdomain):
-            err("kclusters.{}: 'mydomain' is required".format(clu))
+            err("kclusters.{}: 'mydomain' is required, here or in common".format(clu))
 
         from apps import addon_entry_name
         for addon_entry in clu_cfg.get("addons") or []:
@@ -709,7 +756,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
                  "the addresses and each site's cloud DNS VM serves the zone. 'mydomain' is used.".format(
                      ", ".join("'{}'".format(f) for f in unused)))
 
-    # Harvester clusters: AWS nodes from an AMI, with nested virtualization; see libs/harvester.py.
+    # Harvester clusters: what each node's backend needs to install it; see libs/harvester.py.
     import harvester
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
@@ -796,6 +843,10 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             for line in combined.splitlines():
                 if not line.startswith("[WARNING]"):
                     err("addon '{}': {}".format(addon, re.sub(r"^\[ERROR\]\s*", "", line)))
+
+    # ── 5a. "??name" placeholders outside a credential field ──────────────────
+    for line in placeholder_warnings(definition):
+        warn(line)
 
     # ── 5b. Base image downloads (a URL in SOURCE_IMAGE) ──────────────────────
     for label, cfg in [("common", common)] + [("nodes.{}".format(n), nodes.get(n) or {}) for n in nodes_to_check]:
@@ -937,7 +988,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             needs_cloud_init = True
         elif cm == "install_iso":
             needs_install_iso = True
-        elif cm in ("virt_customize", "iso-cloud-init"):
+        elif cm in ("virt_customize", "iso-cloud-init", "netboot", "kernel_iso"):
             pass
         else:
             needs_ign_cmb = True

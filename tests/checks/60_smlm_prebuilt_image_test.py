@@ -22,6 +22,11 @@ import lab_creation as _lc  # noqa: E402
 _lc.ssh_run = lambda host, cmd, **kw: ism.ssh_run(host, cmd, **kw)
 _lc.wait_for_transactional_update_lock = lambda host, timeout=600: None
 
+# libs/mgr_server.py, where the post-install steps live, imports ssh_run and die itself; they follow ism's too.
+import mgr_server  # noqa: E402
+mgr_server.ssh_run = lambda host, cmd, **kw: ism.ssh_run(host, cmd, **kw)
+mgr_server.die = lambda msg: ism.die(msg)
+
 import mgradm_common  # noqa: E402
 
 failures = []
@@ -90,13 +95,13 @@ v = ac.Validator({"smlm": {"smlm_deployment": "podman", "smlm_preinstalled": "tr
 ism._validate(v)
 check("_validate: preinstalled needs neither regcode nor mirror credentials", v.errors == [])
 
-v = ac.Validator({"smlm": {"smlm_deployment": "podman", "smlm_scc_regcode": "R",
+v = ac.Validator({"smlm": {"smlm_deployment": "podman", "scc_regcode": "R",
                            "smlm_bootstrap_scripts": [{"name": "../x.sh", "url": "https://e/x"}]}})
 ism._validate(v)
 check("_validate: bootstrap script name with a path is rejected",
       any("smlm_bootstrap_scripts" in e for e in v.errors))
 
-v = ac.Validator({"smlm": {"smlm_deployment": "podman", "smlm_scc_regcode": "R",
+v = ac.Validator({"smlm": {"smlm_deployment": "podman", "scc_regcode": "R",
                            "smlm_preinstalled": "yes"}})
 ism._validate(v)
 check("_validate: smlm_preinstalled must be true/false",
@@ -129,14 +134,14 @@ try:
 except Died:
     pass
 
-cfg_creds = dict(cfg, smlm_scc_user="u", smlm_scc_password="p")
+cfg_creds = dict(cfg, scc_user="u", scc_password="p")
 calls, _, _ = run(cfg_creds, container_exists=True, present_channels="child-a\n")
 added = [c for c in calls if "mgr-sync add channels" in c]
 check("preinstalled: only the missing channel is added",
       len(added) == 1 and "child-b" in added[0] and "child-a" not in added[0])
 
 # ── smlm_preinstalled set but no container: normal install path ────────────
-calls, guard, _ = run({"smlm_preinstalled": "true", "smlm_scc_regcode": "R"}, container_exists=False)
+calls, guard, _ = run({"smlm_preinstalled": "true", "scc_regcode": "R"}, container_exists=False)
 check("preinstalled without a container falls back to a full install",
       any("SUSEConnect -r" in c for c in calls) and len(guard) == 1)
 
@@ -148,7 +153,7 @@ except SystemExit as e:
     check("preinstalled without a container and without a regcode exits 1", e.code == 1)
 
 # ── SSL subject flags ──────────────────────────────────────────────────────
-_, guard, _ = run({"smlm_scc_regcode": "R", "smlm_ssl_country": "CH", "smlm_ssl_org": "Chameleon Air"},
+_, guard, _ = run({"scc_regcode": "R", "smlm_ssl_country": "CH", "smlm_ssl_org": "Chameleon Air"},
                   container_exists=False)
 check("ssl subject flags are passed to mgradm install",
       "--ssl-country CH" in guard[0] and "--ssl-org 'Chameleon Air'" in guard[0])
@@ -167,7 +172,7 @@ calls, _, _ = run({"smlm_preinstalled": "true"}, container_exists=True)
 check("auto_accept off by default", not any("auto-accept" in c for c in calls))
 
 # ── smlm_byos: SUSE's own SMLM Server image ────────────────────────────────
-calls, guard, _ = run({"smlm_byos": "true", "smlm_scc_regcode": "R"}, container_exists=False)
+calls, guard, _ = run({"smlm_byos": "true", "scc_regcode": "R"}, container_exists=False)
 check("byos: registered with transactional-update register",
       any(c.startswith("transactional-update --quiet register -r R") for c in calls))
 check("byos: rebooted after registering", "REBOOT" in calls)
@@ -193,7 +198,7 @@ except Died as e:
     check("byos without mgradm names the BYOS image", "BYOS image" in str(e))
 ism.ssh_run = _orig_ssh
 
-v = ac.Validator({"smlm": {"smlm_deployment": "podman", "smlm_scc_regcode": "R", "smlm_byos": "yes"}})
+v = ac.Validator({"smlm": {"smlm_deployment": "podman", "scc_regcode": "R", "smlm_byos": "yes"}})
 ism._validate(v)
 check("_validate: smlm_byos must be true/false", any("smlm_byos" in e for e in v.errors))
 
@@ -223,20 +228,20 @@ class FakeAPI:
 
 
 api = FakeAPI(valid="baked")
-ism.xmlrpc.client.ServerProxy = lambda url, context=None: api
-ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked")
+xmlrpc.client.ServerProxy = lambda url, context=None: api
+ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked", "smlm")
 check("rotation: image password replaced by the lab password",
       api.set_details == [("admin", {"password": "fresh"})])
 
 api = FakeAPI(valid="fresh")
-ism.xmlrpc.client.ServerProxy = lambda url, context=None: api
-ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked")
+xmlrpc.client.ServerProxy = lambda url, context=None: api
+ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked", "smlm")
 check("rotation: no-op when the lab password already works", api.set_details == [])
 
 api = FakeAPI(valid="other")
-ism.xmlrpc.client.ServerProxy = lambda url, context=None: api
+xmlrpc.client.ServerProxy = lambda url, context=None: api
 try:
-    ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked")
+    ism.rotate_admin_password("smlm.lab", "admin", "fresh", "baked", "smlm")
     check("rotation: dies when neither password works", False)
 except Died:
     pass

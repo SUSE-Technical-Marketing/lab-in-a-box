@@ -139,18 +139,17 @@ except SystemExit:
     died = True
 check("setup_nextcloud_podman: dies on an invalid nextcloud_db", died)
 
-# ── Credential resolution: auto-discovered store file wins over a generated
-#    password ───────────────────────────────────────────────────────────────
+# ── The admin password is the lab's own secret: set in the lab or generated, never read from the credential
+#    store ──────────────────────────────────────────────────────────────────
 ssh_calls.clear()
 with mock.patch.object(inc.primary, "find_service_credential_for_kind",
                         return_value=("my-nc-creds", ["my-nc-creds"])), \
-     mock.patch.object(inc.primary, "load_service_credential",
-                        return_value={"nextcloud_admin_password": "pw-from-store"}), \
+     mock.patch.object(inc.primary, "load_service_credential", side_effect=AssertionError("store read")), \
      mock.patch.object(inc, "setup_mariadb_os"), mock.patch.object(inc, "setup_postgresql_os"):
     inc.setup_nextcloud_podman("host1", {})
 run_cmd = next(c[1] for c in ssh_calls if "--name nextcloud " in c[1] and "nextcloud-data" in c[1])
-check("setup_nextcloud_podman: auto-discovers a single matching credential-store file",
-      env_val(run_cmd, "NEXTCLOUD_ADMIN_PASSWORD") == "pw-from-store")
+check("setup_nextcloud_podman: with no admin password set, one is generated and the credential store is not read",
+      len(env_val(run_cmd, "NEXTCLOUD_ADMIN_PASSWORD") or "") >= 16)
 
 # ── Airgap app install: stages a local archive via scp, never touches the
 #    live App Store ─────────────────────────────────────────────────────────

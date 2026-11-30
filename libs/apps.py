@@ -367,6 +367,7 @@ def attach_capabilities(schema_dict, plugin_dict):
         "requires_cluster": plugin_dict.get("requires_cluster") or [],
         "provides_cluster": plugin_dict.get("provides_cluster") or [],
         "aux_services": plugin_dict.get("aux_services") or [],
+        "server_images": plugin_dict.get("server_images") or [],
         "versions": plugin_dict.get("versions") or {},
         "check": bool(plugin_dict.get("check")),
         "status": plugin_dict.get("status") or STATUS_STABLE,

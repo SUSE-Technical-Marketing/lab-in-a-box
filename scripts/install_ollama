@@ -3,9 +3,12 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 3.1
 #
-# JSON section: "ollama" — Local LLM runtime
+# JSON section: "ollama" — Local LLM runtime, on a kcluster or as a podman container on a node
+#   ollama_deployment   : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
+#                         when a kcluster lists "ollama" in its addons[], "podman" when only a node does
+#                         (options: podman, kubernetes)
 #   ollama_version      : [OPTIONAL] Helm chart version (empty = latest, e.g. "0.51.0")
 #   ollama_ns           : [OPTIONAL] namespace (default: ollama)
 #   ollama_source : [OPTIONAL] where the chart comes from:
@@ -13,27 +16,41 @@
 #                         Collection, oci://dp.apps.rancher.io/charts/ollama), or "upstream"
 #                         for the project's own chart, which needs no account.
 #                         "appcollection" needs an Application Collection user and token:
-#                         ollama_appcollection_user/ollama_appcollection_password, or
-#                         ollama_appcollection_account naming a credential file of kind
+#                         appcollection_user/appcollection_password, or
+#                         appcollection_account naming a credential file of kind
 #                         "appcollection" (one such file in the store is found on its own).
-#   ollama_appcollection_user     : [OPTIONAL] Application Collection user
-#   ollama_appcollection_password : [OPTIONAL] Application Collection access token
-#   ollama_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   ollama_shorthn      : [OPTIONAL] hostname prefix (default: ollama)
 #   ollama_rel          : [OPTIONAL] Helm repo alias (default: ollama-helm)
 #   ollama_repo_url     : [OPTIONAL] Helm repo URL (default: https://otwld.github.io/ollama-helm/)
 #   ollama_model        : [OPTIONAL] model to pre-pull on startup (default: llama3.2)
 #                         Examples: llama3.2, mistral, phi3, gemma2, qwen2.5
+#   ollama_image        : [OPTIONAL] container image, in podman mode (default: docker.io/ollama/ollama)
+#   ollama_image_tag    : [OPTIONAL] tag of that image, in podman mode (default: latest)
+#   ollama_port         : [OPTIONAL] host port the API answers on, in podman mode (default: 11434)
+#   ollama_data_dir     : [OPTIONAL] host directory holding the models, in podman mode, so a new
+#                         container keeps them (default: /var/lib/ollama)
+#
+# ollama_ns, ollama_shorthn, ollama_rel, ollama_repo_url, ollama_version and the ollama_source and
+# ollama_appcollection_* fields apply in kubernetes mode. In podman mode the API answers on the node's own
+# hostname, which already has a DNS record, so no service record is registered.
+#
+# The kcluster's model add-ons (codellama, starcoder2, deepseek, qwen, mistral, apertus) serve their models
+# through this same Ollama: one Helm release, "ollama", which every one of them installs with the whole list of
+# the kcluster's models (libs/ollama_common.py), so none replaces another's.
 
 __version__ = "__LABVERSION__"
 
 APPCOLLECTION_CHART = "ollama"
-APPCOLLECTION_PREFIX = "ollama"
 
 PLUGIN = {
     "name": "ollama",
-    "targets": ["container"],
-    "layers": ["kubernetes"],
+    # kubernetes mode is the Helm release on a kcluster; podman mode is one container on a node or an existing
+    # machine (libs/ollama_common.py's run() dispatches between them).
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
     "requires_kubernetes": None,
     "requires_cluster": ["ingress"],
     "aux_services": [],
@@ -48,9 +65,14 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
 
 import addon_common as ac  # noqa: E402
 import primary  # noqa: E402
-import k8s  # noqa: E402
-from lab_creation import setup_helm, helm_repo_add, ssh_run, die  # noqa: E402
 import appco_common as appco  # noqa: E402
+import ollama_common  # noqa: E402
+import placement  # noqa: E402
+
+
+def _on_kubernetes(definition):
+    """True when this lab installs ollama on a kcluster, the only mode that uses a chart."""
+    return placement.location(definition, "ollama")[0] == placement.KUBERNETES
 
 
 def _validate(v):
@@ -59,42 +81,13 @@ def _validate(v):
     if source not in appco.SOURCES:
         v.errors.append("[ERROR] ollama.ollama_source '{}' is invalid — use one of: {}".format(
             source, ", ".join(appco.SOURCES)))
-    elif source == appco.SOURCE_APPCOLLECTION:
-        v.vreq_or_credential("ollama", "ollama_appcollection_user", "appcollection",
-                             account_field="ollama_appcollection_account")
-        v.vreq_or_credential("ollama", "ollama_appcollection_password", "appcollection",
-                             account_field="ollama_appcollection_account")
+    elif source == appco.SOURCE_APPCOLLECTION and _on_kubernetes(v.definition):
+        v.vreq_or_credential("ollama", "appcollection_user", "appcollection")
+        v.vreq_or_credential("ollama", "appcollection_password", "appcollection")
     v.vns("ollama")
     v.vver("ollama")
     v.vurl("ollama")
-
-
-def setup_ollama_repo(hostname, ollama_rel=None, ollama_repo_url=None):
-    """Add the Ollama Helm repo. Mirrors setup_ollama_repo (bash)."""
-    helm_repo_add(hostname, ollama_rel or "ollama-helm", ollama_repo_url or "https://otwld.github.io/ollama-helm/")
-
-
-def setup_ollama(hostname, clu_name, mydomain, ollama_rel=None, ollama_ns=None,
-                  ollama_version=None, ollama_shorthn=None, ollama_model=None, extra_set=""):
-    """Install Ollama. Mirrors setup_ollama (bash)."""
-    rel = ollama_rel or "ollama-helm"
-    ns = ollama_ns or "ollama"
-    ver_arg = "--version {}".format(ollama_version) if ollama_version else ""
-    model = ollama_model or "llama3.2"
-    fqdn = "{}.{}.{}".format(ollama_shorthn or "ollama", clu_name, mydomain)
-
-    ssh_run(hostname,
-            "helm upgrade -i ollama {}/ollama --namespace {} --create-namespace "
-            "--set ollama.models.pull={{{}}} "
-            "--set ingress.enabled=true "
-            "--set ingress.hosts[0].host={} "
-            "--set ingress.hosts[0].paths[0].path=/ "
-            "--set ingress.hosts[0].paths[0].pathType=Prefix "
-            "{}{}".format(rel, ns, model, fqdn, ver_arg, extra_set))
-    print("Ollama installed. Namespace: {}".format(ns))
-    print("API available at: http://{}".format(fqdn))
-    print("Model pre-pulled: {}".format(model))
-    return fqdn
+    ollama_common.validate_podman(v, "ollama")
 
 
 def main():
@@ -103,39 +96,7 @@ def main():
     if len(sys.argv) < 2:
         print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
         sys.exit(1)
-    lab_file = sys.argv[1]
-    definition = primary.load_definition(lab_file)
-
-    target = k8s.first_server_node(definition)
-    if not target:
-        sys.exit(1)
-    vm_name, _ssh_cmd = target
-
-    clu_name = k8s.get_vm_kcluster(definition, vm_name)
-    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
-    cfg = definition.get("ollama", {}) or {}
-    online = definition.get("common", {}).get("online") == "1"
-
-    setup_helm(vm_name, clu_name, online=online)
-    repo, extra_set = "", ""
-    if appco.from_appcollection(cfg, "ollama", appco.SOURCE_APPCOLLECTION):
-        user, password = appco.credentials(cfg, APPCOLLECTION_PREFIX)
-        if not user or not password:
-            die("ollama: ollama_source is \"appcollection\", so ollama_appcollection_user and "
-                "ollama_appcollection_password are needed — set them, set ollama_appcollection_account "
-                "to an \"appcollection\" credential file, or leave all three unset with exactly "
-                "one such file in the store (https://apps.rancher.io)")
-        repo, extra_set = appco.prepare_appcollection_repo(
-            vm_name, cfg.get("ollama_ns") or "ollama", user, password)
-    else:
-        setup_ollama_repo(vm_name, ollama_rel=cfg.get("ollama_rel"), ollama_repo_url=cfg.get("ollama_repo_url"))
-    fqdn = setup_ollama(
-        vm_name, clu_name, clu_cfg.get("mydomain", ""),
-        ollama_rel=repo or cfg.get("ollama_rel"), ollama_ns=cfg.get("ollama_ns"),
-        ollama_version=cfg.get("ollama_version"), ollama_shorthn=cfg.get("ollama_shorthn"),
-        ollama_model=cfg.get("ollama_model"),
-        extra_set=extra_set)
-    ac.register_service_dns(definition, clu_name, fqdn)
+    ollama_common.run(primary.load_definition(sys.argv[1]), "ollama")
 
 
 if __name__ == "__main__":

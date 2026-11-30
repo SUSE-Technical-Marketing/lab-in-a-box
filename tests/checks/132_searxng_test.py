@@ -1,6 +1,7 @@
 #!/usr/bin/env python3.11
 # install_searxng, and open_webui's SearXNG wiring — see 132_searxng.sh.
 import importlib.util
+import os
 import sys
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
@@ -276,13 +277,17 @@ check("podman: a re-run reuses the secret key already on the node",
 on_kcluster = {"kclusters": {"c1": {"addons": ["searxng"]}}, "nodes": {}}
 on_node = {"kclusters": {"c1": {"addons": ["rancher"]}},
            "nodes": {"vm1.mydemo.lab": {"addons": [{"searxng": {"searxng_port": "9000"}}]}}}
-check("mode: a kcluster listing searxng installs it on the cluster",
-      sx._deployment(on_kcluster, {}) == "kubernetes")
-check("mode: only a node listing searxng installs it with podman",
-      sx._deployment(on_node, {}) == "podman")
-check("mode: searxng_deployment overrides both ways",
-      sx._deployment(on_kcluster, {"searxng_deployment": "podman"}) == "podman"
-      and sx._deployment(on_node, {"searxng_deployment": "kubernetes"}) == "kubernetes")
+with mock.patch.dict(os.environ, {}, clear=True):
+    check("mode: a kcluster listing searxng installs it on the cluster",
+          sx.placement.deployment(on_kcluster, "searxng", {}) == "kubernetes")
+    check("mode: only a node listing searxng installs it with podman",
+          sx.placement.deployment(on_node, "searxng", {}) == "podman")
+    check("mode: searxng_deployment overrides both ways",
+          sx.placement.deployment(on_kcluster, "searxng", {"searxng_deployment": "podman"}) == "podman"
+          and sx.placement.deployment(on_node, "searxng", {"searxng_deployment": "kubernetes"}) == "kubernetes")
+with mock.patch.dict(os.environ, {"clu_name": "c1"}):
+    check("mode: run by setup_lab.py for a kcluster, it is the kcluster's",
+          sx.placement.deployment(on_node, "searxng", {}) == "kubernetes")
 
 # ── a list field takes a list or a string, with the same result ───────────────
 check("fields: a comma-separated string and a list mean the same",
@@ -299,7 +304,7 @@ def errors(cfg):
 
 
 check("validate: an empty section and both deployments are accepted",
-      errors({}) == [] and all(errors({"searxng_deployment": d}) == [] for d in sx._DEPLOYMENTS))
+      errors({}) == [] and all(errors({"searxng_deployment": d}) == [] for d in sx.placement.DEPLOYMENTS))
 check("validate: an unknown deployment is rejected", len(errors({"searxng_deployment": "docker"})) == 1)
 check("validate: an invalid namespace and a non-numeric port are rejected",
       len(errors({"searxng_ns": "Search_1"})) == 1 and len(errors({"searxng_port": "http"})) == 1)
@@ -318,25 +323,30 @@ check("validate: searxng_settings_extra must be a mapping",
 # ── open_webui's own web search ───────────────────────────────────────────────
 check("open_webui: no searxng section leaves web search off",
       owui.searxng_query_url({"ollama": {}}) == "")
-check("open_webui: a searxng section on the kcluster gives the in-cluster Service URL",
-      owui.searxng_query_url({"searxng": {}})
+searxng_on_kcluster = {"kclusters": {"c1": {"addons": ["searxng"]}}, "nodes": {}, "searxng": {}}
+check("open_webui: searxng on the kcluster gives the in-cluster Service URL",
+      owui.searxng_query_url(searxng_on_kcluster)
       == "http://searxng.searxng.svc.cluster.local:8080/search?q=<query>")
 check("open_webui: searxng_ns and searxng_port reach that URL",
-      owui.searxng_query_url({"searxng": {"searxng_ns": "search", "searxng_port": "9090"}})
+      owui.searxng_query_url(dict(searxng_on_kcluster, searxng={"searxng_ns": "search", "searxng_port": "9090"}))
       == "http://searxng.search.svc.cluster.local:9090/search?q=<query>")
-check("open_webui: a podman-mode searxng is not guessed at, it is set explicitly",
-      owui.searxng_query_url({"searxng": {"searxng_deployment": "podman"}}) == ""
-      and owui.searxng_query_url({"searxng": {"searxng_deployment": "podman"}},
-                                 "http://node1.mydemo.lab:8080/search?q=<query>")
-      == "http://node1.mydemo.lab:8080/search?q=<query>")
+check("open_webui: searxng only on a node is found there, at that node's own port",
+      owui.searxng_query_url(on_node) == "http://vm1.mydemo.lab:9000/search?q=<query>")
+check("open_webui: searxng_deployment podman is found on the node, even when a kcluster lists it too",
+      owui.searxng_query_url({"kclusters": {"c1": {"addons": ["searxng"]}},
+                              "nodes": {"vm1.mydemo.lab": {"addons": ["searxng"]}},
+                              "searxng": {"searxng_deployment": "podman"}})
+      == "http://vm1.mydemo.lab:8080/search?q=<query>")
+check("open_webui: a searxng section the lab installs nowhere turns no web search on",
+      owui.searxng_query_url({"searxng": {}}) == "")
 check("open_webui: an explicit URL wins over the derived one",
-      owui.searxng_query_url({"searxng": {}}, "http://elsewhere.lab/search?q=<query>")
+      owui.searxng_query_url(searxng_on_kcluster, "http://elsewhere.lab/search?q=<query>")
       == "http://elsewhere.lab/search?q=<query>")
 
 owui_cmds = []
 with mock.patch.object(owui, "ssh_run", side_effect=lambda host, cmd, **kw: owui_cmds.append(cmd)), \
         mock.patch("builtins.print"):
-    owui.setup_open_webui("node1", "c1", "mydemo.lab", {"searxng": {}})
+    owui.setup_open_webui("node1", "c1", "mydemo.lab", searxng_on_kcluster)
 helm = next(c for c in owui_cmds if c.startswith("helm upgrade"))
 check("open_webui: web search, the engine and the query URL reach the chart as environment variables",
       "--set extraEnvVars[0].name=ENABLE_WEB_SEARCH" in helm and "--set extraEnvVars[0].value=true" in helm
@@ -352,6 +362,89 @@ with mock.patch.object(owui, "ssh_run", side_effect=lambda host, cmd, **kw: owui
 helm = next(c for c in owui_cmds if c.startswith("helm upgrade"))
 check("open_webui: a lab without searxng gets no web-search environment at all",
       "extraEnvVars" not in helm and "WEB_SEARCH" not in helm)
+
+# ── open_webui attaches the kcluster's own Ollama ────────────────────────────
+
+
+def owui_helm(definition):
+    cmds = []
+    with mock.patch.object(owui, "ssh_run", side_effect=lambda host, cmd, **kw: cmds.append(cmd)), \
+            mock.patch("builtins.print"):
+        owui.setup_open_webui("node1", "c1", "mydemo.lab", definition)
+    return next(c for c in cmds if c.startswith("helm upgrade"))
+
+
+check("open_webui: a kcluster running only a model add-on still has its Ollama attached",
+      "ollamaUrls[0]=http://ollama.ollama.svc.cluster.local:11434" in owui_helm(
+          {"kclusters": {"c1": {"addons": ["codellama", "open_webui"]}}, "nodes": {}}))
+check("open_webui: the ollama add-on's namespace reaches the URL",
+      "ollamaUrls[0]=http://ollama.llm.svc.cluster.local:11434" in owui_helm(
+          {"kclusters": {"c1": {"addons": ["ollama", "open_webui"]}}, "nodes": {}, "ollama": {"ollama_ns": "llm"}}))
+check("open_webui: an ollama section the kcluster does not install attaches nothing",
+      "ollamaUrls" not in owui_helm({"kclusters": {"c1": {"addons": ["open_webui"]}}, "nodes": {}, "ollama": {}}))
+
+# ── open_webui in podman mode ────────────────────────────────────────────────
+ws = {"common": {}, "kclusters": {"c1": {"mydomain": "mydemo.lab", "addons": ["searxng", "ollama"]}},
+      "nodes": {"ws1.mydemo.lab": {"addons": ["open_webui"]}}, "searxng": {}, "ollama": {}}
+env = owui.podman_env(ws, {}, "ws1.mydemo.lab")
+check("open_webui podman: a kcluster's Ollama and SearXNG are reached at their ingress hostnames",
+      env["OLLAMA_BASE_URL"] == "http://ollama.c1.mydemo.lab"
+      and env["SEARXNG_QUERY_URL"] == "http://searxng.c1.mydemo.lab/search?q=<query>"
+      and env["ENABLE_WEB_SEARCH"] == "true")
+local = {"common": {}, "kclusters": {},
+         "nodes": {"ws1.mydemo.lab": {"addons": ["open_webui", {"ollama": {"ollama_port": "11500"}}, "searxng"]},
+                   "ws2.mydemo.lab": {"addons": ["ollama"]}}}
+env = owui.podman_env(local, {}, "ws1.mydemo.lab")
+check("open_webui podman: the Ollama on its own node comes first, at that node's port",
+      env["OLLAMA_BASE_URL"] == "http://ws1.mydemo.lab:11500"
+      and env["SEARXNG_QUERY_URL"] == "http://ws1.mydemo.lab:8080/search?q=<query>")
+check("open_webui podman: another node's Ollama is found when its own node runs none",
+      owui.podman_env(local, {}, "ws3.mydemo.lab")["OLLAMA_BASE_URL"] == "http://ws1.mydemo.lab:11500")
+env = owui.podman_env({"nodes": {}, "kclusters": {}}, {"open_webui_openai_base_urls": "http://a/v1 http://b/v1",
+                                                     "open_webui_openai_api_keys": "k1 k2"}, "ws1")
+check("open_webui podman: OpenAI-compatible endpoints and keys, in the form Open WebUI reads",
+      env == {"OPENAI_API_BASE_URLS": "http://a/v1;http://b/v1", "OPENAI_API_KEYS": "k1;k2"})
+
+deploys, env_files = [], []
+with mock.patch.object(owui, "ssh_run"), \
+        mock.patch.object(owui.ps, "write_env_file", side_effect=lambda h, p, v: env_files.append((p, v))), \
+        mock.patch.object(owui.ps, "deploy", side_effect=lambda *a, **kw: deploys.append((a, kw))), \
+        mock.patch.object(owui.ps, "wait_for_http", return_value=True), mock.patch("builtins.print"):
+    url = owui.setup_open_webui_podman("ws1.mydemo.lab", local, {"open_webui_openai_base_urls": "http://a/v1",
+                                                                 "open_webui_openai_api_keys": "secret-key"})
+args, kw = deploys[0]
+check("open_webui podman: the upstream image, its data in a host directory, at the node's own name",
+      args[1:3] == ("open-webui", "ghcr.io/open-webui/open-webui:main") and kw["ports"] == ["3000:8080"]
+      and kw["volumes"] == ["/var/lib/open-webui:/app/backend/data:Z"] and url == "http://ws1.mydemo.lab:3000/")
+check("open_webui podman: its environment, keys included, is the root-only env file",
+      kw["env_file"] == "/etc/open-webui/env" and env_files[0][1]["OPENAI_API_KEYS"] == "secret-key"
+      and "secret-key" not in repr(kw))
+check("open_webui kubernetes: a podman Ollama on a node is attached when the kcluster runs none",
+      "ollamaUrls[0]=http://ws2.mydemo.lab:11434" in owui_helm(
+          {"kclusters": {"c1": {"addons": ["open_webui"]}}, "nodes": {"ws2.mydemo.lab": {"addons": ["ollama"]}}}))
+
+
+def owui_errors(definition):
+    v = ac.Validator(definition)
+    owui._validate(v)
+    return v.errors
+
+
+with mock.patch.object(ac.Validator, "vreq_or_credential", autospec=True,
+                       side_effect=lambda self, section, field, *a, **kw: self.errors.append(field)):
+    check("open_webui: the Application Collection account is only asked for when a kcluster installs it",
+          owui_errors(dict(local, open_webui={})) == []
+          and "appcollection_user" in owui_errors(
+              {"kclusters": {"c1": {"addons": ["open_webui"]}}, "nodes": {}, "open_webui": {}}))
+check("open_webui: an unknown deployment and a non-numeric port are refused",
+      len(owui_errors(dict(local, open_webui={"open_webui_deployment": "docker", "open_webui_port": "x"}))) == 2)
+seen = []
+with mock.patch.object(owui.primary, "load_definition", return_value=local), \
+        mock.patch.object(sys, "argv", ["install_open_webui", "lab.json"]), mock.patch.dict(os.environ, {}, clear=True), \
+        mock.patch.object(owui.k8s, "log"), \
+        mock.patch.object(owui, "setup_open_webui_podman", side_effect=lambda h, d, cfg: seen.append(h)):
+    owui.main()
+check("open_webui main: listed on a node, it runs there", seen == ["ws1.mydemo.lab"])
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

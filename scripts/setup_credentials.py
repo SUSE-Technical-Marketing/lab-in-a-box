@@ -18,7 +18,9 @@ Usage:
     setup_credentials.py
         Interactive: pick cloud provider or external service, fill in its
         fields, write a new <provider-or-kind>-<account>.yaml, encrypted by
-        default.
+        default. The service kinds are those the installed add-ons declare;
+        "other" takes a kind none declares, named by you with its fields
+        (<kind>_<field>), whose values are then entered without echo.
 
     setup_credentials.py --encrypt-existing <file>
         Encrypt the sensitive fields (password/secret/token-shaped keys) of
@@ -28,9 +30,9 @@ Usage:
 
 __version__ = "1"
 
-# Version of the credentials-file schema (PROVIDER_FIELDS and SERVICE_CREDENTIAL_FIELDS), written to every file as
+# Version of the credentials-file schema (PROVIDER_FIELDS and service_kinds()), written to every file as
 # schema_version; see schemas/compatibility.json.
-CREDENTIALS_SCHEMA_VERSION = "1.4"
+CREDENTIALS_SCHEMA_VERSION = "3.3"
 
 import sys
 from pathlib import Path
@@ -109,55 +111,26 @@ PROVIDER_FIELDS = {
     ],
 }
 
-# External-SERVICE credentials (SCC, SUSE Application Collection, …).
-# Same file format/directory/encryption as
-# PROVIDER_FIELDS above, but marked with a "credential_kind" field instead
-# of "cloudtype" (see libs/primary.py's find_service_credential_for_kind()/
-# libs/addon_common.py's resolve_credential()) so the two concepts never
-# collide: a file is either a cloud account or a service credential, never
-# both. One credential file per kind is reusable across every addon that
-# needs it (e.g. a single "scc" file for install_smlm's smlm_scc_user
-# AND any other addon that later wants SCC credentials too), regardless of
-# each addon's own JSON-field prefix — see each field's own canonical name.
-SERVICE_CREDENTIAL_FIELDS = {
-    "scc": [
-        ("scc_user", True, False),
-        ("scc_password", True, True),
-        ("scc_regcode", False, True),
-        ("scc_email", False, False),
-        ("scc_url", False, False),
-    ],
-    "appcollection": [
-        ("appcollection_user", True, False),
-        ("appcollection_password", True, True),
-    ],
-    "hermes": [
-        ("hermes_llm_api_key", True, True),
-        ("hermes_telegram_token", False, True),
-        ("hermes_dashboard_password", False, True),
-    ],
-    "ds389": [
-        ("ds389_dm_password", False, True),
-    ],
-    "searxng": [
-        ("searxng_secret_key", True, True),
-    ],
-    # Anthropic's own client tooling (install_anthropic_tools). Either field alone is enough, and a file with
-    # neither is valid: the tooling installs with no credential at all and is logged in by whoever uses it.
-    "anthropic": [
-        ("anthropic_oauth_token", False, True),
-        ("anthropic_api_key", False, True),
-    ],
-    # The Hugging Face token a gated model is downloaded with (install_vllm). Only gated models need one, so a
-    # lab that serves an open model needs no such file at all.
-    "huggingface": [
-        ("huggingface_token", True, True),
-    ],
-    "vhm_aws": [
-        ("vhm_aws_access_key_id", True, False),
-        ("vhm_aws_secret_access_key", True, True),
-    ],
+# External-service credentials (SCC, SUSE Application Collection, an LLM provider, ...): accounts at services outside
+# the lab, never a secret of something the lab creates. Same file format, directory and encryption as PROVIDER_FIELDS,
+# marked with "credential_kind" instead of "cloudtype", so a file is one or the other. The kinds and their fields come
+# from the add-on schemas (libs/credential_kinds.py), so a new add-on needs no change here; CORE_CREDENTIAL_FIELDS
+# holds the kinds this project's own tools read outside any add-on (setup_kvm_node.py and setup_vm.py register with
+# SCC). No field of a credential file is required: it holds what the operator has, and an add-on that needs a field
+# says so when it validates.
+CORE_CREDENTIAL_FIELDS = {
+    "scc": [{"name": "scc_user", "secret": False}, {"name": "scc_password", "secret": True},
+            {"name": "scc_regcode", "secret": True}, {"name": "scc_email", "secret": False},
+            {"name": "scc_url", "secret": False}],
 }
+
+
+def service_kinds() -> dict:
+    """{kind: [(field, required, secret)]} of every external credential kind, from the add-ons beside this script."""
+    import credential_kinds
+    kinds = credential_kinds.from_directory(str(Path(__file__).resolve().parent), CORE_CREDENTIAL_FIELDS)
+    return {kind: [(f["name"], False, f["secret"]) for f in rows] for kind, rows in sorted(kinds.items())}
+
 
 # --encrypt-existing's own heuristic for "this plaintext value looks like a
 # secret" — an allowlist table like PROVIDER_FIELDS isn't available there
@@ -214,8 +187,8 @@ def build_account_fields(provider: str) -> dict:
 
 
 def build_service_fields(kind: str) -> dict:
-    """Prompt for every field SERVICE_CREDENTIAL_FIELDS[kind] lists; only the fields filled in."""
-    return _prompt_fields(kind, SERVICE_CREDENTIAL_FIELDS[kind])
+    """Prompt for every field service_kinds() lists for `kind`; only the fields filled in."""
+    return _prompt_fields(kind, service_kinds()[kind])
 
 
 def _write_file(out_path: Path, marker: dict, fields: dict, encrypt: bool, passphrase: str = None) -> Path:
@@ -252,13 +225,32 @@ def write_credential_file(out_path: Path, kind: str, fields: dict, encrypt: bool
     return _write_file(out_path, {"credential_kind": kind}, fields, encrypt, passphrase)
 
 
-def _interactive(credentials_dir: str, title: str, noun: str, table: dict, write, reference: str) -> Path:
+OTHER_KIND = "other: a kind no add-on declares"
+
+
+def _new_kind(known: set) -> tuple:
+    """Prompt for a credential kind none of `known` is and its field names; (kind, rows), every field secret."""
+    import credential_kinds
+    kind = input("New credential kind (lowercase, e.g. acme): ").strip()
+    names = [n.strip() for n in input("Its field names, comma separated, each {}_<field>: ".format(kind)).split(",")
+             if n.strip()]
+    problems = credential_kinds.new_kind_problems(kind, names, known)
+    if problems:
+        die("; ".join(problems))
+    return kind, [(n, False, True) for n in names]
+
+
+def _interactive(credentials_dir: str, title: str, noun: str, table: dict, write, reference: str,
+                 custom=None) -> Path:
     """
     Prompt for an entry of `table` (picked under `title`), an account name and every field, then write
     <entry>-<account>.yaml in `credentials_dir` with `write` (encrypted unless declined). `noun` names the entry in the
     file-name hint; `reference` is the hint printed after writing, formatted with the file's stem and the entry.
+    With `custom`, a callable returning (entry, rows), the list also offers OTHER_KIND, which calls it.
     """
-    name = _choose(title, sorted(table))
+    names = sorted(table)
+    choice = _choose(title, names + [OTHER_KIND] if custom else names)
+    name, rows = custom() if choice == OTHER_KIND else (choice, table[choice])
     account_name = input("Account name (the file will be named <{}>-<name>.yaml — that whole name is what "
                          "you'll reference in the lab JSON): ".format(noun)).strip()
     if not account_name:
@@ -267,7 +259,7 @@ def _interactive(credentials_dir: str, title: str, noun: str, table: dict, write
     out_path = Path(credentials_dir) / "{}.yaml".format(stem)
     if out_path.exists() and input("{} already exists — overwrite? [y/N] ".format(out_path)).strip().lower() != "y":
         die("Aborted — not overwriting {}".format(out_path))
-    fields = _prompt_fields(name, table[name])
+    fields = _prompt_fields(name, rows)
     encrypt = input("\nEncrypt this file? [Y/n] ").strip().lower() != "n"
     write(out_path, name, fields, encrypt)
     print("\nWrote {} ({}).".format(out_path, "encrypted" if encrypt else "UNENCRYPTED"))
@@ -282,10 +274,13 @@ def interactive_build(credentials_dir: str) -> Path:
 
 
 def interactive_build_service(credentials_dir: str) -> Path:
-    """Mode C: an external-service credentials file, <kind>-<account>.yaml, referenced e.g. as smlm_scc_account."""
-    return _interactive(credentials_dir, "Service credential kind:", "kind", SERVICE_CREDENTIAL_FIELDS, write_credential_file,
-                        "Reference it in your lab JSON as, e.g.:  \"smlm_scc_account\": \"{stem}\"  (or leave unset "
-                        "to auto-discover it when it is the only '{name}' credential file)")
+    """Mode C: an external-service credentials file, <kind>-<account>.yaml, referenced e.g. as scc_account."""
+    kinds = service_kinds()
+    known = set(kinds) | set(PROVIDER_FIELDS)
+    return _interactive(credentials_dir, "Service credential kind:", "kind", kinds, write_credential_file,
+                        "Reference it in your lab JSON as, e.g.:  \"scc_account\": \"{stem}\"  (or leave unset "
+                        "to auto-discover it when it is the only '{name}' credential file)",
+                        custom=lambda: _new_kind(known))
 
 
 def encrypt_existing(path):
@@ -383,7 +378,7 @@ def main():
     try:
         print("What kind of credential?")
         print("  1) Cloud provider (creates and manages VMs, as cloud_account)")
-        print("  2) External service (SCC, SUSE Application Collection, … — e.g. smlm_scc_account)")
+        print("  2) External service (SCC, SUSE Application Collection, … — e.g. scc_account)")
         choice = input("Choice: ").strip()
         if choice == "2":
             interactive_build_service(credentials_dir)

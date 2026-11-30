@@ -34,10 +34,10 @@ def _load(path):
 _schema = _load(_REPO / "scripts" / "lab_schema")
 
 
-def credentials_in(directory, cfg, prefix):
+def credentials_in(directory, cfg):
     """appco.credentials() with `directory` as the only credential store there is."""
     with mock.patch.object(primary, "_DEFAULT_CREDENTIALS_DIRS", [str(directory)]):
-        return appco.credentials(cfg, prefix)
+        return appco.credentials(cfg)
 
 
 # ── the contract resolve_credential() is called under ────────────────────────
@@ -61,49 +61,36 @@ check("a field map written the other way round resolves to nothing, from the fil
 # ── every add-on that offers the Collection ──────────────────────────────────
 
 addons = sorted(p for p in (_REPO / "scripts").glob("install_*")
-                if "appco.credentials(" in p.read_text(errors="replace"))
+                if "appco.credentials(" in p.read_text(errors="replace")
+                or "appco_common.credentials(" in p.read_text(errors="replace"))
 check("the add-ons that install from the Collection were found", len(addons) >= 10)
 
 for path in addons:
     name = path.name
-    module = _load(path)
-    prefix = getattr(module, "APPCOLLECTION_PREFIX", None)
-    check("{}: names the prefix of its own Collection fields as APPCOLLECTION_PREFIX".format(name),
-          isinstance(prefix, str) and prefix != "")
-    if not prefix:
-        continue
-
     documented = set(f["name"] for f in _schema.parse_script(str(path))["fields"])
-    for suffix in ("user", "password", "account"):
-        field = "{}_appcollection_{}".format(prefix, suffix)
-        check("{}: documents {}, which is the field its prefix resolves".format(name, field),
-              field in documented)
+    for field in ("appcollection_user", "appcollection_password", "appcollection_account"):
+        check("{}: documents {}, the credential file's own name for it".format(name, field), field in documented)
+    check("{}: documents no prefixed Collection credential field".format(name),
+          not [f for f in documented if f.endswith(("_appcollection_user", "_appcollection_password",
+                                                     "_appcollection_account"))])
 
-    user, password = credentials_in(store, {}, prefix)
-    check("{}: a single credential file in the store is used on its own".format(name),
-          (user, password) == ("file-user", "file-token"))
-
-    named = {"{}_appcollection_account".format(prefix): "appcollection-lab"}
-    check("{}: the account the lab names is read".format(name),
-          credentials_in(store, named, prefix) == ("file-user", "file-token"))
-
-    empty = Path(tempfile.mkdtemp())
-    inline = {"{}_appcollection_user".format(prefix): "inline-user",
-              "{}_appcollection_password".format(prefix): "inline-token"}
-    check("{}: its own fields are used when there is no credential file".format(name),
-          credentials_in(empty, inline, prefix) == ("inline-user", "inline-token"))
-    check("{}: nothing set anywhere gives two empty strings, not an exception".format(name),
-          credentials_in(empty, {}, prefix) == ("", ""))
-
-    file_wins = dict(inline)
-    check("{}: the credential file wins over a field left in the lab definition".format(name),
-          credentials_in(store, file_wins, prefix) == ("file-user", "file-token"))
+user, password = credentials_in(store, {})
+check("a single credential file in the store is used on its own", (user, password) == ("file-user", "file-token"))
+check("the account the lab names is read",
+      credentials_in(store, {"appcollection_account": "appcollection-lab"}) == ("file-user", "file-token"))
+empty = Path(tempfile.mkdtemp())
+inline = {"appcollection_user": "inline-user", "appcollection_password": "inline-token"}
+check("the add-on's own fields are used when there is no credential file",
+      credentials_in(empty, inline) == ("inline-user", "inline-token"))
+check("nothing set anywhere gives two empty strings, not an exception", credentials_in(empty, {}) == ("", ""))
+check("the credential file wins over a field left in the lab definition",
+      credentials_in(store, inline) == ("file-user", "file-token"))
 
 check("no add-on builds an \"appcollection\" field map of its own any more",
       not [p.name for p in (_REPO / "scripts").glob("install_*")
            if '"appcollection", {' in p.read_text(errors="replace")
-           and "appco.credentials(" not in p.read_text(errors="replace")
-           and p.name not in ("install_rancher", "install_appcollection", "install_suse_ai")])
+           and "credentials(" not in p.read_text(errors="replace")
+           and p.name not in ("install_rancher", "install_appcollection")])
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

@@ -4,6 +4,7 @@
 # construction, the credential-store-with-plaintext-fallback wiring, and
 # the manifest's real structure. Run from 54_hermes.sh, in its own
 # container — see tests/run_tests.sh.
+import os
 import sys
 from pathlib import Path
 from unittest import mock
@@ -145,7 +146,7 @@ ih.build_and_push_image = lambda registry, git_ref, tag: "built-image:{}".format
 # Missing hermes_registry dies with a clear message.
 died = False
 try:
-    ih.setup_hermes("host1", "cluster1", "mydemo.lab", {"hermes_llm_api_key": "sk-abc"})
+    ih.setup_hermes("host1", "cluster1", "mydemo.lab", {"openrouter_api_key": "sk-abc"})
 except SystemExit:
     died = True
 check("setup_hermes: dies clearly when hermes_registry is not configured", died)
@@ -164,7 +165,7 @@ died = False
 with mock.patch.object(ih.primary, "find_service_credential_for_kind", return_value=(None, [])):
     try:
         ih.setup_hermes("host1", "cluster1", "mydemo.lab", {
-            "hermes_registry": "reg.local", "hermes_llm_api_key": "sk-x", "hermes_llm_provider": "made-up"})
+            "hermes_registry": "reg.local", "openrouter_api_key": "sk-x", "hermes_llm_provider": "made-up"})
     except SystemExit:
         died = True
 check("setup_hermes: dies clearly on an unrecognized hermes_llm_provider", died)
@@ -173,7 +174,7 @@ check("setup_hermes: dies clearly on an unrecognized hermes_llm_provider", died)
 ssh_calls.clear()
 with mock.patch.object(ih.primary, "find_service_credential_for_kind", return_value=(None, [])):
     ih.setup_hermes("host1", "cluster1", "mydemo.lab", {
-        "hermes_registry": "reg.local", "hermes_llm_api_key": "sk-plaintext",
+        "hermes_registry": "reg.local", "openrouter_api_key": "sk-plaintext",
     })
 check("setup_hermes: happy path applies the manifest via kubectl apply -f -",
       len(ssh_calls) == 1 and ssh_calls[0][1] == "kubectl apply -f -")
@@ -185,17 +186,117 @@ check("setup_hermes: no dashboard password configured anywhere -> a real one was
       "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: " in applied_manifest
       and "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: \n" not in applied_manifest)
 
-# Credential-store path: the "hermes" kind is auto-discovered when hermes_account is unset.
-ssh_calls.clear()
-with mock.patch.object(ih.primary, "find_service_credential_for_kind", return_value=("my-hermes-creds", ["my-hermes-creds"])), \
-     mock.patch.object(ih.primary, "load_service_credential",
-                        return_value={"hermes_llm_api_key": "sk-from-store", "hermes_telegram_token": "tg-from-store"}):
-    ih.setup_hermes("host1", "cluster1", "mydemo.lab", {"hermes_registry": "reg.local"})
-check("setup_hermes: with no plaintext key, auto-discovers the single matching credential-store file",
-      "OPENROUTER_API_KEY: sk-from-store" in ssh_calls[0][2])
-check("setup_hermes: the credential store's telegram token reaches the manifest too",
-      "TELEGRAM_BOT_TOKEN: tg-from-store" in ssh_calls[0][2])
+# Credential-store path: the provider's and Telegram's own credentials, each the only one of its kind.
+STORE = {"openrouter-lab": {"openrouter_api_key": "sk-from-store"}, "anthropic-lab": {"anthropic_api_key": "ak-from-store"},
+         "telegram-lab": {"telegram_token": "tg-from-store"}}
 
+
+def _find(kind, config=None):
+    name = "{}-lab".format(kind)
+    return (name, [name]) if name in STORE else (None, [])
+
+
+ssh_calls.clear()
+with mock.patch.object(ih.primary, "find_service_credential_for_kind", side_effect=_find), \
+     mock.patch.object(ih.primary, "load_service_credential", side_effect=lambda n, config=None: STORE[n]):
+    ih.setup_hermes("host1", "cluster1", "mydemo.lab", {"hermes_registry": "reg.local"})
+check("setup_hermes: with no key in the lab, the only 'openrouter' credential supplies it",
+      "OPENROUTER_API_KEY: sk-from-store" in ssh_calls[0][2])
+check("setup_hermes: the only 'telegram' credential supplies the bot token",
+      "TELEGRAM_BOT_TOKEN: tg-from-store" in ssh_calls[0][2])
+ssh_calls.clear()
+with mock.patch.object(ih.primary, "find_service_credential_for_kind", side_effect=_find), \
+     mock.patch.object(ih.primary, "load_service_credential", side_effect=lambda n, config=None: STORE[n]):
+    ih.setup_hermes("host1", "cluster1", "mydemo.lab", {"hermes_registry": "reg.local", "hermes_llm_provider": "anthropic"})
+check("setup_hermes: hermes_llm_provider \"anthropic\" reads the same 'anthropic' credential anthropic_tools does",
+      "ANTHROPIC_API_KEY: ak-from-store" in ssh_calls[0][2])
+ssh_calls.clear()
+with mock.patch.object(ih.primary, "find_service_credential_for_kind", return_value=("my-creds", ["my-creds"])), \
+     mock.patch.object(ih.primary, "load_service_credential",
+                        return_value={"openrouter_api_key": "sk", "hermes_dashboard_password": "from-store"}):
+    ih.setup_hermes("host1", "cluster1", "mydemo.lab", {"hermes_registry": "reg.local"})
+check("setup_hermes: the dashboard password, the lab's own, is never taken from the credential store",
+      "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: from-store" not in ssh_calls[0][2])
+
+
+# ── podman mode ──────────────────────────────────────────────────────────────
+
+
+def run_podman(cfg, kept_password=""):
+    calls, deploys, env_files = [], [], []
+    with mock.patch.object(ih, "ssh_run", side_effect=lambda h, c, **kw: calls.append(c)), \
+            mock.patch.object(ih.ps, "env_value", return_value=kept_password), \
+            mock.patch.object(ih.ps, "write_env_file", side_effect=lambda h, p, v: env_files.append((p, v))), \
+            mock.patch.object(ih.ps, "deploy", side_effect=lambda *a, **kw: deploys.append((a, kw))), \
+            mock.patch.object(ih.primary, "find_service_credential_for_kind", return_value=(None, [])), \
+            mock.patch("builtins.print"):
+        url = ih.setup_hermes_podman("ws1.mydemo.lab", cfg)
+    return calls, deploys, env_files, url
+
+
+calls, deploys, env_files, url = run_podman({"hermes_registry": "reg.local", "openrouter_api_key": "sk-p",
+                                             "hermes_git_ref": "abc123"})
+gateway, dashboard = deploys
+check("podman: the image built and pushed to hermes_registry runs as the gateway and the dashboard",
+      gateway[0][1:3] == ("hermes-gateway", "built-image:abc123")
+      and dashboard[0][1:3] == ("hermes-dashboard", "built-image:abc123"))
+check("podman: each runs the same command as its container in the pod",
+      gateway[1]["options"] == ["--entrypoint", "gateway"] and gateway[1]["args"] == ["run"]
+      and dashboard[1]["options"] == ["--entrypoint", "dashboard"]
+      and dashboard[1]["args"] == ["--host", "0.0.0.0", "--no-open"])
+check("podman: both share the data directory, with the shared SELinux label",
+      gateway[1]["volumes"] == dashboard[1]["volumes"] == ["/var/lib/hermes:/opt/data:z"]
+      and "mkdir -p /var/lib/hermes" in calls)
+check("podman: only the dashboard publishes a port, and the image is pulled once",
+      "ports" not in gateway[1] and dashboard[1]["ports"] == ["9119:9119"] and dashboard[1]["pull"] is False)
+check("podman: the secrets reach both containers in the root-only env file, never on a command line",
+      env_files[0][0] == "/etc/hermes/env" and env_files[0][1]["OPENROUTER_API_KEY"] == "sk-p"
+      and gateway[1]["env_file"] == dashboard[1]["env_file"] == "/etc/hermes/env"
+      and all("sk-p" not in c for c in calls))
+check("podman: the dashboard answers at the node's own name", url == "http://ws1.mydemo.lab:9119/")
+_c, _d, env_files, _u = run_podman({"hermes_registry": "r", "openrouter_api_key": "k"}, kept_password="kept-pw")
+check("podman: a dashboard password generated by an earlier run is kept",
+      env_files[0][1]["HERMES_DASHBOARD_BASIC_AUTH_PASSWORD"] == "kept-pw")
+died = False
+try:
+    run_podman({"openrouter_api_key": "k"})
+except SystemExit:
+    died = True
+check("podman: hermes_registry is required in this mode too", died)
+
+seen = []
+with mock.patch.object(ih.primary, "load_definition", return_value={
+            "kclusters": {}, "nodes": {"ws1.mydemo.lab": {"addons": ["hermes"]}}, "hermes": {"hermes_registry": "r"}}), \
+        mock.patch.object(sys, "argv", ["install_hermes", "lab.json"]), mock.patch.dict(os.environ, {}, clear=True), \
+        mock.patch.object(ih.k8s, "log"), \
+        mock.patch.object(ih, "setup_hermes_podman", side_effect=lambda h, cfg: seen.append(h)):
+    ih.main()
+check("main: listed on a node, it runs there", seen == ["ws1.mydemo.lab"])
+v = ih.ac.Validator({"hermes": {"openrouter_api_key": "k", "hermes_deployment": "docker",
+                                "hermes_dashboard_port": "x"}})
+ih._validate(v)
+check("_validate: an unknown deployment and a non-numeric port are refused", len(v.errors) == 2)
+
+
+# ── migration to 2.0 ─────────────────────────────────────────────────────────
+import migrations  # noqa: E402
+
+old = {"hermes": {"hermes_llm_provider": "openai", "hermes_llm_api_key": "k", "hermes_telegram_token": "t",
+                  "hermes_account": "hermes-x"},
+       "nodes": {"n1": {"addons": [{"hermes": {"hermes_llm_api_key": "k2"}}]}}}
+changes = migrations.hermes_2_0(old)
+check("hermes_2_0: the key becomes the provider's own field, the token telegram_token, the account is dropped",
+      old["hermes"] == {"hermes_llm_provider": "openai", "openai_api_key": "k", "telegram_token": "t"}
+      and len(changes) == 4)
+check("hermes_2_0: a node override takes the main section's provider",
+      old["nodes"]["n1"]["addons"][0]["hermes"] == {"openai_api_key": "k2"})
+check("hermes_2_0: without a provider the key is OpenRouter's, the default",
+      migrations.hermes_2_0({"hermes": {"hermes_llm_api_key": "k"}}) and True)
+_d = {"hermes": {"hermes_llm_api_key": "k"}}
+migrations.hermes_2_0(_d)
+check("hermes_2_0: ...as openrouter_api_key", _d["hermes"] == {"openrouter_api_key": "k"})
+check("credentials_3_0: a 'hermes' credential file is reported, nothing else is",
+      migrations.credentials_3_0({"credential_kind": "hermes"}) and not migrations.credentials_3_0({"credential_kind": "scc"}))
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

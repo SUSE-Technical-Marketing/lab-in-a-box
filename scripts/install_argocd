@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 3.1
 #
 # JSON section: "argocd" — Argo CD GitOps controller
 #   argocd_version      : [OPTIONAL] Helm chart version (empty = latest, e.g. "7.6.8")
@@ -13,12 +13,12 @@
 #                         Collection, oci://dp.apps.rancher.io/charts/argo-cd), or "upstream"
 #                         for the project's own chart, which needs no account.
 #                         "appcollection" needs an Application Collection user and token:
-#                         argocd_appcollection_user/argocd_appcollection_password, or
-#                         argocd_appcollection_account naming a credential file of kind
+#                         appcollection_user/appcollection_password, or
+#                         appcollection_account naming a credential file of kind
 #                         "appcollection" (one such file in the store is found on its own).
-#   argocd_appcollection_user     : [OPTIONAL] Application Collection user
-#   argocd_appcollection_password : [OPTIONAL] Application Collection access token
-#   argocd_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   argocd_shorthn      : [OPTIONAL] hostname prefix (default: argocd)
 #   argocd_rel          : [OPTIONAL] Helm repo alias (default: argo)
 #   argocd_repo_url     : [OPTIONAL] Helm repo URL (default: https://argoproj.github.io/argo-helm)
@@ -58,10 +58,8 @@ def _validate(v):
         v.errors.append("[ERROR] argocd.argocd_source '{}' is invalid — use one of: {}".format(
             source, ", ".join(appco.SOURCES)))
     elif source == appco.SOURCE_APPCOLLECTION:
-        v.vreq_or_credential("argocd", "argocd_appcollection_user", "appcollection",
-                             account_field="argocd_appcollection_account")
-        v.vreq_or_credential("argocd", "argocd_appcollection_password", "appcollection",
-                             account_field="argocd_appcollection_account")
+        v.vreq_or_credential("argocd", "appcollection_user", "appcollection")
+        v.vreq_or_credential("argocd", "appcollection_password", "appcollection")
     v.vns("argocd")
     v.vver("argocd")
     v.vurl("argocd")
@@ -114,10 +112,10 @@ def main():
     setup_helm(vm_name, clu_name, online=online)
     repo, extra_set = "", ""
     if appco.from_appcollection(argocd_cfg, "argocd", appco.SOURCE_APPCOLLECTION):
-        user, password = appco.credentials(argocd_cfg, APPCOLLECTION_PREFIX)
+        user, password = appco.credentials(argocd_cfg)
         if not user or not password:
-            die("argocd: argocd_source is \"appcollection\", so argocd_appcollection_user and "
-                "argocd_appcollection_password are needed — set them, set argocd_appcollection_account "
+            die("argocd: argocd_source is \"appcollection\", so appcollection_user and "
+                "appcollection_password are needed — set them, set appcollection_account "
                 "to an \"appcollection\" credential file, or leave all three unset with exactly "
                 "one such file in the store (https://apps.rancher.io)")
         repo, extra_set = appco.prepare_appcollection_repo(

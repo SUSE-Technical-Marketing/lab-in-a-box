@@ -13,6 +13,9 @@ is the safe, conservative default this project already documents (CLAUDE.md's "T
 "until each check declares its dependencies, a code change runs the full suite for its
 category"), so an un-annotated check is never silently skipped.
 
+A check is also selected when its own .sh changes, or any file of tests/checks/ its .sh names
+(its _test.py, a .js it runs, a fixture), so a change to a test runs that test.
+
 Usage:
     select_checks.py <file> [<file> ...]       changed files as arguments
     select_checks.py -                         changed files on stdin, one per line
@@ -44,6 +47,14 @@ def declared_paths(check_path: Path):
     return None
 
 
+def tests_itself(check_path: Path, changed: str) -> bool:
+    """Whether `changed` is `check_path` itself, or a file of tests/checks/ that `check_path` names."""
+    rel = Path(changed)
+    if rel.parent != Path("tests/checks"):
+        return False
+    return rel.name == check_path.name or rel.name in check_path.read_text()
+
+
 def matches(changed: str, declared: str) -> bool:
     if declared.endswith("/"):
         return changed == declared.rstrip("/") or changed.startswith(declared)
@@ -57,7 +68,8 @@ def select(changed_files) -> list:
     selected = []
     for check in sorted(CHECKS_DIR.glob("*.sh")):
         declared = declared_paths(check)
-        if declared is None or any(matches(c, d) for c in changed for d in declared):
+        if declared is None or any(matches(c, d) for c in changed for d in declared) \
+                or any(tests_itself(check, c) for c in changed):
             selected.append(check.name)
     return selected
 

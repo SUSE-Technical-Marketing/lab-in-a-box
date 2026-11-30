@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 3.1
 #
 # JSON section: "fluentd" — Log aggregation
 #   fluentd_version     : Helm chart version (empty = latest, e.g. "0.5.2")
@@ -13,12 +13,12 @@
 #                         Collection, oci://dp.apps.rancher.io/charts/fluentd), or "upstream"
 #                         for the project's own chart, which needs no account.
 #                         "appcollection" needs an Application Collection user and token:
-#                         fluentd_appcollection_user/fluentd_appcollection_password, or
-#                         fluentd_appcollection_account naming a credential file of kind
+#                         appcollection_user/appcollection_password, or
+#                         appcollection_account naming a credential file of kind
 #                         "appcollection" (one such file in the store is found on its own).
-#   fluentd_appcollection_user     : [OPTIONAL] Application Collection user
-#   fluentd_appcollection_password : [OPTIONAL] Application Collection access token
-#   fluentd_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   fluentd_rel         : Helm repo alias (default: fluent)
 #   fluentd_repo_url    : Helm repo URL (default: https://fluent.github.io/helm-charts)
 
@@ -56,10 +56,8 @@ def _validate(v):
         v.errors.append("[ERROR] fluentd.fluentd_source '{}' is invalid — use one of: {}".format(
             source, ", ".join(appco.SOURCES)))
     elif source == appco.SOURCE_APPCOLLECTION:
-        v.vreq_or_credential("fluentd", "fluentd_appcollection_user", "appcollection",
-                             account_field="fluentd_appcollection_account")
-        v.vreq_or_credential("fluentd", "fluentd_appcollection_password", "appcollection",
-                             account_field="fluentd_appcollection_account")
+        v.vreq_or_credential("fluentd", "appcollection_user", "appcollection")
+        v.vreq_or_credential("fluentd", "appcollection_password", "appcollection")
     v.vns("fluentd")
     v.vver("fluentd")
     v.vurl("fluentd")
@@ -102,10 +100,10 @@ def main():
     setup_helm(vm_name, clu_name, online=online)
     repo, extra_set = "", ""
     if appco.from_appcollection(cfg, "fluentd", appco.SOURCE_APPCOLLECTION):
-        user, password = appco.credentials(cfg, APPCOLLECTION_PREFIX)
+        user, password = appco.credentials(cfg)
         if not user or not password:
-            die("fluentd: fluentd_source is \"appcollection\", so fluentd_appcollection_user and "
-                "fluentd_appcollection_password are needed — set them, set fluentd_appcollection_account "
+            die("fluentd: fluentd_source is \"appcollection\", so appcollection_user and "
+                "appcollection_password are needed — set them, set appcollection_account "
                 "to an \"appcollection\" credential file, or leave all three unset with exactly "
                 "one such file in the store (https://apps.rancher.io)")
         repo, extra_set = appco.prepare_appcollection_repo(

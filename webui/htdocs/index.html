@@ -83,6 +83,7 @@
       </div>
       <ul id="labIssues" class="lab-issues" aria-live="polite" hidden></ul>
       <div id="validateResult" class="validate-result" hidden></div>
+      <div id="validateNeeds" class="validate-needs" hidden></div>
       <div class="lab-actions">
         <input id="labName" type="text" value="lab" spellcheck="false" aria-label="lab file name">
         <button id="openBtn" class="btn" title="Open a lab definition (.json, .yaml) from this computer">Open…</button>
@@ -139,6 +140,7 @@
       <div id="wizardBody" class="wizard-body" aria-live="polite"></div>
       <aside id="wizardSoFar" class="wizard-sofar" aria-label="Your lab so far" hidden></aside>
     </div>
+    <p id="wizardMsg" class="wizard-blocked wizard-msg" role="alert" hidden></p>
     <p class="hint" id="wizardHint">Every answer has a default worked out from this installation: the images its hypervisors report, the credentials it holds, and what each product's own documentation asks for.</p>
     <div class="editor-foot">
       <button type="button" id="wizardClose" class="btn" title="Back to the canvas">Close</button>

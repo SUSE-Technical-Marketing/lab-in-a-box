@@ -6,7 +6,7 @@
 #
 # Reference: https://documentation.suse.com/multi-linux-manager/5.2/en/docs/specialized-guides/kubernetes-guide/server-kubernetes-deployment.html
 #
-# Schema version: 1.5
+# Schema version: 2.1
 #
 # ─── JSON section: "smlm" — SUSE Multi-Linux Manager server
 #
@@ -18,22 +18,22 @@
 #
 # Required for "kubernetes"
 #   smlm_fqdn              : fully-qualified domain name of the server (e.g. "smlm.cluster1.mydemo.lab")
-#   smlm_scc_user          : SUSE Customer Center account, used to log in to registry.suse.com for the chart images
-#   smlm_scc_password      : SUSE Customer Center account password
+#   scc_user          : (credential: scc) SUSE Customer Center account, used to log in to registry.suse.com for the chart images
+#   scc_password      : (credential: scc, secret) SUSE Customer Center account password
 #
 # Required for "podman"
-#   smlm_scc_regcode       : SUSE Customer Center registration code of the subscription. It registers the base
+#   scc_regcode       : (credential: scc, secret) SUSE Customer Center registration code of the subscription. It registers the base
 #                            product (SUSEConnect -r) and the SMLM module (SUSEConnect -p <product> -r <code>).
 #
 # Optional for "podman"
 #   smlm_coco_replicas     : replicas of the confidential-computing attestation container. Unset omits the flag.
 #   smlm_coco_image        : image of that container (default: "suse/multi-linux-manager/5.2/x86_64/server-attestation")
 #   smlm_coco_tag          : tag override for that image
-#   smlm_scc_account       : name of an encrypted credential file (credential_kind "scc") under
-#                            /etc/lab_creation/credentials/ to read smlm_scc_user, smlm_scc_password and
-#                            smlm_scc_regcode from. If unset and exactly one "scc" file exists, it is used.
+#   scc_account       : name of an encrypted credential file (credential_kind "scc") under
+#                            /etc/lab_creation/credentials/ to read scc_user, scc_password and
+#                            scc_regcode from. If unset and exactly one "scc" file exists, it is used.
 #                            Plaintext fields above remain valid.
-#   smlm_scc_user / smlm_scc_password
+#   scc_user / scc_password
 #                          : also used for the podman login to registry.suse.com, and for "mgr-sync add
 #                            credentials". That step is required when smlm_channels or smlm_activation_keys is set,
 #                            and setup_smlm_podman() fails with a clear message when they are missing. Without
@@ -66,13 +66,13 @@
 #
 # SUSE's server image ("podman")
 #   smlm_byos              : "true" when the node boots SUSE's SMLM server BYOS image (qcow2 for KVM, or a cloud
-#                            marketplace image). The image is registered with smlm_scc_regcode only. It needs no
+#                            marketplace image). The image is registered with scc_regcode only. It needs no
 #                            containers module, no SMLM extension and no tooling install. (default: false)
 #
 # Pre-built server images ("podman")
 #   smlm_preinstalled      : "true" when the image already contains an installed, channel-synced server. When the
 #                            uyuni-server container exists, SCC registration and the tooling install are skipped,
-#                            smlm_scc_regcode is not required, and channels already on the server are not re-added.
+#                            scc_regcode is not required, and channels already on the server are not re-added.
 #                            (default: false)
 #   smlm_image_admin_pass  : admin password the image was built with. When set and smlm_admin_pass does not log in,
 #                            the admin password is changed to smlm_admin_pass before any other step.
@@ -119,6 +119,12 @@
 #   smlm_activation_key_desc              : description; when unset, the key name
 #   smlm_activation_key_base_channel      : base channel label. Required when smlm_activation_key is set.
 #   smlm_activation_key_child_channels    : space-separated child channel labels
+#   smlm_activation_key_auto_child_channels : "true" also gives the key, when it is configured, the channels the
+#                                           server knows for its base channel: the mandatory channels of the product
+#                                           that base channel belongs to and those of its recommended extensions, the
+#                                           client tools among them (sync.content.listProducts), synced first with
+#                                           mgr-sync. A base channel of no product gets every child channel already
+#                                           under it on the server. (default: false)
 #   smlm_activation_key_universal_default : "true" marks it as the organization's universal default (default: false)
 #   smlm_activation_key_entitlements      : comma-separated, e.g. "enterprise_entitled,virtualization_host"
 #   smlm_activation_key_contact_method    : contact method
@@ -132,8 +138,8 @@
 #
 # Channels ("podman")
 #   smlm_channels          : software channel labels (list or space-separated string), added with "mgr-sync add
-#                            channels", together with every activation key's child channels. Needs smlm_scc_user
-#                            and smlm_scc_password.
+#                            channels", together with every activation key's child channels. Needs scc_user
+#                            and scc_password.
 #   smlm_sync_channels     : channels to ensure are synced (via "mgr-sync add channel <label>" when not already
 #                            present) before the activation key is created.
 #   smlm_beta_channels     : BETA-flagged channel labels. They are merged into smlm_channels and treated identically.
@@ -152,14 +158,16 @@
 #                                  "secret_access_key"}, {"label", "type": "libvirt", "uri", "sasl_username",
 #                                  "sasl_password"}]
 #                            The "aws" credentials are usually left out of the entry and resolved from a
-#                            long-lived IAM key, see smlm_vhm_aws_account below. A key on the entry overrides the
+#                            long-lived IAM key, see vhm_aws_account below. A key on the entry overrides the
 #                            resolved one for that manager only. The gatherer polls for ever, so it needs a key
 #                            that does not expire, not an SSO or STS session. For "libvirt", sasl fields are
 #                            optional and can be omitted for SSH-key auth, e.g.
 #                            "qemu+ssh://root@nuc6.mydemo.lab/system".
-#   smlm_vhm_aws_account   : name of a 'vhm_aws' credential file under /etc/lab_creation/credentials/ with
+#   vhm_aws_account   : name of a 'vhm_aws' credential file under /etc/lab_creation/credentials/ with
 #                            vhm_aws_access_key_id and vhm_aws_secret_access_key. Auto-discovered when it is the only
 #                            such file and this is unset.
+#   vhm_aws_access_key_id : (credential: vhm_aws) access key ID of the AWS user the "aws" managers poll with, when no 'vhm_aws' credential has one
+#   vhm_aws_secret_access_key : (credential: vhm_aws, secret) its secret access key
 #
 # Virtual guest provisioning (explicit trigger, --provision-guests; a real new VM is created)
 #   smlm_virtual_guests    : [{"host": "nuc6.mydemo.lab" (an already registered client),
@@ -364,18 +372,29 @@
 #                            For promote, from_env is the stage being promoted from. The server picks the next stage.
 #                            "wait" polls the environment until it is built or failed.
 #
-# SCAP compliance auditing
-#   smlm_scap_scans        : [{"system" or "group", "xccdf_path", "profile"}]. Exactly one of system or group. A group
-#                            expands to its members. Idempotent by system and xccdf_path. The XCCDF path and the scanner
-#                            must already exist on the target, unless ensure_openscap_prerequisites() installs them.
-#                            Run with install_smlm.py <lab-file> --run-scap-scans. It never runs automatically.
-#   smlm_scap_policies     : [{"policy_name", "scap_content_id" (a content id uploaded through the Web UI), "xccdf_profile_id"
-#                            (read it from the uploaded document), "description", "earliest" (ISO local date-time),
-#                            "tailoring_file", "tailoring_profile_id", "oval_files", "advanced_args",
+# SCAP compliance auditing (OpenSCAP)
+#   The server's own API decides what runs. SUSE Multi-Linux Manager 5.2, and the Uyuni release built from the same
+#   code, have SCAP content, policies and the scans below; older servers have only the legacy "xccdf_path" scans.
+#   smlm_scap_content    : [{"name", "datastream" (e.g. "ssg-sle16-ds.xml"), "description", "url", "xccdf_url"}]
+#                            SCAP data streams uploaded as SCAP content, automatic and idempotent by name. Without "url"
+#                            the data stream comes from the ComplianceAsCode release smlm_scap_content_release; a "url"
+#                            ending in .zip is such a release archive, any other "url" is the data stream itself.
+#                            "xccdf_url" adds a separate XCCDF file. Downloaded inside the server container.
+#   smlm_scap_content_release : ComplianceAsCode release for content without its own url (default: 0.1.83)
+#   smlm_scap_policies   : [{"policy_name", "scap_content" (a content name) or "scap_content_id", "xccdf_profile_id"
+#                            (e.g. "xccdf_org.ssgproject.content_profile_cis"), "description", "earliest" (ISO local
+#                            date-time), "tailoring_file", "tailoring_profile_id", "oval_files", "advanced_args",
 #                            "fetch_remote_resources": false}]
-#                            Automatic and idempotent by name. It logs in as smlm_admin_user through the Web UI route. That
-#                            route is internal and may change between releases. SCAP content and tailoring files are not
-#                            uploaded by this module. Upload them once through the Web UI, then use their ids here.
+#                            Automatic and idempotent by name. Content and policies are made through the Web UI routes,
+#                            logged in as the admin account; those routes are internal and may change between releases.
+#   smlm_scap_scans      : [{"system" or "group", and one of: "policy" (a policy name); "scap_content" with
+#                            "xccdf_profile_id" and optionally "tailoring_file" (a tailoring file name),
+#                            "tailoring_profile_id", "oval_files", "advanced_args", "fetch_remote_resources"; or, on
+#                            servers older than 5.2, "xccdf_path" (an XCCDF file already on the client) with "profile"}]
+#                            A group expands to its members. For "policy" and "scap_content" the server first installs
+#                            the OpenSCAP scanner on each target (openscap-utils, openscap-scanner or libopenscap8,
+#                            whichever its channels offer). Run with install_smlm.py <lab-file> --run-scap-scans. It never runs
+#                            automatically.
 #
 # CVE audit (read only, no JSON)
 #   install_smlm.py <lab-file> --cve-audit CVE-YYYY-NNNNN         systems' patch status for the CVE
@@ -428,17 +447,16 @@ PLUGIN = {
     "requires_kubernetes": ["rke2", "k3s"],
     "requires_cluster": ["ingress", "storageclass"],
     "aux_services": [],
+    # What a server node of smlm_deployment "podman" boots, best first: os_channels.OSES keys. The step builder gives
+    # the server the newest reported image of the first key that has one.
+    "server_images": ["slmicro62", "slmicro61", "sles16", "sles15sp7"],
 }
 
-import json
 import os
-import re
 import shlex
-import ssl
 import subprocess
 import sys
 import time
-import xmlrpc.client
 from pathlib import Path
 
 for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().parent.parent / "libs")):
@@ -449,77 +467,10 @@ import addon_common as ac  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
 import spacecmd_common as sc  # noqa: E402
+import mgr_server as ms  # noqa: E402
 from lab_creation import (setup_helm, ssh_run, ssh_output, add_service_dns, check_ssh_conn, reboot_vm, die, log,  # noqa: E402
                           install_packages, ensure_podman)  # noqa: E402
-
-
-_SALT_STATE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-_BOOTSTRAP_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-
-
-def _is_true(value):
-    return value is True or str(value).lower() == "true"
-
-
-def _api_login_ok(hostname, login, password):
-    """True if login/password authenticates against the server's XML-RPC API."""
-    ctx = ssl._create_unverified_context()  # lab server, self-signed certificate
-    client = xmlrpc.client.ServerProxy("https://{}/rpc/api".format(hostname), context=ctx)
-    try:
-        client.auth.logout(client.auth.login(login, password))
-        return True
-    except xmlrpc.client.Fault:
-        return False
-
-
-def rotate_admin_password(hostname, admin, password, previous):
-    """
-    Make `password` the admin password of a server built from an image whose
-    admin password was `previous` (smlm_image_admin_pass). No-op when
-    `password` already works; dies when neither does.
-    """
-    if _api_login_ok(hostname, admin, password):
-        return
-    if not previous or not _api_login_ok(hostname, admin, previous):
-        die("neither smlm_admin_pass nor smlm_image_admin_pass log in as '{}' on '{}'".format(
-            admin, hostname))
-    print("- Replacing the image's admin password with this lab's smlm_admin_pass")
-    ctx = ssl._create_unverified_context()
-    client = xmlrpc.client.ServerProxy("https://{}/rpc/api".format(hostname), context=ctx)
-    key = client.auth.login(admin, previous)
-    try:
-        client.user.setDetails(key, admin, {"password": password})
-    finally:
-        client.auth.logout(key)
-
-
-def _existing_channels(hostname, admin, password):
-    """Software channel labels already present on the server."""
-    out = ssh_run(hostname, "mgrctl exec -- spacecmd -q -u {} -p {} -- softwarechannel_list".format(
-        shlex.quote(admin), shlex.quote(password)), check=False, capture=True).stdout or ""
-    return {line.strip() for line in out.splitlines() if line.strip()}
-
-
-def ensure_salt_auto_accept(hostname):
-    print("- Enabling salt auto_accept for new minion keys")
-    script = ("mkdir -p /etc/salt/master.d && "
-              "printf 'auto_accept: True\\n' > /etc/salt/master.d/zz-lab-auto-accept.conf && "
-              "systemctl restart salt-master")
-    # mgrctl exec joins its arguments without quoting, so `sh -c '<script>'` would run only its first word: the
-    # script goes in over stdin instead.
-    ssh_run(hostname, "echo {} | mgrctl exec -i -- bash -s".format(shlex.quote(script)), check=False)
-
-
-def ensure_bootstrap_scripts(hostname, scripts):
-    for entry in scripts:
-        name, url = entry["name"], entry["url"]
-        print("- Publishing bootstrap script /pub/bootstrap/{}".format(name))
-        tmp = "/tmp/lab-bootstrap-{}".format(name)
-        dest = "/srv/www/htdocs/pub/bootstrap/{}".format(name)
-        ssh_run(hostname, "curl -4 -fsSL --retry 5 -o {tmp} {url} && "
-                          "mgrctl cp {tmp} server:{dest} && "
-                          "mgrctl exec -- chmod 0755 {dest} && rm -f {tmp}".format(
-                              tmp=shlex.quote(tmp), url=shlex.quote(url), dest=shlex.quote(dest)))
+from mgr_server import rotate_admin_password, ensure_salt_auto_accept, ensure_bootstrap_scripts  # noqa: E402
 
 
 def _registry_login(hostname, scc_user, scc_password):
@@ -535,7 +486,7 @@ def _registry_login(hostname, scc_user, scc_password):
         ssh_run(hostname, "echo {} | podman login -u {} --password-stdin registry.suse.com".format(
             shlex.quote(scc_password), shlex.quote(scc_user)), check=False)
     else:
-        print("- smlm_scc_user/smlm_scc_password not set — skipping podman login to "
+        print("- scc_user/scc_password not set — skipping podman login to "
               "registry.suse.com; relying on SUSEConnect registration alone to authorize "
               "the image pull (see setup_smlm_podman()'s own docstring)")
 
@@ -551,11 +502,11 @@ def _register_byos_image(hostname, virt_srv, regcode):
     if ssh_run(hostname, "command -v mgradm", check=False).returncode != 0:
         die("smlm_byos is set, but '{}' has no mgradm — boot it from SUSE's SUSE Multi-Linux "
             "Manager Server BYOS image".format(hostname))
-    print("- smlm_byos: registering SUSE's SMLM Server image with smlm_scc_regcode")
+    print("- smlm_byos: registering SUSE's SMLM Server image with scc_regcode")
     transactional = ssh_run(hostname, "command -v transactional-update", check=False).returncode == 0
     cmd = "transactional-update --quiet register -r {}" if transactional else "SUSEConnect -r {}"
     if ssh_run(hostname, cmd.format(shlex.quote(regcode)), check=False).returncode != 0:
-        die("could not register '{}' with smlm_scc_regcode".format(hostname))
+        die("could not register '{}' with scc_regcode".format(hostname))
     if transactional:
         reboot_vm(virt_srv, hostname)
         time.sleep(5)
@@ -568,9 +519,9 @@ def _validate(v):
         # Traditional mgradm/podman deployment (see setup_smlm_podman()) — no
         # Kubernetes cluster/fqdn-for-ingress fields apply here at all.
         # smlm_scc_product has a real, confirmed default (see the JSON
-        # section comment above) so it's not required here; smlm_scc_regcode
+        # section comment above) so it's not required here; scc_regcode
         # has no possible default (per-customer) and always is.
-        # smlm_scc_user/smlm_scc_password are recommended (needed for
+        # scc_user/scc_password are recommended (needed for
         # `podman login registry.suse.com`) but not unconditionally
         # required — setup_smlm_podman() degrades to relying on SUSEConnect
         # alone if they're absent, per the official docs' own framing of the
@@ -583,779 +534,150 @@ def _validate(v):
         # setup_smlm_podman()), so neither the regcode nor the mirror
         # credentials can be required up front — setup_smlm_podman() still
         # dies at runtime if channels turn out to be missing.
-        if not _is_true(cfg.get("smlm_preinstalled")):
-            v.vreq_or_credential("smlm", "smlm_scc_regcode", "scc", account_field="smlm_scc_account")
-        if (cfg.get("smlm_channels") or cfg.get("smlm_activation_keys")) and not _is_true(cfg.get("smlm_preinstalled")):
-            v.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
-            v.vreq_or_credential("smlm", "smlm_scc_password", "scc", account_field="smlm_scc_account")
+        if not ms.is_true(cfg.get("smlm_preinstalled")):
+            v.vreq_or_credential("smlm", "scc_regcode", "scc")
+        if ((cfg.get("smlm_channels") or cfg.get("smlm_activation_keys") or ms.has_auto_child_channels(cfg, "smlm"))
+                and not ms.is_true(cfg.get("smlm_preinstalled"))):
+            v.vreq_or_credential("smlm", "scc_user", "scc")
+            v.vreq_or_credential("smlm", "scc_password", "scc")
     else:
         v.vreq("smlm", "smlm_fqdn")
-        v.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
-        v.vreq_or_credential("smlm", "smlm_scc_password", "scc", account_field="smlm_scc_account")
+        v.vreq_or_credential("smlm", "scc_user", "scc")
+        v.vreq_or_credential("smlm", "scc_password", "scc")
     v.vns("smlm")
     v.vver("smlm")
     v.vbool("smlm", "smlm_super_privileged")
     v.vbool("smlm", "smlm_db_ha")
     v.vbool("smlm", "smlm_db_ha_sync")
-    v.vbool("smlm", "smlm_preinstalled")
     v.vbool("smlm", "smlm_byos")
-    v.vbool("smlm", "smlm_salt_auto_accept")
-    for entry in cfg.get("smlm_salt_states") or []:
-        if not isinstance(entry, dict) or not _SALT_STATE_NAME_RE.match(str(entry.get("name", ""))):
-            v.errors.append("[ERROR] smlm.smlm_salt_states: every entry needs a 'name' of letters, digits, "
-                            "'.', '_' and '-' (it is the directory under /srv/salt)")
-            continue
-        if bool(entry.get("url")) == bool(entry.get("rpm")):
-            v.errors.append("[ERROR] smlm.smlm_salt_states[{}]: set exactly one of 'url' and "
-                            "'rpm'".format(entry.get("name")))
-        for key in ("url", "rpm"):
-            if entry.get(key) and not str(entry[key]).startswith(("http://", "https://")):
-                v.errors.append("[ERROR] smlm.smlm_salt_states[{}].{}: must be an http(s) URL".format(
-                    entry.get("name"), key))
-        if entry.get("sha256") and not re.match(r"^[0-9a-fA-F]{64}$", str(entry["sha256"])):
-            v.errors.append("[ERROR] smlm.smlm_salt_states[{}].sha256: must be 64 hex characters".format(
-                entry.get("name")))
-    for entry in cfg.get("smlm_bootstrap_scripts") or []:
-        if not isinstance(entry, dict) or not entry.get("url") or not _BOOTSTRAP_NAME_RE.match(str(entry.get("name", ""))):
-            v.errors.append("[ERROR] smlm.smlm_bootstrap_scripts: every entry needs a plain file "
-                            "'name' (letters, digits, '.', '_', '-') and a 'url'")
-    for dist in cfg.get("smlm_distributions") or []:
-        for key in ("iso_url", "iso_checksum_url"):
-            if isinstance(dist, dict) and dist.get(key) and not str(dist[key]).startswith(("http://", "https://")):
-                v.errors.append("[ERROR] smlm.smlm_distributions[{}].{}: must be an http(s) URL".format(
-                    dist.get("name", "?"), key))
-    for ks in cfg.get("smlm_kickstart_profiles") or []:
-        agama = ks.get("agama_profile") if isinstance(ks, dict) else None
-        if agama is not None:
-            if not isinstance(agama, dict) or not isinstance(agama.get("product"), dict) or not agama["product"].get("id"):
-                v.errors.append("[ERROR] smlm.smlm_kickstart_profiles[{}].agama_profile: must be an Agama profile "
-                                "object with product.id".format(ks.get("name", "?")))
-            extra = [k for k in ("root_password", "variables", "activation_keys", "child_channels", "scripts") if ks.get(k)]
-            if extra:
-                v.errors.append("[ERROR] smlm.smlm_kickstart_profiles[{}]: {} do not apply to an agama_profile entry; "
-                                "put them in the Agama profile".format(ks.get("name", "?"), ", ".join(extra)))
-        for script in (ks.get("scripts") or []) if isinstance(ks, dict) else []:
-            if (not isinstance(script, dict) or not script.get("name") or not script.get("contents")
-                    or (script.get("type") or "post") not in ("pre", "post")):
-                v.errors.append("[ERROR] smlm.smlm_kickstart_profiles[{}].scripts: every script needs 'name', "
-                                "'contents' and a 'type' of pre or post".format(ks.get("name", "?")))
+    ms.validate(v, "smlm")
     v.vport("smlm", "smlm_db_ha_replicas")
 
 
 # ─── Traditional (mgradm/podman) deployment ─────────────────────────────────
-# A genuine SMLM install uses its own deployment path, not Uyuni's. The SUSE documentation has a separate guide for
-# SMLM with the same mgradm and podman tooling, sourced from the SUSE registries.
 
-def _resolve_and_fill_vhm_credentials(cfg, virtual_host_managers):
+def setup_smlm_podman(hostname, virt_srv, cfg, lab_file=None):
     """
-    Resolves the shared smlm_vhm_aws_account credential (see that JSON
-    field's own doc comment for why this needs a real, long-lived AWS key
-    rather than this project's usual SSO/STS cloud_account mechanism) and
-    fills it into every "aws"-type entry in virtual_host_managers that
-    doesn't already carry its own explicit access_key_id/secret_access_key.
-    Split out from setup_smlm_podman() itself so it can be run through
-    run_provisioning_step() like every other step — see that call site's
-    own comment for the real cascading-failure bug this fixes.
-    """
-    vhm_creds = ac.resolve_credential(
-        cfg, "vhm_aws",
-        {"vhm_aws_access_key_id": "smlm_vhm_aws_access_key_id",
-         "vhm_aws_secret_access_key": "smlm_vhm_aws_secret_access_key"},
-        account_key="smlm_vhm_aws_account")
-    for vhm in virtual_host_managers:
-        if (vhm.get("type") or "aws") == "aws":
-            vhm.setdefault("access_key_id", vhm_creds["vhm_aws_access_key_id"])
-            vhm.setdefault("secret_access_key", vhm_creds["vhm_aws_secret_access_key"])
+    Install SUSE Multi-Linux Manager with mgradm and podman directly on a dedicated host or VM, without Kubernetes, then
+    configure it through libs/mgr_server.py, the steps install_uyuni shares.
 
+    lab_file: the lab definition's path. With it, a provisioning step that exhausts its bounded retries is handed to a
+    detached worker that re-runs this script with --retry-step-worker <label> (mgr_server.provision). None disables
+    that hand-off, and such a step is reported as failed.
 
-def setup_smlm_podman(hostname, virt_srv, cfg, lab_file=None, only_step=None):
-    """
-    Install SUSE Multi-Linux Manager with mgradm and podman directly on a dedicated host or VM, without Kubernetes.
-
-    lab_file: the lab definition's own path, needed only so a provisioning step that exhausts its bounded
-    retries can hand itself off to a detached forever-retry worker (see the provisioning block's own
-    comment below) that re-invokes this script with --retry-step-worker. None (every existing direct
-    caller, including this project's own tests) disables that hand-off outright — every step then behaves
-    exactly as it always has, reported as failed after its bounded attempts rather than retried forever.
-
-    only_step: worker-dispatch mode (see main()'s --retry-step-worker). When set, every provisioning step
-    below except the one named is skipped outright, and the named one runs forever (not through its own
-    bounded retries at all) via run_forever_retry_worker(), never returning until it actually succeeds.
-    This is how --retry-step-worker re-enters exactly one step in its own detached process: the SAME
-    step definitions below are reused unchanged, rather than kept a second time in a separate registry
-    that could drift out of sync with them. Dies if only_step names a step this function does not define
-    (a provisioning_steps structure the lab's own config doesn't reach, or a stale/mistyped label).
-    Also skips the whole SCC-registration/podman-mgradm-install/channel-sync preamble above the step
-    dispatch: that's unconditional, one-time server setup, already done by the normal run that got far
-    enough to need a worker in the first place — re-running it from every single step's own worker
-    both wastes time and (confirmed live) makes concurrent workers collide on the same zypper/
-    SUSEConnect/mgr-sync calls against the same host.
-
-    The function reuses the mgradm install and container health-wait helpers in libs/mgradm_common.py, which are shared with
-    install_uyuni. The underlying tool and container mechanics are the same for Uyuni and SMLM. What differs is where mgradm,
-    mgrctl and the server images come from.
-
-    install_uyuni adds Uyuni's community OBS repository, which needs no entitlement. A SMLM install registers the host with SCC
-    for the SUSE Multi-Linux Manager module, so mgradm, mgrctl and the entitled images pulled from registry.suse.com are the
-    licensed product.
+    The host is registered with SCC for the SUSE Multi-Linux Manager module, so mgradm, mgrctl and the entitled images
+    pulled from registry.suse.com are the licensed product. install_uyuni uses Uyuni's community OBS repository instead.
 
     Options (smlm_*, see the module reference):
-      - smlm_scc_regcode registers the base product with SUSEConnect -r. It is also passed to the module registration
+      - scc_regcode registers the base product with SUSEConnect -r. It is also passed to the module registration
         (SUSEConnect -p <product> -r <code>).
       - smlm_scc_product is the SCC identifier of the SMLM module. The default is "Multi-Linux-Manager-Server-SLE/5.2/x86_64".
-      - smlm_scc_user and smlm_scc_password are the SCC account for "podman login registry.suse.com". The login is skipped with a
+      - scc_user and scc_password are the SCC account for "podman login registry.suse.com". The login is skipped with a
         warning when they are unset.
       - On plain SLES 15 SP7, podman is not preinstalled. The function enables the containers module (SUSEConnect -p
         sle-module-containers/15.7/x86_64), installs podman and enables its socket. SL Micro ships podman already.
     """
     from mgradm_common import run_install_with_pg_hba_guard, ensure_server_container_active
 
-    # Needed by the only_step dispatch far below (the "organizations" step) too, so read before the
-    # `if not only_step` guard that skips the rest of this preamble — these two are plain cfg.get()
-    # reads, not SSH calls, so hoisting them costs nothing on the normal, non-worker path.
     admin = cfg.get("smlm_admin_user") or "admin"
     password = cfg.get("smlm_admin_pass") or "Smlm12345"
+    regcode = cfg.get("scc_regcode")
+    product = cfg.get("smlm_scc_product") or "Multi-Linux-Manager-Server-SLE/5.2/x86_64"
+    scc_user = cfg.get("scc_user")
+    scc_password = cfg.get("scc_password")
+    # A pre-built image (smlm_preinstalled) already contains the registered tooling and the installed server, so SCC
+    # registration is skipped and no regcode is needed. The uyuni-server unit creates its container when it starts,
+    # which can be after SSH answers on a freshly booted image, so the unit is started (it returns once the container
+    # runs) before the container is looked for.
+    preinstalled = ms.is_true(cfg.get("smlm_preinstalled")) and ssh_run(
+        hostname, "systemctl cat uyuni-server.service >/dev/null 2>&1 && systemctl start uyuni-server.service; "
+                  "podman container exists uyuni-server", check=False).returncode == 0
+    if preinstalled:
+        print("- smlm_preinstalled: uyuni-server already present — skipping SCC registration "
+              "and mgradm tooling install")
+    elif not regcode:
+        print("ERROR: smlm_preinstalled is set but '{}' has no uyuni-server container, and no "
+              "scc_regcode is set to install one".format(hostname), file=sys.stderr)
+        sys.exit(1)
+    elif ms.is_true(cfg.get("smlm_byos")):
+        _register_byos_image(hostname, virt_srv, regcode)
+        _registry_login(hostname, scc_user, scc_password)
+    else:
+        print("- Registering the host with SCC")
+        ssh_run(hostname, "SUSEConnect -r {}".format(shlex.quote(regcode)), check=False)
+        # sle-module-containers must be registered before the SMLM extension. SCC rejects the SMLM module with HTTP 422
+        # when the containers module is not already active. The module is free and needs no regcode. It is registered for
+        # every base OS, because the dependency check runs regardless of the base OS.
+        ssh_run(hostname, "SUSEConnect -p sle-module-containers/15.7/x86_64", check=False)
+        r = ssh_run(hostname, "SUSEConnect -p {} -r {}".format(shlex.quote(product), shlex.quote(regcode)),
+                    check=False)
+        if r.returncode != 0:
+            die("could not register the SUSE Multi-Linux Manager module ('{}') on '{}' via SUSEConnect "
+                "— confirm smlm_scc_product is the real product identifier".format(product, hostname))
 
-    if not only_step:
-        # Everything below this point — SCC registration, the podman/mgradm install, the server
-        # bootstrap, and the channel-sync/mgr-sync-credentials setup — is unconditional, real SSH work
-        # against `hostname`, already done by the normal (non-worker) run that got far enough to need
-        # a --retry-step-worker for one specific step in the first place. Re-running it here on EVERY
-        # worker process would mean every step's own forever-retry worker does it again, and several
-        # of them do it concurrently: confirmed live 2026-11-06, six independent --retry-step-worker
-        # processes (action chains, image profiles, maintenance schedules, image build hosts, system
-        # custom values, recurring actions) each one re-ran this ENTIRE preamble — never just their
-        # own named step — before only_step's own gate further down even got a chance to apply.
-        # Five of them collided on the exact same zypper/SUSEConnect lock while re-registering the
-        # same host ("System management is locked by ... zypper"); the sixth's traceback shows it
-        # died inside this preamble's own "mgr-sync add channels" line, not its ensure_recurring_
-        # schedules step at all. All six died without ever succeeding. only_step is set ONLY by
-        # --retry-step-worker (see this function's own docstring), so this is exactly the one case
-        # that must skip straight to the step dispatch instead.
-        regcode = cfg.get("smlm_scc_regcode")
-        product = cfg.get("smlm_scc_product") or "Multi-Linux-Manager-Server-SLE/5.2/x86_64"
-        email = cfg.get("smlm_email") or "admin@lab.local"
+        _registry_login(hostname, scc_user, scc_password)
 
-        scc_user = cfg.get("smlm_scc_user")
-        scc_password = cfg.get("smlm_scc_password")
-        # A pre-built image (smlm_preinstalled) already contains the registered tooling and the installed server, so SCC
-        # registration is skipped and no regcode is needed. The uyuni-server unit creates its container when it starts,
-        # which can be after SSH answers on a freshly booted image, so the unit is started (it returns once the container
-        # runs) before the container is looked for.
-        preinstalled = _is_true(cfg.get("smlm_preinstalled")) and ssh_run(
-            hostname, "systemctl cat uyuni-server.service >/dev/null 2>&1 && systemctl start uyuni-server.service; "
-                      "podman container exists uyuni-server", check=False).returncode == 0
-        if preinstalled:
-            print("- smlm_preinstalled: uyuni-server already present — skipping SCC registration "
-                  "and mgradm tooling install")
-        elif not regcode:
-            print("ERROR: smlm_preinstalled is set but '{}' has no uyuni-server container, and no "
-                  "smlm_scc_regcode is set to install one".format(hostname), file=sys.stderr)
-            sys.exit(1)
-        elif _is_true(cfg.get("smlm_byos")):
-            _register_byos_image(hostname, virt_srv, regcode)
-            _registry_login(hostname, scc_user, scc_password)
-        else:
-            print("- Registering the host with SCC")
-            ssh_run(hostname, "SUSEConnect -r {}".format(shlex.quote(regcode)), check=False)
-            # sle-module-containers must be registered before the SMLM extension. SCC rejects the SMLM module with HTTP 422
-            # when the containers module is not already active. The module is free and needs no regcode. It is registered for
-            # every base OS, because the dependency check runs regardless of the base OS.
-            ssh_run(hostname, "SUSEConnect -p sle-module-containers/15.7/x86_64", check=False)
-            r = ssh_run(hostname, "SUSEConnect -p {} -r {}".format(shlex.quote(product), shlex.quote(regcode)),
-                        check=False)
-            if r.returncode != 0:
-                die("could not register the SUSE Multi-Linux Manager module ('{}') on '{}' via SUSEConnect "
-                    "— confirm smlm_scc_product is the real product identifier (see setup_smlm_podman()'s "
-                    "own docstring for how to find it)".format(product, hostname))
-
-            _registry_login(hostname, scc_user, scc_password)
-
-            print("- Installing mgradm tooling")
-            pkgs = ["mgradm", "mgradm-bash-completion", "mgrctl", "mgrctl-bash-completion",
-                    "uyuni-storage-setup-server"]
-            is_transactional = ssh_run(hostname, "command -v transactional-update", check=False).returncode == 0
-            if is_transactional:
-                # SL Micro base — ships podman by default; package changes land in a
-                # new snapshot that only takes effect after a reboot, same as
-                # install_uyuni's own (Micro-only) assumption. reboot=False: the
-                # reboot below goes through the hypervisor instead.
-                install_packages(hostname, pkgs, reboot=False)
-                reboot_vm(virt_srv, hostname)
-                time.sleep(5)
-                check_ssh_conn(hostname)
-            else:
-                # Plain SLES 15 SP7 base (the other officially-supported SMLM base) —
-                # does NOT ship podman by default; needs an explicit podman
-                # install/enable first (confirmed from the official docs). The
-                # containers module itself is already registered above, before the
-                # SMLM module registration attempt — no need to repeat it here.
-                ensure_podman(hostname)
-                install_packages(hostname, pkgs)
-
-        print("- Installing SUSE Multi-Linux Manager server")
-        org = cfg.get("smlm_org") or "lab"
-        # Same flags as install_uyuni's `mgradm install podman` call. mgradm and podman behave the same for both products.
-        # Every value is shell-quoted. An unquoted multi-word value such as --organization "SUSE Test" is split by the remote
-        # shell, and mgradm then reads the leftover word as an FQDN.
-        #
-        # A previous `mgradm install` can fail after the bootstrap has finished (schema, organization and admin), for example
-        # while checking an optional image the subscription is not entitled to. The server is then healthy, but mgradm refuses
-        # a second install ("Server is already initialized!"), and the only other path is a full uninstall. The function
-        # detects an existing, populated server and goes straight to the health checks and post-install steps.
-        already_initialized = ssh_run(hostname, "podman container exists uyuni-server", check=False).returncode == 0
-        if already_initialized:
-            print("- uyuni-server container already exists — skipping mgradm install, resuming "
-                  "from the post-install steps (a prior run's mgradm install likely died AFTER "
-                  "the real bootstrap completed; see this line's own comment)")
-        else:
-            install_cmd = (
-                "mgradm install podman "
-                "--admin-login {} "
-                "--admin-password {} "
-                "--email {} "
-                "--ssl-password {} "
-                "--organization {}".format(
-                    shlex.quote(admin), shlex.quote(password), shlex.quote(email),
-                    shlex.quote(cfg.get("smlm_ssl_password") or password), shlex.quote(org)))
-            # Confidential Computing attestation container — see this JSON section's
-            # own smlm_coco_replicas doc comment above for the
-            # `mgradm install podman --help` flags this maps to.
-            for field in ("country", "state", "city", "org", "ou"):
-                if cfg.get("smlm_ssl_" + field):
-                    install_cmd += " --ssl-{} {}".format(field, shlex.quote(str(cfg["smlm_ssl_" + field])))
-            if cfg.get("smlm_coco_replicas") is not None:
-                install_cmd += " --coco-replicas {}".format(shlex.quote(str(cfg["smlm_coco_replicas"])))
-            if cfg.get("smlm_coco_image"):
-                install_cmd += " --coco-image {}".format(shlex.quote(cfg["smlm_coco_image"]))
-            if cfg.get("smlm_coco_tag"):
-                install_cmd += " --coco-tag {}".format(shlex.quote(cfg["smlm_coco_tag"]))
-            run_install_with_pg_hba_guard(hostname, install_cmd)
-
-            time.sleep(60)
-            ssh_run(hostname, "reboot", check=False)
+        print("- Installing mgradm tooling")
+        pkgs = ["mgradm", "mgradm-bash-completion", "mgrctl", "mgrctl-bash-completion",
+                "uyuni-storage-setup-server"]
+        if ssh_run(hostname, "command -v transactional-update", check=False).returncode == 0:
+            # SL Micro ships podman. Package changes land in a new snapshot that takes effect after the reboot, which
+            # goes through the hypervisor.
+            install_packages(hostname, pkgs, reboot=False)
+            reboot_vm(virt_srv, hostname)
             time.sleep(5)
             check_ssh_conn(hostname)
-        ensure_server_container_active(hostname)
-        if cfg.get("smlm_image_admin_pass"):
-            rotate_admin_password(hostname, admin, password, cfg["smlm_image_admin_pass"])
-        if _is_true(cfg.get("smlm_salt_auto_accept")):
-            ensure_salt_auto_accept(hostname)
-        ensure_bootstrap_scripts(hostname, cfg.get("smlm_bootstrap_scripts") or [])
-
-        print("SUSE Multi-Linux Manager available at: https://{}  ({} / {})".format(hostname, admin, password))
-
-        # smlm_channels is a JSON array in the lab definition. The command is built from a normalized list, which accepts
-        # either a list or a pre-joined string. Formatting a Python list directly would produce one malformed argument.
-        channels = cfg.get("smlm_channels") or []
-        if isinstance(channels, str):
-            channels = channels.split()
-
-        # smlm_beta_channels is merged into the channel list. mgr-sync treats BETA channels like any other channel.
-        for c in cfg.get("smlm_beta_channels") or []:
-            if c not in channels:
-                channels.append(c)
-
-        # The child channels of each activation key are added to the set of channels to sync, de-duplicated against
-        # smlm_channels. An activation key refers to child channels that are otherwise never synced, such as the
-        # managertools channels that provide venv-salt-minion. Without them the link call fails with "Invalid channel", and
-        # clients bootstrapped with that key receive the wrong tooling.
-        for key_cfg in ([cfg] + list(cfg.get("smlm_activation_keys") or [])):
-            for c in (key_cfg.get("smlm_activation_key_child_channels") or "").split():
-                if c not in channels:
-                    channels.append(c)
-
-        if preinstalled and channels:
-            present = _existing_channels(hostname, admin, password)
-            channels = [c for c in channels if c not in present]
-            print("- smlm_preinstalled: {} requested channel(s) missing from the image{}".format(
-                len(channels), (": " + " ".join(channels)) if channels else " — skipping mgr-sync"))
-        if channels or (cfg.get("smlm_activation_keys") and not preinstalled):
-            # Registering the mirror credentials is required, not optional. mgr-sync uses the server's SCC organization
-            # credentials to find the entitled channels and products. `mgr-sync add credentials` asks five questions: the
-            # local admin's login and password, then the SCC user, the SCC password and its confirmation. Each answer must be
-            # sent. Otherwise the call waits for input and ends with a general error, which this function does not report.
-            # The five-line input completes with "Successfully added credentials."
-            if not (scc_user and scc_password):
-                die("smlm_channels/smlm_activation_keys are set but smlm_scc_user/smlm_scc_password "
-                    "are not — mgr-sync cannot see any entitled channels without the SCC organization "
-                    "credentials registered on '{}' first (`mgr-sync add credentials`)".format(hostname))
-            print("- Registering SCC organization (mirror) credentials with mgr-sync")
-            # -i is required. mgrctl exec does not forward stdin unless -i is given, so without it the input is dropped.
-            ssh_run(hostname, "mgrctl exec -i -- mgr-sync add credentials",
-                    input_text="{}\n{}\n{}\n{}\n{}\n".format(admin, password, scc_user, scc_password, scc_password),
-                    check=False)
-
-        if channels:
-            # mgr-sync add credentials does not fill the product and channel catalog. A separate `mgr-sync refresh` is needed,
-            # and it contacts the SCC API. The wait loop below has a timeout, and a refresh runs first, so the loop does not
-            # depend on the server's own scheduled job.
-            print("- Refreshing mgr-sync's product/channel catalog from SCC")
-            ssh_run(hostname, "mgrctl exec -- mgr-sync refresh", check=False)
-
-            count = 0
-            max_retries = 60  # 10 min — the refresh above should make this near-instant; this
-                               # bound exists only as a safety net, not the primary fix.
-            print("- Waiting for channel list to sync")
-            while True:
-                time.sleep(10)
-                count += 1
-                print("Retry {}".format(count), end="\r")
-                out = ssh_run(hostname, "mgrctl exec -- mgr-sync list channels 2>/dev/null",
-                              check=False, capture=True).stdout or ""
-                if any("no channels found." not in line.lower() for line in out.splitlines()):
-                    break
-                if count >= max_retries:
-                    die("channel list on '{}' is still empty after mgr-sync refresh + {} retries "
-                        "({} min) — check 'mgrctl exec -- mgr-sync refresh' and 'mgrctl exec -- "
-                        "mgr-sync list channels' there directly".format(
-                            hostname, max_retries, max_retries * 10 // 60))
-            time.sleep(300)
-            channel_args = " ".join(shlex.quote(c) for c in channels)
-            ssh_run(hostname, "mgrctl exec -- mgr-sync add channels {}".format(channel_args))
-            ensure_channel_sync_monitor(hostname, admin, password)
-            ensure_bootstrap_repo_monitor(hostname)
-            print("  NOTE: channels have been ADDED but not necessarily fully SYNCED yet — real "
-                  "package content is now downloading from SCC in the background, one channel at "
-                  "a time (see the channel-sync monitor above). Depending on how many channels and "
-                  "how large they are, this can legitimately take SEVERAL HOURS to finish. Clients "
-                  "registering against a channel that isn't fully synced yet won't fail — "
-                  "install_client_registration detects this and retries automatically in the "
-                  "background until it's ready — but don't expect every system to show up "
-                  "registered right away.")
-
-    sync_channels = (cfg.get("smlm_sync_channels") or "").split()
-    config_channels = cfg.get("smlm_config_channels") or []
-    orgs = cfg.get("smlm_orgs") or []
-    access_groups = cfg.get("smlm_access_groups") or []
-    ansible_paths = cfg.get("smlm_ansible_paths") or []
-    content_projects = cfg.get("smlm_content_projects") or []
-    activation_keys = cfg.get("smlm_activation_keys") or []
-    system_groups = cfg.get("smlm_system_groups") or []
-    custom_info_keys = cfg.get("smlm_custom_info_keys") or []
-    system_tags = cfg.get("smlm_system_tags") or []
-    environments = cfg.get("smlm_environments") or []
-    distributions = cfg.get("smlm_distributions") or []
-    kickstart_profiles = cfg.get("smlm_kickstart_profiles") or []
-    snippets = cfg.get("smlm_snippets") or []
-    image_stores = cfg.get("smlm_image_stores") or []
-    image_profiles = cfg.get("smlm_image_profiles") or []
-    image_build_hosts = cfg.get("smlm_image_build_hosts") or []
-    virtual_host_managers = cfg.get("smlm_virtual_host_managers") or []
-    mcp_server_set = cfg.get("smlm_mcp_server") is not None  # {} is a valid "enable with
-                                                              # defaults" value, not "unset"
-    recurring_actions = cfg.get("smlm_recurring_actions") or []
-    maintenance_calendars = cfg.get("smlm_maintenance_calendars") or []
-    maintenance_schedules = cfg.get("smlm_maintenance_schedules") or []
-    action_chains = cfg.get("smlm_action_chains") or []
-    custom_channels = cfg.get("smlm_custom_channels") or []
-    patches = cfg.get("smlm_patches") or []
-    system_profiles = cfg.get("smlm_system_profiles") or []
-    system_custom_values = cfg.get("smlm_system_custom_values") or []
-    org_system_transfers = cfg.get("smlm_org_system_transfers") or []
-    if (cfg.get("smlm_activation_key") or sync_channels or config_channels or orgs
-            or access_groups or ansible_paths or content_projects or activation_keys
-            or system_groups or custom_info_keys or system_tags or environments
-            or distributions or kickstart_profiles or snippets or image_stores or image_profiles
-            or image_build_hosts or virtual_host_managers or mcp_server_set
-            or recurring_actions or maintenance_calendars or maintenance_schedules
-            or action_chains or custom_channels or patches or system_profiles
-            or system_custom_values or org_system_transfers
-            or cfg.get("smlm_monitoring_enabled")):
-        exec_prefix = "mgrctl exec --"
-        sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-
-        if only_step:
-            # Worker-dispatch mode: every step below is a no-op except the one named, which runs
-            # forever instead of through its own bounded retries — see this function's own docstring.
-            _matched = []
-
-            def rps(label, func, *args, **kwargs):
-                if label != only_step:
-                    return
-                _matched.append(label)
-                kwargs.pop("retries", None)
-                kwargs.pop("retry_delay", None)
-                sc.run_forever_retry_worker(_step_retry_key(hostname, label), lambda: func(*args, **kwargs))
-                sys.exit(0)
         else:
-            def rps(label, func, *args, retries=1, retry_delay=15, **kwargs):
-                sc.run_provisioning_step(
-                    label, func, *args, retries=retries, retry_delay=retry_delay,
-                    forever=bool(lab_file), retry_key=_step_retry_key(hostname, label),
-                    retry_argv=_step_retry_argv(lab_file, label) if lab_file else None, **kwargs)
+            # Plain SLES 15 SP7 does not ship podman. The containers module is already registered above.
+            ensure_podman(hostname)
+            install_packages(hostname, pkgs)
 
-        if virtual_host_managers:
-            # The VHM credential resolution runs through rps(), like every other step. A missing or misnamed credential file
-            # then skips only the VHM provisioning, not the rest of the server's configuration.
-            rps("vhm credentials", _resolve_and_fill_vhm_credentials, cfg, virtual_host_managers)
-        rps("channels sync", sc.ensure_channels_synced, hostname, exec_prefix, sync_channels)
-        rps("config channels", sc.ensure_config_channels, hostname, exec_prefix, cfg, "smlm")
-        rps("salt states", sc.ensure_salt_states, hostname, exec_prefix, cfg, "smlm")
-        # System groups are created before any activation key. The key's groups are linked with activationkey_addgroups,
-        # which fails when a named group does not exist on the server yet.
-        rps("monitoring", sc.ensure_monitoring, hostname, exec_prefix, cfg, "smlm")
-        rps("system groups", sc.ensure_system_groups, hostname, exec_prefix, cfg, "smlm")
-        # Snippets BEFORE distributions/kickstart profiles: a profile's own
-        # %pre/%post/partitioning can reference one by name via its real
-        # $SNIPPET(...) macro, so it should already exist first.
-        rps("snippets", sc.ensure_snippets, hostname, exec_prefix, cfg, "smlm")
-        rps("distributions", sc.ensure_distributions, hostname, exec_prefix, cfg, "smlm")
-        rps("image stores", sc.ensure_image_stores, hostname, exec_prefix, cfg, "smlm")
-        rps("image profiles", sc.ensure_image_profiles, hostname, exec_prefix, cfg, "smlm")
-        # BEFORE any --import-images run: an import's own build_host_id needs a
-        # system that already holds this entitlement — see this JSON section's
-        # own smlm_image_build_hosts doc comment above.
-        rps("image build hosts", sc.ensure_container_build_hosts, hostname, exec_prefix, cfg, "smlm")
-        # activation key(s) depend on the system groups step just above (see
-        # the comment on that reorder) — a couple of short retries smooth
-        # over ordinary server-side propagation lag right after a group was
-        # just created, without masking a real config mistake for long.
-        rps("activation key", sc.ensure_activation_key, hostname, exec_prefix, cfg, "smlm",
-            retries=3, retry_delay=15)
-        rps("appstreams", sc.ensure_appstreams, hostname, exec_prefix, cfg, "smlm")
-        rps("activation key packages", sc.ensure_activation_key_packages, hostname, exec_prefix, cfg, "smlm")
-        rps("activation keys", sc.ensure_activation_keys, hostname, exec_prefix, cfg, "smlm",
-            retries=3, retry_delay=15)
-        # Kickstart profiles AFTER activation keys: a profile can link to one
-        # via kickstart_addactivationkeys, which needs the key to already exist
-        # — same ordering reasoning as system groups vs activation keys above.
-        # (ensure_kickstart_profile() already self-skips cleanly when its own
-        # distribution isn't populated yet — see that function's own
-        # docstring — so retrying here is only for the activation-key link,
-        # not for the known kickstart-tree gap.)
-        rps("kickstart profiles", sc.ensure_kickstart_profiles, hostname, exec_prefix, cfg, "smlm",
-            retries=3, retry_delay=15)
-        rps("users", sc.ensure_users, hostname, exec_prefix, cfg, "smlm")
-        rps("access groups", sc.ensure_access_groups, hostname, exec_prefix, cfg, "smlm")
-        # Each step is independent of the ones before it. Each one runs through run_provisioning_step(), so a failure in
-        # one step does not skip the steps after it.
-        #
-        # The Ansible control node and its paths get the largest retry window, because they depend on a client that
-        # registers on its own schedule. Ten attempts, 60 seconds apart, give that client time to finish. A client that is
-        # still unregistered after that is picked up by a later configuration run.
-        #
-        # ansible_control_node/ansible_paths get the most generous retry
-        # window of anything in this block: they're the one real, CONFIRMED
-        # cross-dependency on a system that registers on its own, completely
-        # decoupled schedule (install_client_registration's background
-        # retry workers) — 10 attempts 60s apart gives a client that's just
-        # about to finish registering a real chance, without blocking this
-        # whole run indefinitely for one that's genuinely still hours away
-        # (that case still needs a later config run — see
-        # run_provisioning_step()'s own docstring for why that's fine).
-        rps("ansible control node", sc.ensure_ansible_control_node, hostname, exec_prefix, cfg, "smlm",
-            retries=10, retry_delay=60)
-        rps("ansible paths", sc.ensure_ansible_paths, hostname, exec_prefix, cfg, "smlm",
-            retries=10, retry_delay=60)
-        rps("content projects", sc.ensure_content_projects, hostname, exec_prefix, cfg, "smlm")
-        rps("custom info keys", sc.ensure_custom_info_keys, hostname, exec_prefix, cfg, "smlm")
-        # System custom VALUES right after the KEY definitions just above —
-        # setCustomValues fails on an undefined key.
-        rps("system custom values", sc.ensure_system_custom_values, hostname, exec_prefix, cfg, "smlm")
-        rps("system tags", sc.ensure_system_tags, hostname, exec_prefix, cfg, "smlm")
-        rps("environments", sc.ensure_environments, hostname, exec_prefix, cfg, "smlm")
-        rps("grafana formula", sc.ensure_grafana_formula, hostname, exec_prefix, cfg, "smlm")
-        rps("virtual host managers", sc.ensure_virtual_host_managers, hostname, exec_prefix, cfg, "smlm")
-        rps("mcp server", sc.ensure_mcp_server, hostname, exec_prefix, cfg, "smlm")
-        # Custom software channels BEFORE the patches that get created in
-        # them — errata.create needs the channel to already exist and be
-        # allow-listed (see ensure_patches' own docstring).
-        rps("custom channels", sc.ensure_custom_channels, hostname, exec_prefix, cfg, "smlm")
-        rps("patches", sc.ensure_patches, hostname, exec_prefix, cfg, "smlm")
-        rps("recurring actions", sc.ensure_recurring_schedules, hostname, exec_prefix, cfg, "smlm")
-        rps("maintenance calendars", sc.ensure_maintenance_calendars, hostname, exec_prefix, cfg, "smlm")
-        rps("maintenance schedules", sc.ensure_maintenance_schedules, hostname, exec_prefix, cfg, "smlm")
-        rps("action chains", sc.ensure_action_chains, hostname, exec_prefix, cfg, "smlm")
-        rps("system profiles", sc.ensure_system_profiles, hostname, exec_prefix, cfg, "smlm")
-        # Organizations run last and its own per-org steps (activation keys,
-        # system groups, users) mirror the same top-level dependencies above
-        # — same modest retry window.
-        rps("organizations", sc.ensure_orgs, hostname, exec_prefix, cfg, "smlm", admin, password,
-            retries=3, retry_delay=15)
-        # System transfers AFTER organizations: org.transferSystems needs
-        # the destination org to already exist and (per its own real API
-        # requirement) be in a trust relationship with the source org —
-        # both established by the "organizations" step just above via that
-        # org's own trust_with field.
-        rps("org system transfers", sc.ensure_org_system_transfers, hostname, exec_prefix, cfg, "smlm")
+    print("- Installing SUSE Multi-Linux Manager server")
+    # A previous `mgradm install` can fail after the bootstrap has finished (schema, organization and admin), for example
+    # while checking an optional image the subscription is not entitled to. The server is then healthy, but mgradm refuses
+    # a second install ("Server is already initialized!"), and the only other path is a full uninstall. An existing
+    # container therefore goes straight to the health checks and post-install steps.
+    if ssh_run(hostname, "podman container exists uyuni-server", check=False).returncode == 0:
+        print("- uyuni-server container already exists — skipping mgradm install, resuming from the post-install steps")
+    else:
+        run_install_with_pg_hba_guard(hostname, ms.mgradm_install_cmd(
+            cfg, "smlm", admin, password, cfg.get("smlm_email") or "admin@lab.local", cfg.get("smlm_org") or "lab"))
+        time.sleep(60)
+        ssh_run(hostname, "reboot", check=False)
+        time.sleep(5)
+        check_ssh_conn(hostname)
+    ensure_server_container_active(hostname)
+    if cfg.get("smlm_image_admin_pass"):
+        rotate_admin_password(hostname, admin, password, cfg["smlm_image_admin_pass"], "smlm")
+    if ms.is_true(cfg.get("smlm_salt_auto_accept")):
+        ensure_salt_auto_accept(hostname)
+    ensure_bootstrap_scripts(hostname, cfg.get("smlm_bootstrap_scripts") or [])
 
-        if only_step and not _matched:
-            die("--retry-step-worker: '{}' is not a provisioning step this lab's own config reaches "
-                "for '{}' (check the label against the server's own deploy log, or the config fields "
-                "that enable each step)".format(only_step, hostname))
+    print("SUSE Multi-Linux Manager available at: https://{}  ({} / {})".format(hostname, admin, password))
 
+    channels = ms.requested_channels(cfg, "smlm")
+    # A key with smlm_activation_key_auto_child_channels syncs its own channels when it is configured; they come from
+    # the catalog, which then has to be refreshed first.
+    auto = ms.has_auto_child_channels(cfg, "smlm")
+    if preinstalled and channels:
+        present = ms.existing_channels(hostname, admin, password)
+        channels = [c for c in channels if c not in present]
+        print("- smlm_preinstalled: {} requested channel(s) missing from the image{}".format(
+            len(channels), (": " + " ".join(channels)) if channels else " — skipping mgr-sync"))
+    if channels or (not preinstalled and (cfg.get("smlm_activation_keys") or auto)):
+        # mgr-sync finds the entitled channels and products only through the server's SCC organization credentials.
+        if not (scc_user and scc_password):
+            die("smlm_channels/smlm_activation_keys are set but scc_user/scc_password "
+                "are not — mgr-sync cannot see any entitled channels without the SCC organization "
+                "credentials registered on '{}' first (`mgr-sync add credentials`)".format(hostname))
+        ms.add_mirror_credentials(hostname, admin, password, scc_user, scc_password)
+    if channels or (auto and not preinstalled):
+        ms.refresh_catalog(hostname)
+        if channels:
+            ms.add_channels(hostname, channels)
+        ms.ensure_sync_monitors(hostname, "smlm", admin, password)
 
-def _step_retry_key(hostname, label):
-    """The forever-retry mechanism's own key for one SMLM provisioning step — scoped to the exact
-    server, so install_smlm's and install_uyuni's same-named steps (or two different SMLM servers in one
-    lab) never collide into the one shared pid/log file (see run_provisioning_step()'s own retry_key
-    docstring)."""
-    return "smlm:{}:{}".format(hostname, label)
-
-
-def _step_retry_argv(lab_file, label):
-    """The argv a provisioning step's own forever-retry worker is launched with: this same script,
-    unbuffered, re-invoked as --retry-step-worker <label> against the SAME lab definition."""
-    return [sys.executable, "-u", str(Path(__file__).resolve()), str(Path(lab_file).resolve()),
-            "--retry-step-worker", label]
-
-
-_CHANNEL_SYNC_MONITOR_SCRIPT = """#!/bin/bash
-# Installed by lab-in-a-box's install_smlm (ensure_channel_sync_monitor). It checks every software channel on this
-# SMLM server for a completed reposync, and re-triggers any channel that never synced, failed, or was interrupted, for
-# example by a server restart. It runs periodically through smlm-channel-sync-monitor.timer, with the .service unit
-# next to this file.
-#
-# It triggers at most one resync per run. spacewalk-repo-sync allows a single instance on the server, and a second
-# attempt exits with an error. Triggering every pending channel at once would make them race for that one slot, and the
-# losers would wait a full cycle. One trigger per run, only when nothing is running, gives each one a real chance to run.
-set -uo pipefail
-
-LOG_DIR=/var/log/rhn/reposync
-LOGFILE=/var/log/smlm-channel-sync-monitor.log
-ADMIN=__ADMIN__
-PASSWORD=__PASSWORD__
-ERRFILE=$(mktemp)
-trap 'rm -f "$ERRFILE"' EXIT
-
-log() {
-    echo "$(date -Is) $*" >> "$LOGFILE"
-}
-
-# spacecmd_() captures stderr and checks it with check_spacecmd_error(), instead of discarding it. Errors such as a
-# stale cached session or a failed connection are logged, and the run exits non-zero, so the failure shows in
-# `systemctl status` or the journal. Routine INFO lines, for example the connection banner, do not match the error
-# keywords and are ignored. The timer runs again at the next cycle, without retrying in a tight loop.
-spacecmd_() {
-    podman exec uyuni-server spacecmd -u "$ADMIN" -p "$PASSWORD" -- "$@" 2>"$ERRFILE"
-}
-
-check_spacecmd_error() {
-    if [ -s "$ERRFILE" ] && grep -qiE 'error|invalid|traceback|denied|refused|fail' "$ERRFILE"; then
-        log "spacecmd call failed: $(tr '\n' ' ' < "$ERRFILE")"
-        exit 1
-    fi
-}
-
-if podman exec uyuni-server pgrep -f spacewalk-repo-sync >/dev/null 2>&1; then
-    log "a reposync is already running -- nothing to trigger this cycle"
-    exit 0
-fi
-
-CHANNELS=$(spacecmd_ softwarechannel_list)
-check_spacecmd_error
-if [ -z "$CHANNELS" ]; then
-    log "no software channels found on the server -- nothing to check"
-    exit 0
-fi
-
-for channel in $CHANNELS; do
-    reposync_log="$LOG_DIR/$channel.log"
-    reason=""
-
-    if ! podman exec uyuni-server test -f "$reposync_log"; then
-        reason="never synced (no reposync log)"
-    else
-        tail_lines=$(podman exec uyuni-server tail -n 20 "$reposync_log" 2>/dev/null)
-        if echo "$tail_lines" | tail -n 3 | grep -qF "Sync completed."; then
-            continue
-        elif echo "$tail_lines" | grep -qiE 'error|traceback'; then
-            reason="last reposync log shows an error"
-        elif ! podman exec uyuni-server pgrep -f "spacewalk-repo-sync --channel $channel " >/dev/null 2>&1; then
-            reason="incomplete reposync log with no active sync process (interrupted)"
-        fi
-    fi
-
-    if [ -n "$reason" ]; then
-        log "channel '$channel': $reason -- triggering resync"
-        spacecmd_ softwarechannel_syncrepos "$channel" >/dev/null
-        check_spacecmd_error
-        exit 0
-    fi
-done
-"""
-
-_CHANNEL_SYNC_MONITOR_SERVICE = """[Unit]
-Description=Check SMLM software channels for a failed/interrupted reposync and retry
-After=uyuni-server.service
-Wants=uyuni-server.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/smlm-channel-sync-monitor.sh
-"""
-
-_CHANNEL_SYNC_MONITOR_TIMER = """[Unit]
-Description=Periodically check SMLM software channels for a failed/interrupted reposync
-
-[Timer]
-OnBootSec=10min
-OnUnitActiveSec=30min
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-"""
-
-
-def ensure_channel_sync_monitor(hostname, admin, password):
-    """
-    Deploy a host-level systemd service and timer that checks every software channel on the SMLM server, and re-triggers
-    the ones that never synced, failed, or were interrupted. A restart can leave a half-downloaded channel log with no
-    "Sync completed." line and no error, and nothing else notices.
-
-    The monitor runs on the host, not inside the uyuni-server container. That container runs with --rm and is recreated on every
-    restart, so anything installed inside it, including the timer, would be lost. The monitor reaches into the container with
-    podman exec for each check and action.
-
-    Per channel, the monitor reads /var/log/rhn/reposync/<label>.log inside the container:
-      - no log file: never synced
-      - the last lines contain "error" or "traceback": failed
-      - no "Sync completed." line and no spacewalk-repo-sync process running for that channel: interrupted
-      - otherwise: healthy, left alone
-
-    A channel is re-triggered with 'spacecmd softwarechannel_syncrepos <label>', which resumes a stuck sync. mgr-sync sync channel
-    is not used, because it needs an interactive credential prompt and cannot run unattended from a timer.
-    """
-    script = _CHANNEL_SYNC_MONITOR_SCRIPT.replace(
-        "__ADMIN__", shlex.quote(admin)).replace("__PASSWORD__", shlex.quote(password))
-
-    print("- Installing the channel-sync failure monitor (checks every 30 min)")
-    ssh_run(hostname, "cat > /usr/local/sbin/smlm-channel-sync-monitor.sh <<'EOF'\n{}EOF".format(script),
-            check=False)
-    ssh_run(hostname, "chmod 755 /usr/local/sbin/smlm-channel-sync-monitor.sh", check=False)
-    ssh_run(hostname, "cat > /etc/systemd/system/smlm-channel-sync-monitor.service <<'EOF'\n{}EOF".format(
-        _CHANNEL_SYNC_MONITOR_SERVICE), check=False)
-    ssh_run(hostname, "cat > /etc/systemd/system/smlm-channel-sync-monitor.timer <<'EOF'\n{}EOF".format(
-        _CHANNEL_SYNC_MONITOR_TIMER), check=False)
-    ssh_run(hostname, "systemctl daemon-reload && systemctl enable --now smlm-channel-sync-monitor.timer",
-            check=False)
-
-
-_BOOTSTRAP_REPO_MONITOR_SCRIPT = """#!/bin/bash
-# Installed by lab-in-a-box's install_smlm (ensure_bootstrap_repo_monitor). It retries mgr-create-bootstrap-repo for
-# each distribution whose bootstrap repository failed to build. The usual cause is venv-salt-minion, which is not yet in
-# the locally synced Tools/managertools channel content. It runs periodically through
-# smlm-bootstrap-repo-monitor.timer, with the .service unit next to this file.
-#
-# The script does not use the tool's --auto mode. Once --auto has attempted a distribution, even one that failed, a later
-# --auto run reports "Nothing to do" for it and never retries it. The script uses --list for discovery, which is a
-# metadata-only listing, and --create <label> for every build or retry.
-#
-# It makes one explicit build or retry per cycle. A label that still fails because its channel is not synced yet is
-# retried next cycle, and a label that succeeds moves to DONE_DIR. The queue therefore converges with one attempt in
-# flight at a time.
-set -uo pipefail
-
-LOGFILE=/var/log/smlm-bootstrap-repo-monitor.log
-STATE_DIR=/var/lib/smlm-bootstrap-repo-monitor
-PENDING_DIR=$STATE_DIR/pending
-DONE_DIR=$STATE_DIR/done
-mkdir -p "$PENDING_DIR" "$DONE_DIR"
-
-log() {
-    echo "$(date -Is) $*" >> "$LOGFILE"
-}
-
-mcbr() {
-    podman exec uyuni-server mgr-create-bootstrap-repo "$@"
-}
-
-# Discovery: any real distribution label this server currently knows about
-# that isn't already DONE (built successfully by a previous cycle) or
-# already PENDING (queued from a previous cycle, still being retried) is a
-# newly-seen one — queue it. Covers both the very first run (nothing is
-# DONE or PENDING yet, so every label gets queued) and a distribution/
-# product that only appeared later (e.g. a lab JSON adding a new
-# activation key and re-running install_smlm), with no need for --auto's
-# own separate "changed products" bookkeeping.
-while IFS= read -r label; do
-    [ -n "$label" ] || continue
-    if [ ! -e "$DONE_DIR/$label" ] && [ ! -e "$PENDING_DIR/$label" ]; then
-        touch "$PENDING_DIR/$label"
-        log "distribution '$label': newly seen -- queued"
-    fi
-done < <(mcbr --list 2>/dev/null | sed -E 's/^[0-9]+\\.\\s*//')
-
-# --list omits products that the tool considers not connected to the CDN, even when their channel content is fully
-# synced. --create <label> builds those products correctly and only prints a warning. The discovery step therefore uses
-# --auto --dryrun, which lists the same products without touching the disk, to catch these names. Each one is queued
-# like any other label, and the build still goes through --create.
-while IFS= read -r label; do
-    [ -n "$label" ] || continue
-    if [ ! -e "$DONE_DIR/$label" ] && [ ! -e "$PENDING_DIR/$label" ]; then
-        touch "$PENDING_DIR/$label"
-        log "distribution '$label': not connected to CDN per --list, but its own channel "
-        log "distribution '$label': content may already be ready -- queued for an explicit --create attempt"
-    fi
-done < <(mcbr --auto --dryrun 2>&1 | sed -nE 's/^(WARNING: )?([A-Za-z0-9_.-]+) not connected to CDN\\.?.*/\\2/p')
-
-# One pending distribution is built or retried per cycle, chosen by the oldest marker file (ls -tr). A failed retry
-# touches its marker, which moves it to the back of the queue. The queue then rotates through every pending
-# distribution, instead of retrying the first alphabetical one forever.
-retry_label=$(ls -tr "$PENDING_DIR" 2>/dev/null | head -n1)
-if [ -n "$retry_label" ]; then
-    RETRY_OUT=$(mcbr --create "$retry_label" 2>&1)
-    if [ $? -eq 0 ] && ! echo "$RETRY_OUT" | grep -q '^ERROR:'; then
-        rm -f "$PENDING_DIR/$retry_label"
-        touch "$DONE_DIR/$retry_label"
-        log "distribution '$retry_label': bootstrap repo created successfully"
-    else
-        err_line=$(echo "$RETRY_OUT" | grep '^ERROR:' | head -n1)
-        log "distribution '$retry_label': still failing -- ${err_line:-see the mgr-create-bootstrap-repo log for details}"
-        touch "$PENDING_DIR/$retry_label"
-    fi
-fi
-"""
-
-_BOOTSTRAP_REPO_MONITOR_SERVICE = """[Unit]
-Description=Check SMLM bootstrap repositories for build failures and retry
-After=uyuni-server.service
-Wants=uyuni-server.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/smlm-bootstrap-repo-monitor.sh
-"""
-
-_BOOTSTRAP_REPO_MONITOR_TIMER = """[Unit]
-Description=Periodically retry failed SMLM bootstrap repository builds
-
-[Timer]
-OnBootSec=10min
-OnUnitActiveSec=15min
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-"""
-
-
-def ensure_bootstrap_repo_monitor(hostname):
-    """
-    Deploy a host-level systemd service and timer that retries mgr-create-bootstrap-repo for each distribution whose
-    bootstrap repository build still fails. The reason for host-level placement is the same as for ensure_channel_sync_monitor().
-
-    A distribution fails with "package 'venv-salt-minion' not found" until the Tools/managertools channel content is synced. A
-    fresh server can still be syncing that channel for hours. mgr-create-bootstrap-repo --auto never retries a distribution it
-    already attempted, so a distribution that failed during the sync stays broken. This timer revisits it until the repository
-    builds.
-
-    The monitor also finds products that --list omits. The tool leaves out any product it considers not connected to the CDN.
-    Those products build correctly when named directly, so the monitor runs --auto --dryrun to discover them as well. See the
-    script's own comment for the retry design.
-    """
-    print("- Installing the bootstrap-repository failure monitor (checks every 15 min)")
-    ssh_run(hostname, "cat > /usr/local/sbin/smlm-bootstrap-repo-monitor.sh <<'EOF'\n{}EOF".format(
-        _BOOTSTRAP_REPO_MONITOR_SCRIPT), check=False)
-    ssh_run(hostname, "chmod 755 /usr/local/sbin/smlm-bootstrap-repo-monitor.sh", check=False)
-    ssh_run(hostname, "cat > /etc/systemd/system/smlm-bootstrap-repo-monitor.service <<'EOF'\n{}EOF".format(
-        _BOOTSTRAP_REPO_MONITOR_SERVICE), check=False)
-    ssh_run(hostname, "cat > /etc/systemd/system/smlm-bootstrap-repo-monitor.timer <<'EOF'\n{}EOF".format(
-        _BOOTSTRAP_REPO_MONITOR_TIMER), check=False)
-    ssh_run(hostname, "systemctl daemon-reload && systemctl enable --now smlm-bootstrap-repo-monitor.timer",
-            check=False)
+    ms.provision(hostname, ms.server_cfg(cfg, "smlm", admin, password), "smlm", __file__, lab_file=lab_file)
 
 
 # ─── Traefik configuration ───────────────────────────────────────────────────
@@ -1385,8 +707,8 @@ def setup_smlm_prereqs(hostname, cfg):
             "kubectl create secret docker-registry scc-credentials "
             "-n {} --docker-server={} --docker-username='{}' --docker-password='{}' "
             "--dry-run=client -o yaml | kubectl apply -f -".format(
-                ns, cfg.get("smlm_registry") or "registry.suse.com", cfg.get("smlm_scc_user", ""),
-                cfg.get("smlm_scc_password", "")))
+                ns, cfg.get("smlm_registry") or "registry.suse.com", cfg.get("scc_user", ""),
+                cfg.get("scc_password", "")))
 
     k8s.create_basic_auth_secret(hostname, ns, "db-admin-credentials",
                                   cfg.get("smlm_db_admin_user") or "mlmadmin",
@@ -1794,7 +1116,7 @@ def setup_smlm(hostname, definition, clu_name, clu_type, mydomain, cfg):
             or access_groups or ansible_paths or content_projects or activation_keys
             or system_groups or custom_info_keys or system_tags or environments
             or distributions or kickstart_profiles or image_stores or image_profiles
-            or cfg.get("smlm_monitoring_enabled")):
+            or cfg.get("smlm_monitoring_enabled") or cfg.get("smlm_scap_content") or cfg.get("smlm_scap_policies")):
         exec_prefix = "kubectl exec -n {} deploy/uyuni -c uyuni --".format(ns)
         admin_user = cfg.get("smlm_admin_user") or "admin"
         admin_pass = cfg.get("smlm_admin_pass") or "admin123"
@@ -1816,8 +1138,8 @@ def setup_smlm(hostname, definition, clu_name, clu_type, mydomain, cfg):
         sc.ensure_ansible_control_node(hostname, exec_prefix, cfg, "smlm")
         sc.ensure_ansible_paths(hostname, exec_prefix, cfg, "smlm")
         sc.ensure_content_projects(hostname, exec_prefix, cfg, "smlm")
-        sc.ensure_scap_policies(hostname, exec_prefix, cfg, "smlm",
-                                cfg.get("smlm_admin_user") or "admin", cfg.get("smlm_admin_pass") or "admin123")
+        sc.ensure_scap_content(hostname, exec_prefix, cfg, "smlm", admin_user, admin_pass)
+        sc.ensure_scap_policies(hostname, exec_prefix, cfg, "smlm", admin_user, admin_pass)
         sc.ensure_custom_info_keys(hostname, exec_prefix, cfg, "smlm")
         sc.ensure_system_tags(hostname, exec_prefix, cfg, "smlm")
         sc.ensure_environments(hostname, exec_prefix, cfg, "smlm")
@@ -1825,189 +1147,16 @@ def setup_smlm(hostname, definition, clu_name, clu_type, mydomain, cfg):
         sc.ensure_orgs(hostname, exec_prefix, cfg, "smlm", admin_user, admin_pass)
 
 
-def export_smlm_config(hostname, exec_prefix, cfg, output_path=None):
-    """
-    Reads `hostname`'s live SMLM configuration back into JSON shaped
-    exactly like a lab definition's "smlm" section (see
-    libs/spacecmd_common.py's export_config() for exactly what's covered
-    and its real, confirmed-live limits — most notably: activation keys,
-    channels, and system groups round-trip cleanly, but user/org
-    passwords can never be recovered, since they're one-way hashed
-    server-side). Prints the result as pretty JSON to stdout, or writes it
-    to `output_path` if given. Read-only — issues no write calls at all.
-    """
-    admin = cfg.get("smlm_admin_user") or "admin"
-    password = cfg.get("smlm_admin_pass") or "Smlm12345"
-    result = sc.export_config(hostname, exec_prefix, admin, password, "smlm")
-    text = json.dumps(result, indent=2)
-    if output_path:
-        Path(output_path).write_text(text + "\n")
-        print("# Wrote live config from '{}' to {}".format(hostname, output_path), file=sys.stderr)
-        print("# Review the _export_note field(s) under smlm_orgs before using this — "
-              "passwords could not be recovered and must be filled in by hand.", file=sys.stderr)
-    else:
-        print(text)
-
-
-def _trigger_exec_prefix(hostname, cfg):
-    """
-    Return the exec_prefix used by the explicit-trigger functions: run_ansible_playbooks, run_clm_actions, run_scap_scans,
-    cve_audit, cve_audit_images and run_recurring_schedules. It follows smlm_deployment. Podman deployments use mgrctl and
-    Kubernetes deployments use kubectl, the same dispatch as setup_smlm_podman() and setup_smlm_kubernetes().
-    """
-    if (cfg.get("smlm_deployment") or "kubernetes") == "podman":
-        return "mgrctl exec --"
-    ns = ac.require_k8s_name(cfg, "smlm_ns", "uyuni-server")
-    return "kubectl exec -n {} deploy/uyuni -c uyuni --".format(ns)
-
-
-def run_ansible_playbooks(hostname, cfg):
-    """
-    Schedules every entry in smlm_ansible_playbooks (see the JSON section
-    comment above) via sc.schedule_ansible_playbook, once per invocation —
-    NOT idempotent, NOT part of the automatic setup_smlm() flow (see
-    libs/spacecmd_common.py for why). Prints each run's action id and how
-    to check on it afterwards.
-    """
-    playbooks = cfg.get("smlm_ansible_playbooks") or []
-    if not playbooks:
-        print("No smlm_ansible_playbooks entries in the 'smlm' JSON section — nothing to run.")
-        return
-    exec_prefix = _trigger_exec_prefix(hostname, cfg)
-    admin_user = cfg.get("smlm_admin_user") or "admin"
-    admin_pass = cfg.get("smlm_admin_pass") or "admin123"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin_user, admin_pass)
-    for pb in playbooks:
-        control_node_id = pb.get("control_node_id")
-        playbook_path = pb.get("playbook_path")
-        inventory_path = pb.get("inventory_path")
-        if control_node_id is None or not playbook_path or not inventory_path:
-            print("ERROR: smlm_ansible_playbooks entry missing 'control_node_id'/'playbook_path'/"
-                  "'inventory_path'", file=sys.stderr)
-            sys.exit(1)
-        action_id = sc.schedule_ansible_playbook(
-            hostname, exec_prefix, control_node_id, playbook_path, inventory_path,
-            earliest=pb.get("earliest"), action_chain_label=pb.get("action_chain_label") or "",
-            test_mode=bool(pb.get("test_mode")), extra_vars=pb.get("extra_vars"),
-            flush_cache=bool(pb.get("flush_cache")))
-        print("  Check status later with: spacecmd schedule_details {a} / schedule_getoutput {a}".format(
-            a=action_id))
-
-
-def run_clm_actions(hostname, cfg):
-    """
-    Runs every entry in smlm_content_lifecycle_actions (see the JSON section
-    comment above) via sc.run_content_lifecycle_actions — NOT idempotent,
-    NOT part of the automatic setup_smlm() flow (see libs/spacecmd_common.py
-    for why).
-    """
-    actions = cfg.get("smlm_content_lifecycle_actions") or []
-    if not actions:
-        print("No smlm_content_lifecycle_actions entries in the 'smlm' JSON section — nothing to run.")
-        return
-    exec_prefix = _trigger_exec_prefix(hostname, cfg)
-    admin_user = cfg.get("smlm_admin_user") or "admin"
-    admin_pass = cfg.get("smlm_admin_pass") or "admin123"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin_user, admin_pass)
-    sc.run_content_lifecycle_actions(hostname, exec_prefix, cfg, "smlm")
-
-
-def run_scap_scans(hostname, cfg):
-    """
-    Runs every entry in smlm_scap_scans (see the JSON section comment
-    above) via sc.run_scap_scans — heuristically idempotent per-scan, but
-    NOT part of the automatic setup_smlm() flow (see libs/spacecmd_common.py
-    for why).
-    """
-    scans = cfg.get("smlm_scap_scans") or []
-    if not scans:
-        print("No smlm_scap_scans entries in the 'smlm' JSON section — nothing to run.")
-        return
-    exec_prefix = _trigger_exec_prefix(hostname, cfg)
-    admin_user = cfg.get("smlm_admin_user") or "admin"
-    admin_pass = cfg.get("smlm_admin_pass") or "admin123"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin_user, admin_pass)
-    sc.run_scap_scans(hostname, exec_prefix, cfg, "smlm")
-
-
-def sync_maintenance_calendars(hostname, cfg):
-    """
-    Pushes every entry in smlm_maintenance_calendars (see the JSON section
-    comment above) to the live server via sc.ensure_maintenance_calendars —
-    genuinely idempotent (creates a missing calendar, updates one whose
-    content differs, no-ops if it already matches — see
-    libs/spacecmd_common.py's sync_maintenance_calendar()), but still a
-    separate, explicit trigger rather than folded into the full automatic
-    setup_smlm() flow: this lets a calendar's schedule be pushed to an
-    already-provisioned live server surgically, without re-running every
-    other provisioning step against it too.
-    """
-    calendars = cfg.get("smlm_maintenance_calendars") or []
-    if not calendars:
-        print("No smlm_maintenance_calendars entries in the 'smlm' JSON section — nothing to sync.")
-        return
-    exec_prefix = _trigger_exec_prefix(hostname, cfg)
-    admin_user = cfg.get("smlm_admin_user") or "admin"
-    admin_pass = cfg.get("smlm_admin_pass") or "admin123"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin_user, admin_pass)
-    sc.ensure_maintenance_calendars(hostname, exec_prefix, cfg, "smlm")
-
-
-def cve_audit(hostname, cfg, cve_id):
-    """Prints audit.listSystemsByPatchStatus's raw result for `cve_id` — a
-    pure read-only query, see libs/spacecmd_common.py."""
-    exec_prefix = _trigger_exec_prefix(hostname, cfg)
-    admin_user = cfg.get("smlm_admin_user") or "admin"
-    admin_pass = cfg.get("smlm_admin_pass") or "admin123"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin_user, admin_pass)
-    print(sc.list_systems_by_patch_status(hostname, exec_prefix, cve_id))
-
-
-def cve_audit_images(hostname, cfg, cve_id):
-    """Prints audit.listImagesByPatchStatus's raw result for `cve_id` — the
-    container/OS-image counterpart of cve_audit() above, same real 'audit'
-    namespace, see libs/spacecmd_common.py's list_images_by_patch_status()."""
-    exec_prefix = _trigger_exec_prefix(hostname, cfg)
-    admin_user = cfg.get("smlm_admin_user") or "admin"
-    admin_pass = cfg.get("smlm_admin_pass") or "admin123"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin_user, admin_pass)
-    print(sc.list_images_by_patch_status(hostname, exec_prefix, cve_id))
-
-
-def run_recurring_schedules(hostname, cfg):
-    """
-    Runs every smlm_environments entry's recurring_schedule (see the JSON
-    section comment above) via sc.run_environment_schedules — NOT
-    idempotent, NOT part of the automatic setup_smlm() flow (see
-    libs/spacecmd_common.py for why).
-    """
-    environments = cfg.get("smlm_environments") or []
-    if not any(e.get("recurring_schedule") for e in environments):
-        print("No smlm_environments entries with a recurring_schedule — nothing to run.")
-        return
-    exec_prefix = _trigger_exec_prefix(hostname, cfg)
-    admin_user = cfg.get("smlm_admin_user") or "admin"
-    admin_pass = cfg.get("smlm_admin_pass") or "admin123"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin_user, admin_pass)
-    sc.run_environment_schedules(hostname, exec_prefix, cfg, "smlm")
+_K8S_TRIGGERS = ("--run-ansible-playbooks", "--run-clm-actions", "--run-scap-scans", "--sync-maintenance-calendars",
+                 "--cve-audit", "--cve-audit-images", "--run-recurring-schedules", "--export-config")
 
 
 def main():
     usage = ("Usage: {0} <lab-file> [<vm_name>]\n"
-             "       {0} <lab-file> --test-failover   # HA DB failover test (requires smlm_db_ha)\n"
-             "       {0} <lab-file> --run-ansible-playbooks   # schedule smlm_ansible_playbooks\n"
-             "       {0} <lab-file> --run-clm-actions   # build/promote smlm_content_lifecycle_actions\n"
-             "       {0} <lab-file> --run-scap-scans   # schedule smlm_scap_scans\n"
-             "       {0} <lab-file> --sync-maintenance-calendars   # push smlm_maintenance_calendars\n"
-             "       {0} <lab-file> --cve-audit CVE-YYYY-NNNNN   # patch-status audit for one CVE\n"
-             "       {0} <lab-file> --cve-audit-images CVE-YYYY-NNNNN   # same, for images\n"
-             "       {0} <lab-file> --run-recurring-schedules   # create smlm_environments' recurring schedules\n"
-             "       {0} <lab-file> --import-images   # schedule smlm_image_imports\n"
-             "       {0} <lab-file> --build-images   # schedule smlm_image_builds\n"
-             "       {0} <lab-file> --enable-sso   # deploy Keycloak + enable smlm_sso\n"
-             "       {0} <lab-file> --provision-guests   # schedule smlm_virtual_guests\n"
-             "       {0} <lab-file> --enable-ansible-control-nodes   # enable smlm_ansible_control_nodes"
-             ).format(Path(__file__).name)
+             "       {0} <lab-file> --test-failover   # HA DB failover test (Kubernetes, requires smlm_db_ha)\n"
+             "{1}\n"
+             "  On Kubernetes only {2} apply.").format(Path(__file__).name, ms.trigger_usage(Path(__file__).name, "smlm"),
+                                                       ", ".join(_K8S_TRIGGERS))
     ac.handle_common_args(__file__, __version__, validate_fn=_validate, usage=usage, plugin=PLUGIN)
 
     if len(sys.argv) < 2:
@@ -2015,198 +1164,47 @@ def main():
         sys.exit(1)
     lab_file = sys.argv[1]
     definition = primary.load_definition(lab_file)
+    flag = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] in ms.TRIGGERS else None
+    argument = sys.argv[3] if flag and len(sys.argv) > 3 else None
 
-    cfg = definition.get("smlm", {}) or {}
-    # smlm_scc_user/smlm_scc_password/smlm_scc_regcode may alternatively come
-    # from an encrypted "scc"-kind credential file (see README's Credentials
-    # section) — resolved once, here, so every call site below (podman-mode
-    # install, Kubernetes-mode registry secret, the validation checks further
-    # down) sees the SAME already-resolved values with zero code change of
-    # its own. A fresh dict, not mutating the caller's own definition —
-    # falls straight through to today's plaintext values unchanged whenever
-    # no matching credential file is used.
-    scc_creds = ac.resolve_credential(cfg, "scc", {
-        "scc_user": "smlm_scc_user", "scc_password": "smlm_scc_password",
-        "scc_regcode": "smlm_scc_regcode",
-    }, account_key="smlm_scc_account")
-    cfg = dict(cfg)
-    cfg["smlm_scc_user"] = scc_creds["scc_user"]
-    cfg["smlm_scc_password"] = scc_creds["scc_password"]
-    cfg["smlm_scc_regcode"] = scc_creds["scc_regcode"]
+    # scc_user, scc_password and scc_regcode may come from an encrypted "scc" credential file instead
+    # (scc_account). They are resolved once, into a copy, so every step below sees the same values.
+    cfg = ac.with_credential(definition.get("smlm", {}) or {}, "scc", ("scc_user", "scc_password", "scc_regcode"))
 
-    # "podman" deployment — traditional mgradm/podman install directly on a
-    # dedicated host/VM, no Kubernetes cluster involved at all (see
-    # setup_smlm_podman()'s own docstring). Dispatched via k8s.addon_nodes()
-    # (any node with "smlm" in its addons[] list), same shape as
-    # install_uyuni's own main() — NOT k8s.first_server_node(), which only
-    # makes sense for the Kubernetes/Helm-chart deployment below.
+    # "podman": mgradm on every node that lists "smlm" in addons[], with no Kubernetes cluster.
     if (cfg.get("smlm_deployment") or "kubernetes") == "podman":
-        if not cfg.get("smlm_scc_regcode") and not _is_true(cfg.get("smlm_preinstalled")):
-            print("ERROR: smlm_scc_regcode is required in the 'smlm' JSON section "
+        if not cfg.get("scc_regcode") and not ms.is_true(cfg.get("smlm_preinstalled")):
+            print("ERROR: scc_regcode is required in the 'smlm' JSON section "
                   "when smlm_deployment is 'podman' and smlm_preinstalled is not set", file=sys.stderr)
             sys.exit(1)
 
         config = primary.load_config()
         virt_srv = config.get("VIRT_SRV", "")
-        env_vm_name = os.environ.get("_vm_name") or None
-
-        # Read-only: dump the target's LIVE configuration back into JSON
-        # instead of installing — see export_smlm_config()'s own docstring.
-        # Optional 4th arg is an output file path; without it, prints to
-        # stdout. Never runs automatically.
-        if len(sys.argv) > 2 and sys.argv[2] == "--export-config":
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
+        nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=os.environ.get("_vm_name") or None))
+        if flag:
             if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
+                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file), file=sys.stderr)
                 sys.exit(1)
             if len(nodes) > 1:
-                print("WARNING: multiple 'smlm' nodes found — exporting only the first ({})".format(
-                    nodes[0][0]), file=sys.stderr)
-            export_smlm_config(nodes[0][0], "mgrctl exec --", cfg,
-                                sys.argv[3] if len(sys.argv) > 3 else None)
-            return
-
-        # The explicit-trigger flags (--run-scap-scans, --run-ansible-playbooks, --run-clm-actions, --cve-audit,
-        # --cve-audit-images and --run-recurring-schedules) are handled here for the podman deployment too. Before this,
-        # they were checked only in the Kubernetes branch, which the podman branch returns from first. The shared run_*()
-        # functions pick their exec_prefix through _trigger_exec_prefix().
-        _podman_triggers = {
-            "--run-ansible-playbooks": run_ansible_playbooks,
-            "--run-clm-actions": run_clm_actions,
-            "--run-scap-scans": run_scap_scans,
-            "--sync-maintenance-calendars": sync_maintenance_calendars,
-            "--run-recurring-schedules": run_recurring_schedules,
-        }
-        if len(sys.argv) > 2 and sys.argv[2] in _podman_triggers:
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
+                print("WARNING: multiple 'smlm' nodes found — {} runs against the first ({})".format(flag, nodes[0][0]),
                       file=sys.stderr)
-                sys.exit(1)
-            _podman_triggers[sys.argv[2]](nodes[0][0], cfg)
+            ms.run_trigger(flag, argument, nodes[0][0],
+                           ms.server_cfg(cfg, "smlm", cfg.get("smlm_admin_user") or "admin",
+                                         cfg.get("smlm_admin_pass") or "Smlm12345"),
+                           "smlm", ms.PODMAN_EXEC, __file__, lab_file)
             return
-
-        if len(sys.argv) > 3 and sys.argv[2] in ("--cve-audit", "--cve-audit-images"):
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
-                sys.exit(1)
-            (cve_audit if sys.argv[2] == "--cve-audit" else cve_audit_images)(
-                nodes[0][0], cfg, sys.argv[3])
-            return
-
-        # Schedule smlm_image_imports instead of installing when requested —
-        # deliberately a separate, explicit trigger, same reasoning as
-        # --run-ansible-playbooks: scheduling an import is not idempotent
-        # (each call creates a brand-new action).
-        if len(sys.argv) > 2 and sys.argv[2] == "--import-images":
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
-                sys.exit(1)
-            admin = cfg.get("smlm_admin_user") or "admin"
-            password = cfg.get("smlm_admin_pass") or "Smlm12345"
-            sc.ensure_spacecmd_config(nodes[0][0], "mgrctl exec --", admin, password)
-            sc.import_images(nodes[0][0], "mgrctl exec --", cfg, "smlm")
-            return
-
-        # Schedule smlm_image_builds — same explicit-trigger reasoning as
-        # --import-images just above (scheduling a build is one-shot, real work).
-        if len(sys.argv) > 2 and sys.argv[2] == "--build-images":
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
-                sys.exit(1)
-            admin = cfg.get("smlm_admin_user") or "admin"
-            password = cfg.get("smlm_admin_pass") or "Smlm12345"
-            sc.ensure_spacecmd_config(nodes[0][0], "mgrctl exec --", admin, password)
-            sc.build_images(nodes[0][0], "mgrctl exec --", cfg, "smlm")
-            return
-
-        # Deploy Keycloak + enable real SAML 2.0 SSO (smlm_sso) — explicit
-        # trigger, not automatic: per Uyuni's own real docs, enabling SSO
-        # makes the WEB UI's login SSO-only from then on (spacecmd/mgr-sync
-        # and this project's own automation are unaffected — they keep
-        # using password auth, confirmed in the same docs), a real,
-        # user-visible behavior change deliberate enough to want its own
-        # explicit trigger rather than happening on every routine run.
-        if len(sys.argv) > 2 and sys.argv[2] == "--enable-sso":
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
-                sys.exit(1)
-            admin = cfg.get("smlm_admin_user") or "admin"
-            password = cfg.get("smlm_admin_pass") or "Smlm12345"
-            sc.ensure_spacecmd_config(nodes[0][0], "mgrctl exec --", admin, password)
-            sc.ensure_sso(nodes[0][0], "mgrctl exec --", cfg, "smlm")
-            return
-
-        # Provision smlm_virtual_guests — real, one-shot new-VM creation via
-        # system.provisionVirtualGuest, same explicit-trigger reasoning as
-        # --build-images/--import-images above.
-        if len(sys.argv) > 2 and sys.argv[2] == "--provision-guests":
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
-                sys.exit(1)
-            admin = cfg.get("smlm_admin_user") or "admin"
-            password = cfg.get("smlm_admin_pass") or "Smlm12345"
-            sc.ensure_spacecmd_config(nodes[0][0], "mgrctl exec --", admin, password)
-            sc.provision_virtual_guests(nodes[0][0], "mgrctl exec --", cfg, "smlm")
-            return
-
-        # Enable smlm_ansible_control_nodes' entitlement (+ highstate apply) AND
-        # register smlm_ansible_paths, without re-running the whole podman install —
-        # same reasoning as --import-images: a scoped, explicit trigger, not folded
-        # into the automatic flow's own already-idempotent calls, just faster to
-        # reach on an already-installed server than a full setup_smlm_podman()
-        # re-run. Mirrors the automatic flow's own ordering (entitlement first,
-        # since a path registration on a system that isn't yet a recognised control
-        # node was never confirmed to work).
-        if len(sys.argv) > 2 and sys.argv[2] == "--enable-ansible-control-nodes":
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
-                sys.exit(1)
-            admin = cfg.get("smlm_admin_user") or "admin"
-            password = cfg.get("smlm_admin_pass") or "Smlm12345"
-            sc.ensure_spacecmd_config(nodes[0][0], "mgrctl exec --", admin, password)
-            sc.ensure_ansible_control_node(nodes[0][0], "mgrctl exec --", cfg, "smlm")
-            sc.ensure_ansible_paths(nodes[0][0], "mgrctl exec --", cfg, "smlm")
-            return
-
-        # --retry-step-worker <label>: this is a detached background worker launched by one of the
-        # provisioning steps below (via run_provisioning_step()'s own forever=True handoff) — runs ONLY
-        # that single named step, forever, never the normal full-install path. See
-        # setup_smlm_podman()'s own only_step docstring.
-        if len(sys.argv) > 3 and sys.argv[2] == "--retry-step-worker":
-            nodes = list(k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name))
-            if not nodes:
-                print("ERROR: no node with the 'smlm' addon found in '{}'".format(lab_file),
-                      file=sys.stderr)
-                sys.exit(1)
-            setup_smlm_podman(nodes[0][0], virt_srv, cfg, only_step=sys.argv[3])
-            return
-
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "smlm", vm_name=env_vm_name):
+        for vm_name, _ssh_cmd in nodes:
             setup_smlm_podman(vm_name, virt_srv, cfg, lab_file=lab_file)
         return
 
     if not cfg.get("smlm_fqdn"):
         print("ERROR: smlm_fqdn is required in the 'smlm' JSON section", file=sys.stderr)
         sys.exit(1)
-    if not cfg.get("smlm_scc_user"):
-        print("ERROR: smlm_scc_user is required in the 'smlm' JSON section", file=sys.stderr)
+    if not cfg.get("scc_user"):
+        print("ERROR: scc_user is required in the 'smlm' JSON section", file=sys.stderr)
         sys.exit(1)
-    if not cfg.get("smlm_scc_password"):
-        print("ERROR: smlm_scc_password is required in the 'smlm' JSON section", file=sys.stderr)
+    if not cfg.get("scc_password"):
+        print("ERROR: scc_password is required in the 'smlm' JSON section", file=sys.stderr)
         sys.exit(1)
 
     target = k8s.first_server_node(definition)
@@ -2219,70 +1217,17 @@ def main():
     mydomain = clu_cfg.get("mydomain", "")
     online = definition.get("common", {}).get("online") == "1"
 
-    # Run the HA failover test instead of installing when requested — mirrors
-    # bash checking sys.argv[2] == "--test-failover" (on_first_server, single
-    # function call).
     if len(sys.argv) > 2 and sys.argv[2] == "--test-failover":
         smlm_db_failover_test(vm_name, cfg)
         return
-
-    # Read-only: dump the target's LIVE configuration back into JSON instead
-    # of installing — see export_smlm_config()'s own docstring. Optional 4th
-    # arg is an output file path; without it, prints to stdout. Never runs
-    # automatically.
-    if len(sys.argv) > 2 and sys.argv[2] == "--export-config":
+    if flag:
+        if flag not in _K8S_TRIGGERS:
+            die("{} needs smlm_deployment 'podman'".format(flag))
         ns = ac.require_k8s_name(cfg, "smlm_ns", "uyuni-server")
-        export_smlm_config(vm_name, "kubectl exec -n {} deploy/uyuni -c uyuni --".format(ns), cfg,
-                            sys.argv[3] if len(sys.argv) > 3 else None)
-        return
-
-    # Schedule smlm_ansible_playbooks instead of installing when requested —
-    # deliberately a separate, explicit trigger rather than part of the
-    # automatic flow below, since scheduling a playbook run is not
-    # idempotent (see libs/spacecmd_common.py).
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-ansible-playbooks":
-        run_ansible_playbooks(vm_name, cfg)
-        return
-
-    # Run smlm_content_lifecycle_actions instead of installing when
-    # requested — same reasoning as --run-ansible-playbooks: build/promote
-    # are not idempotent (see libs/spacecmd_common.py).
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-clm-actions":
-        run_clm_actions(vm_name, cfg)
-        return
-
-    # Schedule smlm_scap_scans instead of installing when requested — same
-    # reasoning as --run-ansible-playbooks/--run-clm-actions.
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-scap-scans":
-        run_scap_scans(vm_name, cfg)
-        return
-
-    # Push smlm_maintenance_calendars to an already-provisioned live server
-    # instead of installing when requested — genuinely idempotent (unlike
-    # the triggers above), but still explicit so it can run surgically
-    # against a live server without re-running the whole automatic flow.
-    if len(sys.argv) > 2 and sys.argv[2] == "--sync-maintenance-calendars":
-        sync_maintenance_calendars(vm_name, cfg)
-        return
-
-    # Ad-hoc CVE/OVAL patch-status audit — read-only, takes the CVE id as a
-    # third argument.
-    if len(sys.argv) > 3 and sys.argv[2] == "--cve-audit":
-        cve_audit(vm_name, cfg, sys.argv[3])
-        return
-
-    # audit.listImagesByPatchStatus's own CLI entry point — same shape as
-    # --cve-audit above, for container/OS images instead of systems.
-    if len(sys.argv) > 3 and sys.argv[2] == "--cve-audit-images":
-        cve_audit_images(vm_name, cfg, sys.argv[3])
-        return
-
-    # Create smlm_environments' recurring_schedule entries instead of
-    # installing when requested — same reasoning as
-    # --run-ansible-playbooks/--run-clm-actions/--run-scap-scans: recurring
-    # action idempotency was never confirmed (see libs/spacecmd_common.py).
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-recurring-schedules":
-        run_recurring_schedules(vm_name, cfg)
+        ms.run_trigger(flag, argument, vm_name,
+                       ms.server_cfg(cfg, "smlm", cfg.get("smlm_admin_user") or "admin",
+                                     cfg.get("smlm_admin_pass") or "admin123"),
+                       "smlm", "kubectl exec -n {} deploy/uyuni -c uyuni --".format(ns), __file__, lab_file)
         return
 
     setup_helm(vm_name, clu_name, online=online)

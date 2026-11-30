@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 1.2
 #
-# JSON section: "ai21" — AI21 API proxy (LiteLLM)
-#   ai21_api_key         : [MANDATORY] AI21 API key (from https://studio.ai21.com)
+# JSON section: "ai21" — AI21 API proxy (LiteLLM), on a kcluster or as a podman container on a node
+#   ai21_api_key         : (credential: ai21, secret) [OPTIONAL] AI21 API key (from https://studio.ai21.com). Required
+#                          unless a "ai21" credential holds it.
+#   ai21_account         : [OPTIONAL] name of a "ai21" credential file holding ai21_api_key; unset, the only such file
+#                          in the store is used
 #   ai21_model           : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                         "ai21/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                         project guessed would fail at the provider long after this add-on reported
@@ -17,6 +20,16 @@
 #   ai21_chart           : [OPTIONAL] litellm-helm chart (default: oci://ghcr.io/berriai/litellm-helm)
 #   ai21_ns              : [OPTIONAL] namespace (default: ai21)
 #   ai21_shorthn         : [OPTIONAL] hostname prefix (default: ai21)
+#   ai21_deployment : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
+#                     when a kcluster lists "ai21" in its addons[], "podman" when only a node does
+#                     (options: podman, kubernetes)
+#   ai21_image      : [OPTIONAL] LiteLLM container image, in podman mode (default: ghcr.io/berriai/litellm)
+#   ai21_image_tag  : [OPTIONAL] tag of that image, in podman mode (default: main-stable)
+#   ai21_port       : [OPTIONAL] host port the proxy answers on, in podman mode (default: 4004)
+#
+# In podman mode the proxy answers at http://<node>:<ai21_port>/v1 on every node that lists "ai21" in
+# its own addons[], and its master key is in /etc/litellm/ai21/env there (libs/litellm_common.py). The
+# chart, namespace and hostname fields apply in kubernetes mode.
 #
 # Same shape as the anthropic, openai, gemini and kimi add-ons: LiteLLM in front of one hosted model,
 # reached by any OpenAI client at http://ai21.<kcluster>.<domain>/v1. The provider's key
@@ -29,8 +42,9 @@ PROVIDER = "ai21"
 
 PLUGIN = {
     "name": "ai21",
-    "targets": ["container"],
-    "layers": ["kubernetes"],
+    # kubernetes mode is the litellm-helm chart on a kcluster, podman mode one container on a node.
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
     "requires_kubernetes": None,
     # The chart's values turn an ingress on, which is how the endpoint is reached.
     "requires_cluster": ["ingress"],

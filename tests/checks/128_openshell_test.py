@@ -186,12 +186,12 @@ check("validate: openshell_source upstream needs no account, an unknown source i
       and any("openshell_source" in e for e in errors({"openshell_source": "collection"})))
 check("validate: openshell_source appcollection needs a user and a token",
       len([e for e in errors({"openshell_source": "appcollection"})
-           if "openshell_appcollection_user" in e or "openshell_appcollection_password" in e]) == 2)
+           if "appcollection_user" in e or "appcollection_password" in e]) == 2)
 check("validate: a credential file satisfies both",
-      errors({"openshell_source": "appcollection", "openshell_appcollection_account": "appco-lab"}) == [])
+      errors({"openshell_source": "appcollection", "appcollection_account": "appco-lab"}) == [])
 check("validate: appcollection and host mode are refused together",
       any("openshell_mode" in e for e in errors({"openshell_source": "appcollection", "openshell_mode": "host",
-                                                 "openshell_appcollection_account": "appco-lab"})))
+                                                 "appcollection_account": "appco-lab"})))
 check("validate: the booleans only take true/false",
       len(errors({"openshell_disable_tls": "yes"})) == 1
       and len(errors({"openshell_agent_sandbox": "0"})) == 1

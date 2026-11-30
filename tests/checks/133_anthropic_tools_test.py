@@ -274,7 +274,7 @@ at._validate(v)
 check("_validate: MCP servers without the Claude Code CLI that registers them is an error",
       any("anthropic_tools_mcp_servers" in e for e in v.errors))
 
-v = FakeValidator({"anthropic_tools": {"anthropic_tools_oauth_token": "t", "anthropic_tools_api_key": "k"}})
+v = FakeValidator({"anthropic_tools": {"anthropic_oauth_token": "t", "anthropic_api_key": "k"}})
 at._validate(v)
 check("_validate: a subscription token and an API key together is an error, since the key would always win",
       any("not" in e and "both" in e for e in v.errors))

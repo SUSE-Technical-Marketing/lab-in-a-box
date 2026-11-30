@@ -4,7 +4,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 2.1
 #
 # JSON section: "openshell" — Sandboxed runtime for autonomous AI agents
 #   openshell_mode             : [OPTIONAL] "kubernetes" (default) installs the gateway and supervisor on the
@@ -18,13 +18,13 @@
 #                                carry OpenShell yet, so "appcollection" only works once it does — and then only if
 #                                its slug is openshell, which openshell_appcollection_chart overrides.
 #                                "appcollection" needs an Application Collection user and access token:
-#                                openshell_appcollection_user/openshell_appcollection_password, or
-#                                openshell_appcollection_account naming a credential file of kind "appcollection"
+#                                appcollection_user/appcollection_password, or
+#                                appcollection_account naming a credential file of kind "appcollection"
 #                                (one such file in the store is found on its own)
 #   openshell_appcollection_chart    : [OPTIONAL] the Collection's slug for OpenShell (default: openshell)
-#   openshell_appcollection_user     : [OPTIONAL] Application Collection user
-#   openshell_appcollection_password : [OPTIONAL] Application Collection access token
-#   openshell_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   openshell_chart            : [OPTIONAL] OCI location of the chart, for openshell_source "upstream"
 #                                (default: oci://ghcr.io/nvidia/openshell/helm-chart)
 #   openshell_version          : [OPTIONAL] chart version (empty = latest). The chart is versioned 0.0.x
@@ -119,10 +119,8 @@ def _validate(v):
         if mode == "host":
             v.errors.append("[ERROR] openshell.openshell_source='appcollection' installs a Helm chart, so it needs "
                             "openshell_mode 'kubernetes' — host mode runs the upstream installer")
-        v.vreq_or_credential("openshell", "openshell_appcollection_user", "appcollection",
-                             account_field="openshell_appcollection_account")
-        v.vreq_or_credential("openshell", "openshell_appcollection_password", "appcollection",
-                             account_field="openshell_appcollection_account")
+        v.vreq_or_credential("openshell", "appcollection_user", "appcollection")
+        v.vreq_or_credential("openshell", "appcollection_password", "appcollection")
     v.vns("openshell")
     v.vver("openshell")
     v.vurl_field("openshell", "openshell_agent_sandbox_url")
@@ -239,10 +237,10 @@ def main():
     setup_helm(vm_name, clu_name, online=online)
     chart, extra_set = "", ""
     if appco.from_appcollection(cfg, "openshell", appco.SOURCE_UPSTREAM):
-        user, password = appco.credentials(cfg, APPCOLLECTION_PREFIX)
+        user, password = appco.credentials(cfg)
         if not user or not password:
-            die("openshell: openshell_source is \"appcollection\", so openshell_appcollection_user and "
-                "openshell_appcollection_password are needed — set them, set openshell_appcollection_account to an "
+            die("openshell: openshell_source is \"appcollection\", so appcollection_user and "
+                "appcollection_password are needed — set them, set appcollection_account to an "
                 "\"appcollection\" credential file, or leave all three unset with exactly one such file in the "
                 "store (https://apps.rancher.io)")
         chart, extra_set = appco.prepare_appcollection_chart(

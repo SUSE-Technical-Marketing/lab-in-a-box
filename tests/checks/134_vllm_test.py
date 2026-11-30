@@ -222,10 +222,8 @@ with mock.patch.object(vl.ac, "resolve_credential",
                         "appcollection_password": "p"}):
     token = vl.hf_token({})
 check("the token comes back from the credential store", token == "hf-from-store")
-check("the token is looked up by the credential file's own field name, which is the direction "
-      "resolve_credential() reads a file in",
-      maps[0] == ("huggingface", {"huggingface_token": "vllm_hf_token"},
-                  {"account_key": "vllm_hf_token_account"}))
+check("the token is looked up by the credential file's own field name, in a file huggingface_account names",
+      maps[0] == ("huggingface", {"huggingface_token": "huggingface_token"}, {}))
 
 with mock.patch.object(vl.ac, "resolve_credential", return_value={}):
     check("a lab with no credential at all serves an open model, with no token", vl.hf_token({}) == "")
@@ -255,7 +253,7 @@ check("_validate: a StorageClass with no volume to apply it to is refused, rathe
 check("_validate: a StorageClass with a volume is fine",
       errors({"vllm_storage_class": "longhorn", "vllm_storage_size": "50Gi"}) == [])
 check("_validate: a token both inline and in the credential store is refused",
-      any("vllm_hf_token" in e for e in errors({"vllm_hf_token": "x", "vllm_hf_token_account": "hf"})))
+      any("huggingface_token" in e for e in errors({"huggingface_token": "x", "huggingface_account": "hf"})))
 check("_validate: a model name that reduces to nothing is refused",
       any("vllm_model_name" in e for e in errors({"vllm_model_name": "___"})))
 check("_validate: a non-URL chart repository is refused",

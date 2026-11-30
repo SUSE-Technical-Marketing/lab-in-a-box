@@ -114,6 +114,16 @@ check("pattern match accepted",
       dataset: { ftype: "items" }, _field: field })) === JSON.stringify(["/k.pub"]));
 }
 
+// -- missingCredentialKinds: the kinds a validation report says the store lacks --
+check("missingCredentialKinds: each kind once, sorted, from the [NEED-CREDENTIAL] lines only",
+  JSON.stringify(sandbox.missingCredentialKinds(
+    "  [ERROR] addon 'buffer': [NEED-CREDENTIAL] buffer buffer.buffer_api_key: needs...\n"
+    + "  [ERROR] addon 'smlm': [NEED-CREDENTIAL] scc smlm.scc_user: needs...\n"
+    + "  [ERROR] addon 'smlm': [NEED-CREDENTIAL] scc smlm.scc_password: needs...\n"
+    + "  [ERROR] addon 'x': several 'acme' credentials are stored")) === '["buffer","scc"]');
+check("missingCredentialKinds: none in a clean report", sandbox.missingCredentialKinds("✓ Valid").length === 0
+  && sandbox.missingCredentialKinds(undefined).length === 0);
+
 // -- Validate with credentials: passphrase asked again when wrong, 3 wrong ends it --
 const credentialChecks = (async () => {
   const lab = { common: {}, nodes: { a: { cloud_account: "aws-main" } } };
@@ -386,7 +396,46 @@ check("lint: a Kubernetes cluster with no VM is an error", lint.errors.some((e) 
 check("lint: an add-on where its layers do not allow it is an error", lint.errors.some((e) => e.startsWith("grafana cannot be attached")));
 check("lint: two VMs with one IP is an error", lint.errors.some((e) => e.includes("same myip 10.0.0.1")));
 check("lint: an add-on's required field is an error", lint.errors.some((e) => e.includes("rancher: rancher_password")));
+st.model.items.push({ id: "c3", type: "cluster", name: "inherits", cfg: { clu_type: "k3s", clu_rel: "stable", mydomain: "" }, parent: null });
+const inherits = st.model.items[st.model.items.length - 1];
+const vms = st.model.items.filter((i) => i.type === "node");
+const names = vms.map((i) => i.name);
+lint = JSON.parse(JSON.stringify(sandbox.lintLab(st.model)));
+check("lint: a Kubernetes cluster with no mydomain is fine when the lab will be given one",
+  !lint.errors.some((e) => e.includes("inherits: mydomain")) && sandbox.missingRequired(inherits) === 0);
+vms[0].name = names[0] + ".sko.lab";
+lint = JSON.parse(JSON.stringify(sandbox.lintLab(st.model)));
+check("lint: a Kubernetes cluster with no mydomain is an error when the node names mix domains",
+  lint.errors.some((e) => e.includes("Kubernetes cluster inherits: mydomain is not set")));
+check("lint: missingRequired counts that cluster's mydomain", sandbox.missingRequired(inherits) === 1);
+st.model.common.mydomain = "sko.lab";
+lint = JSON.parse(JSON.stringify(sandbox.lintLab(st.model)));
+check("lint: a Kubernetes cluster with no mydomain takes the Common settings one",
+  !lint.errors.some((e) => e.includes("inherits: mydomain")));
+check("lint: missingRequired does not count it then", sandbox.missingRequired(inherits) === 0);
+delete st.model.common.mydomain;
+vms.forEach((i, n) => { i.name = names[n]; });
+st.model.items.pop();
 check("lint: add-on settings nothing lists are a warning", lint.warnings.some((w) => w.includes("Add-on rancher has settings")));
+
+// defaultDomain/fillDefaultDomain: same rule as primary.default_domain().
+const dd = (lab, name) => sandbox.defaultDomain(lab, name);
+check("defaultDomain: a lab without nodes or Kubernetes clusters needs none", dd({ common: {} }, "n") === "");
+check("defaultDomain: a lab with common.mydomain needs none", dd({ common: { mydomain: "a.lab" }, nodes: { x: {} } }, "n") === "");
+check("defaultDomain: FQDN node names need none", dd({ nodes: { "x.sko.lab": {} } }, "n") === "");
+check("defaultDomain: a node's own mydomain needs none", dd({ nodes: { x: { mydomain: "o.lab" }, y: {} } }, "n") === "");
+check("defaultDomain: a kcluster without mydomain takes the node names' domain",
+  dd({ nodes: { "x.sko.lab": {} }, kclusters: { k1: { clu_type: "rke2" } } }, "n") === "sko.lab");
+check("defaultDomain: a lab naming no domain gets <name>-<6 random>.lab",
+  /^my-lab-1-[a-z0-9]{6}\.lab$/.test(dd({ nodes: { x: {} } }, "My Lab_1")));
+check("defaultDomain: no usable name gives lab-<random>.lab", /^lab-[a-z0-9]{6}\.lab$/.test(dd({ nodes: { x: {} } }, "__")));
+check("defaultDomain: node names in different domains give none",
+  dd({ nodes: { "a.sko.lab": {}, "b.o.lab": {} }, kclusters: { k1: {} } }, "n") === "");
+const filled = sandbox.fillDefaultDomain({ common: { VM_MEM: 1 }, nodes: { x: {} } }, "w");
+check("fillDefaultDomain: writes the domain into common and keeps the rest",
+  /^w-[a-z0-9]{6}\.lab$/.test(filled.common.mydomain) && filled.common.VM_MEM === 1);
+check("fillDefaultDomain: leaves a lab with a domain alone",
+  sandbox.fillDefaultDomain({ common: { mydomain: "k.lab" } }, "w").common.mydomain === "k.lab");
 
 const labIn = {
   common: { SOURCE_IMAGE: "x.qcow2", VM_MEM: 2048 },
@@ -908,7 +957,7 @@ const passphraseChecks = async () => {
         nodes["#createPassRow"].hidden === false && nodes["#createPass"].required === true
         && nodes["#createPassNote"].textContent.includes("aws-locked"));
 
-  await sandbox.setCreatePassphrase({ common: {}, smlm: { smlm_scc_account: "scc-partly" } });
+  await sandbox.setCreatePassphrase({ common: {}, smlm: { scc_account: "scc-partly" } });
   check("a per-field encrypted credential counts, wherever in the lab it is named",
         nodes["#createPassRow"].hidden === false
         && nodes["#createPassNote"].textContent.includes("scc-partly"));
@@ -923,12 +972,83 @@ const passphraseChecks = async () => {
         nodes["#createPassRow"].hidden === false && nodes["#createPass"].required === false);
 };
 
+// -- the step builder's Create lab checks before it closes ------------------
+// It used to close the step builder first and leave the refusal to the canvas's Create, which said nothing when
+// the button was disabled, so the reader was just dropped on the canvas.
+const wizardCreateChecks = async () => {
+  const nodes = stubNodes();
+  const st = vm.runInContext("state", sandbox);
+  const lab = { common: { mydomain: "w.lab", SOURCE_IMAGE: "x.qcow2", VM_MEM: 2048 }, nodes: { "n1.w.lab": { myip: "10.0.0.1" } } };
+  const saved = { auth: st.auth, static: sandbox.window.LAB_STATIC };
+  let calls = [];
+  sandbox.fetch = async (url) => { calls.push(String(url)); return { ok: false, status: 401, json: async () => ({}) }; };
+  setWiz({ open: true, config: lab });
+  sandbox.document.querySelector("#wizardPanel").open = true;
+
+  sandbox.window.LAB_STATIC = true;
+  await sandbox.wizardCreate();
+  check("wizardCreate: a lab that cannot be created here keeps the step builder open and says why",
+        nodes["#wizardPanel"].open === true && nodes["#wizardMsg"].hidden === false
+        && nodes["#wizardMsg"].textContent.includes("automation node") && calls.length === 0);
+  sandbox.window.LAB_STATIC = saved.static;
+
+  st.auth = { login_configured: true, user: "" };
+  await sandbox.wizardCreate();
+  check("wizardCreate: with no login it asks for one, through an admin call",
+        calls.some((u) => u.startsWith("admin?")));
+  check("wizardCreate: ...and a login that is not given keeps the step builder open, saying so",
+        nodes["#wizardPanel"].open === true && nodes["#wizardMsg"].textContent.includes("needs a login"));
+
+  st.auth = { login_configured: true, user: "admin" };
+  const realOpen = sandbox.openCreate;
+  let created = 0;
+  sandbox.openCreate = async () => { created++; };
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: false, output: "ERROR: refused" }) });
+  setWiz({ open: true, config: lab });
+  await sandbox.wizardCreate();
+  check("wizardCreate: a lab the server's Validate refuses is not created, and its report is shown",
+        created === 0 && nodes["#validateResult"].textContent.includes("ERROR: refused"));
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, output: "" }) });
+  setWiz({ open: true, config: lab });
+  await sandbox.wizardCreate();
+  check("wizardCreate: ...and a lab it accepts goes on to Create lab", created === 1);
+  sandbox.openCreate = realOpen;
+  st.auth = saved.auth;
+};
+
+// -- a missing credential links to the form that adds it, in a new tab -----
+const credentialLinkChecks = () => {
+  const nodes = stubNodes();
+  setWiz({ workflow: "multi-linux", index: 0, answers: { product: "smlm" },
+           steps: [{ name: "clients", title: "Clients", kind: "count", min: 0, max: 5 }],
+           prerequisites: [{ what: "a registration credential", why: "w.", fix: "f.", credential: "scc" }] });
+  const body = sandbox.document.querySelector("#wizardBody");
+  body.childNodes = [];
+  sandbox.renderWizardStep(body, vm.runInContext("wiz.steps[0]", sandbox));
+  const warn = body.childNodes[0];
+  const link = warn.childNodes.find((c) => c.tagName === "A");
+  check("a missing credential is linked to the Credentials form, in a new tab",
+        !!link && link.href === "?credentials=scc" && link.target === "_blank" && link.rel === "noopener");
+  vm.runInContext("wiz.prerequisites = []", sandbox);
+
+  const st = vm.runInContext("state", sandbox);
+  st.credTypes = { cloud: { aws: [] }, service: { appcollection: [], scc: [] } };
+  st.credPreset = "scc";
+  nodes["#credKind"] = Object.assign(sandbox.document.querySelector("#credKind"), { value: "cloud" });
+  sandbox.Option = function (text, value) { return Object.assign(makeElement("option"), { textContent: text, value }); };
+  sandbox.renderCredTypes();
+  check("?credentials=<type> chooses that type in the form, and its kind",
+        nodes["#credKind"].value === "service" && nodes["#credType"].value === "scc" && !st.credPreset);
+};
+
 // One stubbed document between them, so they take turns rather than overwrite each other's elements.
 const domChecks = (async () => {
   await wizardChecks();
   await passphraseChecks();
   releaseChoiceChecks();
   stepBuilderChecks();
+  await wizardCreateChecks();
+  credentialLinkChecks();
 })();
 
 Promise.all([urlParamChecks(), credentialChecks, domChecks]).then(() => {

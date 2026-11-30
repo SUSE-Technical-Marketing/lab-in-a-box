@@ -3,10 +3,13 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 1.2
 #
-# JSON section: "openrouter" — OpenRouter API proxy (LiteLLM)
-#   openrouter_api_key   : [MANDATORY] OpenRouter API key (from https://openrouter.ai/keys)
+# JSON section: "openrouter" — OpenRouter API proxy (LiteLLM), on a kcluster or as a podman container on a node
+#   openrouter_api_key   : (credential: openrouter, secret) [OPTIONAL] OpenRouter API key (from
+#                          https://openrouter.ai/keys). Required unless a "openrouter" credential holds it.
+#   openrouter_account   : [OPTIONAL] name of a "openrouter" credential file holding openrouter_api_key; unset, the
+#                          only such file in the store is used
 #   openrouter_model     : [MANDATORY] the model to serve, written the way LiteLLM routes it, normally
 #                               "openrouter/<model-id>". It is named rather than defaulted on purpose: a model id this
 #                               project guessed would fail at the provider long after this add-on reported
@@ -17,6 +20,16 @@
 #   openrouter_chart     : [OPTIONAL] litellm-helm chart (default: oci://ghcr.io/berriai/litellm-helm)
 #   openrouter_ns        : [OPTIONAL] namespace (default: openrouter)
 #   openrouter_shorthn   : [OPTIONAL] hostname prefix (default: openrouter)
+#   openrouter_deployment : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
+#                           when a kcluster lists "openrouter" in its addons[], "podman" when only a node does
+#                           (options: podman, kubernetes)
+#   openrouter_image      : [OPTIONAL] LiteLLM container image, in podman mode (default: ghcr.io/berriai/litellm)
+#   openrouter_image_tag  : [OPTIONAL] tag of that image, in podman mode (default: main-stable)
+#   openrouter_port       : [OPTIONAL] host port the proxy answers on, in podman mode (default: 4017)
+#
+# In podman mode the proxy answers at http://<node>:<openrouter_port>/v1 on every node that lists "openrouter" in
+# its own addons[], and its master key is in /etc/litellm/openrouter/env there (libs/litellm_common.py). The
+# chart, namespace and hostname fields apply in kubernetes mode.
 #
 # Same shape as the anthropic, openai, gemini and kimi add-ons: LiteLLM in front of one hosted model,
 # reached by any OpenAI client at http://openrouter.<kcluster>.<domain>/v1. The provider's key
@@ -29,8 +42,9 @@ PROVIDER = "openrouter"
 
 PLUGIN = {
     "name": "openrouter",
-    "targets": ["container"],
-    "layers": ["kubernetes"],
+    # kubernetes mode is the litellm-helm chart on a kcluster, podman mode one container on a node.
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
     "requires_kubernetes": None,
     # The chart's values turn an ingress on, which is how the endpoint is reached.
     "requires_cluster": ["ingress"],

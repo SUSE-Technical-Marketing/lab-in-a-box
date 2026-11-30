@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 3.1
 #
 # JSON section: "coredns" — Cluster DNS
 #   coredns_version     : [OPTIONAL] Helm chart version (empty = latest, e.g. "1.29.0")
@@ -13,12 +13,12 @@
 #                         Collection, oci://dp.apps.rancher.io/charts/coredns), or "upstream"
 #                         for the project's own chart, which needs no account.
 #                         "appcollection" needs an Application Collection user and token:
-#                         coredns_appcollection_user/coredns_appcollection_password, or
-#                         coredns_appcollection_account naming a credential file of kind
+#                         appcollection_user/appcollection_password, or
+#                         appcollection_account naming a credential file of kind
 #                         "appcollection" (one such file in the store is found on its own).
-#   coredns_appcollection_user     : [OPTIONAL] Application Collection user
-#   coredns_appcollection_password : [OPTIONAL] Application Collection access token
-#   coredns_appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
+#   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   coredns_rel         : [OPTIONAL] Helm repo alias (default: coredns)
 #   coredns_repo_url    : [OPTIONAL] Helm repo URL (default: https://coredns.github.io/helm)
 #
@@ -63,10 +63,8 @@ def _validate(v):
         v.errors.append("[ERROR] coredns.coredns_source '{}' is invalid — use one of: {}".format(
             source, ", ".join(appco.SOURCES)))
     elif source == appco.SOURCE_APPCOLLECTION:
-        v.vreq_or_credential("coredns", "coredns_appcollection_user", "appcollection",
-                             account_field="coredns_appcollection_account")
-        v.vreq_or_credential("coredns", "coredns_appcollection_password", "appcollection",
-                             account_field="coredns_appcollection_account")
+        v.vreq_or_credential("coredns", "appcollection_user", "appcollection")
+        v.vreq_or_credential("coredns", "appcollection_password", "appcollection")
     v.vns("coredns")
     v.vver("coredns")
     v.vurl("coredns")
@@ -145,10 +143,10 @@ def main():
     setup_helm(vm_name, clu_name, online=online)
     repo, extra_set = "", ""
     if appco.from_appcollection(coredns_cfg, "coredns", appco.SOURCE_APPCOLLECTION):
-        user, password = appco.credentials(coredns_cfg, APPCOLLECTION_PREFIX)
+        user, password = appco.credentials(coredns_cfg)
         if not user or not password:
-            die("coredns: coredns_source is \"appcollection\", so coredns_appcollection_user and "
-                "coredns_appcollection_password are needed — set them, set coredns_appcollection_account "
+            die("coredns: coredns_source is \"appcollection\", so appcollection_user and "
+                "appcollection_password are needed — set them, set appcollection_account "
                 "to an \"appcollection\" credential file, or leave all three unset with exactly "
                 "one such file in the store (https://apps.rancher.io)")
         repo, extra_set = appco.prepare_appcollection_repo(

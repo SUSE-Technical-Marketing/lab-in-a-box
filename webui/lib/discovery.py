@@ -153,7 +153,7 @@ def credential_types():
     """
     sc = _credentials_lib()
     table = lambda reg: {k: [{"name": n, "required": r, "secret": s} for n, r, s in v] for k, v in reg.items()}
-    return {"cloud": table(sc.PROVIDER_FIELDS), "service": table(sc.SERVICE_CREDENTIAL_FIELDS)}
+    return {"cloud": table(sc.PROVIDER_FIELDS), "service": table(sc.service_kinds())}
 
 
 def _primary_lib():
@@ -412,6 +412,7 @@ def discover():
             "provides_cluster": caps.get("provides_cluster") or [],
             "requires_kubernetes": caps.get("requires_kubernetes"),
             "aux_services": caps.get("aux_services") or [],
+            "server_images": caps.get("server_images") or [],
             "check": bool(caps.get("check")),
         })
     for item in items:
@@ -629,21 +630,15 @@ def _image_names():
     return names
 
 
-def wizard_workflows(service_accounts=None):
-    """
-    The workflows the step-by-step builder offers, each with whatever stands in its way on this installation.
+def _host_names():
+    """The KVM hypervisors the status snapshot reports, by name, in its order."""
+    return [str(h["host"]) for h in status().get("hosts") or [] if isinstance(h, dict) and h.get("host")]
 
-    `service_accounts` comes from the caller because the credential files are root-only: the web process reads
-    them through lab-builder-helper (webui/lib/admin.py) and passes the names in. Reading them here is the
-    fallback for a caller that runs as root itself.
-    """
-    wizard = _wizard()
-    accounts = service_accounts if service_accounts is not None else globals()["service_accounts"]()
-    out = []
-    for workflow in wizard.workflows():
-        workflow["prerequisites"] = wizard.prerequisites(workflow["name"], accounts)
-        out.append(workflow)
-    return out
+
+def wizard_workflows():
+    """The workflows the step-by-step builder offers. What stands in one's way depends on its answers, so
+    wizard_steps() reports it."""
+    return _wizard().workflows()
 
 
 def wizard_steps(workflow, answers=None, cloud_accounts=None, service_accounts=None):
@@ -657,10 +652,11 @@ def wizard_steps(workflow, answers=None, cloud_accounts=None, service_accounts=N
     clouds = cloud_accounts if cloud_accounts is not None else globals()["cloud_accounts"]()
     return {
         "workflow": workflow,
-        "prerequisites": wizard.prerequisites(workflow, accounts),
+        "prerequisites": wizard.prerequisites(workflow, accounts, answers=answers or {}),
         "steps": wizard.steps(workflow, catalogue=catalogue(), accounts=clouds,
                               images=_image_names(), addable=addable_addons(),
-                              service_accounts=accounts, examples=examples(), answers=answers or {}),
+                              service_accounts=accounts, examples=examples(), answers=answers or {},
+                              hosts=_host_names()),
     }
 
 
@@ -679,7 +675,7 @@ def wizard_build(workflow, answers, cloud_accounts=None, service_accounts=None):
     return {"config": wizard.build(workflow, answers or {}, network=lab_network(), catalogue=catalogue(),
                                    accounts=clouds, images=_image_names(),
                                    addable=addable_addons(), service_accounts=accounts,
-                                   examples=examples(), example_definition=definition)}
+                                   examples=examples(), example_definition=definition, hosts=_host_names())}
 
 
 _lab_creation = None
@@ -717,13 +713,12 @@ def preview_addresses(definition):
     (libs/ipalloc.py). Deterministic, so what this shows is what the run will do, and the ping gate is off because a
     browser cannot wait for it: the run's own probe and its preflight still have the last word.
 
-    A node whose lab has no network to take an address from, and a cloud node whose provider assigns one, are left
-    out of the answer rather than guessed at.
+    A node with no network to take an address from yet (ipalloc.node_network(): its hypervisor's is read only when
+    the lab is created), and a cloud node whose provider assigns one, are left out of the answer rather than guessed
+    at.
     """
     ipalloc = _lib("ipalloc")
     common = definition.get("common", {}) or {}
-    if ipalloc.lab_network(common) is None:
-        return {}
     cloud = set(_lib("backends").CLOUD_BACKEND_NAMES)
     out, taken = {}, set()
     for name, cfg in (definition.get("nodes") or {}).items():

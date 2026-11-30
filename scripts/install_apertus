@@ -3,9 +3,12 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.2
+# Schema version: 1.3
 #
-# JSON section: "apertus" — Apertus (Swiss AI Initiative) model, served via Ollama
+# JSON section: "apertus" — Apertus (Swiss AI Initiative) model, served via Ollama, on a kcluster or in a node's own podman Ollama
+#   apertus_deployment : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes" when
+#                       a kcluster lists "apertus" in its addons[], "podman" when only a node does
+#                       (options: podman, kubernetes)
 #   apertus_tag         : [OPTIONAL] Ollama model tag; the default is a ~5.1GB quantized build, practical
 #                         for lab hardware (default: 8b-instruct-2509-q4_k_m)
 #                         Other options: 8b-instruct-2509-bf16 (~16GB, full precision), 70b-instruct-
@@ -15,6 +18,15 @@
 #   apertus_rel         : [OPTIONAL] Helm repo alias (default: ollama-helm)
 #   apertus_repo_url    : [OPTIONAL] Helm repo URL (default: https://otwld.github.io/ollama-helm/)
 #   apertus_version     : [OPTIONAL] Helm chart version (empty = latest)
+#
+# The model goes into the kcluster's one Ollama, the Helm release "ollama" shared with the ollama add-on and
+# the other model add-ons (libs/ollama_common.py), which pulls every model they ask for. Its namespace, chart
+# and hostname are the ollama add-on's when the kcluster lists it, else this section's own apertus_ns,
+# apertus_shorthn, apertus_rel, apertus_repo_url and apertus_version.
+#
+# In podman mode the model goes into the node's own Ollama container instead, the ollama add-on's
+# (libs/ollama_common.py), which this add-on starts from the ollama section when it is not running yet.
+# The namespace, hostname and chart fields above apply in kubernetes mode only.
 #
 # This script installs Ollama (if not present) and pulls the configured Apertus model — same shape as
 # the "deepseek" addon.
@@ -30,14 +42,15 @@ __version__ = "__LABVERSION__"
 
 PLUGIN = {
     "name": "apertus",
-    "targets": ["container"],
-    "layers": ["kubernetes"],
+    # kubernetes mode pulls into the kcluster's Ollama release, podman mode into a node's Ollama container
+    # (libs/ollama_common.py's run() dispatches between them).
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
     "requires_kubernetes": None,
     "requires_cluster": ["ingress"],
     "aux_services": [],
 }
 
-import shlex
 import sys
 from pathlib import Path
 
@@ -46,46 +59,14 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import ollama_common  # noqa: E402
 import primary  # noqa: E402
-import k8s  # noqa: E402
-from lab_creation import setup_helm, helm_repo_add, ssh_run  # noqa: E402
 
 
 def _validate(v):
     v.vns("apertus")
     v.vver("apertus")
-
-
-def setup_apertus_repo(hostname, apertus_rel=None, apertus_repo_url=None):
-    """Add the Ollama Helm repo (mirrors install_deepseek's own repo setup)."""
-    helm_repo_add(hostname, apertus_rel or "ollama-helm", apertus_repo_url or "https://otwld.github.io/ollama-helm/")
-
-
-def setup_apertus(hostname, clu_name, mydomain, apertus_rel=None, apertus_ns=None, apertus_version=None,
-                   apertus_shorthn=None, apertus_tag=None):
-    """Install Ollama (if needed) and pull the configured Apertus model."""
-    rel = apertus_rel or "ollama-helm"
-    ns = apertus_ns or "ollama"
-    ver_arg = "--version {}".format(shlex.quote(apertus_version)) if apertus_version else ""
-    tag = apertus_tag or "8b-instruct-2509-q4_k_m"
-    model = "MichelRosselli/apertus:{}".format(tag)
-    fqdn = "{}.{}.{}".format(apertus_shorthn or "ollama", clu_name, mydomain)
-
-    ssh_run(hostname,
-            "helm upgrade -i ollama {}/ollama --namespace {} --create-namespace "
-            "--set ollama.models.pull={{{}}} "
-            "--set ingress.enabled=true "
-            "--set ingress.hosts[0].host={} "
-            "--set ingress.hosts[0].paths[0].path=/ "
-            "--set ingress.hosts[0].paths[0].pathType=Prefix "
-            "{}".format(rel, ns, shlex.quote(model), shlex.quote(fqdn), ver_arg))
-
-    print("Apertus deployed via Ollama. Namespace: {}".format(ns))
-    print("API available at: http://{}".format(fqdn))
-    print("Model pre-pulled: {}".format(model))
-    print("Community GGUF package (not Ollama's own curated library, not the Apertus team) — "
-          "verify licensing/provenance before relying on it beyond a lab demo.")
-    return fqdn
+    ollama_common.validate_podman(v, "apertus")
 
 
 def main():
@@ -94,28 +75,9 @@ def main():
     if len(sys.argv) < 2:
         print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
         sys.exit(1)
-    lab_file = sys.argv[1]
-    definition = primary.load_definition(lab_file)
-
-    target = k8s.first_server_node(definition)
-    if not target:
-        sys.exit(1)
-    vm_name, _ssh_cmd = target
-
-    clu_name = k8s.get_vm_kcluster(definition, vm_name)
-    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
-    cfg = definition.get("apertus", {}) or {}
-    online = definition.get("common", {}).get("online") == "1"
-
-    setup_helm(vm_name, clu_name, online=online)
-    setup_apertus_repo(vm_name, apertus_rel=cfg.get("apertus_rel"), apertus_repo_url=cfg.get("apertus_repo_url"))
-    fqdn = setup_apertus(vm_name, clu_name, clu_cfg.get("mydomain"),
-                         apertus_rel=cfg.get("apertus_rel"),
-                         apertus_ns=cfg.get("apertus_ns"),
-                         apertus_version=cfg.get("apertus_version"),
-                         apertus_shorthn=cfg.get("apertus_shorthn"),
-                         apertus_tag=cfg.get("apertus_tag"))
-    ac.register_service_dns(definition, clu_name, fqdn)
+    ollama_common.run(primary.load_definition(sys.argv[1]), "apertus")
+    print("Community GGUF package (not Ollama's own curated library, not the Apertus team): "
+          "verify licensing and provenance before relying on it beyond a lab demo.")
 
 
 if __name__ == "__main__":

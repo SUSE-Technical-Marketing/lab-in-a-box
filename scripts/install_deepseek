@@ -3,9 +3,12 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
-# JSON section: "deepseek" — DeepSeek model, served via Ollama
+# JSON section: "deepseek" — DeepSeek model, served via Ollama, on a kcluster or in a node's own podman Ollama
+#   deepseek_deployment : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes" when
+#                        a kcluster lists "deepseek" in its addons[], "podman" when only a node does
+#                        (options: podman, kubernetes)
 #   deepseek_model      : [OPTIONAL] DeepSeek model tag (default: deepseek-r1:7b)
 #                         Examples: deepseek-r1:7b, deepseek-r1:14b, deepseek-coder-v2
 #   deepseek_ns         : [OPTIONAL] Ollama namespace to pull into (default: ollama)
@@ -14,14 +17,25 @@
 #   deepseek_repo_url   : [OPTIONAL] Helm repo URL (default: https://otwld.github.io/ollama-helm/)
 #   deepseek_version    : [OPTIONAL] Helm chart version (empty = latest)
 #
+# The model goes into the kcluster's one Ollama, the Helm release "ollama" shared with the ollama add-on and
+# the other model add-ons (libs/ollama_common.py), which pulls every model they ask for. Its namespace, chart
+# and hostname are the ollama add-on's when the kcluster lists it, else this section's own deepseek_ns,
+# deepseek_shorthn, deepseek_rel, deepseek_repo_url and deepseek_version.
+#
+# In podman mode the model goes into the node's own Ollama container instead, the ollama add-on's
+# (libs/ollama_common.py), which this add-on starts from the ollama section when it is not running yet.
+# The namespace, hostname and chart fields above apply in kubernetes mode only.
+#
 # This script installs Ollama (if not present) and pulls the configured DeepSeek model.
 
 __version__ = "__LABVERSION__"
 
 PLUGIN = {
     "name": "deepseek",
-    "targets": ["container"],
-    "layers": ["kubernetes"],
+    # kubernetes mode pulls into the kcluster's Ollama release, podman mode into a node's Ollama container
+    # (libs/ollama_common.py's run() dispatches between them).
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
     "requires_kubernetes": None,
     "requires_cluster": ["ingress"],
     "aux_services": [],
@@ -35,44 +49,14 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import ollama_common  # noqa: E402
 import primary  # noqa: E402
-import k8s  # noqa: E402
-from lab_creation import setup_helm, helm_repo_add, ssh_run  # noqa: E402
 
 
 def _validate(v):
     v.vns("deepseek")
     v.vver("deepseek")
-
-
-def setup_deepseek_repo(hostname, deepseek_rel=None, deepseek_repo_url=None):
-    """Add the Ollama Helm repo (DeepSeek runs via Ollama). Mirrors setup_deepseek_repo (bash)."""
-    helm_repo_add(hostname, deepseek_rel or "ollama-helm", deepseek_repo_url or "https://otwld.github.io/ollama-helm/")
-
-
-def setup_deepseek(hostname, clu_name, mydomain, deepseek_rel=None, deepseek_ns=None,
-                    deepseek_version=None, deepseek_shorthn=None, deepseek_model=None):
-    """Deploy a DeepSeek model via Ollama. Mirrors setup_deepseek (bash)."""
-    rel = deepseek_rel or "ollama-helm"
-    ns = deepseek_ns or "ollama"
-    model = deepseek_model or "deepseek-r1:7b"
-    ver_arg = "--version {}".format(deepseek_version) if deepseek_version else ""
-    fqdn = "{}.{}.{}".format(deepseek_shorthn or "ollama", clu_name, mydomain)
-
-    print("# Ensuring Ollama is installed in namespace {}".format(ns))
-    ssh_run(hostname,
-            "helm upgrade -i ollama-deepseek {}/ollama --namespace {} --create-namespace "
-            "--set ollama.models.pull={{{}}} "
-            "--set ingress.enabled=true "
-            "--set ingress.hosts[0].host={} "
-            "--set ingress.hosts[0].paths[0].path=/ "
-            "--set ingress.hosts[0].paths[0].pathType=Prefix "
-            "{}".format(rel, ns, model, fqdn, ver_arg))
-
-    print("DeepSeek model '{}' scheduled for pull via Ollama.".format(model))
-    print("API available at: http://{}".format(fqdn))
-    print("Note: first-time model pull may take several minutes depending on model size.")
-    return fqdn
+    ollama_common.validate_podman(v, "deepseek")
 
 
 def main():
@@ -81,28 +65,7 @@ def main():
     if len(sys.argv) < 2:
         print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
         sys.exit(1)
-    lab_file = sys.argv[1]
-    definition = primary.load_definition(lab_file)
-
-    target = k8s.first_server_node(definition)
-    if not target:
-        sys.exit(1)
-    vm_name, _ssh_cmd = target
-
-    clu_name = k8s.get_vm_kcluster(definition, vm_name)
-    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
-    cfg = definition.get("deepseek", {}) or {}
-    online = definition.get("common", {}).get("online") == "1"
-
-    setup_helm(vm_name, clu_name, online=online)
-    setup_deepseek_repo(vm_name, deepseek_rel=cfg.get("deepseek_rel"), deepseek_repo_url=cfg.get("deepseek_repo_url"))
-    fqdn = setup_deepseek(
-        vm_name, clu_name, clu_cfg.get("mydomain", ""),
-        deepseek_rel=cfg.get("deepseek_rel"), deepseek_ns=cfg.get("deepseek_ns"),
-        deepseek_version=cfg.get("deepseek_version"), deepseek_shorthn=cfg.get("deepseek_shorthn"),
-        deepseek_model=cfg.get("deepseek_model"),
-    )
-    ac.register_service_dns(definition, clu_name, fqdn)
+    ollama_common.run(primary.load_definition(sys.argv[1]), "deepseek")
 
 
 if __name__ == "__main__":

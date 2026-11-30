@@ -4,7 +4,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 2.0
 #
 # JSON section: "searxng" — Self-hosted metasearch engine, as a podman container or a Kubernetes workload
 #
@@ -27,8 +27,6 @@
 #   searxng_instance_name   : name shown in the UI (default: SearXNG)
 #   searxng_secret          : server.secret_key. Unset generates one and keeps it across re-runs, read back from
 #                             what is already deployed
-#   searxng_account         : name of a "searxng" credential file holding searxng_secret_key; one such file in the
-#                             store is found on its own. Takes precedence over searxng_secret
 #   searxng_base_url        : server.base_url, the public URL of the instance. Unset derives it from the ingress
 #                             hostname (kubernetes) or the node's own hostname and searxng_port (podman)
 #   searxng_limiter         : server.limiter, the rate limit that blocks bots. Needs Valkey, which is deployed
@@ -84,7 +82,6 @@ PLUGIN = {
     "check": True,
 }
 
-import os
 import secrets
 import shlex
 import sys
@@ -97,10 +94,10 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
 import addon_common as ac  # noqa: E402
 import apps  # noqa: E402
 import k8s  # noqa: E402
+import placement  # noqa: E402
 import primary  # noqa: E402
 from lab_creation import die, ensure_podman, process_template, ssh_output, ssh_run  # noqa: E402
 
-_DEPLOYMENTS = ("podman", "kubernetes")
 _DEFAULT_IMAGE = "docker.io/searxng/searxng"
 _DEFAULT_VERSION = "latest"
 _DEFAULT_VALKEY_IMAGE = "docker.io/valkey/valkey"
@@ -133,37 +130,6 @@ def _truthy(value):
     return str(value or "").strip().lower() == "true"
 
 
-def _addon_entries(section):
-    """The addons[] entries of every kcluster or node in `section`."""
-    for entry in (section or {}).values():
-        for listed in (entry or {}).get("addons") or []:
-            yield listed
-
-
-def _listed_on_kcluster(definition):
-    """True when a kcluster lists "searxng" in its own addons[]."""
-    return any(apps.addon_entry_name(e) == "searxng" for e in _addon_entries(definition.get("kclusters")))
-
-
-def _listed(definition):
-    """True when any kcluster or node of the lab lists "searxng" in its own addons[]."""
-    return _listed_on_kcluster(definition) or any(
-        apps.addon_entry_name(e) == "searxng" for e in _addon_entries(definition.get("nodes")))
-
-
-def _deployment(definition, cfg):
-    """
-    Which mode installs this add-on: searxng_deployment when the lab sets it, otherwise "kubernetes" when a kcluster
-    lists "searxng" in its addons[] and "podman" when only a node does.
-    """
-    asked = str(cfg.get("searxng_deployment") or "").strip().lower()
-    if asked:
-        return asked
-    if os.environ.get("clu_name") or _listed_on_kcluster(definition):
-        return "kubernetes"
-    return "podman"
-
-
 def _wants_valkey(cfg):
     """True when the companion Valkey has to be deployed: asked for, or needed by a feature that cannot work without it."""
     if cfg.get("searxng_valkey_url"):
@@ -189,12 +155,10 @@ def _secret_in(settings_text):
 
 def _resolved_secret(cfg, existing=""):
     """
-    server.secret_key: the "searxng" credential file's own searxng_secret_key, else searxng_secret, else `existing`
-    as already deployed, else a new random one — so a re-run keeps the sessions of the instance it updates.
+    server.secret_key: searxng_secret, else `existing` as already deployed, else a new random one — so a re-run
+    keeps the sessions of the instance it updates.
     """
-    creds = ac.resolve_credential(cfg, "searxng", {"searxng_secret_key": "searxng_secret"},
-                                  account_key="searxng_account")
-    return creds.get("searxng_secret_key") or existing or secrets.token_hex(32)
+    return cfg.get("searxng_secret") or existing or secrets.token_hex(32)
 
 
 def _merged(base, extra):
@@ -259,10 +223,7 @@ def settings_yaml(cfg, base_url, secret, valkey_url=""):
 
 def _validate(v):
     cfg = v.definition.get("searxng", {}) or {}
-    deployment = str(cfg.get("searxng_deployment") or "").strip().lower()
-    if deployment and deployment not in _DEPLOYMENTS:
-        v.errors.append("[ERROR] searxng.searxng_deployment '{}' is invalid — use one of: {}".format(
-            deployment, ", ".join(_DEPLOYMENTS)))
+    placement.validate(v, "searxng")
     v.vns("searxng")
     v.vport("searxng", "searxng_port")
     for field in ("searxng_limiter", "searxng_public_instance", "searxng_image_proxy", "searxng_valkey"):
@@ -443,7 +404,7 @@ def _check(c):
     """Compare the deployed SearXNG with the lab's own "searxng" section, in whichever mode installed it."""
     definition = c.definition
     cfg = definition.get("searxng", {}) or {}
-    if not _listed(definition):
+    if not placement.location(definition, "searxng")[0]:
         c.ok("this lab installs no searxng, so there is nothing to check")
         return
     host = c.vm_name
@@ -451,7 +412,7 @@ def _check(c):
         c.fail("no target node to check: $_vm_name names none")
         return
 
-    if _deployment(definition, cfg) == "kubernetes":
+    if placement.deployment(definition, "searxng", cfg) == placement.KUBERNETES:
         ns = str(cfg.get("searxng_ns") or "searxng")
         ready = ssh_output(host, "kubectl -n {} get deployment searxng -o jsonpath='{{.status.readyReplicas}}' "
                                  "2>/dev/null".format(shlex.quote(ns))) or "0"
@@ -491,7 +452,7 @@ def main():
     defaults = primary.load_defaults()
     cfg = definition.get("searxng", {}) or {}
 
-    if _deployment(definition, cfg) == "kubernetes":
+    if placement.deployment(definition, "searxng", cfg) == placement.KUBERNETES:
         target = k8s.first_server_node(definition)
         if not target:
             sys.exit(1)
@@ -506,8 +467,7 @@ def main():
         ac.register_service_dns(definition, clu_name, fqdn)
         return
 
-    env_vm_name = os.environ.get("_vm_name") or None
-    for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "searxng", vm_name=env_vm_name):
+    for vm_name in placement.podman_nodes(definition, "searxng"):
         setup_searxng_podman(vm_name, k8s.addon_node_config(definition, "searxng", vm_name))
 
 

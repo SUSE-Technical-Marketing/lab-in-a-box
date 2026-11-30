@@ -15,7 +15,7 @@
 #   secret. Euro-Office (ibeacon-projekt/eurooffice-nextcloud, app id eurooffice) is a separate fork with the same integration shape.
 #   Nextcloud AIO is not used. The podman mode deploys the official nextcloud, mariadb and redis images directly.
 #
-# Schema version: 1.2
+# Schema version: 2.0
 #
 # JSON section: "nextcloud" — Nextcloud
 #   nextcloud_deployment : "podman" runs standalone containers on a host, and it is the only mode that supports nextcloud_airgap.
@@ -28,8 +28,6 @@
 #   nextcloud_http_port       : host port for container port 80, chosen not to clash with another service on the node (default: 8080)
 #   nextcloud_admin_user      : initial admin user, set as NEXTCLOUD_ADMIN_USER. The image creates it on first boot only (default: admin)
 #   nextcloud_admin_password  : initial admin password, set as NEXTCLOUD_ADMIN_PASSWORD; when unset, generated and printed
-#   nextcloud_account         : name of an encrypted credential file of kind "nextcloud" under /etc/lab_creation/credentials/ to read
-#                               nextcloud_admin_password from. It is auto-discovered when exactly one such file exists and this is unset.
 #   nextcloud_data_size       : size of the data volume. It is informational only, because podman volumes are not size-capped.
 #   nextcloud_db              : "sqlite", "mariadb" or "postgresql" (default: sqlite). The last two are installed natively on the same host, by the code
 #                               of install_mariadb.py and install_postgresql.py (libs/db_common.py). The container reaches the database at
@@ -236,10 +234,8 @@ def setup_nextcloud_podman(hostname, cfg, virt_srv=None):
     nextcloud_hostname = cfg.get("nextcloud_hostname") or hostname
     http_port = int(cfg.get("nextcloud_http_port") or 8080)
 
-    creds = ac.resolve_credential(cfg, "nextcloud", {"nextcloud_admin_password": "nextcloud_admin_password"},
-                                   account_key="nextcloud_account")
     admin_user = cfg.get("nextcloud_admin_user") or "admin"
-    admin_password = creds["nextcloud_admin_password"]
+    admin_password = cfg.get("nextcloud_admin_password") or ""
     if not admin_password:
         admin_password = secrets.token_urlsafe(18)
         print("  No nextcloud_admin_password configured anywhere — generated one: {}".format(

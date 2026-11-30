@@ -39,11 +39,11 @@ PLACEHOLDERS = {"integer": "1", "port": "8080", "boolean": "true", "url": "https
 # Section fields an add-on's code requires beyond its schema's required fields.
 EXTRA_CONFIG = {
     "install_client_registration": {"client_registration_activation_key_base_channel": "sles15-sp7-pool-x86_64"},
-    "install_hermes": {"hermes_llm_api_key": "key-123"},
+    "install_hermes": {"openrouter_api_key": "key-123"},
     "install_prometheus": {"prometheus_scrape_configs": [{"job_name": "node", "targets": ["vm1.mydemo.lab:9100"]}]},
-    "install_smlm": {"smlm_fqdn": "smlm.mydemo.lab", "smlm_scc_user": "scc-user", "smlm_scc_password": "Secret-123"},
-    "install_smlm_proxy": {"smlm_proxy_server": "smlm.mydemo.lab", "smlm_proxy_scc_user": "scc-user",
-                              "smlm_proxy_scc_password": "Secret-123"},
+    "install_smlm": {"smlm_fqdn": "smlm.mydemo.lab", "scc_user": "scc-user", "scc_password": "Secret-123"},
+    "install_smlm_proxy": {"smlm_proxy_server": "smlm.mydemo.lab", "scc_user": "scc-user",
+                              "scc_password": "Secret-123"},
 }
 
 # Canned replies for commands an add-on reads or polls: add-on file name -> [(regex on the command, stdout)].

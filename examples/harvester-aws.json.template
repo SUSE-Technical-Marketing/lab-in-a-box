@@ -2,7 +2,6 @@
   "common": {
     "backend": "aws",
     "config_method": "cloud-init",
-    "cloud_account": "aws-main",
     "SOURCE_IMAGE": "ami-0123456789abcdef0",
     "cloud_instance_type": "m8i.4xlarge",
     "aws_nested_virtualization": "true",

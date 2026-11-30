@@ -32,7 +32,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 COMPATIBILITY = REPO / "schemas" / "compatibility.json"
 SNAPSHOTS = REPO / "schemas" / "snapshots"
-FIELD_KEYS = ("type", "required", "default", "enum", "pattern", "min", "max")
+FIELD_KEYS = ("type", "required", "default", "enum", "pattern", "min", "max", "credential")
 VERSION_RE = re.compile(r"^\d+\.\d+$")
 _VERSION_LINE = re.compile(r"^# Schema version:\s*(\S+)", re.M)
 _SHELL_ASSIGNMENT = re.compile(r"^#?([A-Za-z_][A-Za-z0-9_]*)(\[[^\]]*\])?=", re.M)
@@ -107,7 +107,7 @@ def json_snapshot(name: str, path: Path) -> dict:
 def credentials_snapshot(name: str, path: Path) -> dict:
     """The snapshot of the credentials files setup_credentials.py (`path`) writes: <provider or kind>.<key> fields."""
     code = ("import json, runpy; g = runpy.run_path({!r}); "
-            "print(json.dumps([g['CREDENTIALS_SCHEMA_VERSION'], g['PROVIDER_FIELDS'], g['SERVICE_CREDENTIAL_FIELDS']]))")
+            "print(json.dumps([g['CREDENTIALS_SCHEMA_VERSION'], g['PROVIDER_FIELDS'], g['service_kinds']()]))")
     out = subprocess.run([sys.executable, "-c", code.format(str(path))], stdout=subprocess.PIPE,
                          universal_newlines=True, check=True).stdout
     version, providers, kinds = json.loads(out.strip().splitlines()[-1])
@@ -211,7 +211,7 @@ def other_changes(old: dict, new: dict) -> list:
         now = after.get(field)
         if now is None:
             continue
-        for key in ("default", "pattern", "min", "max"):
+        for key in ("default", "pattern", "min", "max", "credential"):
             if props.get(key) != now.get(key):
                 out.append("{} {} {!r} -> {!r}".format(field, key, props.get(key), now.get(key)))
         added = [v for v in _enum_values(now) if v not in _enum_values(props)]
