@@ -39,7 +39,7 @@
 # companion database's bind-address is therefore opened to 0.0.0.0, not left at
 # the loopback-only default install_nextcloud uses with --network host.
 #
-# Schema version: 1.2
+# Schema version: 2.0
 #
 # ─── JSON section: "seafile" — Seafile
 #
@@ -59,11 +59,6 @@
 #                             env var, only used on FIRST boot
 #   seafile_admin_password      : initial admin password, the INIT_SEAFILE_ADMIN_PASSWORD env var;
 #                             when unset, generated and printed
-#   seafile_account            : name of an encrypted credential_kind "seafile" file under
-#                             /etc/lab_creation/credentials/ to read seafile_admin_password
-#                             from instead — auto-discovered if exactly one such file exists
-#                             and this is left unset (same convention as install_ds389.py/
-#                             install_gitlab.py/install_nextcloud.py)
 #   seafile_jwt_private_key     : the real JWT_PRIVATE_KEY signing key (>=32 chars);
 #                             when unset, generated and printed
 #   seafile_data_size          : size of the persistent data volume — informational only,
@@ -183,10 +178,8 @@ def setup_seafile_podman(hostname, cfg, virt_srv=None):
     seafile_hostname = cfg.get("seafile_hostname") or hostname
     http_port = int(cfg.get("seafile_http_port") or 8081)
 
-    creds = ac.resolve_credential(cfg, "seafile", {"seafile_admin_password": "seafile_admin_password"},
-                                   account_key="seafile_account")
     admin_email = cfg.get("seafile_admin_email") or "admin@{}".format(seafile_hostname)
-    admin_password = creds["seafile_admin_password"]
+    admin_password = cfg.get("seafile_admin_password") or ""
     if not admin_password:
         admin_password = secrets.token_urlsafe(18)
         print("  No seafile_admin_password configured anywhere — generated one: {}".format(admin_password))

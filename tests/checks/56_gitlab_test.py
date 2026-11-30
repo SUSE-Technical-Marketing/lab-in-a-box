@@ -113,17 +113,15 @@ run_cmd = next(c[1] for c in ssh_calls if c[1].startswith("podman run"))
 check("setup_gitlab_podman: escapes an embedded single quote as a Ruby string, not shell syntax",
       "pass\\'word" in omnibus_config(run_cmd))
 
-# Credential-store path: the "gitlab" kind is auto-discovered when
-# gitlab_account is unset — same convention as install_ds389.
+# The root password is the lab's own secret: set in the lab or left to GitLab, never read from the credential store.
 ssh_calls.clear()
 with mock.patch.object(igl.primary, "find_service_credential_for_kind",
                         return_value=("my-gitlab-creds", ["my-gitlab-creds"])), \
-     mock.patch.object(igl.primary, "load_service_credential",
-                        return_value={"gitlab_root_password": "pw-from-store"}):
+     mock.patch.object(igl.primary, "load_service_credential", side_effect=AssertionError("store read")):
     igl.setup_gitlab_podman("host1", {})
 run_cmd = next(c[1] for c in ssh_calls if c[1].startswith("podman run"))
-check("setup_gitlab_podman: auto-discovers a single matching credential-store file",
-      "gitlab_rails['initial_root_password'] = 'pw-from-store'" in omnibus_config(run_cmd))
+check("setup_gitlab_podman: with no root password set, the credential store is not read",
+      "initial_root_password" not in omnibus_config(run_cmd))
 
 # Custom hostname/ports/image/version are honored end to end.
 ssh_calls.clear()

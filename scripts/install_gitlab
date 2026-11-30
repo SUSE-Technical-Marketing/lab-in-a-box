@@ -9,7 +9,7 @@
 # root password is written to /etc/gitlab/initial_root_password inside the container. The script reads that file back, so the
 # password it prints is the one in use.
 #
-# Schema version: 1.2
+# Schema version: 2.0
 #
 # JSON section: "gitlab" — GitLab
 #   gitlab_deployment    : "podman" runs one Omnibus container on the target host. "kubernetes" deploys the official
@@ -25,8 +25,6 @@
 #   gitlab_ssh_port      : host port for container port 22 (default: 2222). Port 22 is normally the host's own sshd.
 #   gitlab_root_password : initial root password. GitLab applies it only on the first boot of the container. When it is unset, the
 #                          script reads the password GitLab generated in /etc/gitlab/initial_root_password. That file expires after 24 hours.
-#   gitlab_account       : name of an encrypted credential file of kind "gitlab" under /etc/lab_creation/credentials/ to read
-#                          gitlab_root_password from. It is auto-discovered when exactly one such file exists and this is unset.
 #
 # kubernetes fields
 #   gitlab_rel           : Helm repo alias (default: gitlab)
@@ -95,9 +93,7 @@ def setup_gitlab_podman(hostname, cfg):
     http_port = int(cfg.get("gitlab_http_port") or 80)
     ssh_port = int(cfg.get("gitlab_ssh_port") or 2222)
 
-    creds = ac.resolve_credential(cfg, "gitlab", {"gitlab_root_password": "gitlab_root_password"},
-                                   account_key="gitlab_account")
-    root_password = creds["gitlab_root_password"]
+    root_password = cfg.get("gitlab_root_password") or ""
 
     print("- Installing podman (if not already present)")
     ensure_podman(hostname)

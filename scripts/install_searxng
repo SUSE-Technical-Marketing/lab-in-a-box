@@ -4,7 +4,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 2.0
 #
 # JSON section: "searxng" — Self-hosted metasearch engine, as a podman container or a Kubernetes workload
 #
@@ -27,8 +27,6 @@
 #   searxng_instance_name   : name shown in the UI (default: SearXNG)
 #   searxng_secret          : server.secret_key. Unset generates one and keeps it across re-runs, read back from
 #                             what is already deployed
-#   searxng_account         : name of a "searxng" credential file holding searxng_secret_key; one such file in the
-#                             store is found on its own. Takes precedence over searxng_secret
 #   searxng_base_url        : server.base_url, the public URL of the instance. Unset derives it from the ingress
 #                             hostname (kubernetes) or the node's own hostname and searxng_port (podman)
 #   searxng_limiter         : server.limiter, the rate limit that blocks bots. Needs Valkey, which is deployed
@@ -157,12 +155,10 @@ def _secret_in(settings_text):
 
 def _resolved_secret(cfg, existing=""):
     """
-    server.secret_key: the "searxng" credential file's own searxng_secret_key, else searxng_secret, else `existing`
-    as already deployed, else a new random one — so a re-run keeps the sessions of the instance it updates.
+    server.secret_key: searxng_secret, else `existing` as already deployed, else a new random one — so a re-run
+    keeps the sessions of the instance it updates.
     """
-    creds = ac.resolve_credential(cfg, "searxng", {"searxng_secret_key": "searxng_secret"},
-                                  account_key="searxng_account")
-    return creds.get("searxng_secret_key") or existing or secrets.token_hex(32)
+    return cfg.get("searxng_secret") or existing or secrets.token_hex(32)
 
 
 def _merged(base, extra):

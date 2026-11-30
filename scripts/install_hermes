@@ -14,7 +14,7 @@
 # the conversation history, memory, skills and session database. The dashboard uses basic authentication by default, because the project
 # warns against an unauthenticated bind on a non-loopback address.
 #
-# Schema version: 1.3
+# Schema version: 1.4
 #
 # JSON section: "hermes" — Hermes Agent, on a kcluster or as podman containers on a node
 #   hermes_deployment             : how it is installed. Unset follows where the lab places it: "kubernetes" when a kcluster
@@ -32,7 +32,7 @@
 #   hermes_telegram_token         : Telegram bot token from @BotFather, set as TELEGRAM_BOT_TOKEN. Unset, Hermes runs without a messaging platform.
 #   hermes_telegram_allowed_users : comma-separated Telegram user IDs, set as TELEGRAM_ALLOWED_USERS. Set it whenever a bot token is set.
 #   hermes_account                : name of an encrypted credential file of kind "hermes" under /etc/lab_creation/credentials/ for
-#                                   hermes_llm_api_key, hermes_telegram_token and hermes_dashboard_password. It is auto-discovered when exactly
+#                                   hermes_llm_api_key and hermes_telegram_token. It is auto-discovered when exactly
 #                                   one such file exists and this is unset. The plaintext fields remain valid.
 #   hermes_dashboard_user         : dashboard basic-auth user (default: admin)
 #   hermes_dashboard_password     : dashboard basic-auth password. When it is unset everywhere, a random one is generated and printed, so
@@ -272,18 +272,14 @@ def render_hermes_manifest(ns, host, image, provider, api_key, telegram_token, t
 
 def settings(cfg, kept_password=""):
     """
-    What both modes run Hermes with, resolved from `cfg` and the credential store: the env_values() arguments as a
+    What both modes run Hermes with, the external keys resolved from `cfg` and the credential store: the env_values() arguments as a
     dict. A dashboard password set nowhere is `kept_password`, else a new one, printed so it can be used.
     """
     provider = cfg.get("hermes_llm_provider") or "openrouter"
     if provider not in _PROVIDER_ENV_VARS:
         die("hermes_llm_provider '{}' is not one of {}".format(provider, sorted(_PROVIDER_ENV_VARS)))
 
-    creds = ac.resolve_credential(cfg, "hermes", {
-        "hermes_llm_api_key": "hermes_llm_api_key",
-        "hermes_telegram_token": "hermes_telegram_token",
-        "hermes_dashboard_password": "hermes_dashboard_password",
-    }, account_key="hermes_account")
+    creds = ac.with_credential(cfg, "hermes", ("hermes_llm_api_key", "hermes_telegram_token"))
 
     api_key = creds["hermes_llm_api_key"]
     if not api_key:
@@ -297,7 +293,7 @@ def settings(cfg, kept_password=""):
               "the bot will respond to ANY Telegram user who finds it. Strongly recommended to set "
               "hermes_telegram_allowed_users too.")
 
-    dashboard_password = creds["hermes_dashboard_password"] or kept_password
+    dashboard_password = cfg.get("hermes_dashboard_password") or kept_password
     if not dashboard_password:
         dashboard_password = secrets.token_urlsafe(18)
         print("  No dashboard password configured anywhere — generated one: {}".format(dashboard_password))

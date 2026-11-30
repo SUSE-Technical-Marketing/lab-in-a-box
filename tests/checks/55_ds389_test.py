@@ -126,15 +126,15 @@ check("setup_ds389: a real mydomain produces the real derived basedn in the mani
 check("setup_ds389: the plaintext ds389_dm_password reaches the real Secret",
       'DS_DM_PASSWORD: "plaintext-pw"' in ssh_calls[0][2])
 
-# Credential-store path: the "ds389" kind is auto-discovered when ds389_account is unset.
+# The Directory Manager password is the lab's own secret: set in the lab or generated, never read from the
+# credential store, which holds external accounts only.
 ssh_calls.clear()
 with mock.patch.object(ids.primary, "find_service_credential_for_kind",
                         return_value=("my-ds389-creds", ["my-ds389-creds"])), \
-     mock.patch.object(ids.primary, "load_service_credential",
-                        return_value={"ds389_dm_password": "pw-from-store"}):
+     mock.patch.object(ids.primary, "load_service_credential", side_effect=AssertionError("store read")):
     ids.setup_ds389("host1", "mydemo.lab", {})
-check("setup_ds389: with no plaintext password, auto-discovers the single matching "
-      "credential-store file", 'DS_DM_PASSWORD: "pw-from-store"' in ssh_calls[0][2])
+check("setup_ds389: with no password set, one is generated and the credential store is not read",
+      'DS_DM_PASSWORD: "' in ssh_calls[0][2] and 'DS_DM_PASSWORD: ""' not in ssh_calls[0][2])
 
 # Custom namespace/name/ports are honored end to end.
 ssh_calls.clear()

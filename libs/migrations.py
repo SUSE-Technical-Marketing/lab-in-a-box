@@ -338,6 +338,36 @@ def _scc_names(name: str, version: str, prefix: str, scc=("user", "password", "r
     return _rename_keys(name, version, renames, "a credential field carries the credential file's own name")
 
 
+def _internal_secret_2_0(name: str):
+    """
+    The step for an add-on whose secrets are its own (an admin password, a key its clients send): they are set in
+    the lab or generated, never read from the credential store, which holds external accounts only. Drops
+    <name>_account.
+    """
+    def step(definition: dict) -> list:
+        return _drop_keys(definition, name, ("{}_account".format(name),),
+                          "{}'s own secrets are set in the lab or generated, not read from the credential "
+                          "store".format(name))
+
+    step.__doc__ = "addon:{0} 2.0: {0}_account removed; its secrets are set in the lab or generated.".format(name)
+    return step
+
+
+def credentials_2_0(data: dict) -> list:
+    """
+    config:credentials 2.0: the store holds external accounts only. A "hermes" file loses hermes_dashboard_password,
+    the lab's own dashboard password; a "ds389" or "searxng" file is no longer read by anything.
+    """
+    kind = str(data.get("credential_kind") or "")
+    if kind == "hermes" and "hermes_dashboard_password" in data:
+        del data["hermes_dashboard_password"]
+        return ["hermes_dashboard_password removed: the dashboard password is set in the lab or generated"]
+    if kind in ("ds389", "searxng"):
+        return ["a '{}' credential is no longer read: that add-on's own secrets are set in the lab or generated, "
+                "so this file can be deleted".format(kind)]
+    return []
+
+
 def _appcollection_default_2_0(name: str, prefix: str = ""):
     """
     The step for an add-on whose chart now comes from the SUSE Application Collection by default. It writes
@@ -383,9 +413,12 @@ MIGRATIONS = {
     "complianceascode_2_0": complianceascode_2_0,
     "coredns_2_0": _appcollection_default_2_0("coredns"),
     "coredns_3_0": _appcollection_names("coredns", "3.0", "coredns"),
+    "credentials_2_0": credentials_2_0,
+    "ds389_2_0": _internal_secret_2_0("ds389"),
     "fluentd_2_0": _appcollection_default_2_0("fluentd"),
     "fluentd_3_0": _appcollection_names("fluentd", "3.0", "fluentd"),
     "gemini_2_0": _litellm_2_0("gemini"),
+    "gitlab_2_0": _internal_secret_2_0("gitlab"),
     "harbor_2_0": _appcollection_default_2_0("harbor"),
     "harbor_3_0": _appcollection_names("harbor", "3.0", "harbor"),
     "harvester_cluster_2_0": harvester_cluster_2_0,
@@ -399,6 +432,7 @@ MIGRATIONS = {
     "longhorn_3_0": _appcollection_names("longhorn", "3.0", "lh"),
     "milvus_2_0": _appcollection_default_2_0("milvus"),
     "milvus_3_0": _appcollection_names("milvus", "3.0", "milvus"),
+    "nextcloud_2_0": _internal_secret_2_0("nextcloud"),
     "ollama_2_0": _appcollection_default_2_0("ollama"),
     "ollama_3_0": _appcollection_names("ollama", "3.0", "ollama"),
     "open_ports_2_0": open_ports_2_0,
@@ -408,6 +442,8 @@ MIGRATIONS = {
     "openshell_2_0": _appcollection_names("openshell", "2.0", "openshell"),
     "postgresql_2_0": postgresql_2_0,
     "rancher_2_0": rancher_2_0,
+    "seafile_2_0": _internal_secret_2_0("seafile"),
+    "searxng_2_0": _internal_secret_2_0("searxng"),
     "smlm_2_0": _scc_names("smlm", "2.0", "smlm"),
     "smlm_proxy_2_0": _scc_names("smlm_proxy", "2.0", "smlm_proxy", scc=("user", "password"), vhm=()),
     "suse_ai_2_0": _rename_keys("suse_ai", "2.0", {"suse_ai_registry_{}".format(s): "appcollection_{}".format(s)
@@ -422,6 +458,7 @@ MIGRATIONS = {
     "vllm_2_0": _appcollection_names("vllm", "2.0", "vllm"),
     "vllm_3_0": _rename_keys("vllm", "3.0", {"vllm_hf_token": "huggingface_token", "vllm_hf_token_account": "huggingface_account"},
                              "a credential field carries the credential file's own name"),
+    "voicestudio_2_0": _internal_secret_2_0("voicestudio"),
 }
 
 

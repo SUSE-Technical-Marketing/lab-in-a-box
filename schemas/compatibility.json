@@ -105,7 +105,8 @@
   "addon:ds389": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: ds389_dm_password, ds389_image, ds389_ldap_nodeport, ds389_ldaps_nodeport, ds389_name, ds389_ns, ds389_storage_class, ds389_storage_size."},
-   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."}
+   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
+   {"version": "2.0", "breaking": true, "changes": "ds389_account removed: the credential store holds external accounts only, and ds389's own secrets are set in the lab or generated.", "migration": "ds389_2_0"}
   ],
   "addon:ernie": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
@@ -137,7 +138,8 @@
   "addon:gitlab": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: gitlab_deployment, gitlab_edition, gitlab_hostname, gitlab_http_port, gitlab_https, gitlab_https_port, gitlab_image, gitlab_namespace, gitlab_rel, gitlab_repo_url, gitlab_ssh_port, gitlab_version."},
-   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."}
+   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
+   {"version": "2.0", "breaking": true, "changes": "gitlab_account removed: the credential store holds external accounts only, and gitlab's own secrets are set in the lab or generated.", "migration": "gitlab_2_0"}
   ],
   "addon:gitleaks": [
    {"version": "1.0", "breaking": false, "changes": "Gitleaks secret scanning in two modes: a podman container on a node and a Kubernetes CronJob"}
@@ -168,7 +170,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: hermes_dashboard_user, hermes_git_ref, hermes_image_tag, hermes_llm_provider, hermes_ns, hermes_shorthn, hermes_storage_class, hermes_storage_size."},
    {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
-   {"version": "1.3", "breaking": false, "changes": "podman mode: hermes_deployment, and hermes_dashboard_port and hermes_data_dir for the two containers a node runs, from the image in hermes_registry, when it lists hermes in its own addons[]"}
+   {"version": "1.3", "breaking": false, "changes": "podman mode: hermes_deployment, and hermes_dashboard_port and hermes_data_dir for the two containers a node runs, from the image in hermes_registry, when it lists hermes in its own addons[]"},
+   {"version": "1.4", "breaking": false, "changes": "hermes_account supplies hermes_llm_api_key and hermes_telegram_token only; hermes_dashboard_password, the lab's own, is set in the lab or generated."}
   ],
   "addon:home_assistant": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -287,7 +290,8 @@
   "addon:nextcloud": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: nextcloud_admin_password, nextcloud_admin_user, nextcloud_airgap, nextcloud_assistant, nextcloud_db, nextcloud_db_password, nextcloud_db_root_password, nextcloud_deployment, nextcloud_flow, nextcloud_groupware, nextcloud_hostname, nextcloud_http_port, nextcloud_image, nextcloud_max_upload_size, nextcloud_namespace, nextcloud_redis, nextcloud_redis_version, nextcloud_rel, nextcloud_repo_url, nextcloud_talk, nextcloud_version."},
-   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."}
+   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
+   {"version": "2.0", "breaking": true, "changes": "nextcloud_account removed: the credential store holds external accounts only, and nextcloud's own secrets are set in the lab or generated.", "migration": "nextcloud_2_0"}
   ],
   "addon:nginx": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -391,10 +395,12 @@
   "addon:seafile": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: seafile_admin_email, seafile_admin_password, seafile_cache_provider, seafile_db_password, seafile_db_root_password, seafile_deployment, seafile_edition, seafile_hostname, seafile_jwt_private_key."},
-   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."}
+   {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
+   {"version": "2.0", "breaking": true, "changes": "seafile_account removed: the credential store holds external accounts only, and seafile's own secrets are set in the lab or generated.", "migration": "seafile_2_0"}
   ],
   "addon:searxng": [
-   {"version": "1.0", "breaking": false, "changes": "First recorded version."}
+   {"version": "1.0", "breaking": false, "changes": "First recorded version."},
+   {"version": "2.0", "breaking": true, "changes": "searxng_account removed: the credential store holds external accounts only, and searxng's own secrets are set in the lab or generated.", "migration": "searxng_2_0"}
   ],
   "addon:skynet_simulator": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -482,7 +488,8 @@
    {"version": "3.0", "breaking": true, "changes": "The Hugging Face token fields carry the credential file's own names: huggingface_token and huggingface_account.", "migration": "vllm_3_0"}
   ],
   "addon:voicestudio": [
-   {"version": "1.0", "breaking": false, "changes": "VoiceStudio as a podman container on a node, with its API, web UI and MCP endpoint on one port"}
+   {"version": "1.0", "breaking": false, "changes": "VoiceStudio as a podman container on a node, with its API, web UI and MCP endpoint on one port"},
+   {"version": "2.0", "breaking": true, "changes": "voicestudio_account removed: the credential store holds external accounts only, and voicestudio's own secrets are set in the lab or generated.", "migration": "voicestudio_2_0"}
   ],
   "addon:voyage": [
    {"version": "1.0", "breaking": false, "changes": "First version: a LiteLLM proxy in front of the provider's hosted API, with the model named by the lab"},
@@ -519,7 +526,8 @@
    {"version": "1.1", "breaking": false, "changes": "scc gained scc_email/scc_url fields, so a host's SUSE registration email/URL can live in the encrypted credential store instead of plaintext in a config file."},
    {"version": "1.2", "breaking": false, "changes": "Add the searxng credential kind (searxng_secret_key)."},
    {"version": "1.3", "breaking": false, "changes": "Add the anthropic credential kind (anthropic_oauth_token, anthropic_api_key), for install_anthropic_tools."},
-   {"version": "1.4", "breaking": false, "changes": "Added the huggingface credential kind, for the token a gated model is downloaded with"}
+   {"version": "1.4", "breaking": false, "changes": "Added the huggingface credential kind, for the token a gated model is downloaded with"},
+   {"version": "2.0", "breaking": true, "changes": "The credential store holds external accounts only: the ds389 and searxng kinds and hermes_dashboard_password are removed, since those are secrets of what the lab creates, set in the lab or generated.", "migration": "credentials_2_0"}
   ],
   "config:harvester-cluster.json": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},

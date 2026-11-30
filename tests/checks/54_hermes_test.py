@@ -196,6 +196,13 @@ check("setup_hermes: with no plaintext key, auto-discovers the single matching c
       "OPENROUTER_API_KEY: sk-from-store" in ssh_calls[0][2])
 check("setup_hermes: the credential store's telegram token reaches the manifest too",
       "TELEGRAM_BOT_TOKEN: tg-from-store" in ssh_calls[0][2])
+ssh_calls.clear()
+with mock.patch.object(ih.primary, "find_service_credential_for_kind", return_value=("my-hermes-creds", ["my-hermes-creds"])), \
+     mock.patch.object(ih.primary, "load_service_credential",
+                        return_value={"hermes_llm_api_key": "sk", "hermes_dashboard_password": "from-store"}):
+    ih.setup_hermes("host1", "cluster1", "mydemo.lab", {"hermes_registry": "reg.local"})
+check("setup_hermes: the dashboard password, the lab's own, is never taken from the credential store",
+      "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: from-store" not in ssh_calls[0][2])
 
 
 # ── podman mode ──────────────────────────────────────────────────────────────

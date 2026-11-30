@@ -30,7 +30,7 @@ __version__ = "1"
 
 # Version of the credentials-file schema (PROVIDER_FIELDS and SERVICE_CREDENTIAL_FIELDS), written to every file as
 # schema_version; see schemas/compatibility.json.
-CREDENTIALS_SCHEMA_VERSION = "1.4"
+CREDENTIALS_SCHEMA_VERSION = "2.0"
 
 import sys
 from pathlib import Path
@@ -134,13 +134,6 @@ SERVICE_CREDENTIAL_FIELDS = {
     "hermes": [
         ("hermes_llm_api_key", True, True),
         ("hermes_telegram_token", False, True),
-        ("hermes_dashboard_password", False, True),
-    ],
-    "ds389": [
-        ("ds389_dm_password", False, True),
-    ],
-    "searxng": [
-        ("searxng_secret_key", True, True),
     ],
     # Anthropic's own client tooling (install_anthropic_tools). Either field alone is enough, and a file with
     # neither is valid: the tooling installs with no credential at all and is logged in by whoever uses it.
