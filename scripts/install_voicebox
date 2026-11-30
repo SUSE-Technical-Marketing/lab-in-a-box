@@ -48,6 +48,7 @@ PLUGIN = {
     "check": True,
 }
 
+import json
 import re
 import shlex
 import sys
@@ -93,6 +94,12 @@ DEFAULT_MODE = "server"
 TOOLS_DIR = "/opt/voicebox/tools"
 DESKTOP_DIR = "/opt/voicebox/desktop"
 PYTHON_VERSION = "3.12"
+# Tauri settings the desktop build overrides: Voicebox's own config asks for updater artifacts signed with its release
+# key, which a lab does not have, and Tauri's rpm writer stalls compressing the multi-gigabyte server sidecar with
+# any algorithm, so rpm payloads stay uncompressed.
+TAURI_OVERRIDES = {"rpm": {"bundle": {"createUpdaterArtifacts": False,
+                                      "linux": {"rpm": {"compression": {"type": "none"}}}}},
+                   "deb": {"bundle": {"createUpdaterArtifacts": False}}}
 RUST_TOOLCHAIN = "1.100.0"
 # Each tool's release per machine architecture: its URL and the SHA-256 its project publishes for it. Bun is the
 # release Voicebox's package.json names as its packageManager.
@@ -132,14 +139,16 @@ TOOL_INSTALL = {
     "rustup-init": "install -m 0755 {a} {bin}/rustup-init",
 }
 # Tauri's build libraries per package manager, as Tauri's own prerequisites list them, plus what the build itself
-# runs: unzip for Bun, git for the Python requirements Voicebox installs from git.
+# runs: unzip for Bun, git for the Python requirements Voicebox installs from git. Some of those requirements build a
+# C++ extension, and openSUSE's devel_basis pattern brings no C++ compiler, so zypper names gcc-c++ itself. The app
+# records audio through ALSA, whose development package each list names too.
 DESKTOP_PACKAGES = {
     "zypper": ["webkit2gtk3-devel", "libopenssl-devel", "curl", "wget", "file", "libappindicator3-1",
-               "librsvg-devel", "patterns-devel-base-devel_basis"],
+               "librsvg-devel", "patterns-devel-base-devel_basis", "gcc-c++", "alsa-devel"],
     "dnf": ["webkit2gtk4.1-devel", "openssl-devel", "curl", "wget", "file", "libappindicator-gtk3-devel",
-            "librsvg2-devel", "libxdo-devel", "gcc", "gcc-c++", "make"],
+            "librsvg2-devel", "libxdo-devel", "gcc", "gcc-c++", "make", "alsa-lib-devel"],
     "apt-get": ["libwebkit2gtk-4.1-dev", "build-essential", "curl", "wget", "file", "libxdo-dev", "libssl-dev",
-                "libayatana-appindicator3-dev", "librsvg2-dev"],
+                "libayatana-appindicator3-dev", "librsvg2-dev", "libasound2-dev"],
 }
 DESKTOP_PACKAGES["transactional-update"] = DESKTOP_PACKAGES["zypper"]
 DESKTOP_PACKAGES["yum"] = DESKTOP_PACKAGES["dnf"]
@@ -254,15 +263,16 @@ def desktop_marker(cfg: dict) -> str:
 def desktop_build_command(cfg: dict, bundle: str) -> str:
     """
     The shell command that builds the desktop app from the release tag with Voicebox's own recipes: its Python 3.12
-    environment, its JavaScript dependencies, its server sidecar, then a Tauri build of package format `bundle`.
+    environment, its JavaScript dependencies, its server sidecar, then a Tauri build of package format `bundle` (rpm
+    or deb) with TAURI_OVERRIDES.
     """
     version = str(cfg.get("voicebox_version") or DEFAULT_VERSION)
     src = shlex.quote(desktop_source(cfg))
     return ("{env_} && rm -rf {src} && mkdir -p {src} && curl -fsSL {url} | tar -xz --strip-components=1 -C {src} && "
             "cd {src} && uv python install {py} && just setup-python && just setup-js && just build-server && "
-            "cd tauri && bun run tauri build --bundles {bundle}").format(
+            "cd tauri && bun run tauri build --bundles {bundle} --config {overrides}").format(
         env_=build_environment(cfg), src=src, url=shlex.quote(SOURCE_ARCHIVE.format(version)), py=PYTHON_VERSION,
-        bundle=bundle)
+        bundle=bundle, overrides=shlex.quote(json.dumps(TAURI_OVERRIDES[bundle], separators=(",", ":"))))
 
 
 def setup_desktop(hostname: str, cfg: dict) -> None:

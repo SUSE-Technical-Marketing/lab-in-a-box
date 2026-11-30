@@ -1,5 +1,6 @@
 #!/usr/bin/env python3.11
 # install_voicebox — see 168_voicebox.sh.
+import json
 import os
 import shlex
 import sys
@@ -137,8 +138,21 @@ check("desktop: built with Voicebox's own recipes, Python 3.12 from uv, the node
       "bun run tauri build --bundles rpm" in build and "UV_PYTHON_INSTALL_DIR=/opt/voicebox/tools/python" in build
       and "VOICEBOX_ROCM_VERSION=6.4" in build and "/tags/v0.6.1.tar.gz" in build
       and build.index("export PATH=/opt/voicebox/tools/bin:") == 0)
+for fmt in ("rpm", "deb"):
+    words = shlex.split(vb.desktop_build_command({}, fmt).rsplit("&& ", 1)[1])
+    overrides = json.loads(words[words.index("--config") + 1])
+    check("desktop: the {} build asks Tauri for no signed updater artifacts".format(fmt),
+          words[:6] == ["bun", "run", "tauri", "build", "--bundles", fmt]
+          and overrides["bundle"]["createUpdaterArtifacts"] is False)
+rpm_overrides = json.loads(shlex.split(build.rsplit("&& ", 1)[1])[-1])
+check("desktop: the rpm payload is left uncompressed, which Tauri's rpm writer packs in seconds",
+      rpm_overrides["bundle"]["linux"]["rpm"]["compression"] == {"type": "none"})
 check("desktop: every package manager has Tauri's libraries", set(vb.DESKTOP_PACKAGES) ==
       {"zypper", "transactional-update", "dnf", "yum", "apt-get"})
+check("desktop: every package manager brings a C++ compiler, which Voicebox's Python requirements build with",
+      all({"gcc-c++", "build-essential"} & set(pkgs) for pkgs in vb.DESKTOP_PACKAGES.values()))
+check("desktop: every package manager brings ALSA's headers, which the app's audio capture builds against",
+      all({"alsa-devel", "alsa-lib-devel", "libasound2-dev"} & set(pkgs) for pkgs in vb.DESKTOP_PACKAGES.values()))
 
 
 class _Result:
