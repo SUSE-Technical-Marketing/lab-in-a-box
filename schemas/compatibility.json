@@ -460,7 +460,8 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: smlm_proxy_admin_pass, smlm_proxy_admin_user, smlm_proxy_email, smlm_proxy_img_repository, smlm_proxy_img_tag, smlm_proxy_max_cache, smlm_proxy_scc_password, smlm_proxy_scc_user, smlm_proxy_server, smlm_proxy_server_node."},
    {"version": "1.2", "breaking": false, "changes": "A one-line description in the section header, so the add-on says what it installs wherever it is listed."},
-   {"version": "2.0", "breaking": true, "changes": "The SCC and vhm_aws credential fields carry the credential file's own names (scc_user, scc_password, scc_regcode, scc_account, vhm_aws_account, ...), without the add-on's prefix.", "migration": "smlm_proxy_2_0"}
+   {"version": "2.0", "breaking": true, "changes": "The SCC and vhm_aws credential fields carry the credential file's own names (scc_user, scc_password, scc_regcode, scc_account, vhm_aws_account, ...), without the add-on's prefix.", "migration": "smlm_proxy_2_0"},
+   {"version": "2.1", "breaking": false, "changes": "The SCC account may come from an 'scc' credential (credential: scc): scc_account names one, else smlm's scc_account, else the only one in the store; scc_user and scc_password are no longer required in the section."}
   ],
   "addon:stackpack": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},

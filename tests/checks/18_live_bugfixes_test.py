@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Regression tests for live-deployment bugs. SSH and subprocess calls are mocked. Run from 18_live_bugfixes.sh, in its own container (see tests/run_tests.sh).
+import json
 import shlex
 import socket
 import subprocess
@@ -1110,6 +1111,41 @@ check("setup_smlm_proxy_prereqs: an embedded single quote in smlm_proxy_fqdn rou
       "through shlex correctly (the TLS heredoc's _fqdn= line stays one shell assignment)",
       shlex.split(tls_cmd.split("\n")[1])[0] == "_fqdn=a.b'; rm -rf /; echo '")
 
+
+# ── install_smlm_proxy: the SCC account from a credential, its own or the server's ──
+import primary  # noqa: E402
+
+_creds = Path(tempfile.mkdtemp())
+for _name, _user in (("scc-proxy", "from-proxy-file"), ("scc-server", "from-server-file")):
+    (_creds / "{}.json".format(_name)).write_text(json.dumps(
+        {"credential_kind": "scc", "unencrypted": True, "scc_user": _user, "scc_password": "pw"}))
+
+
+def _proxy_cfg(definition):
+    with mock.patch.object(primary, "_DEFAULT_CREDENTIALS_DIRS", [str(_creds)]):
+        return install_smlm_proxy.merged_config(definition)
+
+
+check("smlm_proxy: its own scc_account names the SCC credential it uses",
+      _proxy_cfg({"smlm_proxy": {"scc_account": "scc-proxy"}, "smlm": {"scc_account": "scc-server"}})["scc_user"]
+      == "from-proxy-file")
+check("smlm_proxy: unset, it uses the server's scc_account, so several 'scc' files are not ambiguous",
+      _proxy_cfg({"smlm_proxy": {}, "smlm": {"scc_account": "scc-server"}})["scc_user"] == "from-server-file")
+(_creds / "scc-server.json").unlink()
+check("smlm_proxy: with no account named, the only 'scc' credential in the store is used",
+      _proxy_cfg({"smlm_proxy": {}, "smlm": {"scc_user": "plain"}})["scc_user"] == "from-proxy-file")
+(_creds / "scc-proxy.json").unlink()
+check("smlm_proxy: with no credential, the server section's SCC fields are used as before",
+      _proxy_cfg({"smlm_proxy": {}, "smlm": {"scc_user": "plain", "scc_password": "p"}})["scc_user"] == "plain")
+with mock.patch.object(primary, "find_service_credential_for_kind", return_value=(None, [])):
+    _v = install_smlm_proxy.ac.Validator({"smlm_proxy": {"smlm_proxy_fqdn": "p.lab", "smlm_proxy_server": "s.lab"}})
+    install_smlm_proxy._validate(_v)
+check("smlm_proxy: with no SCC account anywhere, both fields are reported",
+      sum(1 for e in _v.errors if "scc_user" in e or "scc_password" in e) == 2)
+_v = install_smlm_proxy.ac.Validator({"smlm_proxy": {"smlm_proxy_fqdn": "p.lab", "smlm_proxy_server": "s.lab"},
+                   "smlm": {"scc_account": "scc-server"}})
+install_smlm_proxy._validate(_v)
+check("smlm_proxy: the server's scc_account satisfies the preflight", _v.errors == [])
 
 # ── DNSService: concurrency test for _dns_lock ─────────────────────────────
 # Several threads call add_to_dns() for different nodes on one zone file. Path.read_text is slowed slightly, so the race
