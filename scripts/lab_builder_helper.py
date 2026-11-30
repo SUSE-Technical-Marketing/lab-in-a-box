@@ -192,7 +192,7 @@ def registry(kind: str) -> dict:
     if kind == "cloud":
         return setup_credentials.PROVIDER_FIELDS
     if kind == "service":
-        return setup_credentials.SERVICE_CREDENTIAL_FIELDS
+        return setup_credentials.service_kinds()
     raise Refused("kind must be cloud or service")
 
 
@@ -205,7 +205,7 @@ def credentials_list() -> dict:
         "dir": str(d),
         "credentials": [credential_entry(p) for p in files],
         "cloud": table(setup_credentials.PROVIDER_FIELDS),
-        "service": table(setup_credentials.SERVICE_CREDENTIAL_FIELDS),
+        "service": table(setup_credentials.service_kinds()),
     }
 
 

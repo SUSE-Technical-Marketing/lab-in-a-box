@@ -28,9 +28,9 @@ Usage:
 
 __version__ = "1"
 
-# Version of the credentials-file schema (PROVIDER_FIELDS and SERVICE_CREDENTIAL_FIELDS), written to every file as
+# Version of the credentials-file schema (PROVIDER_FIELDS and service_kinds()), written to every file as
 # schema_version; see schemas/compatibility.json.
-CREDENTIALS_SCHEMA_VERSION = "3.0"
+CREDENTIALS_SCHEMA_VERSION = "3.1"
 
 import sys
 from pathlib import Path
@@ -109,54 +109,26 @@ PROVIDER_FIELDS = {
     ],
 }
 
-# External-SERVICE credentials (SCC, SUSE Application Collection, …).
-# Same file format/directory/encryption as
-# PROVIDER_FIELDS above, but marked with a "credential_kind" field instead
-# of "cloudtype" (see libs/primary.py's find_service_credential_for_kind()/
-# libs/addon_common.py's resolve_credential()) so the two concepts never
-# collide: a file is either a cloud account or a service credential, never
-# both. One credential file per kind is reusable across every addon that
-# needs it (e.g. a single "scc" file for install_smlm's scc_user
-# AND any other addon that later wants SCC credentials too), regardless of
-# each addon's own JSON-field prefix — see each field's own canonical name.
-SERVICE_CREDENTIAL_FIELDS = {
-    "scc": [
-        ("scc_user", True, False),
-        ("scc_password", True, True),
-        ("scc_regcode", False, True),
-        ("scc_email", False, False),
-        ("scc_url", False, False),
-    ],
-    "appcollection": [
-        ("appcollection_user", True, False),
-        ("appcollection_password", True, True),
-    ],
-    # The LLM providers and the messaging platform install_hermes talks to.
-    "openrouter": [
-        ("openrouter_api_key", True, True),
-    ],
-    "openai": [
-        ("openai_api_key", True, True),
-    ],
-    "telegram": [
-        ("telegram_token", True, True),
-    ],
-    # Anthropic's own client tooling (install_anthropic_tools). Either field alone is enough, and a file with
-    # neither is valid: the tooling installs with no credential at all and is logged in by whoever uses it.
-    "anthropic": [
-        ("anthropic_oauth_token", False, True),
-        ("anthropic_api_key", False, True),
-    ],
-    # The Hugging Face token a gated model is downloaded with (install_vllm). Only gated models need one, so a
-    # lab that serves an open model needs no such file at all.
-    "huggingface": [
-        ("huggingface_token", True, True),
-    ],
-    "vhm_aws": [
-        ("vhm_aws_access_key_id", True, False),
-        ("vhm_aws_secret_access_key", True, True),
-    ],
+# External-service credentials (SCC, SUSE Application Collection, an LLM provider, ...): accounts at services outside
+# the lab, never a secret of something the lab creates. Same file format, directory and encryption as PROVIDER_FIELDS,
+# marked with "credential_kind" instead of "cloudtype", so a file is one or the other. The kinds and their fields come
+# from the add-on schemas (libs/credential_kinds.py), so a new add-on needs no change here; CORE_CREDENTIAL_FIELDS
+# holds the kinds this project's own tools read outside any add-on (setup_kvm_node.py and setup_vm.py register with
+# SCC). No field of a credential file is required: it holds what the operator has, and an add-on that needs a field
+# says so when it validates.
+CORE_CREDENTIAL_FIELDS = {
+    "scc": [{"name": "scc_user", "secret": False}, {"name": "scc_password", "secret": True},
+            {"name": "scc_regcode", "secret": True}, {"name": "scc_email", "secret": False},
+            {"name": "scc_url", "secret": False}],
 }
+
+
+def service_kinds() -> dict:
+    """{kind: [(field, required, secret)]} of every external credential kind, from the add-ons beside this script."""
+    import credential_kinds
+    kinds = credential_kinds.from_directory(str(Path(__file__).resolve().parent), CORE_CREDENTIAL_FIELDS)
+    return {kind: [(f["name"], False, f["secret"]) for f in rows] for kind, rows in sorted(kinds.items())}
+
 
 # --encrypt-existing's own heuristic for "this plaintext value looks like a
 # secret" — an allowlist table like PROVIDER_FIELDS isn't available there
@@ -213,8 +185,8 @@ def build_account_fields(provider: str) -> dict:
 
 
 def build_service_fields(kind: str) -> dict:
-    """Prompt for every field SERVICE_CREDENTIAL_FIELDS[kind] lists; only the fields filled in."""
-    return _prompt_fields(kind, SERVICE_CREDENTIAL_FIELDS[kind])
+    """Prompt for every field service_kinds() lists for `kind`; only the fields filled in."""
+    return _prompt_fields(kind, service_kinds()[kind])
 
 
 def _write_file(out_path: Path, marker: dict, fields: dict, encrypt: bool, passphrase: str = None) -> Path:
@@ -282,7 +254,7 @@ def interactive_build(credentials_dir: str) -> Path:
 
 def interactive_build_service(credentials_dir: str) -> Path:
     """Mode C: an external-service credentials file, <kind>-<account>.yaml, referenced e.g. as scc_account."""
-    return _interactive(credentials_dir, "Service credential kind:", "kind", SERVICE_CREDENTIAL_FIELDS, write_credential_file,
+    return _interactive(credentials_dir, "Service credential kind:", "kind", service_kinds(), write_credential_file,
                         "Reference it in your lab JSON as, e.g.:  \"scc_account\": \"{stem}\"  (or leave unset "
                         "to auto-discover it when it is the only '{name}' credential file)")
 

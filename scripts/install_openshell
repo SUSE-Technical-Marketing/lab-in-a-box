@@ -4,7 +4,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 2.1
 #
 # JSON section: "openshell" — Sandboxed runtime for autonomous AI agents
 #   openshell_mode             : [OPTIONAL] "kubernetes" (default) installs the gateway and supervisor on the
@@ -22,8 +22,8 @@
 #                                appcollection_account naming a credential file of kind "appcollection"
 #                                (one such file in the store is found on its own)
 #   openshell_appcollection_chart    : [OPTIONAL] the Collection's slug for OpenShell (default: openshell)
-#   appcollection_user     : [OPTIONAL] Application Collection user
-#   appcollection_password : [OPTIONAL] Application Collection access token
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
 #   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   openshell_chart            : [OPTIONAL] OCI location of the chart, for openshell_source "upstream"
 #                                (default: oci://ghcr.io/nvidia/openshell/helm-chart)

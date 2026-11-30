@@ -153,7 +153,7 @@ def credential_types():
     """
     sc = _credentials_lib()
     table = lambda reg: {k: [{"name": n, "required": r, "secret": s} for n, r, s in v] for k, v in reg.items()}
-    return {"cloud": table(sc.PROVIDER_FIELDS), "service": table(sc.SERVICE_CREDENTIAL_FIELDS)}
+    return {"cloud": table(sc.PROVIDER_FIELDS), "service": table(sc.service_kinds())}
 
 
 def _primary_lib():

@@ -3,12 +3,12 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 3.0
+# Schema version: 3.1
 #
 # JSON section: "appcollection" — SUSE Application Collection
-#   appcollection_user      : [MANDATORY] SUSE Application Collection user (https://apps.rancher.io, profile), or a service
+#   appcollection_user      : (credential: appcollection) [MANDATORY] SUSE Application Collection user (https://apps.rancher.io, profile), or a service
 #                             account's user; may come from appcollection_account instead
-#   appcollection_password  : [MANDATORY] its access token; may come from appcollection_account instead
+#   appcollection_password  : (credential: appcollection, secret) [MANDATORY] its access token; may come from appcollection_account instead
 #   appcollection_account   : [OPTIONAL] name of an encrypted credential file of kind "appcollection" under
 #                             /etc/lab_creation/credentials/ holding the user and token; when it and the two keys above are
 #                             unset, the only such file is used

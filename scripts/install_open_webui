@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 3.0
+# Schema version: 3.1
 #
 # JSON section: "open_webui" — Chat frontend for Ollama / OpenAI-compatible endpoints, on a kcluster or with podman
 #   open_webui_deployment      : [OPTIONAL] how it is installed. Unset follows where the lab places it:
@@ -19,8 +19,8 @@
 #                         appcollection_user/appcollection_password, or
 #                         appcollection_account naming a credential file of kind
 #                         "appcollection" (one such file in the store is found on its own).
-#   appcollection_user     : [OPTIONAL] Application Collection user
-#   appcollection_password : [OPTIONAL] Application Collection access token
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
 #   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file
 #   open_webui_shorthn         : [OPTIONAL] hostname prefix (default: openwebui)
 #   open_webui_rel             : [OPTIONAL] Helm repo alias (default: open-webui)

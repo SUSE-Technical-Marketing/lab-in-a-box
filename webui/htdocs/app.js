@@ -2760,7 +2760,7 @@ function closeDialog(sel) {
 
 // ---- credentials (login, HTTPS) ---------------------------------------------------
 // The field tables come from lab-builder-helper (setup_credentials.py's
-// PROVIDER_FIELDS / SERVICE_CREDENTIAL_FIELDS); values are never read back.
+// PROVIDER_FIELDS / service_kinds()); values are never read back.
 // `type`, a credential type such as "scc" or "aws", is preselected in the form, with its kind.
 async function openCredentials(type) {
   state.credPreset = typeof type === "string" ? type : "";

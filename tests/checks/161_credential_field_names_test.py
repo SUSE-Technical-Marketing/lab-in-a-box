@@ -32,7 +32,7 @@ _schema = _load(_REPO / "scripts" / "lab_schema")
 # The kinds whose fields the credential tools know: each one's own field names, and <kind>_account for the file.
 # A field ending in one of these names after a prefix of its own is the prefixed spelling of it.
 KINDS = {kind: {name for name, *_ in fields} | {"{}_account".format(kind)}
-         for kind, fields in setup_credentials.SERVICE_CREDENTIAL_FIELDS.items()}
+         for kind, fields in setup_credentials.service_kinds().items()}
 
 
 def prefixed(field):
@@ -63,7 +63,46 @@ for path in addons:
 
 check("the add-ons' schemas were read, so a pass is not an empty scan ({} of {})".format(read, len(addons)),
       read >= 80)
+marked = []
+for path in addons:
+    try:
+        schema = _schema.parse_script(str(path))
+    except Exception:  # noqa: BLE001 — as above
+        continue
+    names = {f["name"] for f in schema["fields"]}
+    for f in schema["fields"]:
+        kind = f.get("credential")
+        if kind and not (f["name"].startswith(kind + "_") and "{}_account".format(kind) in names):
+            marked.append("{}: {} (credential: {})".format(path.name, f["name"], kind))
+check("every field marked as a credential's is named <kind>_<field> beside a <kind>_account: " + "; ".join(marked),
+      not marked)
 check("no add-on puts its own prefix in front of a credential field: " + "; ".join(offenders), not offenders)
+
+# ── the "(credential: <kind>)" annotation and the kinds built from it ──────────────────────────────────────────────
+import tempfile  # noqa: E402
+import credential_kinds  # noqa: E402
+
+_tmp = Path(tempfile.mkdtemp()) / "install_demo"
+_tmp.write_text("#!/bin/bash\n# Schema version: 1.0\n# JSON section: \"demo\" — demo\n"
+                "#   demo_ns          : namespace (default: demo)\n"
+                "#   acme_user        : (credential: acme) account at Acme\n"
+                "#   acme_password    : (credential: acme, secret) its password\n"
+                "#   acme_account     : name of an \"acme\" credential file\n")
+_fields = {f["name"]: f for f in _schema.parse_script(str(_tmp))["fields"]}
+check("lab_schema: (credential: <kind>) becomes the field's credential kind, and is not left in its description",
+      _fields["acme_user"].get("credential") == "acme" and _fields["acme_user"].get("secret") is False
+      and _fields["acme_user"]["description"] == "account at Acme")
+check("lab_schema: (credential: <kind>, secret) also marks it secret",
+      _fields["acme_password"].get("credential") == "acme" and _fields["acme_password"].get("secret") is True)
+check("lab_schema: a field without the annotation has no credential", "credential" not in _fields["demo_ns"])
+
+_kinds = credential_kinds.from_schemas(
+    [{"fields": [{"name": "acme_user", "credential": "acme"}, {"name": "acme_token", "credential": "acme"}]},
+     {"fields": [{"name": "acme_token", "credential": "acme", "secret": True}, {"name": "other_ns"}]}],
+    core={"base": [{"name": "base_key", "secret": True}]})
+check("from_schemas: the core kinds first, then each marked field once, secret when any schema says so",
+      _kinds == {"base": [{"name": "base_key", "secret": True}],
+                 "acme": [{"name": "acme_user", "secret": False}, {"name": "acme_token", "secret": True}]})
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

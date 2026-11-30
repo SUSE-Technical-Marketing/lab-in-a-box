@@ -124,8 +124,11 @@ if __name__ == "__main__":
    account, an API key, ...), support both inline fields *and* a named credential-file account
    via `ac.resolve_credential(...)`. A credential field carries the credential file's own name,
    with no add-on prefix: `<kind>_<field>` (`appcollection_user`, `scc_regcode`) and
-   `<kind>_account` for the file. For an Application Collection account, call
-   `appco_common.credentials(cfg)`; `install_open_webui` shows it.
+   `<kind>_account` for the file. Mark each such field in the header with `(credential: <kind>)`
+   (`(credential: <kind>, secret)` for a secret): the credential tools take the kinds and their
+   fields from those marks only. Read them with `ac.with_credential(cfg, "<kind>", fields)`; for an
+   Application Collection account, `appco_common.credentials(cfg)`. Only external accounts are
+   credentials: a password or key of something the lab creates is set in the lab or generated.
 5. **DNS**: once the service has an FQDN, call `ac.register_service_dns(definition,
    clu_name, fqdn)` — don't construct DNS records by hand; that function already knows
    about the on-prem-vs-cloud-DNS-VM distinction (see `conventions.md`).

@@ -14,7 +14,7 @@
 # the conversation history, memory, skills and session database. The dashboard uses basic authentication by default, because the project
 # warns against an unauthenticated bind on a non-loopback address.
 #
-# Schema version: 2.0
+# Schema version: 2.1
 #
 # JSON section: "hermes" — Hermes Agent, on a kcluster or as podman containers on a node
 #   hermes_deployment             : how it is installed. Unset follows where the lab places it: "kubernetes" when a kcluster
@@ -28,15 +28,15 @@
 #   hermes_shorthn                : dashboard ingress hostname prefix (default: hermes)
 #   hermes_llm_provider           : "openrouter", "openai" or "anthropic". Its API key is set as OPENROUTER_API_KEY,
 #                                   OPENAI_API_KEY or ANTHROPIC_API_KEY to match. (default: openrouter)
-#   openrouter_api_key            : OpenRouter API key, for hermes_llm_provider "openrouter"
+#   openrouter_api_key            : (credential: openrouter, secret) OpenRouter API key, for hermes_llm_provider "openrouter"
 #   openrouter_account            : name of an "openrouter" credential file to read openrouter_api_key from
-#   openai_api_key                : OpenAI API key, for hermes_llm_provider "openai"
+#   openai_api_key                : (credential: openai, secret) OpenAI API key, for hermes_llm_provider "openai"
 #   openai_account                : name of an "openai" credential file to read openai_api_key from
-#   anthropic_api_key             : Anthropic API key, for hermes_llm_provider "anthropic"
+#   anthropic_api_key             : (credential: anthropic, secret) Anthropic API key, for hermes_llm_provider "anthropic"
 #   anthropic_account             : name of an "anthropic" credential file to read anthropic_api_key from
 #                                   The chosen provider's key is required: set in the lab, or in a credential file of that
 #                                   provider's kind, which is found on its own when it is the only one.
-#   telegram_token                : Telegram bot token from @BotFather, set as TELEGRAM_BOT_TOKEN. Unset, Hermes runs without a messaging platform.
+#   telegram_token                : (credential: telegram, secret) Telegram bot token from @BotFather, set as TELEGRAM_BOT_TOKEN. Unset, Hermes runs without a messaging platform.
 #   telegram_account              : name of a "telegram" credential file to read telegram_token from; the only one is found on its own
 #   hermes_telegram_allowed_users : comma-separated Telegram user IDs, set as TELEGRAM_ALLOWED_USERS. Set it whenever a bot token is set.
 #   hermes_dashboard_user         : dashboard basic-auth user (default: admin)

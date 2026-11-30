@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 3.0
+# Schema version: 3.1
 #
 # JSON section: "vllm" — OpenAI-compatible LLM serving engine, behind the chart's own router
 #   vllm_source         : [OPTIONAL] where the chart comes from: "upstream" (the default, the vLLM
@@ -13,8 +13,8 @@
 #                           oci://dp.apps.rancher.io/charts/vllm), which needs an Application
 #                           Collection user and token (options: upstream, appcollection)
 #                           (default: upstream)
-#   appcollection_user     : [OPTIONAL] Application Collection user
-#   appcollection_password : [OPTIONAL] Application Collection access token
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
 #   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file; one such
 #                           file in the store is found on its own
 #   vllm_ns             : [OPTIONAL] namespace (default: vllm)
@@ -42,7 +42,7 @@
 #   vllm_storage_size   : [OPTIONAL] size of the volume the downloaded weights are cached in, e.g.
 #                           "50Gi". Unset downloads them into the pod on every start
 #   vllm_storage_class  : [OPTIONAL] StorageClass of that volume; unset takes the cluster's default
-#   huggingface_token       : [OPTIONAL] Hugging Face token, needed only for a gated model (e.g. Llama).
+#   huggingface_token       : (credential: huggingface, secret) [OPTIONAL] Hugging Face token, needed only for a gated model (e.g. Llama).
 #                           Prefer huggingface_account: a token written into a lab definition is a
 #                           real credential sitting in a plain file
 #   huggingface_account : [OPTIONAL] name of a "huggingface" credential file to take the token

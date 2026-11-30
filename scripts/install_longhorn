@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 3.0
+# Schema version: 3.1
 #
 # JSON section: "longhorn" — SUSE Longhorn distributed block storage
 #
@@ -15,8 +15,8 @@
 #                         Collection user and token: appcollection_user/appcollection_password, or
 #                         appcollection_account naming a credential file of kind "appcollection" (one such file
 #                         in the store is found on its own).
-#   appcollection_user     : [OPTIONAL] Application Collection user (lh_source "appcollection")
-#   appcollection_password : [OPTIONAL] Application Collection access token (lh_source "appcollection")
+#   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user (lh_source "appcollection")
+#   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token (lh_source "appcollection")
 #   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file to use instead
 #   lh_repo_url  : [OPTIONAL] Helm repo URL                           (default: https://charts.longhorn.io)
 #   lh_version   : [OPTIONAL] Helm chart version                       (empty = latest)

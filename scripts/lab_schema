@@ -141,6 +141,15 @@ def parse_script(path):
             pattern = pm.group(1).strip()
             rest = re.sub(r'\s*\(pattern:[^)]+\)', '', rest)
 
+        # Optional explicit "(credential: <kind>)" or "(credential: <kind>, secret)" annotation: the field is one of
+        # an external credential's own fields, which a credential file of that kind may supply instead
+        # (addon_common.resolve_credential()); "secret" marks a value never shown back.
+        credential, secret = None, False
+        cm = re.search(r'\(credential:\s*([a-z][a-z0-9_]*)\s*(,\s*secret)?\s*\)', rest)
+        if cm:
+            credential, secret = cm.group(1), bool(cm.group(2))
+            rest = re.sub(r'\s*\(credential:[^)]+\)\s*', ' ', rest).strip()
+
         # Optional explicit "(min: N)" / "(max: N)" annotations for numeric
         # range validation in the web UI.
         min_val = max_val = None
@@ -165,6 +174,9 @@ def parse_script(path):
             f["min"] = min_val
         if max_val is not None:
             f["max"] = max_val
+        if credential:
+            f["credential"] = credential
+            f["secret"] = secret
 
     return {
         "schema_version": version,

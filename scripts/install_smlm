@@ -6,7 +6,7 @@
 #
 # Reference: https://documentation.suse.com/multi-linux-manager/5.2/en/docs/specialized-guides/kubernetes-guide/server-kubernetes-deployment.html
 #
-# Schema version: 2.0
+# Schema version: 2.1
 #
 # ─── JSON section: "smlm" — SUSE Multi-Linux Manager server
 #
@@ -18,11 +18,11 @@
 #
 # Required for "kubernetes"
 #   smlm_fqdn              : fully-qualified domain name of the server (e.g. "smlm.cluster1.mydemo.lab")
-#   scc_user          : SUSE Customer Center account, used to log in to registry.suse.com for the chart images
-#   scc_password      : SUSE Customer Center account password
+#   scc_user          : (credential: scc) SUSE Customer Center account, used to log in to registry.suse.com for the chart images
+#   scc_password      : (credential: scc, secret) SUSE Customer Center account password
 #
 # Required for "podman"
-#   scc_regcode       : SUSE Customer Center registration code of the subscription. It registers the base
+#   scc_regcode       : (credential: scc, secret) SUSE Customer Center registration code of the subscription. It registers the base
 #                            product (SUSEConnect -r) and the SMLM module (SUSEConnect -p <product> -r <code>).
 #
 # Optional for "podman"
@@ -166,6 +166,8 @@
 #   vhm_aws_account   : name of a 'vhm_aws' credential file under /etc/lab_creation/credentials/ with
 #                            vhm_aws_access_key_id and vhm_aws_secret_access_key. Auto-discovered when it is the only
 #                            such file and this is unset.
+#   vhm_aws_access_key_id : (credential: vhm_aws) access key ID of the AWS user the "aws" managers poll with, when no 'vhm_aws' credential has one
+#   vhm_aws_secret_access_key : (credential: vhm_aws, secret) its secret access key
 #
 # Virtual guest provisioning (explicit trigger, --provision-guests; a real new VM is created)
 #   smlm_virtual_guests    : [{"host": "nuc6.mydemo.lab" (an already registered client),

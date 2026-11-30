@@ -4,7 +4,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.0
+# Schema version: 2.1
 #
 # JSON section: "anthropic_tools" — Anthropic's client tooling on a node
 #   anthropic_tools_components : [OPTIONAL] list of what to install (default: ["claude_code"]). "claude_code" the
@@ -35,9 +35,9 @@
 #   anthropic_tools_settings : [OPTIONAL] object merged into ~/.claude/settings.json for the settings the fields
 #                            above do not name. The named fields win over the same key here, and only the keys this
 #                            add-on sets are rewritten, so the rest of an existing settings.json survives
-#   anthropic_oauth_token : [OPTIONAL] a `claude setup-token` subscription token, written to the node as
+#   anthropic_oauth_token : (credential: anthropic, secret) [OPTIONAL] a `claude setup-token` subscription token, written to the node as
 #                            CLAUDE_CODE_OAUTH_TOKEN
-#   anthropic_api_key : [OPTIONAL] a Claude Console API key, written to the node as ANTHROPIC_API_KEY. Claude
+#   anthropic_api_key : (credential: anthropic, secret) [OPTIONAL] a Claude Console API key, written to the node as ANTHROPIC_API_KEY. Claude
 #                            Code prefers it over a subscription token, so set one or the other
 #   anthropic_account : [OPTIONAL] name of an "anthropic" credential file holding
 #                            anthropic_oauth_token/anthropic_api_key, instead of either field above (one such file

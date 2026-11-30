@@ -204,11 +204,14 @@ check("interactive_build: writes <provider>-<account>.yaml with the fields fille
       path.name == "hetzner-lab.yaml" and data == {"cloudtype": "hetzner", "schema_version": sc.CREDENTIALS_SCHEMA_VERSION,
                                                    "unencrypted": True, "HETZNER_TOKEN": "tok-123"}
       and oct(path.stat().st_mode & 0o777) == "0o600")
-kinds = sorted(sc.SERVICE_CREDENTIAL_FIELDS)
-answers = [str(kinds.index("scc") + 1), "main", "", "user1", "", "", ""]  # kind, account, scc_user empty then
-                                                                          # given, scc_email (skip), scc_url (skip), encrypt
+kinds = sorted(sc.service_kinds())
+check("service_kinds: the kinds the add-ons mark, and scc, which the project's own tools read",
+      {"scc", "appcollection", "anthropic", "huggingface", "vhm_aws", "openrouter", "telegram"} <= set(kinds)
+      and not [r for rows in sc.service_kinds().values() for r in rows if r[1]])
+answers = [str(kinds.index("scc") + 1), "main", "user1", "", "", ""]  # kind, account, scc_user, scc_email (skip),
+                                                                      # scc_url (skip), encrypt
 path, data = interactive(sc.interactive_build_service, answers, ["sccpw", "", "pass-phrase-1", "pass-phrase-1"])
-check("interactive_build_service: asks again for an empty required field and encrypts by default",
+check("interactive_build_service: writes the fields given, skips the rest, and encrypts by default",
       path.name == "scc-main.yaml" and data["credential_kind"] == "scc" and data.get("encrypted") is True
       and "scc_user" not in data)
 loaded, err = primary.try_load_service_credential(

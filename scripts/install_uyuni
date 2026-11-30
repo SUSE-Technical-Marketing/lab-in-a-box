@@ -7,7 +7,7 @@
 # dedicated host VM with mgradm, as a podman container deployment. The target VM must run openSUSE Leap 15.6 or SLE Micro with
 # podman available.
 #
-# Schema version: 2.0
+# Schema version: 2.1
 #
 # JSON section: "uyuni" — Uyuni server (upstream)
 #   uyuni_admin         : admin username (default: admin)
@@ -161,9 +161,9 @@
 #                            published under /pub/bootstrap/<name> (mode 0755). name is a plain file name.
 #
 # Channels
-#   scc_user         : SUSE Customer Center organization (mirror) credentials, registered with "mgr-sync add
+#   scc_user         : (credential: scc) SUSE Customer Center organization (mirror) credentials, registered with "mgr-sync add
 #                            credentials" when set, so mgr-sync also lists the SUSE products this organization is entitled to
-#   scc_password     : password of scc_user
+#   scc_password     : (credential: scc, secret) password of scc_user
 #   scc_account      : name of an encrypted credential file (credential_kind "scc") to read scc_user and
 #                            scc_password from. Uyuni needs no SCC account, so no file is read unless this is set.
 #   uyuni_beta_channels    : BETA-flagged channel labels, merged into uyuni_channels
@@ -192,6 +192,8 @@
 #   uyuni_mcp_server           : the Uyuni MCP server as a podman container next to uyuni-server, {"version", "port", ...}
 #   uyuni_virtual_host_managers: [{"label", "type": "aws" | "libvirt", ...}]
 #   vhm_aws_account      : 'vhm_aws' credential file for the "aws" managers
+#   vhm_aws_access_key_id : (credential: vhm_aws) access key ID of the AWS user the "aws" managers poll with, when no 'vhm_aws' credential has one
+#   vhm_aws_secret_access_key : (credential: vhm_aws, secret) its secret access key
 #   uyuni_virtual_guests       : guests to create on a registered host, run with --provision-guests
 #   uyuni_recurring_actions    : [{"name", "entity_type", "entity", "cron_expr", "schedule_type", "states"}]
 #   uyuni_maintenance_calendars: [{"label", "ical"} or {"label", "url"}], also pushed with --sync-maintenance-calendars

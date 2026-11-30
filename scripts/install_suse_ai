@@ -3,16 +3,16 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 3.0
+# Schema version: 3.1
 #
 # JSON section: "suse_ai" — SUSE's own Ollama + Open WebUI + Milvus AI stack
-#   appcollection_user      : [MANDATORY] SUSE Application Collection user. This is an Application Collection entitlement, separate
+#   appcollection_user      : (credential: appcollection) [MANDATORY] SUSE Application Collection user. This is an Application Collection entitlement, separate
 #                                from the SCC registration code.
-#   appcollection_password  : [MANDATORY] Application Collection access token
+#   appcollection_password  : (credential: appcollection, secret) [MANDATORY] Application Collection access token
 #   appcollection_account   : [OPTIONAL] name of an encrypted credential file of kind "appcollection" under
 #                                /etc/lab_creation/credentials/ for the registry user and token. It is auto-discovered when exactly
 #                                one such file exists and this is unset. The plaintext fields remain valid.
-#   scc_regcode            : [OPTIONAL] SCC registration code of a SUSE AI subscription, for registry.suse.com. When set, a second
+#   scc_regcode            : (credential: scc, secret) [OPTIONAL] SCC registration code of a SUSE AI subscription, for registry.suse.com. When set, a second
 #                                pull secret (suse-ai-registry) is created and Helm logs in to registry.suse.com as "regcode".
 #   scc_account        : [OPTIONAL] name of an encrypted credential file of kind "scc" whose scc_regcode is used as
 #                                scc_regcode. Never auto-discovered: an SCC file usually holds a SLES code, not a SUSE AI one.
