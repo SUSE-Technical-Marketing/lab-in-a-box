@@ -59,6 +59,8 @@ for path in examples:
         out.write("ERROR: exited: {}\n".format(e))
     errors = [line.strip() for line in out.getvalue().splitlines() if "ERROR" in line]
     check("{} passes the preflight: {}".format(path.name, " | ".join(errors[:4])), ok)
+    stray = lc.placeholder_warnings(primary.load_definition(str(path)))
+    check("{} has a placeholder only where a credential fills it: {}".format(path.name, " | ".join(stray)), not stray)
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

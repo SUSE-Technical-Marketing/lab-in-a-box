@@ -309,6 +309,39 @@ _CAPTURE_TEXT = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "universa
 _PREFLIGHT_OWN_FIELDS = ("backend", "cloud_account", "config_method", "install_type")
 
 
+# The lab definition's own sections: a placeholder in one of them is never an add-on's credential field.
+_LAB_SECTIONS = {"common", "nodes", "disabled_nodes", "kclusters", "cluster", "pxe"}
+
+
+def placeholder_warnings(definition) -> list:
+    """
+    One warning for each "??name" placeholder of `definition` (the ones primary.drop_placeholders() took out, and any
+    still in it) that is not in a field an add-on marks as an external credential's: nothing supplies such a value, so
+    it is read as unset. A credential field's placeholder is the add-on's own --validate business.
+    """
+    import apps
+    import primary
+
+    found = dict(getattr(definition, "placeholders", None) or {})
+    found.update(primary.placeholder_paths(definition))
+    marked = {}
+    out = []
+    for path, value in sorted(found.items(), key=lambda item: [str(p) for p in item[0]]):
+        nested = len(path) == 6 and path[0] == "nodes" and path[2] == "addons"
+        section = path[4] if nested else path[0] if len(path) == 2 else None
+        if section and section not in _LAB_SECTIONS:
+            if section not in marked:
+                exe = apps.addon_installer(section)
+                schema = apps.describe_many([exe]).get(os.path.realpath(exe)) if exe else None
+                marked[section] = {f.get("name") for f in (schema or {}).get("fields") or [] if f.get("credential")}
+            if path[-1] in marked[section]:
+                continue
+        out.append("{}: {!r} is a placeholder, not a value, and only an external credential's field is filled from "
+                   "the credential store: it is read as unset, so the default or a generated value is used".format(
+                       ".".join(str(p) for p in path), value))
+    return out
+
+
 def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_node=None,
                             vm_img_loc=None, issues_out=None, host_checks=True, read_credentials=True,
                             warn_unused_fields=True):
@@ -810,6 +843,10 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             for line in combined.splitlines():
                 if not line.startswith("[WARNING]"):
                     err("addon '{}': {}".format(addon, re.sub(r"^\[ERROR\]\s*", "", line)))
+
+    # ── 5a. "??name" placeholders outside a credential field ──────────────────
+    for line in placeholder_warnings(definition):
+        warn(line)
 
     # ── 5b. Base image downloads (a URL in SOURCE_IMAGE) ──────────────────────
     for label, cfg in [("common", common)] + [("nodes.{}".format(n), nodes.get(n) or {}) for n in nodes_to_check]:

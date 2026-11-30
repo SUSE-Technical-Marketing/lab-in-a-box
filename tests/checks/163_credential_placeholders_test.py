@@ -97,6 +97,32 @@ with store("buffer-lab"), redirect_stdout(out):
     rc = ac.run_validate(str(lab), None, script_path=script)
 check("--validate: the same lab passes once the store holds a 'buffer' credential", rc == 0)
 
+# ── at run time a placeholder is unset; any outside a credential field is warned about ────────────────────────────
+import lab_creation  # noqa: E402
+
+lab = Path(tempfile.mkdtemp()) / "lab.json"
+lab.write_text(json.dumps({"common": {"VM_ROOT_PASS": "??root"}, "rancher": {"rancher_initial_pwd": "??pwd", "x": 1},
+                           "buffer": {"buffer_api_key": "??buffer_api_key"},
+                           "nodes": {"n1": {"addons": [{"rancher": {"rancher_initial_pwd": "??p"}}]}}}))
+loaded = primary.load_definition(str(lab))
+check("load_definition: no placeholder is left for an add-on to read as its value",
+      primary.placeholder_paths(loaded) == {} and loaded["rancher"] == {"x": 1}
+      and loaded["nodes"]["n1"]["addons"][0] == {"rancher": {}})
+check("load_definition: what it took out is kept, by path",
+      loaded.placeholders[("rancher", "rancher_initial_pwd")] == "??pwd" and len(loaded.placeholders) == 4)
+raw, _ = primary.try_load_definition(str(lab))
+check("try_load_definition: keeps them, for a validation to report", raw["buffer"]["buffer_api_key"] == "??buffer_api_key")
+saved = json.loads(Path(primary.save_definition(loaded)).read_text())
+check("save_definition: writes the placeholders back", saved["rancher"]["rancher_initial_pwd"] == "??pwd"
+      and saved["nodes"]["n1"]["addons"][0]["rancher"]["rancher_initial_pwd"] == "??p")
+
+with mock.patch.object(sys, "argv", [str(_REPO / "scripts" / "setup_lab.py")]):
+    warnings = lab_creation.placeholder_warnings(loaded)
+check("placeholder_warnings: each placeholder outside a credential field, the lab's own sections included",
+      sorted(w.split(":")[0] for w in warnings)
+      == ["common.VM_ROOT_PASS", "nodes.n1.addons.0.rancher.rancher_initial_pwd", "rancher.rancher_initial_pwd"])
+check("placeholder_warnings: says the value is read as unset", all("read as unset" in w for w in warnings))
+
 if failures:
     print("{} check(s) failed".format(len(failures)))
     sys.exit(1)

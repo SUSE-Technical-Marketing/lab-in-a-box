@@ -404,6 +404,7 @@ def run_check(json_path, check_fn, plugin=None):
     if parse_error:
         print("[FAIL] {}".format(parse_error))
         return CHECK_MISMATCH
+    primary.drop_placeholders(definition)
     checker = Checker(definition, os.environ.get("_vm_name", ""), os.environ.get("clu_name", ""))
     try:
         check_fn(checker)

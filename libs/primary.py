@@ -43,12 +43,58 @@ class LabDefinition(dict):
     call chain — logic that mutates a value (e.g. backends.py's MAC-
     conflict resolution) shouldn't need to know or care where the file
     lives or what format it's in; that's this object's job, not theirs.
+
+    .placeholders holds the "??name" values drop_placeholders() took out of it, {path: value}, which save_definition()
+    writes back.
     """
 
     def __init__(self, data, source_path, fmt):
         super().__init__(data)
         self.source_path = source_path
         self.fmt = fmt
+        self.placeholders = {}
+
+
+# A value starting with this stands for one supplied elsewhere ("??name"): rodeo-cli's secrets, an external credential.
+PLACEHOLDER_PREFIX = "??"
+
+
+def placeholder_paths(data, path=()) -> dict:
+    """
+    {path: value} of every "??name" value of a mapping in `data`, at any depth (lists included); a path is the tuple
+    of keys and list indices that leads to it.
+    """
+    found = {}
+    items = data.items() if isinstance(data, dict) else enumerate(data) if isinstance(data, list) else ()
+    for key, value in items:
+        if isinstance(data, dict) and isinstance(value, str) and value.strip().startswith(PLACEHOLDER_PREFIX):
+            found[path + (key,)] = value
+        elif isinstance(value, (dict, list)):
+            found.update(placeholder_paths(value, path + (key,)))
+    return found
+
+
+def _parent(data, path):
+    """The container `path` (see placeholder_paths()) ends in, or None when it no longer exists."""
+    for key in path[:-1]:
+        try:
+            data = data[key]
+        except (KeyError, IndexError, TypeError):
+            return None
+    return data if isinstance(data, dict) else None
+
+
+def drop_placeholders(definition) -> None:
+    """
+    Take every "??name" value out of LabDefinition `definition`, into its .placeholders: what the lab leaves to be
+    supplied elsewhere is unset for whatever reads it, so a placeholder is never used as the value itself. A
+    credential's is then filled from the credential store (addon_common.resolve_credential()); any other field gets
+    its default or a generated value.
+    """
+    found = placeholder_paths(definition)
+    for path in found:
+        del _parent(definition, path)[path[-1]]
+    definition.placeholders.update(found)
 
 
 def wants_help(argv: list) -> bool:
@@ -64,13 +110,16 @@ def load_definition(path):
     list, see try_load_definition() below (this function is a thin wrapper
     around it).
 
-    Returns a LabDefinition (see above). YAML input requires pyyaml
+    Returns a LabDefinition (see above) without its "??name" placeholders
+    (drop_placeholders()); try_load_definition() keeps them, for a
+    validation that reports them. YAML input requires pyyaml
     (pip install pyyaml). Falls back to YAML parsing if the file is not
     valid JSON.
     """
     definition, error = try_load_definition(path)
     if error:
         _die(error)
+    drop_placeholders(definition)
     return definition
 
 
@@ -202,6 +251,11 @@ def save_definition(definition):
     path = definition.source_path
     fmt = definition.fmt
     suffix = ".system_modified.{}".format(fmt)
+    data = json.loads(json.dumps(dict(definition)))
+    for key_path, value in (getattr(definition, "placeholders", None) or {}).items():
+        parent = _parent(data, key_path)
+        if parent is not None:
+            parent.setdefault(key_path[-1], value)
     output_path = path if str(path).endswith(suffix) else "{}{}".format(path, suffix)
 
     if fmt == "yaml":
@@ -212,9 +266,9 @@ def save_definition(definition):
                 "PyYAML is required to write '{}' as YAML.\n"
                 "Install it with:  pip install pyyaml".format(output_path)
             )
-        Path(output_path).write_text(yaml.safe_dump(dict(definition), sort_keys=False))
+        Path(output_path).write_text(yaml.safe_dump(data, sort_keys=False))
     else:
-        Path(output_path).write_text(json.dumps(dict(definition), indent=2))
+        Path(output_path).write_text(json.dumps(data, indent=2))
 
     return output_path
 
