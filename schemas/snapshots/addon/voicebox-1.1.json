@@ -1,0 +1,50 @@
+{
+ "fields": {
+  "voicebox_data_dir": {
+   "default": "/var/lib/voicebox",
+   "required": false,
+   "type": "string"
+  },
+  "voicebox_hsa_override_gfx_version": {
+   "default": "",
+   "required": false,
+   "type": "version"
+  },
+  "voicebox_mode": {
+   "default": "server",
+   "enum": [
+    "server",
+    "desktop",
+    "both"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "voicebox_port": {
+   "default": "17493",
+   "required": false,
+   "type": "port"
+  },
+  "voicebox_rocm_version": {
+   "default": "7.2",
+   "required": false,
+   "type": "version"
+  },
+  "voicebox_variant": {
+   "default": "cpu",
+   "enum": [
+    "cpu",
+    "rocm"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "voicebox_version": {
+   "default": "v0.6.1",
+   "required": false,
+   "type": "version"
+  }
+ },
+ "schema": "addon:voicebox",
+ "version": "1.1"
+}

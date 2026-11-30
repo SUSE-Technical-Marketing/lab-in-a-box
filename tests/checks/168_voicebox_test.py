@@ -31,12 +31,14 @@ check("build: the release tag's source archive, unpacked under the data director
       "curl -fsSL https://github.com/jamiepine/voicebox/archive/refs/tags/v0.6.1.tar.gz | tar -xz "
       "--strip-components=1 -C /var/lib/voicebox/src/v0.6.1" in cmd)
 check("build: Voicebox's own Dockerfile, the CPU build by default",
-      "podman build -t localhost/voicebox:v0.6.1-cpu --build-arg PYTORCH_VARIANT=cpu /var/lib/voicebox/src/v0.6.1" in cmd
+      "podman build -t localhost/voicebox:v0.6.1-cpu --build-arg PYTORCH_VARIANT=cpu "
+      "/var/lib/voicebox/src/v0.6.1" in cmd
       and "ROCM_VERSION" not in cmd)
 rocm = vb.build_command({"voicebox_variant": "rocm", "voicebox_version": "v0.7.0", "voicebox_rocm_version": "6.4"},
                         "/srv/vb")
 check("build: ROCm names its own image and passes the ROCm release",
-      "localhost/voicebox:v0.7.0-rocm" in rocm and "--build-arg PYTORCH_VARIANT=rocm --build-arg ROCM_VERSION=6.4" in rocm
+      "localhost/voicebox:v0.7.0-rocm" in rocm
+      and "--build-arg PYTORCH_VARIANT=rocm --build-arg ROCM_VERSION=6.4" in rocm
       and "/tags/v0.7.0.tar.gz" in rocm)
 check("build: what reaches the shell parses", shlex.split(cmd)[0] == "podman")
 
@@ -114,6 +116,85 @@ with mock.patch.object(vb.ps, "is_running", return_value=True), \
     vb._check(c)
 check("check: a running container of the node's own variant passes", c.results == [True, True])
 
+# ── the desktop app ──────────────────────────────────────────────────────────
+
+for tool in vb.TOOLS:
+    for arch in ("x86_64", "aarch64"):
+        cmd = vb.tool_command(tool, arch)
+        url, sha = vb.TOOLS[tool][arch]
+        check("desktop: {} for {} is its pinned release, checked against its SHA-256 before it is installed".format(
+              tool, arch),
+              cmd.startswith("test -x /opt/voicebox/tools/bin/{} || {{".format(tool)) and url in cmd
+              and cmd.index("sha256sum -c -") < cmd.index("install -m 0755") and len(sha) == 64
+              and "'{}  '\"$t/a\"".format(sha) in cmd and shlex.split(cmd)[0] == "test")
+check("desktop: Bun is the release Voicebox's package.json names", "bun-v1.3.8" in vb.TOOLS["bun"]["x86_64"][0])
+check("desktop: Rust is installed into the tools directory with rustup, its pinned toolchain, once",
+      "test -x /opt/voicebox/tools/cargo/bin/cargo ||" in vb.rust_command()
+      and "--default-toolchain 1.100.0" in vb.rust_command() and "--no-modify-path" in vb.rust_command())
+build = vb.desktop_build_command({"voicebox_rocm_version": "6.4"}, "rpm")
+check("desktop: built with Voicebox's own recipes, Python 3.12 from uv, the node's own package format",
+      "uv python install 3.12 && just setup-python && just setup-js && just build-server && cd tauri && "
+      "bun run tauri build --bundles rpm" in build and "UV_PYTHON_INSTALL_DIR=/opt/voicebox/tools/python" in build
+      and "VOICEBOX_ROCM_VERSION=6.4" in build and "/tags/v0.6.1.tar.gz" in build
+      and build.index("export PATH=/opt/voicebox/tools/bin:") == 0)
+check("desktop: every package manager has Tauri's libraries", set(vb.DESKTOP_PACKAGES) ==
+      {"zypper", "transactional-update", "dnf", "yum", "apt-get"})
+
+
+class _Result:
+    def __init__(self, rc, out=""):
+        self.returncode, self.stdout = rc, out
+
+
+def run_desktop(manager, installed=False):
+    calls, pkgs = [], []
+
+    def _ssh(host, c, **kw):
+        calls.append(c)
+        return _Result(0 if installed else 1)
+
+    with mock.patch.object(vb, "ssh_run", side_effect=_ssh), \
+            mock.patch.object(vb, "package_manager", return_value=manager), \
+            mock.patch.object(vb, "ssh_output", side_effect=lambda h, c: "x86_64" if c == "uname -m"
+                              else "/opt/voicebox/desktop/v0.6.1/tauri/src-tauri/target/release/bundle/rpm/v.rpm"), \
+            mock.patch.object(vb, "install_packages", side_effect=lambda h, p, **kw: pkgs.append((p, kw))), \
+            mock.patch("builtins.print"):
+        vb.setup_desktop("ws1.mydemo.lab", {})
+    return calls, pkgs
+
+
+calls, pkgs = run_desktop("zypper")
+check("desktop: Tauri's libraries first, then the built package, unsigned, through the package manager",
+      pkgs[0][0] == vb.DESKTOP_PACKAGES["zypper"] + vb.BUILD_PACKAGES
+      and pkgs[1] == (["/opt/voicebox/desktop/v0.6.1/tauri/src-tauri/target/release/bundle/rpm/v.rpm"],
+                      {"manager": "zypper", "extra_args": "--allow-unsigned-rpm"}))
+check("desktop: the tools, Rust and the build run in that order, and the install is marked done last",
+      calls[1:5] == [vb.tool_command(t, "x86_64") for t in vb.TOOLS] and calls[5] == vb.rust_command()
+      and calls[6] == vb.desktop_build_command({}, "rpm")
+      and calls[-1] == "touch /opt/voicebox/desktop/v0.6.1.installed")
+_c, pkgs = run_desktop("apt-get")
+check("desktop: a Debian-family node builds and installs a deb", pkgs[1][1] == {"manager": "apt-get", "extra_args": ""})
+calls, pkgs = run_desktop("zypper", installed=True)
+check("desktop: a tag already installed is not built again", pkgs == [] and len(calls) == 1)
+
+
+def run_modes(node_cfg):
+    done = []
+    definition = {"kclusters": {}, "nodes": {"ws1.mydemo.lab": {"addons": [{"voicebox": node_cfg}, "xfce"]}}}
+    with mock.patch.object(vb.primary, "load_definition", return_value=definition), \
+            mock.patch.object(sys, "argv", ["install_voicebox", "lab.json"]), \
+            mock.patch.dict(os.environ, {}, clear=True), \
+            mock.patch.object(vb, "setup_voicebox", side_effect=lambda h, c: done.append("server") or "http://x"), \
+            mock.patch.object(vb, "setup_desktop", side_effect=lambda h, c: done.append("desktop")), \
+            mock.patch.object(vb.k8s, "log"), mock.patch("builtins.print"):
+        vb.main()
+    return done
+
+
+check("main: voicebox_mode picks the server, the desktop app or both",
+      run_modes({}) == ["server"] and run_modes({"voicebox_mode": "desktop"}) == ["desktop"]
+      and run_modes({"voicebox_mode": "both"}) == ["server", "desktop"])
+
 # ── validation ───────────────────────────────────────────────────────────────
 
 
@@ -128,6 +209,14 @@ check("validate: a bad tag, variant, ROCm release, GFX version and port are each
       len(errors({"voicebox": {"voicebox_version": "main; rm -rf /", "voicebox_variant": "cuda",
                                "voicebox_rocm_version": "x", "voicebox_hsa_override_gfx_version": "11",
                                "voicebox_port": "x"}})) == 5)
+check("validate: an unknown mode is rejected", len(errors({"voicebox": {"voicebox_mode": "kiosk"}})) == 1)
+check("validate: the desktop app on a node without a desktop add-on is an error naming the node",
+      any("ws1.mydemo.lab" in e and "xfce" in e for e in errors(
+          {"nodes": {"ws1.mydemo.lab": {"addons": [{"voicebox": {"voicebox_mode": "both"}}]}}, "voicebox": {}})))
+check("validate: with xfce on that node, or the server only, it is valid",
+      errors({"nodes": {"ws1.mydemo.lab": {"addons": [{"voicebox": {"voicebox_mode": "desktop"}}, "xfce"]}},
+              "voicebox": {}}) == []
+      and errors({"nodes": {"ws1.mydemo.lab": {"addons": ["voicebox"]}}, "voicebox": {}}) == [])
 check("validate: listed on a kcluster is an error, since it only runs with podman on a node",
       any("not in a kcluster" in e for e in errors({"kclusters": {"c1": {"addons": ["voicebox"]}}, "voicebox": {}})))
 check("PLUGIN: a podman container on a node, no Kubernetes", set(vb.PLUGIN["targets"]) == {"vm", "baremetal"}

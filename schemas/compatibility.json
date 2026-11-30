@@ -541,7 +541,8 @@
    {"version": "3.1", "breaking": false, "changes": "Its external credential's fields are marked (credential: <kind>), so the credential tools offer that kind with these fields."}
   ],
   "addon:voicebox": [
-   {"version": "1.0", "breaking": false, "changes": "Voicebox voice studio server, a podman container built on the node from the release tag's Dockerfile, CPU or ROCm"}
+   {"version": "1.0", "breaking": false, "changes": "Voicebox voice studio server, a podman container built on the node from the release tag's Dockerfile, CPU or ROCm"},
+   {"version": "1.1", "breaking": false, "changes": "voicebox_mode: server, desktop or both; the desktop app built on the node from the release tag with a pinned toolchain"}
   ],
   "addon:voicestudio": [
    {"version": "1.0", "breaking": false, "changes": "VoiceStudio as a podman container on a node, with its API, web UI and MCP endpoint on one port"},

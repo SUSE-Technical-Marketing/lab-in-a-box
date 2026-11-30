@@ -3,14 +3,17 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 1.1
 #
-# JSON section: "voicebox" — Voicebox voice studio server (voice cloning, text to speech, transcription), a podman container built on the node
+# JSON section: "voicebox" — Voicebox voice studio (voice cloning, text to speech, transcription): its server as a podman container, its desktop app, or both, built on the node
+#   voicebox_mode                 : [OPTIONAL] what the node gets: "server", the podman container; "desktop", the
+#                                   desktop app, which needs a desktop add-on (xfce) on the same node and runs its
+#                                   own server; or both (options: server, desktop, both) (default: server)
 #   voicebox_version              : [OPTIONAL] Voicebox release tag the image is built from (default: v0.6.1)
 #   voicebox_variant              : [OPTIONAL] PyTorch build of the image: "cpu", or "rocm" for an AMD GPU, which
 #                                   needs the ROCm driver on the node (options: cpu, rocm) (default: cpu)
 #   voicebox_rocm_version         : [OPTIONAL] ROCm release of the PyTorch wheels, with voicebox_variant "rocm"
-#                                   (default: 7.2)
+#                                   or for the desktop app on a node with an AMD GPU (default: 7.2)
 #   voicebox_hsa_override_gfx_version : [OPTIONAL] the GFX version the ROCm runtime treats the GPU as, when it does
 #                                   not detect it: 12.0.0 RDNA4, 11.0.0 RDNA3, 10.3.0 RDNA2, 10.1.0 RDNA1, 9.0.0 Vega
 #   voicebox_port                 : [OPTIONAL] host port of its API and web interface (default: 17493)
@@ -22,6 +25,15 @@
 # The build downloads PyTorch and takes a while. The container then answers at http://<node>:<voicebox_port>, the
 # web interface and the API both. It has no authentication of its own: keep the port on the lab network. CUDA is
 # not offered: Voicebox's container build has no CUDA variant. It is not a Kubernetes add-on.
+#
+# Voicebox publishes no Linux desktop build either, so the desktop app is built on the node from the same release
+# tag with Voicebox's own recipes (just setup-python, setup-js, build-server, then a Tauri build of the node's own
+# package format), and that rpm or deb is installed with the node's package manager. The build needs Python 3.12,
+# which Voicebox requires (<3.13), Rust, Bun and just: each is a pinned release downloaded into /opt/voicebox/tools
+# and checked against its project's published SHA-256, Python 3.12 installed there by uv, so the system's own Python
+# is untouched. Tauri's libraries come from the distribution. The build takes a long time and runs once per tag
+# (/opt/voicebox/desktop/<tag>.installed). The app starts its own server; with "both", the container's address is
+# printed for anyone who points the app at it instead.
 
 __version__ = "__LABVERSION__"
 
@@ -46,11 +58,13 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import apps  # noqa: E402
+import desktop_common  # noqa: E402
 import k8s  # noqa: E402
 import placement  # noqa: E402
 import podman_service as ps  # noqa: E402
 import primary  # noqa: E402
-from lab_creation import ensure_podman, ssh_run  # noqa: E402
+from lab_creation import die, ensure_podman, install_packages, package_manager, ssh_output, ssh_run  # noqa: E402
 
 DEFAULT_VERSION = "v0.6.1"
 DEFAULT_VARIANT = "cpu"
@@ -68,13 +82,76 @@ MOUNTS = (("data", "/app/data"), ("huggingface", "/home/voicebox/.cache/huggingf
 # The settings its compose files run it with; the ROCm ones keep MIOpen's kernel cache on the data volume.
 ENV = {"LOG_LEVEL": "info", "NUMBA_CACHE_DIR": "/tmp/numba_cache"}
 ROCM_ENV = {"PYTORCH_HIP_ALLOC_CONF": "garbage_collection_threshold:0.8,max_split_size_mb:512",
-            "MIOPEN_USER_DB_PATH": "/app/data/cache/miopen_db", "MIOPEN_CUSTOM_CACHE_DIR": "/app/data/cache/miopen_cache",
+            "MIOPEN_USER_DB_PATH": "/app/data/cache/miopen_db",
+            "MIOPEN_CUSTOM_CACHE_DIR": "/app/data/cache/miopen_cache",
             "MIOPEN_FIND_MODE": "FAST"}
 ROCM_DEVICES = ("/dev/kfd", "/dev/dri")
 START_WAIT = 600
+MODES = ("server", "desktop", "both")
+DEFAULT_MODE = "server"
+# The desktop app's build: the pinned toolchain, the sources and the marker of a finished install.
+TOOLS_DIR = "/opt/voicebox/tools"
+DESKTOP_DIR = "/opt/voicebox/desktop"
+PYTHON_VERSION = "3.12"
+RUST_TOOLCHAIN = "1.100.0"
+# Each tool's release per machine architecture: its URL and the SHA-256 its project publishes for it. Bun is the
+# release Voicebox's package.json names as its packageManager.
+TOOLS = {
+    "uv": {
+        "x86_64": ("https://github.com/astral-sh/uv/releases/download/0.13.8/uv-x86_64-unknown-linux-gnu.tar.gz",
+                   "5acfd9177cfecf0bf87578f059728215ccc884388988f55f7a65041b57387d91"),
+        "aarch64": ("https://github.com/astral-sh/uv/releases/download/0.13.8/uv-aarch64-unknown-linux-gnu.tar.gz",
+                    "74f2f5c6024d397481db228db8fc25eed420db192243f88438c118e7e013e585"),
+    },
+    "bun": {
+        "x86_64": ("https://github.com/oven-sh/bun/releases/download/bun-v1.3.8/bun-linux-x64.zip",
+                   "0322b17f0722da76a64298aad498225aedcbf6df1008a1dee45e16ecb226a3f1"),
+        "aarch64": ("https://github.com/oven-sh/bun/releases/download/bun-v1.3.8/bun-linux-aarch64.zip",
+                    "4e9deb6814a7ec7f68725ddd97d0d7b4065bcda9a850f69d497567e995a7fa33"),
+    },
+    "just": {
+        "x86_64": ("https://github.com/casey/just/releases/download/1.59.0/"
+                   "just-1.59.0-x86_64-unknown-linux-musl.tar.gz",
+                   "409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e"),
+        "aarch64": ("https://github.com/casey/just/releases/download/1.59.0/"
+                    "just-1.59.0-aarch64-unknown-linux-musl.tar.gz",
+                    "23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d"),
+    },
+    "rustup-init": {
+        "x86_64": ("https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init",
+                   "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55"),
+        "aarch64": ("https://static.rust-lang.org/rustup/archive/1.29.3/aarch64-unknown-linux-gnu/rustup-init",
+                    "9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282"),
+    },
+}
+# How each downloaded file ({a}, unpacked in {t}) becomes a program in {bin}.
+TOOL_INSTALL = {
+    "uv": "tar -xzf {a} -C {t} && install -m 0755 {t}/*/uv {bin}/uv",
+    "bun": "unzip -q {a} -d {t} && install -m 0755 {t}/*/bun {bin}/bun",
+    "just": "tar -xzf {a} -C {t} && install -m 0755 {t}/just {bin}/just",
+    "rustup-init": "install -m 0755 {a} {bin}/rustup-init",
+}
+# Tauri's build libraries per package manager, as Tauri's own prerequisites list them, plus what the build itself
+# runs: unzip for Bun, git for the Python requirements Voicebox installs from git.
+DESKTOP_PACKAGES = {
+    "zypper": ["webkit2gtk3-devel", "libopenssl-devel", "curl", "wget", "file", "libappindicator3-1",
+               "librsvg-devel", "patterns-devel-base-devel_basis"],
+    "dnf": ["webkit2gtk4.1-devel", "openssl-devel", "curl", "wget", "file", "libappindicator-gtk3-devel",
+            "librsvg2-devel", "libxdo-devel", "gcc", "gcc-c++", "make"],
+    "apt-get": ["libwebkit2gtk-4.1-dev", "build-essential", "curl", "wget", "file", "libxdo-dev", "libssl-dev",
+                "libayatana-appindicator3-dev", "librsvg2-dev"],
+}
+DESKTOP_PACKAGES["transactional-update"] = DESKTOP_PACKAGES["zypper"]
+DESKTOP_PACKAGES["yum"] = DESKTOP_PACKAGES["dnf"]
+BUILD_PACKAGES = ["unzip", "git", "tar"]
 _VERSION_RE = re.compile(r"^v[0-9]+(\.[0-9]+)*$")
 _ROCM_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 _GFX_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+
+
+def mode(cfg: dict) -> str:
+    """What the node gets: the server, the desktop app or both."""
+    return str(cfg.get("voicebox_mode") or DEFAULT_MODE)
 
 
 def variant(cfg: dict) -> str:
@@ -98,7 +175,8 @@ def build_command(cfg: dict, data_dir: str) -> str:
     if variant(cfg) == "rocm":
         args += ["--build-arg", "ROCM_VERSION={}".format(cfg.get("voicebox_rocm_version") or DEFAULT_ROCM_VERSION)]
     return ("podman image exists {img} || {{ rm -rf {src} && mkdir -p {src} && "
-            "curl -fsSL {url} | tar -xz --strip-components=1 -C {src} && podman build -t {img} {args} {src}; }}").format(
+            "curl -fsSL {url} | tar -xz --strip-components=1 -C {src} && "
+            "podman build -t {img} {args} {src}; }}").format(
         img=shlex.quote(image(cfg)), src=shlex.quote(src), url=shlex.quote(SOURCE_ARCHIVE.format(version)),
         args=" ".join(shlex.quote(a) for a in args))
 
@@ -137,6 +215,87 @@ def setup_voicebox(hostname: str, cfg: dict) -> str:
     return url
 
 
+# ── the desktop app ──────────────────────────────────────────────────────────
+
+def tool_command(tool: str, arch: str) -> str:
+    """The shell command that puts `tool`'s pinned release for `arch` into TOOLS_DIR/bin, once, checksum first."""
+    url, sha = TOOLS[tool][arch]
+    bin_dir = TOOLS_DIR + "/bin"
+    install = TOOL_INSTALL[tool].format(a='"$t/a"', t='"$t"', bin=bin_dir)
+    return ("test -x {bin}/{tool} || {{ t=$(mktemp -d) && curl -fsSL -o \"$t/a\" {url} && "
+            "echo {sha_line} | sha256sum -c - && {install}; rc=$?; rm -rf \"$t\"; exit $rc; }}").format(
+        bin=bin_dir, tool=tool, url=shlex.quote(url), sha_line=shlex.quote("{}  ".format(sha)) + '"$t/a"',
+        install="mkdir -p {} && {}".format(bin_dir, install))
+
+
+def build_environment(cfg: dict) -> str:
+    """The exports the desktop build runs with: the pinned tools first on PATH, every one of them kept in TOOLS_DIR."""
+    return ("export PATH={d}/bin:{d}/cargo/bin:$PATH RUSTUP_HOME={d}/rustup CARGO_HOME={d}/cargo "
+            "UV_PYTHON_INSTALL_DIR={d}/python VOICEBOX_ROCM_VERSION={rocm}").format(
+        d=TOOLS_DIR, rocm=shlex.quote(str(cfg.get("voicebox_rocm_version") or DEFAULT_ROCM_VERSION)))
+
+
+def rust_command() -> str:
+    """The shell command that installs the pinned Rust toolchain into TOOLS_DIR with rustup, once."""
+    return ("{env_} && {{ test -x {d}/cargo/bin/cargo || {d}/bin/rustup-init -y --no-modify-path --profile minimal "
+            "--default-toolchain {rust}; }}").format(env_=build_environment({}), d=TOOLS_DIR, rust=RUST_TOOLCHAIN)
+
+
+def desktop_source(cfg: dict) -> str:
+    """Where the release tag's source is unpacked and the desktop app built."""
+    return "{}/{}".format(DESKTOP_DIR, cfg.get("voicebox_version") or DEFAULT_VERSION)
+
+
+def desktop_marker(cfg: dict) -> str:
+    """The file whose presence says this tag's desktop app is built and installed."""
+    return desktop_source(cfg) + ".installed"
+
+
+def desktop_build_command(cfg: dict, bundle: str) -> str:
+    """
+    The shell command that builds the desktop app from the release tag with Voicebox's own recipes: its Python 3.12
+    environment, its JavaScript dependencies, its server sidecar, then a Tauri build of package format `bundle`.
+    """
+    version = str(cfg.get("voicebox_version") or DEFAULT_VERSION)
+    src = shlex.quote(desktop_source(cfg))
+    return ("{env_} && rm -rf {src} && mkdir -p {src} && curl -fsSL {url} | tar -xz --strip-components=1 -C {src} && "
+            "cd {src} && uv python install {py} && just setup-python && just setup-js && just build-server && "
+            "cd tauri && bun run tauri build --bundles {bundle}").format(
+        env_=build_environment(cfg), src=src, url=shlex.quote(SOURCE_ARCHIVE.format(version)), py=PYTHON_VERSION,
+        bundle=bundle)
+
+
+def setup_desktop(hostname: str, cfg: dict) -> None:
+    """Build Voicebox's desktop app on `hostname` from the section `cfg` and install it, unless this tag already is."""
+    marker = desktop_marker(cfg)
+    if ssh_run(hostname, "test -e {}".format(shlex.quote(marker)), check=False, capture=True).returncode == 0:
+        print("Voicebox desktop app {} already installed on {}".format(cfg.get("voicebox_version") or DEFAULT_VERSION,
+                                                                       hostname))
+        return
+    manager = package_manager(hostname)
+    if manager not in DESKTOP_PACKAGES:
+        die("voicebox: no build packages known for package manager '{}' on {}".format(manager, hostname))
+    arch = ssh_output(hostname, "uname -m")
+    if arch not in TOOLS["uv"]:
+        die("voicebox: the desktop app is built for x86_64 or aarch64, and {} is {}".format(hostname, arch))
+    install_packages(hostname, DESKTOP_PACKAGES[manager] + BUILD_PACKAGES, manager=manager)
+    for tool in TOOLS:
+        ssh_run(hostname, tool_command(tool, arch))
+    ssh_run(hostname, rust_command())
+    bundle = "deb" if manager == "apt-get" else "rpm"
+    print("- Building the Voicebox desktop app on {} ({} package); this takes a long time".format(hostname, bundle))
+    ssh_run(hostname, desktop_build_command(cfg, bundle))
+    package = ssh_output(hostname, "ls {}/tauri/src-tauri/target/release/bundle/{b}/*.{b} | head -1".format(
+        shlex.quote(desktop_source(cfg)), b=bundle))
+    if not package:
+        die("voicebox: the desktop build on {} produced no {} package".format(hostname, bundle))
+    # A package built here is not signed by any repository key.
+    unsigned = "--allow-unsigned-rpm" if manager in ("zypper", "transactional-update") else ""
+    install_packages(hostname, [package], manager=manager, extra_args=unsigned)
+    ssh_run(hostname, "touch {}".format(shlex.quote(marker)))
+    print("Voicebox desktop app installed on {}: in the desktop's menu; it starts its own server".format(hostname))
+
+
 # ── --check ──────────────────────────────────────────────────────────────────
 
 def _check(c):
@@ -146,9 +305,14 @@ def _check(c):
         c.fail("no target node to check: $_vm_name names none")
         return
     cfg = k8s.addon_node_config(c.definition, "voicebox", host)
-    c.expect("the voicebox container on {}".format(host), "running",
-             "running" if ps.is_running(host, CONTAINER) else "absent")
-    c.expect("the image of the voicebox container", image(cfg), ps.container_image(host, CONTAINER))
+    if mode(cfg) in ("server", "both"):
+        c.expect("the voicebox container on {}".format(host), "running",
+                 "running" if ps.is_running(host, CONTAINER) else "absent")
+        c.expect("the image of the voicebox container", image(cfg), ps.container_image(host, CONTAINER))
+    if mode(cfg) in ("desktop", "both"):
+        installed = ssh_run(host, "test -e {}".format(shlex.quote(desktop_marker(cfg))), check=False,
+                            capture=True).returncode == 0
+        c.expect("the voicebox desktop app on {}".format(host), "installed", "installed" if installed else "absent")
 
 
 # ── validation ───────────────────────────────────────────────────────────────
@@ -166,6 +330,15 @@ def _validate(v):
         value = cfg.get(field)
         if value not in (None, "") and not pattern.match(str(value)):
             v.errors.append("[ERROR] voicebox.{} '{}' is invalid: {}".format(field, value, what))
+    if cfg.get("voicebox_mode") not in (None, "") and cfg["voicebox_mode"] not in MODES:
+        v.errors.append("[ERROR] voicebox.voicebox_mode '{}' is invalid: use one of: {}".format(
+            cfg["voicebox_mode"], ", ".join(MODES)))
+    for node, settings in sorted((v.definition.get("nodes") or {}).items()):
+        names = [apps.addon_entry_name(e) for e in (settings or {}).get("addons") or []]
+        if "voicebox" in names and mode(k8s.addon_node_config(v.definition, "voicebox", node)) != "server" \
+                and not set(names) & set(desktop_common.DESKTOPS):
+            v.errors.append("[ERROR] voicebox: the desktop app on {} needs a desktop session there: list a desktop "
+                            "add-on ({}) in its addons[] too".format(node, ", ".join(sorted(desktop_common.DESKTOPS))))
     if cfg.get("voicebox_variant") not in (None, "") and cfg["voicebox_variant"] not in VARIANTS:
         v.errors.append("[ERROR] voicebox.voicebox_variant '{}' is invalid: use one of: {}".format(
             cfg["voicebox_variant"], ", ".join(VARIANTS)))
@@ -179,7 +352,13 @@ def main():
         sys.exit(1)
     definition = primary.load_definition(sys.argv[1])
     for vm_name in placement.podman_nodes(definition, "voicebox"):
-        setup_voicebox(vm_name, k8s.addon_node_config(definition, "voicebox", vm_name))
+        cfg = k8s.addon_node_config(definition, "voicebox", vm_name)
+        url = setup_voicebox(vm_name, cfg) if mode(cfg) in ("server", "both") else ""
+        if mode(cfg) in ("desktop", "both"):
+            setup_desktop(vm_name, cfg)
+        if url and mode(cfg) == "both":
+            print("To use the container from the desktop app instead of its own server, set {} as the server in "
+                  "its settings".format(url))
 
 
 if __name__ == "__main__":
