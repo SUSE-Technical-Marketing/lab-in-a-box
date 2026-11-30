@@ -540,6 +540,9 @@
    {"version": "3.0", "breaking": true, "changes": "The Hugging Face token fields carry the credential file's own names: huggingface_token and huggingface_account.", "migration": "vllm_3_0"},
    {"version": "3.1", "breaking": false, "changes": "Its external credential's fields are marked (credential: <kind>), so the credential tools offer that kind with these fields."}
   ],
+  "addon:voicebox": [
+   {"version": "1.0", "breaking": false, "changes": "Voicebox voice studio server, a podman container built on the node from the release tag's Dockerfile, CPU or ROCm"}
+  ],
   "addon:voicestudio": [
    {"version": "1.0", "breaking": false, "changes": "VoiceStudio as a podman container on a node, with its API, web UI and MCP endpoint on one port"},
    {"version": "2.0", "breaking": true, "changes": "voicestudio_account removed: the credential store holds external accounts only, and voicestudio's own secrets are set in the lab or generated.", "migration": "voicestudio_2_0"}

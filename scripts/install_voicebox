@@ -1,0 +1,186 @@
+#!/usr/bin/env python3.11
+# Part of lab-in-a-box, it will install Voicebox (local voice cloning, text to speech and transcription)
+# Author/s: Raul Mahiques
+# License: GPLv3
+#
+# Schema version: 1.0
+#
+# JSON section: "voicebox" — Voicebox voice studio server (voice cloning, text to speech, transcription), a podman container built on the node
+#   voicebox_version              : [OPTIONAL] Voicebox release tag the image is built from (default: v0.6.1)
+#   voicebox_variant              : [OPTIONAL] PyTorch build of the image: "cpu", or "rocm" for an AMD GPU, which
+#                                   needs the ROCm driver on the node (options: cpu, rocm) (default: cpu)
+#   voicebox_rocm_version         : [OPTIONAL] ROCm release of the PyTorch wheels, with voicebox_variant "rocm"
+#                                   (default: 7.2)
+#   voicebox_hsa_override_gfx_version : [OPTIONAL] the GFX version the ROCm runtime treats the GPU as, when it does
+#                                   not detect it: 12.0.0 RDNA4, 11.0.0 RDNA3, 10.3.0 RDNA2, 10.1.0 RDNA1, 9.0.0 Vega
+#   voicebox_port                 : [OPTIONAL] host port of its API and web interface (default: 17493)
+#   voicebox_data_dir             : [OPTIONAL] host directory holding its voice profiles, generations, database and
+#                                   the models it downloads, so a new container keeps them (default: /var/lib/voicebox)
+#
+# Voicebox publishes no image, so its own Dockerfile is built on every node that lists "voicebox" in its own
+# addons[], from the release tag's source archive, once per tag and variant (localhost/voicebox:<tag>-<variant>).
+# The build downloads PyTorch and takes a while. The container then answers at http://<node>:<voicebox_port>, the
+# web interface and the API both. It has no authentication of its own: keep the port on the lab network. CUDA is
+# not offered: Voicebox's container build has no CUDA variant. It is not a Kubernetes add-on.
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "voicebox",
+    # One podman container on a node, from an image built there.
+    "targets": ["vm", "baremetal"],
+    "layers": ["standalone-container"],
+    "requires_kubernetes": None,
+    "requires_cluster": [],
+    "aux_services": [],
+    "check": True,
+}
+
+import re
+import shlex
+import sys
+from pathlib import Path
+
+for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().parent.parent / "libs")):
+    if Path(_candidate).is_dir() and _candidate not in sys.path:
+        sys.path.insert(0, _candidate)
+
+import addon_common as ac  # noqa: E402
+import k8s  # noqa: E402
+import placement  # noqa: E402
+import podman_service as ps  # noqa: E402
+import primary  # noqa: E402
+from lab_creation import ensure_podman, ssh_run  # noqa: E402
+
+DEFAULT_VERSION = "v0.6.1"
+DEFAULT_VARIANT = "cpu"
+VARIANTS = ("cpu", "rocm")
+DEFAULT_ROCM_VERSION = "7.2"
+DEFAULT_PORT = 17493
+DEFAULT_DATA_DIR = "/var/lib/voicebox"
+SOURCE_ARCHIVE = "https://github.com/jamiepine/voicebox/archive/refs/tags/{}.tar.gz"
+IMAGE = "localhost/voicebox"
+CONTAINER = "voicebox"
+# The port the image listens on, its health route, and where it keeps its data and its model cache.
+CONTAINER_PORT = 17493
+HEALTH = "/health"
+MOUNTS = (("data", "/app/data"), ("huggingface", "/home/voicebox/.cache/huggingface"))
+# The settings its compose files run it with; the ROCm ones keep MIOpen's kernel cache on the data volume.
+ENV = {"LOG_LEVEL": "info", "NUMBA_CACHE_DIR": "/tmp/numba_cache"}
+ROCM_ENV = {"PYTORCH_HIP_ALLOC_CONF": "garbage_collection_threshold:0.8,max_split_size_mb:512",
+            "MIOPEN_USER_DB_PATH": "/app/data/cache/miopen_db", "MIOPEN_CUSTOM_CACHE_DIR": "/app/data/cache/miopen_cache",
+            "MIOPEN_FIND_MODE": "FAST"}
+ROCM_DEVICES = ("/dev/kfd", "/dev/dri")
+START_WAIT = 600
+_VERSION_RE = re.compile(r"^v[0-9]+(\.[0-9]+)*$")
+_ROCM_RE = re.compile(r"^[0-9]+\.[0-9]+$")
+_GFX_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+
+
+def variant(cfg: dict) -> str:
+    """The PyTorch build the image has."""
+    return str(cfg.get("voicebox_variant") or DEFAULT_VARIANT)
+
+
+def image(cfg: dict) -> str:
+    """The local image a node builds and runs for the lab's release tag and variant."""
+    return "{}:{}-{}".format(IMAGE, cfg.get("voicebox_version") or DEFAULT_VERSION, variant(cfg))
+
+
+def build_command(cfg: dict, data_dir: str) -> str:
+    """
+    The shell command that builds image(cfg) from the release tag's source archive, unless the node already has it.
+    The source is unpacked under `data_dir`/src/<tag>.
+    """
+    version = str(cfg.get("voicebox_version") or DEFAULT_VERSION)
+    src = "{}/src/{}".format(data_dir, version)
+    args = ["--build-arg", "PYTORCH_VARIANT={}".format(variant(cfg))]
+    if variant(cfg) == "rocm":
+        args += ["--build-arg", "ROCM_VERSION={}".format(cfg.get("voicebox_rocm_version") or DEFAULT_ROCM_VERSION)]
+    return ("podman image exists {img} || {{ rm -rf {src} && mkdir -p {src} && "
+            "curl -fsSL {url} | tar -xz --strip-components=1 -C {src} && podman build -t {img} {args} {src}; }}").format(
+        img=shlex.quote(image(cfg)), src=shlex.quote(src), url=shlex.quote(SOURCE_ARCHIVE.format(version)),
+        args=" ".join(shlex.quote(a) for a in args))
+
+
+def environment(cfg: dict) -> dict:
+    """The container's environment."""
+    env = dict(ENV)
+    if variant(cfg) == "rocm":
+        env.update(ROCM_ENV)
+        if cfg.get("voicebox_hsa_override_gfx_version"):
+            env["HSA_OVERRIDE_GFX_VERSION"] = str(cfg["voicebox_hsa_override_gfx_version"])
+    return env
+
+
+def setup_voicebox(hostname: str, cfg: dict) -> str:
+    """Build Voicebox's image on `hostname` and run it, from the section `cfg`; returns its URL."""
+    port = int(cfg.get("voicebox_port") or DEFAULT_PORT)
+    data_dir = str(cfg.get("voicebox_data_dir") or DEFAULT_DATA_DIR).rstrip("/")
+    ensure_podman(hostname)
+    print("- Building {} on {} from Voicebox's own Dockerfile (once per tag and variant; it downloads "
+          "PyTorch)".format(image(cfg), hostname))
+    ssh_run(hostname, build_command(cfg, data_dir))
+    ssh_run(hostname, "mkdir -p {}".format(" ".join(shlex.quote("{}/{}".format(data_dir, sub)) for sub, _p in MOUNTS)))
+    options = []
+    if variant(cfg) == "rocm":
+        for device in ROCM_DEVICES:
+            options += ["--device", device]
+    ps.deploy(hostname, CONTAINER, image(cfg), description="Voicebox voice studio (lab-in-a-box)",
+              ports=["{}:{}".format(port, CONTAINER_PORT)], env=environment(cfg),
+              volumes=["{}/{}:{}:Z".format(data_dir, sub, path) for sub, path in MOUNTS], options=options, pull=False)
+    ps.wait_for_http(hostname, "http://127.0.0.1:{}{}".format(port, HEALTH), timeout=START_WAIT, what="Voicebox")
+    url = placement.node_url(hostname, port)
+    print("Voicebox on {}: {} (web interface and API, no login)".format(hostname, url))
+    print("The node itself must allow traffic on port {}: this add-on manages no firewall or security "
+          "group".format(port))
+    return url
+
+
+# ── --check ──────────────────────────────────────────────────────────────────
+
+def _check(c):
+    """Compare the running Voicebox with the lab's own "voicebox" section."""
+    host = c.vm_name
+    if not host:
+        c.fail("no target node to check: $_vm_name names none")
+        return
+    cfg = k8s.addon_node_config(c.definition, "voicebox", host)
+    c.expect("the voicebox container on {}".format(host), "running",
+             "running" if ps.is_running(host, CONTAINER) else "absent")
+    c.expect("the image of the voicebox container", image(cfg), ps.container_image(host, CONTAINER))
+
+
+# ── validation ───────────────────────────────────────────────────────────────
+
+def _validate(v):
+    cfg = v.definition.get("voicebox", {}) or {}
+    v.vport("voicebox", "voicebox_port")
+    if placement.kclusters_listing(v.definition, "voicebox"):
+        v.errors.append("[ERROR] voicebox runs as a podman container on a node: list it in a node's own addons[], "
+                        "not in a kcluster's")
+    checks = (("voicebox_version", _VERSION_RE, "a release tag such as v0.6.1"),
+              ("voicebox_rocm_version", _ROCM_RE, "a ROCm release such as 7.2"),
+              ("voicebox_hsa_override_gfx_version", _GFX_RE, "a GFX version such as 11.0.0"))
+    for field, pattern, what in checks:
+        value = cfg.get(field)
+        if value not in (None, "") and not pattern.match(str(value)):
+            v.errors.append("[ERROR] voicebox.{} '{}' is invalid: {}".format(field, value, what))
+    if cfg.get("voicebox_variant") not in (None, "") and cfg["voicebox_variant"] not in VARIANTS:
+        v.errors.append("[ERROR] voicebox.voicebox_variant '{}' is invalid: use one of: {}".format(
+            cfg["voicebox_variant"], ", ".join(VARIANTS)))
+
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN, check_fn=_check)
+
+    if len(sys.argv) < 2:
+        print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
+        sys.exit(1)
+    definition = primary.load_definition(sys.argv[1])
+    for vm_name in placement.podman_nodes(definition, "voicebox"):
+        setup_voicebox(vm_name, k8s.addon_node_config(definition, "voicebox", vm_name))
+
+
+if __name__ == "__main__":
+    main()
