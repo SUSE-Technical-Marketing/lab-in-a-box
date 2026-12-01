@@ -603,38 +603,32 @@ def handle_common_args(script_path, version, validate_fn=None, usage=None, plugi
 
 def resolve_credential(cfg, kind, field_map, account_key=None, config=None):
     """
-    Resolves a named external-service credential (SCC, SUSE Application
-    Collection, …) from /etc/lab_creation/credentials/ the same way
-    backends.resolve_cloud_account() already does for cloud providers. An addon's own plaintext
-    lab-JSON fields remain fully valid and are the fallback whenever no
-    matching credentials file is used; this is purely additive.
+    Resolves the fields of an external-service credential (SCC, SUSE Application Collection, an LLM provider, ...):
+    each field the lab sets in `cfg` is used as given, and only the fields it leaves unset (or writes as a "??name"
+    placeholder) come from a credential file in the store (/etc/lab_creation/credentials/, the same store
+    backends.resolve_cloud_account() reads for cloud providers).
 
-    Resolution order:
-      1. cfg.get(account_key) (default "<kind>_account") names a real
-         credentials file with credential_kind == kind -> use it.
-      2. No explicit name, but exactly one such file exists -> auto-use it
-         (mirrors resolve_cloud_account()'s own auto-discovery).
-      3. No explicit name and more than one matching file exists ->
-         genuinely ambiguous, die() rather than guess.
-      4. Otherwise (no explicit name, zero matching files) -> every field
-         comes straight from cfg via field_map.
+    Resolution, per field:
+      1. The lab sets it -> that value, whatever the store holds.
+      2. Otherwise, from the file cfg[account_key] (default "<kind>_account") names.
+      3. No name -> from the only file whose credential_kind is `kind`; several such files are ambiguous: die().
+      4. No file -> "".
+    When the lab sets every field, the store is not read at all: no file is opened, no passphrase asked, and several
+    files of the kind are no error.
 
-    kind      : credential_kind to look for, e.g. "scc", "appcollection".
-    field_map : {canonical_field: cfg_key} — canonical_field is the kind's
-                own credential-file field name (e.g. "scc_user"), cfg_key is
-                this addon's own lab-JSON field (e.g. "scc_user") that
-                a plaintext fallback (or a mismatched/missing credential
-                file's own field) reads. One credential file's canonical
-                fields work unchanged across every addon that needs that
-                kind, regardless of each addon's own JSON-field prefix.
-    account_key : JSON field naming an explicit account (default
-                "<kind>_account"). Only meaningful if the caller's own
-                schema documents it.
+    kind        : credential_kind to look for, e.g. "scc", "appcollection".
+    field_map   : {canonical_field: cfg_key}. canonical_field is the field's name in the credential file
+                  ("scc_user"), cfg_key its name in the add-on's lab section, which is the same name throughout the
+                  project (see setup_credentials.py --schema json).
+    account_key : lab field naming the credential file (default "<kind>_account").
 
-    Returns {canonical_field: value} — every field_map key present, ""
-    where genuinely unset everywhere.
+    Returns {canonical_field: value}, every field_map key present, "" where unset everywhere.
     """
     from lab_creation import die
+
+    lab = {canon: given(cfg.get(cfg_key)) for canon, cfg_key in field_map.items()}
+    if all(lab.values()):
+        return lab
 
     account_key = account_key or "{}_account".format(kind)
     name = given(cfg.get(account_key))
@@ -647,16 +641,15 @@ def resolve_credential(cfg, kind, field_map, account_key=None, config=None):
 
     if name:
         data = primary.load_service_credential(name, config)
-        return {canon: (given(data.get(canon)) or given(cfg.get(cfg_key)))
-                for canon, cfg_key in field_map.items()}
-    return {canon: given(cfg.get(cfg_key)) for canon, cfg_key in field_map.items()}
+        return {canon: lab[canon] or given(data.get(canon)) for canon in field_map}
+    return lab
 
 
 def with_credential(cfg: dict, kind: str, fields) -> dict:
     """
     A copy of an add-on's section `cfg` with each of `fields`, a credential's own field names (scc_user, ...),
-    resolved by resolve_credential(): from the "<kind>" credential file cfg's <kind>_account names, or the only one
-    in the store, else as the section sets it.
+    resolved by resolve_credential(): as the section sets it, else from the "<kind>" credential file cfg's
+    <kind>_account names, or the only one in the store.
     """
     return dict(cfg, **resolve_credential(cfg, kind, {field: field for field in fields}))
 

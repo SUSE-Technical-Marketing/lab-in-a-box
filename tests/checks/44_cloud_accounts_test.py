@@ -351,6 +351,27 @@ with tempfile.TemporaryDirectory() as d:
           "unchanged", creds_plain == {"appcollection_user": "plain@example.com",
                                         "appcollection_password": "plainpw"})
 
+    scc_map = {"scc_user": "scc_user", "scc_password": "scc_password"}
+    creds_named = ac.resolve_credential({"scc_account": "scc-mine", "scc_user": "lab@example.com",
+                                         "scc_password": "labpw"}, "scc", scc_map, config={"CREDENTIALS_PATH": d})
+    creds_found = ac.resolve_credential({"scc_user": "lab@example.com", "scc_password": "labpw"}, "scc", scc_map,
+                                        config={"CREDENTIALS_PATH": d})
+    check("resolve_credential: a value the lab sets wins over the file it names and over the only file in the store",
+          creds_named == creds_found == {"scc_user": "lab@example.com", "scc_password": "labpw"})
+
+    creds_mixed = ac.resolve_credential({"scc_user": "lab@example.com", "scc_password": "??scc_password"}, "scc",
+                                        scc_map, config={"CREDENTIALS_PATH": d})
+    check("resolve_credential: field by field, only what the lab leaves unset comes from the store",
+          creds_mixed == {"scc_user": "lab@example.com", "scc_password": "hunter2"})
+
+    _write(d, "scc-other", ".cfg", "credential_kind=scc\nscc_user=other@example.com\nscc_password=otherpw\n")
+    with mock.patch.object(primary, "load_service_credential",
+                           side_effect=AssertionError("store read")) as read:
+        creds_all = ac.resolve_credential({"scc_user": "lab@example.com", "scc_password": "labpw"}, "scc", scc_map,
+                                          config={"CREDENTIALS_PATH": d})
+    check("resolve_credential: a lab that sets every field never reads the store, so several files are no error",
+          creds_all == {"scc_user": "lab@example.com", "scc_password": "labpw"} and not read.called)
+
     v = ac.Validator({"smlm": {}})
     with mock.patch.object(primary, "find_service_credential_for_kind",
                            return_value=("scc-mine", ["scc-mine"])):

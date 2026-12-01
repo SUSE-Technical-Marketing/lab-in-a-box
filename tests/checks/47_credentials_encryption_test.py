@@ -255,7 +255,8 @@ check("--schema json: services are marked credential_kind and named by <kind>_ac
       services.get("marker") == "credential_kind" and services.get("named_in_lab_by") == "<kind>_account"
       and services.get("kinds") == {k: [{"name": n, "required": r, "secret": x} for n, r, x in rows]
                                     for k, rows in sc.service_kinds().items()}
-      and {"name": "scc_password", "required": False, "secret": True} in services["kinds"]["scc"])
+      and {"name": "scc_password", "required": False, "secret": True} in services["kinds"]["scc"]
+      and services.get("precedence", "").startswith("per field: the value the lab sets"))
 check("--schema json: cloud accounts are marked cloudtype and named by cloud_account, with every provider",
       clouds.get("marker") == "cloudtype" and clouds.get("named_in_lab_by") == "cloud_account"
       and sorted(clouds.get("providers") or {}) == sorted(sc.PROVIDER_FIELDS))

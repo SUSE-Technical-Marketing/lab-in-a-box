@@ -162,8 +162,9 @@ instead of guessing a field name.
 
 A lab names a file by its whole name without the extension: `"cloud_account": "aws-sandbox"`,
 `"scc_account": "scc-main"`, never just the account part. When a lab names none, the only file
-of that provider or kind is used; several are an error. A credential field written as
-`"??<field>"` leaves it to the store.
+of that provider or kind is used; several are an error. A value the lab sets always wins over
+the store, field by field: the store fills only the fields a lab leaves unset or writes as
+`"??<field>"`, and a lab that sets every field never reads the store.
 
 ## Cloud-backend specifics
 

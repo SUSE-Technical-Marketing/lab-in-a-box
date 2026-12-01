@@ -173,6 +173,7 @@ def naming() -> dict:
             "unnamed": "the only file of the kind is used; several are an error",
             "field_name": "<kind>_<field>, the same name in the file and in the add-on's section of a lab",
             "placeholder": "\"??<field>\" in a lab leaves the field to the store",
+            "precedence": "per field: the value the lab sets, else the named file's, else the only file's of the kind",
             "kinds": rows(service_kinds()),
         },
     }
