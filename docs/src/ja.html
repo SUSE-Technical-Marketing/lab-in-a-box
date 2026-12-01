@@ -781,20 +781,36 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <h3 id="harvester--suse-virtualization">Harvester / SUSE Virtualization</h3>
-<p>Harvester クラスタは 4 つの方法で構築できます。どの方法も同じリリース資材から同じアプライアンスをインストールし、違うのはノードがインストーラーに到達する経路だけです。したがって、どの入口を使うかはノードがどこで動くかで決まります。</p>
+<p><code>clu_type: &quot;harvester&quot;</code> を持つ <code>kclusters</code> エントリは、ノードがどこで動くかにかかわらず Harvester クラスタであり、KVM ハイパーバイザー上でもクラウド上でも同じ書き方をします。どの方法も同じリリースファイルから同じアプライアンスをインストールし、違うのはノードがインストーラーに到達する経路だけで、それはノードが動く場所で決まります。</p>
 <table>
 <thead>
 <tr><th>ノードが動く場所</th><th>方法</th><th>構築するもの</th></tr>
 </thead>
 <tbody>
-<tr><td>KVM ハイパーバイザー</td><td><code>pxe</code>（既定）: ネットワークブート。ハイパーバイザー側に何も置きません</td><td><code>setup_harvester_cluster.py</code></td></tr>
-<tr><td>KVM ハイパーバイザー</td><td><code>iso</code>: リリース ISO を各ノードに接続します。PXE も DHCP サービスも不要です</td><td><code>setup_harvester_cluster.py</code></td></tr>
-<tr><td>任意のクラウドバックエンド</td><td><code>image</code>: <code>SOURCE_IMAGE</code> で指定する、あらかじめ作成された Harvester イメージ</td><td>ラボ定義、<code>clu_type: &quot;harvester&quot;</code></td></tr>
+<tr><td>KVM ハイパーバイザー</td><td><code>pxe</code>（既定）: ネットワークブート。ハイパーバイザーには何も置きません</td><td>ラボ定義の <code>clu_type: &quot;harvester&quot;</code>、または <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>KVM ハイパーバイザー</td><td><code>iso</code>: リリース ISO を各ノードに接続。PXE も DHCP サービスも不要</td><td>ラボ定義の <code>clu_type: &quot;harvester&quot;</code>、または <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>任意のクラウドバックエンド</td><td><code>image</code>: <code>SOURCE_IMAGE</code> として指定する、あらかじめ作成した Harvester イメージ</td><td>ラボ定義の <code>clu_type: &quot;harvester&quot;</code></td></tr>
 <tr><td>既存の Kubernetes クラスタ</td><td>Harvester の Helm チャート</td><td><code>harvester</code> アドオン</td></tr>
 </tbody>
 </table>
-<p><strong>ハイパーバイザー上。</strong> <code>setup_harvester_cluster.py</code> はラボ定義ではなく独自の単独設定ファイルを使い（<code>templates/harvester-cluster.json.example</code> に全キーがあります）、その <code>install_method</code> キーでここで使える 2 つの方法を選びます。<code>pxe</code> はインストーラーを HTTP で配信し、ハイパーバイザーには何も置きません。<code>iso</code> はリリースの ISO、カーネル、initrd を <code>ISO_LOC</code> に配置して各ノードをそこから起動します。PXE も DHCP サービスも不要ですが、リリースごとに 8 GB 超をハイパーバイザーへ転送します。各ファイルは Harvester プロジェクトが公開する sha512 で検証され、検証済みのコピーは二度と取得されません。その対象で使えない方法を指定した場合は警告し、使える方法に置き換えるので、ある対象向けに書いた設定でも別の対象で構築できます。バージョンは <code>harvester_version</code> から取り、省略すると Harvester プロジェクトが示す最新の安定版をインストールします。</p>
-<p><strong>クラウド上。</strong> <code>clu_type: &quot;harvester&quot;</code> を持つ <code>kclusters</code> エントリは、クラウドのインスタンスからクラスタを構築します。各ノードは <code>SOURCE_IMAGE</code> で指定した、あらかじめ作成された Harvester イメージで起動し（SUSE は公開していません。<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> が Harvester ISO から AMI を作る手順を説明しています）、lab-in-a-box が user-data として渡す Harvester 設定から初回起動時に自分をインストールします。ファイル内の最初のノードがクラスタを作成し、残りはクラスタ VIP 経由で参加します。クラスタのバージョンは <code>clu_rel</code> に入れます。他のすべてのディストリビューションがバージョンを取るのと同じフィールドで、<code>v1.9.1</code> のようなリリースタグを指定します。ここではチャネル名は受け付けません。以下の例は AWS で、ネストした仮想化も有効にする必要があります。</p>
+<p><strong>KVM ハイパーバイザー上。</strong> ノードは通常のラボ VM で、他のノードと同じく <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code>、<code>kvm_host</code> を持ちます。Harvester 自身のインストーラーが、ノードの <code>myip</code>、<code>mymask</code>、<code>mygw</code>、<code>mydns</code> から取った静的アドレスでアプライアンスをインストールします。管理インターフェースはノードの MAC で特定するため、ハイパーバイザーのデバイス名は関係ありません。<code>harvester_install_method</code> で方法を選びます。<code>pxe</code>（既定）はこの自動化ノードからインストーラーを HTTP で配信し、PXE サービスをラボ自身のネットワーク上でプロキシモードで構成します。そのため本物の DHCP サーバーも応答するブリッジ上でも PXE 要求にだけ応答し、その後各ノードのインストーラーがリリース ISO をダウンロードします。<code>iso</code> はリリースの ISO、カーネル、initrd をノードのハイパーバイザーの <code>ISO_LOC</code> に配置し、各ノードをそこから起動します。PXE も DHCP サービスも不要ですが、リリースごとに 8 GB 超をハイパーバイザーへ転送します。各ファイルは公開されている sha512 で検証され、検証済みのコピーは二度と取得されません。VIP は <code>harvester_vip</code>、または一度だけ選ばれるラボのネットワークの空きアドレスです。ネストした仮想化（Harvester のノードを VM として動かすこと）は SUSE のサポート範囲外ですが、テスト用ラボではまさに必要なものです。<code>setup_harvester_cluster.py</code> は、以前からその方法で構築してきたクラスタ向けに、独自の単独ファイル（<code>templates/harvester-cluster.json.example</code>）から同じクラスタを構築します。</p>
+<p><strong>リリースファイルの入手元。</strong> 既定では <code>releases.rancher.com</code> にある Harvester のコミュニティリリースです。SUSE Virtualization の場合は、固定アドレスのない SCC からリリースファイルをダウンロードし、それを置いたディレクトリを <code>harvester_image_source</code> に指定します。http(s) または <code>file://</code> の URL、あるいは自動化ノード上のパスです。ファイルはまず SUSE Virtualization の名前（<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> など）で、なければ Harvester の名前で探され、ディレクトリにはリリースの <code>.sha512</code> ファイルが必要です。ネットワークブートするノードは、コミュニティリリースも含め、http(s) の場所から ISO（8 GB 超）を自分でダウンロードするため、この自動化ノードが持つのはカーネル、initrd、ルートイメージだけです。その ISO を守るのは HTTPS だけで、各ノードがそれぞれ自分のコピーをダウンロードします。<code>file://</code> の URL かパスの場合は、この自動化ノードが <code>.sha512</code> ファイルで ISO を検証して配信し、全ノードで 1 つのコピーを使います。</p>
+<p><strong>クラウド上。</strong> 各ノードは <code>SOURCE_IMAGE</code> で指定した、あらかじめ作成された Harvester イメージで起動し（SUSE は公開していません。<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> が Harvester ISO から AMI を作る手順を説明しています）、lab-in-a-box が user-data として渡す Harvester 設定から初回起動時に自分をインストールします。</p>
+<p>どこでも、ファイル内のクラスタの最初のノードがクラスタを作成し、残りはクラスタ VIP 経由で参加します。クラスタのバージョンは <code>clu_rel</code> に入れます。他のすべてのディストリビューションがバージョンを取るのと同じフィールドで、<code>v1.9.1</code> のようなリリースタグを指定します。空なら最新の安定版をインストールし、チャネル名は受け付けません。KVM ハイパーバイザー上のクラスタ:</p>
+<pre><code class="language-json">{
+  &quot;common&quot;: { &quot;mygw&quot;: &quot;192.168.88.1&quot;, &quot;mymask&quot;: &quot;24&quot;, &quot;mydns&quot;: &quot;192.168.88.73&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;VM_MEM&quot;: 36864, &quot;VM_CPU&quot;: 12, &quot;VM_DSK&quot;: 260 },
+  &quot;nodes&quot;: {
+    &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.143&quot; },
+    &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.144&quot; }
+  },
+  &quot;kclusters&quot;: {
+    &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+  }
+}
+</code></pre>
+<p>同じクラスタを AWS 上に作る例です。AWS ではネストした仮想化も有効にする必要があります:</p>
 <pre><code class="language-json">{
   &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
@@ -810,10 +826,10 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <ul>
-<li><strong>ノード</strong>はクラウドバックエンドを使う必要があります。<code>aws</code> では <code>aws_nested_virtualization: &quot;true&quot;</code> と対応する <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i ファミリ。<a href="#compute-backends_1">コンピュートバックエンド</a>を参照）、そして <code>SOURCE_IMAGE</code> に Harvester AMI の ID が必要です。AMI の最小ディスクは 250 GiB です。</li>
-<li><strong>クラスタのフィールド</strong>: <code>harvester_token</code>（必須。全ノードで共有）、<code>harvester_vip</code>（既定は <code>AWS_SUBNET_ID</code> の空きアドレスで、作成ノードのセカンダリプライベート IP として登録）、<code>harvester_mtu</code>（既定 1500。全ノードで同一）、<code>harvester_replica_count</code>（3 ノード未満では 1）、<code>harvester_device</code>（既定 <code>/dev/nvme0n1p6</code>。コミュニティ AMI の構成）、<code>harvester_ntp_servers</code>（既定は AWS の時刻サービス 169.254.169.123）、<code>harvester_config</code>（各ノードの Harvester 設定に最後にマージ）、<code>harvester_settings</code>（クラスタ起動後に適用する Harvester 設定）。ノード単位では <code>harvester_role</code>（default、management、worker、witness）。</li>
-<li><strong>アクセス</strong>: ノードは <code>rancher</code> ユーザー向けに自動化ノードの SSH 鍵を受け付け（Harvester は root の SSH を禁止しています）、パスワードはラボの <code>ROOT_PWD_HASH</code> です。セキュリティグループには 80、443、6443、9345 と自身のインスタンス間の全通信が許可されます。クラスタが起動すると <code>setup_lab.py</code> が UI のアドレス（<code>https://&lt;作成ノード&gt;/</code>）を表示し、kubeconfig を <code>/etc/lab_creation/harvester-&lt;クラスタ&gt;.kubeconfig</code> に保持します。</li>
-<li><strong>制限</strong>: VIP は作成ノードに留まります（AWS はセカンダリ IP を移動しないため、フェイルオーバーしません）。EC2 は他の MAC アドレスのフレームを破棄するため、Harvester の VM はブリッジした VLAN ネットワークを使えません。Harvester クラスタにはまだアドオンをインストールしません。各ノードの費用は、そのインスタンスタイプの時間単価に 250 GiB の EBS を加えたおおよその額です。</li>
+<li><strong>ノード</strong>（クラウドバックエンド上）: <code>aws</code> では <code>aws_nested_virtualization: &quot;true&quot;</code> と対応する <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i ファミリ。<a href="#compute-backends_1">コンピュートバックエンド</a>を参照）、そして <code>SOURCE_IMAGE</code> に Harvester AMI の ID が必要です。AMI の最小ディスクは 250 GiB です。</li>
+<li><strong>クラスタのフィールド</strong>: <code>harvester_token</code>（必須。全ノードで共有）、<code>harvester_password</code>（各ノードの <code>rancher</code> ユーザーのパスワード。ノードのインストール時にハッシュ化。既定はラボの <code>ROOT_PWD_HASH</code>）、<code>harvester_vip</code>（既定は、AWS では <code>AWS_SUBNET_ID</code> の空きアドレスで、作成ノードのセカンダリプライベート IP として登録。KVM ハイパーバイザーではラボのネットワークの空きアドレス）、<code>harvester_install_method</code>（KVM ハイパーバイザーで <code>pxe</code> または <code>iso</code>）、<code>harvester_image_source</code>（SCC のファイルを置いたディレクトリ。上記参照）、<code>harvester_mtu</code>（既定 1500。全ノードで同一）、<code>harvester_replica_count</code>（3 ノード未満では 1）、<code>harvester_device</code>（既定 <code>/dev/nvme0n1p6</code>。コミュニティ AMI の構成。KVM ハイパーバイザーでは <code>/dev/vda</code>）、<code>harvester_ntp_servers</code>（既定は、AWS では AWS の時刻サービス 169.254.169.123、それ以外では SUSE の NTP プール）、<code>harvester_config</code>（各ノードの Harvester 設定に最後にマージ）、<code>harvester_settings</code>（クラスタ起動後に適用する Harvester 設定）。ノード単位では <code>harvester_role</code>（default、management、worker、witness）。</li>
+<li><strong>アクセス</strong>: ノードは <code>rancher</code> ユーザー向けに自動化ノードの SSH 鍵を受け付け（Harvester は root の SSH を禁止しています）、パスワードはラボの <code>ROOT_PWD_HASH</code> です。AWS ではセキュリティグループに 80、443、6443、9345 と自身のインスタンス間の全通信が許可されます。クラスタが起動すると <code>setup_lab.py</code> が UI のアドレス（<code>https://&lt;作成ノード&gt;/</code>）を表示し、kubeconfig を <code>/etc/lab_creation/harvester-&lt;クラスタ&gt;.kubeconfig</code> に保持します。</li>
+<li><strong>AWS での制限</strong>: VIP は作成ノードに留まります（AWS はセカンダリ IP を移動しないため、フェイルオーバーしません）。EC2 は他の MAC アドレスのフレームを破棄するため、Harvester の VM はブリッジした VLAN ネットワークを使えません。Harvester クラスタにはまだアドオンをインストールしません。各ノードの費用は、そのインスタンスタイプの時間単価に 250 GiB の EBS を加えたおおよその額です。</li>
 </ul>
 
 <h3 id="reusable-machine-images">再利用できるマシンイメージ</h3>

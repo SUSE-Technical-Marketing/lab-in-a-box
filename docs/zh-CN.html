@@ -959,20 +959,36 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <h3 id="harvester--suse-virtualization">Harvester / SUSE Virtualization</h3>
-<p>Harvester 集群有四种构建方式，每一种都用同一批发布文件安装同一个设备镜像，差别只在于节点如何到达安装程序。因此，入口由节点运行在哪里决定。</p>
+<p>带 <code>clu_type: &quot;harvester&quot;</code> 的 <code>kclusters</code> 条目就是一个 Harvester 集群，无论其节点运行在哪里，在 KVM 虚拟化主机上和在云上写法都相同。每种方式都用同一批发布文件安装同一个设备镜像，差别只在于节点如何到达安装程序，而这取决于节点运行在哪里。</p>
 <table>
 <thead>
 <tr><th>节点运行的位置</th><th>方式</th><th>由谁构建</th></tr>
 </thead>
 <tbody>
-<tr><td>KVM 虚拟化主机</td><td><code>pxe</code>（默认）：网络引导，不在虚拟化主机上准备任何文件</td><td><code>setup_harvester_cluster.py</code></td></tr>
-<tr><td>KVM 虚拟化主机</td><td><code>iso</code>：把发布的 ISO 挂到每个节点，无需 PXE 或 DHCP 服务</td><td><code>setup_harvester_cluster.py</code></td></tr>
-<tr><td>任意云后端</td><td><code>image</code>：你在 <code>SOURCE_IMAGE</code> 中指定的、已经构建好的 Harvester 镜像</td><td>实验室定义，<code>clu_type: &quot;harvester&quot;</code></td></tr>
-<tr><td>已有的 Kubernetes 集群</td><td>Harvester 的 Helm chart</td><td><code>harvester</code> 插件</td></tr>
+<tr><td>KVM 虚拟化主机</td><td><code>pxe</code>，默认方式：网络引导，不在虚拟化主机上准备任何东西</td><td>实验室定义中的 <code>clu_type: &quot;harvester&quot;</code>，或 <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>KVM 虚拟化主机</td><td><code>iso</code>：把发布 ISO 挂到每个节点上，不需要 PXE 或 DHCP 服务</td><td>实验室定义中的 <code>clu_type: &quot;harvester&quot;</code>，或 <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>任意云后端</td><td><code>image</code>：你作为 <code>SOURCE_IMAGE</code> 提供的预构建 Harvester 镜像</td><td>实验室定义中的 <code>clu_type: &quot;harvester&quot;</code></td></tr>
+<tr><td>已有的 Kubernetes 集群</td><td>Harvester Helm chart</td><td><code>harvester</code> 插件</td></tr>
 </tbody>
 </table>
-<p><strong>在虚拟化主机上。</strong> <code>setup_harvester_cluster.py</code> 使用它自己的独立配置文件，而不是实验室定义（<code>templates/harvester-cluster.json.example</code> 列出了全部键），其 <code>install_method</code> 键在这里可用的两种方式之间选择。<code>pxe</code> 通过 HTTP 提供安装程序，不在虚拟化主机上准备任何东西；<code>iso</code> 把发布的 ISO、内核和 initrd 放入 <code>ISO_LOC</code> 并据此引导每个节点，完全不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用 Harvester 项目公布的 sha512 校验，已校验的副本不会再次下载。指定了该目标无法使用的方式时会给出警告，并替换为可用的方式，因此为某个目标写的配置在另一个目标上仍能构建。版本来自 <code>harvester_version</code>；省略时安装 Harvester 项目列出的最新稳定版。</p>
-<p><strong>在云上。</strong> 带 <code>clu_type: &quot;harvester&quot;</code> 的 <code>kclusters</code> 条目用云实例构建集群。每个节点以你在 <code>SOURCE_IMAGE</code> 中指定的、已构建好的 Harvester 镜像启动（SUSE 不发布这类镜像；<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> 说明了如何用 Harvester ISO 构建 AMI），并在首次启动时根据 lab-in-a-box 作为 user-data 传入的 Harvester 配置自行安装。文件中集群的第一个节点创建集群，其余节点通过集群 VIP 加入。集群版本写在 <code>clu_rel</code> 中，这与其他所有发行版取版本的字段相同，形式为 <code>v1.9.1</code> 这样的发布标签；这里不接受通道名称。下面的示例是 AWS，在那里还必须启用嵌套虚拟化。</p>
+<p><strong>在 KVM 虚拟化主机上。</strong> 节点是普通的实验室虚拟机，和其他节点一样带有 <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> 和 <code>kvm_host</code>，Harvester 自己的安装程序用取自节点 <code>myip</code>、<code>mymask</code>、<code>mygw</code> 和 <code>mydns</code> 的静态地址在其上安装设备镜像；管理接口按节点的 MAC 查找，因此虚拟化主机的设备命名无关紧要。<code>harvester_install_method</code> 选择安装方式：<code>pxe</code>（默认）由本自动化节点通过 HTTP 提供安装程序，并在实验室自己的网络上以代理模式配置 PXE 服务，因此在同样由真实 DHCP 服务器服务的网桥上它只回应 PXE 请求，随后每个节点的安装程序下载发布 ISO；<code>iso</code> 把发布的 ISO、内核和 initrd 放到节点所在虚拟化主机的 <code>ISO_LOC</code> 中并据此引导每个节点，不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用其公布的 sha512 校验，已校验的副本不会再次下载。VIP 为 <code>harvester_vip</code>，或一次性选定的实验室网络中的空闲地址。嵌套虚拟化（把 Harvester 节点作为虚拟机运行）不在 SUSE 的支持声明范围内，而这正是测试实验室需要的。<code>setup_harvester_cluster.py</code> 用它自己的独立文件（<code>templates/harvester-cluster.json.example</code>）构建同样的集群，供以前就这样搭建的集群使用。</p>
+<p><strong>发布文件的来源。</strong> 默认来自 <code>releases.rancher.com</code> 上 Harvester 的社区版本。对于 SUSE Virtualization，请从 SCC 下载发布文件（SCC 没有固定的下载地址），并把存放它们的目录指定为 <code>harvester_image_source</code>：http(s) 或 <code>file://</code> URL，或自动化节点上的路径。在那里先按 SUSE Virtualization 的文件名（<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> 等）查找文件，找不到再按 Harvester 的文件名查找，并且该目录必须包含该版本的 <code>.sha512</code> 文件。网络引导的节点会自己从 http(s) 位置下载 ISO（超过 8 GB），社区版本也是如此，因此本自动化节点只保存内核、initrd 和根镜像；该 ISO 仅受 HTTPS 保护，并且每个节点各自下载一份。如果是 <code>file://</code> URL 或路径，则由本自动化节点用 <code>.sha512</code> 文件校验 ISO 并提供它，所有节点共用一份。</p>
+<p><strong>在云上。</strong> 每个节点以你在 <code>SOURCE_IMAGE</code> 中提供的预构建 Harvester 镜像启动（SUSE 不发布这类镜像；<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> 说明了如何用 Harvester ISO 构建 AMI），并在首次启动时根据 lab-in-a-box 作为 user-data 传入的 Harvester 配置自行安装。</p>
+<p>无论在哪里，文件中集群的第一个节点创建集群，其余节点通过集群 VIP 加入。集群版本写在 <code>clu_rel</code> 中，这与其他所有发行版取版本的字段相同，形式为 <code>v1.9.1</code> 这样的发布标签；留空则安装最新稳定版，不接受通道名称。KVM 虚拟化主机上的一个集群：</p>
+<pre><code class="language-json">{
+  &quot;common&quot;: { &quot;mygw&quot;: &quot;192.168.88.1&quot;, &quot;mymask&quot;: &quot;24&quot;, &quot;mydns&quot;: &quot;192.168.88.73&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;VM_MEM&quot;: 36864, &quot;VM_CPU&quot;: 12, &quot;VM_DSK&quot;: 260 },
+  &quot;nodes&quot;: {
+    &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.143&quot; },
+    &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.144&quot; }
+  },
+  &quot;kclusters&quot;: {
+    &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+  }
+}
+</code></pre>
+<p>同一集群在 AWS 上的写法，那里还必须启用嵌套虚拟化：</p>
 <pre><code class="language-json">{
   &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
@@ -988,10 +1004,10 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <ul>
-<li><strong>节点</strong>必须使用云后端；在 <code>aws</code> 上这意味着 <code>aws_nested_virtualization: &quot;true&quot;</code>、受支持的 <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i 系列，见<a href="#compute-backends_1">计算后端</a>），以及把 Harvester AMI 的 ID 作为 <code>SOURCE_IMAGE</code>。该 AMI 的最小磁盘为 250 GiB。</li>
-<li><strong>集群字段</strong>：<code>harvester_token</code>（必填，所有节点共用）；<code>harvester_vip</code>（默认取 <code>AWS_SUBNET_ID</code> 中的空闲地址，并注册为创建节点的辅助私有 IP）；<code>harvester_mtu</code>（默认 1500，所有节点一致）；<code>harvester_replica_count</code>（少于 3 个节点时设为 1）；<code>harvester_device</code>（默认 <code>/dev/nvme0n1p6</code>，即社区 AMI 的布局）；<code>harvester_ntp_servers</code>（默认为 AWS 时间服务 169.254.169.123）；<code>harvester_config</code>（最后合并进每个节点的 Harvester 配置）；<code>harvester_settings</code>（集群就绪后应用的 Harvester 设置）。每个节点可设 <code>harvester_role</code>（default、management、worker、witness）。</li>
-<li><strong>访问</strong>：节点为 <code>rancher</code> 用户接受自动化节点的 SSH 密钥（Harvester 禁止 root 登录 SSH），密码为实验室的 <code>ROOT_PWD_HASH</code>。安全组开放 80、443、6443 和 9345，并允许其自身实例之间的全部流量。集群就绪后，<code>setup_lab.py</code> 会打印界面地址（<code>https://&lt;创建节点&gt;/</code>），并把 kubeconfig 保存在 <code>/etc/lab_creation/harvester-&lt;集群&gt;.kubeconfig</code>。</li>
-<li><strong>限制</strong>：VIP 固定在创建节点上（AWS 不会迁移辅助 IP，因此不会故障转移）；EC2 丢弃来自其他 MAC 地址的帧，所以 Harvester 虚拟机不能使用桥接的 VLAN 网络；目前还不会在 Harvester 集群上安装插件；每个节点的花费大致是其实例类型的小时价格加上 250 GiB EBS。</li>
+<li><strong>节点</strong>（云后端）：在 <code>aws</code> 上这意味着 <code>aws_nested_virtualization: &quot;true&quot;</code>、受支持的 <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i 系列，见<a href="#compute-backends_1">计算后端</a>），以及把 Harvester AMI 的 ID 作为 <code>SOURCE_IMAGE</code>。该 AMI 的最小磁盘为 250 GiB。</li>
+<li><strong>集群字段</strong>：<code>harvester_token</code>（必填，所有节点共用）；<code>harvester_password</code>（每个节点 <code>rancher</code> 用户的密码，安装节点时进行哈希；默认为实验室的 <code>ROOT_PWD_HASH</code>）；<code>harvester_vip</code>（默认：在 AWS 上取 <code>AWS_SUBNET_ID</code> 中的空闲地址，并注册为创建节点的辅助私有 IP；在 KVM 虚拟化主机上取实验室网络中的空闲地址）；<code>harvester_install_method</code>（在 KVM 虚拟化主机上为 <code>pxe</code> 或 <code>iso</code>）；<code>harvester_image_source</code>（存放 SCC 文件的目录，见上文）；<code>harvester_mtu</code>（默认 1500，所有节点一致）；<code>harvester_replica_count</code>（少于 3 个节点时设为 1）；<code>harvester_device</code>（默认 <code>/dev/nvme0n1p6</code>，即社区 AMI 的布局，在 KVM 虚拟化主机上为 <code>/dev/vda</code>）；<code>harvester_ntp_servers</code>（在 AWS 上默认为 AWS 时间服务 169.254.169.123，其他情况为 SUSE NTP 池）；<code>harvester_config</code>（最后合并进每个节点的 Harvester 配置）；<code>harvester_settings</code>（集群就绪后应用的 Harvester 设置）。每个节点可设 <code>harvester_role</code>（default、management、worker、witness）。</li>
+<li><strong>访问</strong>：节点为 <code>rancher</code> 用户接受自动化节点的 SSH 密钥（Harvester 禁止 root 登录 SSH），密码为实验室的 <code>ROOT_PWD_HASH</code>。在 AWS 上，安全组开放 80、443、6443 和 9345，并允许其自身实例之间的全部流量。集群就绪后，<code>setup_lab.py</code> 会打印界面地址（<code>https://&lt;创建节点&gt;/</code>），并把 kubeconfig 保存在 <code>/etc/lab_creation/harvester-&lt;集群&gt;.kubeconfig</code>。</li>
+<li><strong>AWS 上的限制</strong>：VIP 固定在创建节点上（AWS 不会迁移辅助 IP，因此不会故障转移）；EC2 丢弃来自其他 MAC 地址的帧，所以 Harvester 虚拟机不能使用桥接的 VLAN 网络；目前还不会在 Harvester 集群上安装插件；每个节点的花费大致是其实例类型的小时价格加上 250 GiB EBS。</li>
 </ul>
 
 <h3 id="reusable-machine-images">可复用的机器镜像</h3>
