@@ -1833,6 +1833,19 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
 </code></pre>
 <p>種類ごとの認証情報ファイル 1 つを、その種類を必要とするすべてのアドオンで再利用できます（例：1 つの <code>scc</code> ファイルで、どのアドオンの SCC 認証情報もまかなえます）。各アドオンの JSON フィールドの接頭辞には関係ありません。仕組みについては <code>libs/addon_common.py</code> の <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> と、<code>libs/primary.py</code> の <code>*_service_credential*</code> 関数を参照してください。</p>
+<p><strong>認証情報の命名規則。</strong> すべての認証情報ファイルは 1 つの規則に従います。<code>setup_credentials.py --schema json</code> は、これらのファイルを書き込み・読み取りするツール向けに、その規則をすべてのプロバイダーと種類、それぞれのフィールドとともにデータとして出力します:</p>
+<table>
+<thead>
+<tr><th></th><th>クラウドアカウント</th><th>外部サービス</th></tr>
+</thead>
+<tbody>
+<tr><td>ファイル</td><td><code>&lt;provider&gt;-&lt;account&gt;.yaml</code></td><td><code>&lt;kind&gt;-&lt;account&gt;.yaml</code></td></tr>
+<tr><td>ファイル内のマーカー</td><td><code>cloudtype: &lt;provider&gt;</code></td><td><code>credential_kind: &lt;kind&gt;</code></td></tr>
+<tr><td>フィールド</td><td><code>lab_creation.cfg</code> と同じ、プロバイダー自身のキー（<code>AWS_REGION</code>）</td><td><code>&lt;kind&gt;_&lt;field&gt;</code>。ファイルでもラボでも同じ名前（<code>scc_password</code>）</td></tr>
+<tr><td>ラボでの選択方法</td><td><code>cloud_account</code>、または <code>--cloud-account</code></td><td>アドオンのセクションの <code>&lt;kind&gt;_account</code></td></tr>
+</tbody>
+</table>
+<p>ラボはファイルを拡張子なしの名前で指定します: <code>"cloud_account": "aws-sandbox"</code>、<code>"scc_account": "scc-main"</code>。ラボが何も指定しない場合は、そのプロバイダーまたは種類の唯一のファイルを使い、複数あればエラーです。プロバイダーや種類の名前は、小文字の単語を 1 つのアンダースコアでつないだものです（<code>azure_openai</code>）。ファイルは <code>/etc/lab_creation/credentials/</code>（<code>CREDENTIALS_PATH</code>）に置かれ、モード 0600、所有者は root です。</p>
 <p><strong>クラウドバックエンド（Hetzner/AWS/GCP/Alibaba/Scaleway/UpCloud/OVHcloud/Exoscale）と <code>myip</code>：</strong>クラウドバックエンドのノードでは、ラボ JSON の <code>myip</code> を空にしておきます。実際の IP は作成時にプロバイダーが割り当てて初めてわかるもので、libvirt/Harvester の固定 IP のように事前に決められるものではありません。<code>setup_vm.py</code> は <code>create_vm()</code> の戻り値から実際の IP を受け取り、ノードが実際に存在するようになった<em>後で</em> DNS に登録します（AWSBackend の実機テストで見つかった実際のバグ、2026-09-06。TODO を参照）。<code>mymac</code> もクラウドバックエンドでは意味がないので未設定のままにします。生成や重複チェックはされず、無視されます。</p>
 <p><strong>再起動をまたいでクラウドノードのアドレスを保つ（<code>static_ip</code>）：</strong>インスタンスの停止時に自動割り当ての公開アドレスを解放するプロバイダーは、起動時に別のアドレスを割り当てます。その結果、そのノードを指すすべてのレコードは何も応答しないアドレスを指したままになります。<code>common</code> または個々のノードでの <code>"static_ip": "true"</code> は、代わりにそのノードのアドレスをプロバイダー側で予約します。AWS では Elastic IP、GCP では既に割り当てられているアドレスを予約済みアドレスに昇格、Alibaba Cloud では EIP、Scaleway では動的 IP の代わりにフレキシブル IP です。Hetzner Cloud、UpCloud、OVHcloud はインスタンスのアドレスをその生存期間中ずっと保持するため予約するものがなく、Exoscale はゲスト自身が設定しなければならない追加アドレスしか提供しません。この 4 つではフラグは失敗せず、ログでそのことを伝えます。予約済みアドレスは VM が停止している間も課金され、VM を破棄すると解放されます。AWS の既定では Elastic IP はリージョンあたり 5 個までなので、大きなラボのすべてのノードではなく、ほかから参照されるアドレスを持つノードを予約してください。各サイトの DNS VM とオーバーレイハブは、ラボ定義が何を言おうとも自分のアドレスを予約します。そのアカウントのすべてのラボが前者で名前を解決し、後者を経由してルーティングするからです。</p>
 <p><strong>それでもアドレスが変わってしまったとき（<code>reconcile_lab.py</code>）：</strong>既存のラボに作用するすべてのコマンド（<code>setup_lab.py</code>、<code>vm_power.py start</code>、<code>check_lab.py</code>）は、まずそのレコードをプロバイダーの報告する内容に合わせます。プロバイダー自身のコンソールから再起動されたノードや、クラッシュして復帰したノードも、現在のアドレスで再登録されます。<code>reconcile_lab.py &lt;lab.json&gt;</code> は同じことを単体で行い、<code>--dry-run</code> は変わったものを報告するだけです。 クラウドノードを含むゾーンは、1日ではなく300秒のTTLに抑えられます。これがないと、ここで修復したレコードは、すでに問い合わせ済みのリゾルバーが古い回答をキャッシュしている間ずっと無視され続けます。</p>

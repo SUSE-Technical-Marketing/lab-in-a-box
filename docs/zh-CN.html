@@ -2009,6 +2009,19 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
 </code></pre>
 <p>每种类型一个凭据文件，即可供所有需要该类型的附加组件重复使用（例如一个 <code>scc</code> 文件即可涵盖任意附加组件的 SCC 凭据），与各附加组件 JSON 字段的前缀无关；底层机制请参阅 <code>libs/addon_common.py</code> 的 <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> 以及 <code>libs/primary.py</code> 的 <code>*_service_credential*</code> 函数。</p>
+<p><strong>凭据命名规则。</strong> 每个凭据文件都遵循同一个规则；<code>setup_credentials.py --schema json</code> 还会把它连同每个提供商和每种类型及其字段以数据形式输出，供读写这些文件的工具使用：</p>
+<table>
+<thead>
+<tr><th></th><th>云账户</th><th>外部服务</th></tr>
+</thead>
+<tbody>
+<tr><td>文件</td><td><code>&lt;provider&gt;-&lt;account&gt;.yaml</code></td><td><code>&lt;kind&gt;-&lt;account&gt;.yaml</code></td></tr>
+<tr><td>文件内的标记</td><td><code>cloudtype: &lt;provider&gt;</code></td><td><code>credential_kind: &lt;kind&gt;</code></td></tr>
+<tr><td>字段</td><td>提供商自己的键，与 <code>lab_creation.cfg</code> 中的名称相同（<code>AWS_REGION</code>）</td><td><code>&lt;kind&gt;_&lt;field&gt;</code>，在文件和实验室中名称相同（<code>scc_password</code>）</td></tr>
+<tr><td>在实验室中的选择方式</td><td><code>cloud_account</code>，或 <code>--cloud-account</code></td><td>附加组件所在部分中的 <code>&lt;kind&gt;_account</code></td></tr>
+</tbody>
+</table>
+<p>实验室用不带扩展名的文件名来指定文件：<code>"cloud_account": "aws-sandbox"</code>、<code>"scc_account": "scc-main"</code>。实验室未指定时，使用该提供商或类型唯一的文件，存在多个则报错。提供商或类型的名称由小写单词以单个下划线连接而成（<code>azure_openai</code>）。这些文件位于 <code>/etc/lab_creation/credentials/</code>（<code>CREDENTIALS_PATH</code>），权限 0600，属主为 root。</p>
 <p><strong>云后端（Hetzner/AWS/GCP/Alibaba/Scaleway/UpCloud/OVHcloud/Exoscale）与 <code>myip</code>：</strong>在实验室 JSON 中让云后端节点的 <code>myip</code> 保持为空：真实 IP 只有在创建时由提供商分配后才能知道，不能像 libvirt/Harvester 的静态 IP 那样预先决定。<code>setup_vm.py</code> 从 <code>create_vm()</code> 的返回值获取真实 IP，并在节点真正存在<em>之后</em>（而不是之前）将其注册到 DNS（这是在实测 AWSBackend 时发现的真实缺陷，2026-09-06；请参阅 TODO）。<code>mymac</code> 对云后端同样没有意义：请不要设置；它会被忽略，而不是被生成或做冲突检查。</p>
 <p><strong>让云节点的地址在重启后保持不变（<code>static_ip</code>）：</strong>在实例停止时释放其自动分配公网地址的提供商，会在启动时给出另一个地址，于是指向该节点的每条记录都指向一个毫无响应的地址。在 <code>common</code> 中或在单个节点上设置 <code>"static_ip": "true"</code>，则改为在提供商处为该节点预留地址：AWS 上是 Elastic IP，GCP 上是把已分配的地址提升为预留地址，阿里云上是 EIP，Scaleway 上则用弹性 IP 取代动态 IP。Hetzner Cloud、UpCloud 和 OVHcloud 在实例的整个生命周期内都保留其地址，因此没有需要预留的东西；Exoscale 只提供需要客户机自行配置的附加地址。在这四者上，该标志会在日志中说明这一点，而不是失败。预留地址在虚拟机停止期间仍会计费，并在虚拟机被销毁时释放。AWS 默认每个区域只允许 5 个 Elastic IP，因此应为其他东西所指向的那些节点预留地址，而不是为大型实验室的每个节点都预留。无论实验室定义怎么写，每个站点的 DNS 虚拟机和覆盖网络中心都会预留自己的地址，因为该账户下的每个实验室都通过前者解析名称、通过后者路由流量。</p>
 <p><strong>当地址仍然变了的时候（<code>reconcile_lab.py</code>）：</strong>每个作用于已有实验室的命令都会先把它的记录与提供商报告的情况对齐 —— <code>setup_lab.py</code>、<code>vm_power.py start</code> 和 <code>check_lab.py</code> —— 这样，从提供商自己的控制台重启的节点，或者崩溃后又回来的节点，都会以它现在的地址重新注册。<code>reconcile_lab.py &lt;lab.json&gt;</code> 单独做同一件事，而 <code>--dry-run</code> 只报告有哪些变化。 含有云节点的区域还会被限制为 300 秒的 TTL，而不是一天：否则在这里修好的记录，对于已经查询过的解析器来说，只要旧答案仍在缓存中就会继续被忽略。</p>

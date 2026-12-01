@@ -146,6 +146,25 @@ For a multi-cluster or cloud-backend lab, look for a closer `examples/*.json.tem
 an existing lab JSON in the repo matching the target shape and adapt it — don't build a
 cloud or multi-cluster lab from this single-cluster example alone.
 
+### Credentials in a lab
+
+Credentials live in the store (`/etc/lab_creation/credentials/`, `CREDENTIALS_PATH`), one file
+per account, and follow one naming convention. `setup_credentials.py --schema json` prints it
+as data, with every cloud provider and external-service kind and their fields; read that
+instead of guessing a field name.
+
+| | Cloud account | External service |
+|---|---|---|
+| File | `<provider>-<account>.yaml` | `<kind>-<account>.yaml` |
+| Marker inside it | `cloudtype: <provider>` | `credential_kind: <kind>` |
+| Fields | the provider's own keys, as `lab_creation.cfg` names them (`AWS_REGION`) | `<kind>_<field>`, the same name in the file and in the add-on's lab section (`scc_password`) |
+| Chosen in a lab by | `cloud_account` (node or `common`), or `--cloud-account` | `<kind>_account` in the add-on's section |
+
+A lab names a file by its whole name without the extension: `"cloud_account": "aws-sandbox"`,
+`"scc_account": "scc-main"`, never just the account part. When a lab names none, the only file
+of that provider or kind is used; several are an error. A credential field written as
+`"??<field>"` leaves it to the store.
+
 ## Cloud-backend specifics
 
 Cloud nodes (AWS, etc.) usually have no `myip`/`mymac` — the backend assigns the IP at
