@@ -420,6 +420,9 @@ def lab_validate(req: dict) -> dict:
     """
     setup_lab.py's preflight on the lab definition in req["config"], as root: host checks on and its cloud accounts
     read, decrypted with req["passphrase"] when encrypted. The passphrase is used for this request only.
+
+    A valid lab with a cloud node is answered with its cost estimate too (libs/lab_cost.py): the report's lines
+    after the preflight's own in "output", and the estimate itself in "cost".
     """
     lab = req.get("config")
     if not isinstance(lab, dict):
@@ -440,26 +443,38 @@ def lab_validate(req: dict) -> dict:
         return {"ok": False, "wrong_passphrase": True,
                 "output": "The passphrase does not decrypt this lab's cloud credentials."}
 
+    import lab_cost
     import lab_creation as lc
 
     defaults = primary.load_defaults() if Path("/etc/lab_creation.defaults").exists() else {}
     buf = io.StringIO()
+    cost = None
     fd, path = tempfile.mkstemp(prefix="lab-validate-", suffix=".json")
     try:
         with os.fdopen(fd, "w") as fh:
             json.dump(lab, fh)
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
             try:
+                definition = primary.load_definition(path)
                 ok = lc.validate_lab_definition(
-                    primary.load_definition(path), config,
+                    definition, config,
                     defaults.get("ISO_LOC", "/var/lib/libvirt/images/sources"),
                     defaults.get("LAB_SETUP_PATH", "/srv/www/htdocs/lab_creation"),
                     vm_img_loc=defaults.get("VM_IMG_LOC", "/var/lib/libvirt/images/").rstrip("/"))
             except SystemExit:
                 ok = False
+            if ok:
+                try:
+                    cost = lab_cost.estimate(definition, config, defaults)
+                    print("\n".join(lab_cost.render(cost)))
+                except SystemExit:
+                    print("The cost of this lab could not be estimated.")
     finally:
         os.unlink(path)
-    return {"ok": bool(ok), "output": _ANSI.sub("", buf.getvalue()).strip()}
+    answer = {"ok": bool(ok), "output": _ANSI.sub("", buf.getvalue()).strip()}
+    if cost and cost["nodes"]:
+        answer["cost"] = cost
+    return answer
 
 
 def lab_status(job: str) -> dict:
