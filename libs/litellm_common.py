@@ -25,6 +25,7 @@ import secrets
 import shlex
 
 import placement
+import lab_secrets
 import podman_service as ps
 from lab_creation import ssh_run
 
@@ -276,6 +277,7 @@ def setup_litellm_podman(hostname: str, section: str, model_name: str, model: st
     print("LiteLLM proxy for {} on {}. OpenAI-compatible endpoint: {}  (model: {})".format(
         section, hostname, url, model_name))
     print("API key: sed -n 's/^LITELLM_MASTER_KEY=//p' {} on {}".format(env_file, hostname))
+    lab_secrets.report("{} LiteLLM master key ({})".format(section, url), master_key)
     print("The node itself must allow traffic on port {}: this add-on manages no firewall or security group".format(
         port))
     return url

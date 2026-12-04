@@ -19,7 +19,9 @@ Nothing here reads a credential file.
 import re
 from typing import Dict, Iterable, List
 
-_NAME = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+# A kind, and each word of a field name: lowercase letters and digits, words joined by single underscores.
+NAME_RE = r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+_NAME = re.compile(NAME_RE)
 
 
 def from_schemas(schemas: Iterable[dict], core: Dict[str, List[dict]] = None) -> Dict[str, List[dict]]:

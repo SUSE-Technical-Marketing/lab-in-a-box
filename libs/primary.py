@@ -339,6 +339,11 @@ def clear_passphrase_cache():
     _PASSPHRASE_CACHE.clear()
 
 
+def credential_file_extensions() -> list:
+    """The extensions a credential or cloud-account file is read with, in the order they are tried."""
+    return list(_CLOUD_ACCOUNT_EXTS)
+
+
 def credentials_dirs(config=None):
     """
     Return the search path for credential and cloud-account files: config["CREDENTIALS_PATH"] if it is set, otherwise the

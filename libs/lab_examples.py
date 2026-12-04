@@ -150,6 +150,11 @@ def take_example_option(args: list) -> tuple:
     return rest, name
 
 
+def run_name(name: str) -> str:
+    """The name a run of example lab `name` goes by: the example's own, without its .json/.yaml(.template) suffix."""
+    return _SUFFIX_RE.sub("", name)
+
+
 def materialise(name: str, config: dict = None, directory: str = None) -> str:
     """
     Write example lab `name` out as a JSON lab definition and return the file's path.
@@ -161,7 +166,7 @@ def materialise(name: str, config: dict = None, directory: str = None) -> str:
     name in a log or an error reads as a lab, not as a template.
     """
     definition = load(name, config)
-    stem = _SUFFIX_RE.sub("", name)
+    stem = run_name(name)
     path = os.path.join(directory or tempfile.mkdtemp(prefix="lab-example-"), stem + ".json")
     with open(path, "w") as f:
         json.dump(definition, f, indent=2)

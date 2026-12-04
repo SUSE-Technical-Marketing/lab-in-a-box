@@ -83,8 +83,10 @@ inline = {"appcollection_user": "inline-user", "appcollection_password": "inline
 check("the add-on's own fields are used when there is no credential file",
       credentials_in(empty, inline) == ("inline-user", "inline-token"))
 check("nothing set anywhere gives two empty strings, not an exception", credentials_in(empty, {}) == ("", ""))
-check("the credential file wins over a field left in the lab definition",
-      credentials_in(store, inline) == ("file-user", "file-token"))
+check("a value the lab definition sets wins over the credential file",
+      credentials_in(store, inline) == ("inline-user", "inline-token"))
+check("a field the lab definition leaves unset still comes from the credential file",
+      credentials_in(store, {"appcollection_user": "inline-user"}) == ("inline-user", "file-token"))
 
 check("no add-on builds an \"appcollection\" field map of its own any more",
       not [p.name for p in (_REPO / "scripts").glob("install_*")

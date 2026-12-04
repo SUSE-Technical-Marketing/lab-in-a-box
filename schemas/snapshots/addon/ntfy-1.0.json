@@ -1,0 +1,55 @@
+{
+ "fields": {
+  "ntfy_data_dir": {
+   "default": "/var/lib/ntfy",
+   "required": false,
+   "type": "string"
+  },
+  "ntfy_deployment": {
+   "default": "",
+   "enum": [
+    "podman",
+    "kubernetes"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "ntfy_image": {
+   "default": "docker.io/binwiederhier/ntfy",
+   "required": false,
+   "type": "string"
+  },
+  "ntfy_image_tag": {
+   "default": "v2.32.0",
+   "required": false,
+   "type": "string"
+  },
+  "ntfy_ingress_class": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "ntfy_ns": {
+   "default": "ntfy",
+   "required": false,
+   "type": "namespace"
+  },
+  "ntfy_port": {
+   "default": "8091",
+   "required": false,
+   "type": "port"
+  },
+  "ntfy_shorthn": {
+   "default": "ntfy",
+   "required": false,
+   "type": "string"
+  },
+  "ntfy_storage_size": {
+   "default": "1Gi",
+   "required": false,
+   "type": "string"
+  }
+ },
+ "schema": "addon:ntfy",
+ "version": "1.0"
+}

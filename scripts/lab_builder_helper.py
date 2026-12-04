@@ -24,8 +24,8 @@ Usage: lab-builder-helper <command> [argument]
                               secret-looking fields encrypted; stdin:
                               {"passphrase": "..."}
   credentials-delete FILE     delete credential file FILE
-  lab-create FILE [--keep] [--cloud-account NAME]
-  lab-create --example NAME [--keep] [--cloud-account NAME]
+  lab-create FILE [--keep] [--cloud-account NAME] [--user NAME]
+  lab-create --example NAME [--keep] [--cloud-account NAME] [--user NAME]
                               start setup_lab.py on saved lab FILE, or on
                               example lab NAME (libs/lab_examples.py, which
                               setup_lab.py --example materialises for the run
@@ -41,7 +41,12 @@ Usage: lab-builder-helper <command> [argument]
                               {"passphrase": "..."} is passed to the job's own
                               environment (LAB_CREDENTIALS_PASSPHRASE) so a lab
                               with encrypted credentials can be created
-                              without a terminal; it is never logged or stored
+                              without a terminal; it is never logged or stored.
+                              --user records who started the job, the one
+                              lab-secrets answers
+  lab-secrets JOB --user NAME the passwords and keys job JOB's lab generated
+                              (libs/lab_secrets.py), {"secrets": {label:
+                              value}}, refused unless NAME started the job
   lab-validate                run setup_lab.py's preflight as root on a lab
                               definition, its cloud accounts read and
                               decrypted; stdin: {"config": {...lab...},
@@ -104,6 +109,8 @@ for _candidate in ("/usr/local/bin", str(Path(__file__).resolve().parent)):
 import credential_kinds  # noqa: E402
 import crypto_store  # noqa: E402
 import lab_examples  # noqa: E402
+import lab_registry  # noqa: E402
+import lab_secrets  # noqa: E402
 import primary  # noqa: E402
 import qr_util  # noqa: E402
 import setup_credentials  # noqa: E402
@@ -309,7 +316,7 @@ def status_url(job: str, token: str) -> str:
 
 
 def lab_create(name: str, keep: bool, passphrase: str = "", example: str = "",
-               cloud_account: str = "") -> dict:
+               cloud_account: str = "", user: str = "") -> dict:
     """
     Start setup_lab.py as a background job, on saved lab `name` or on example lab `example`; refuse while one runs
     for that same lab. An example is not copied anywhere: setup_lab.py --example writes it to a temporary file for
@@ -319,17 +326,20 @@ def lab_create(name: str, keep: bool, passphrase: str = "", example: str = "",
 
     `passphrase` decrypts the lab's credential files (libs/crypto_store.py). It is handed to the job in its own
     environment and nowhere else: not in job.json, not in the log, not on a command line other processes can read.
+
+    `user`, the identity the web server authenticated, is recorded in job.json with the name the run keeps its
+    generated secrets under, which lab_secrets_of() then shows to that user alone.
     """
     if example:
         # Checked against the catalogue, not just the name's shape: the value reaches a command line.
         if safe_name(example, "example lab") not in [e["name"] for e in lab_examples.catalogue()]:
             raise Refused("no example lab {}".format(example))
-        label, lab_args = example, ["--example", example]
+        label, lab_args, secrets_lab = example, ["--example", example], lab_examples.run_name(example)
     else:
         lab = LABS_DIR / safe_name(name, "lab file")
         if lab.suffix != ".json" or not lab.is_file():
             raise Refused("no saved lab {}".format(name))
-        label, lab_args = lab.name, [str(lab)]
+        label, lab_args, secrets_lab = lab.name, [str(lab)], lab_registry.lab_name(lab.name)
     if cloud_account:
         lab_args = ["--cloud-account", safe_name(cloud_account, "cloud account")] + lab_args
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
@@ -366,7 +376,8 @@ def lab_create(name: str, keep: bool, passphrase: str = "", example: str = "",
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
             cwd=str(JOBS_DIR), env=env, start_new_session=True, close_fds=True)
     (d / "job.json").write_text(json.dumps({"lab": label, "started": int(time.time()), "pid": proc.pid,
-                                            "keep": keep, "example": bool(example), "token": token}))
+                                            "keep": keep, "example": bool(example), "token": token,
+                                            "user": user, "secrets_lab": secrets_lab}))
     url = status_url(job, token)
     return {"job": job, "status_url": url, "qr_svg": qr_util.render_svg(url)}
 
@@ -559,23 +570,38 @@ def lab_power_from_args(args: list) -> dict:
     return lab_power(action, name, example=example, cloud_account=cloud_account)
 
 
+def lab_secrets_of(job: str, user: str) -> dict:
+    """
+    The secrets job `job`'s lab generated, {"secrets": {label: value}} (libs/lab_secrets.py), for `user` only when it
+    is the user who started the job: a job started by nobody named, or by anyone else, is refused.
+    """
+    meta_file = JOBS_DIR / safe_name(job, "job") / "job.json"
+    meta = json.loads(meta_file.read_text()) if meta_file.is_file() else {}
+    owner = str(meta.get("user") or "")
+    if not (user and owner and hmac.compare_digest(owner, user)):
+        raise Refused("only the user who created this lab sees its generated secrets")
+    return {"secrets": lab_secrets.read(str(meta.get("secrets_lab") or ""))}
+
+
 def lab_create_from_args(args: list) -> dict:
     """
-    lab-create's own arguments: a saved lab's FILE or --example NAME, in any order with --keep and
-    --cloud-account NAME. The passphrase comes from stdin, never from here.
+    lab-create's own arguments: a saved lab's FILE or --example NAME, in any order with --keep,
+    --cloud-account NAME and --user NAME. The passphrase comes from stdin, never from here.
     """
-    name = example = cloud_account = ""
+    name = example = cloud_account = user = ""
     keep = False
     rest = list(args)
     while rest:
         arg = rest.pop(0)
         if arg == "--keep":
             keep = True
-        elif arg in ("--example", "--cloud-account"):
+        elif arg in ("--example", "--cloud-account", "--user"):
             if not rest:
                 raise Refused("{} needs a name".format(arg))
             if arg == "--example":
                 example = rest.pop(0)
+            elif arg == "--user":
+                user = rest.pop(0)
             else:
                 cloud_account = rest.pop(0)
         elif arg.startswith("-") or name or example:
@@ -587,7 +613,7 @@ def lab_create_from_args(args: list) -> dict:
     if name and example:
         raise Refused("lab-create takes a saved lab or --example, not both")
     return lab_create(name, keep, read_stdin().get("passphrase", ""), example=example,
-                      cloud_account=cloud_account)
+                      cloud_account=cloud_account, user=user)
 
 
 def run(args: list) -> dict:
@@ -609,6 +635,8 @@ def run(args: list) -> dict:
         return lab_power_from_args(rest)
     if cmd == "lab-status" and len(rest) == 1:
         return lab_status(rest[0])
+    if cmd == "lab-secrets" and len(rest) == 3 and rest[1] == "--user":
+        return lab_secrets_of(rest[0], rest[2])
     if cmd == "lab-jobs" and not rest:
         return lab_jobs()
     if cmd == "pub-status" and len(rest) == 1:
@@ -616,7 +644,7 @@ def run(args: list) -> dict:
     raise Refused("usage: lab-builder-helper {credentials-list|credentials-add|credentials-encrypt FILE|"
                   "credentials-delete FILE|lab-create {FILE|--example NAME} [--keep] [--cloud-account NAME]|"
                   "lab-power {status|start|stop} {FILE|--example NAME} [--cloud-account NAME]|"
-                  "lab-validate|lab-status JOB|lab-jobs|pub-status JOB}")
+                  "lab-validate|lab-status JOB|lab-secrets JOB --user NAME|lab-jobs|pub-status JOB}")
 
 
 def main() -> None:

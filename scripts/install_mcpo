@@ -80,6 +80,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import apps  # noqa: E402
 import k8s  # noqa: E402
 import primary  # noqa: E402
@@ -218,9 +219,12 @@ def setup_mcpo(hostname: str, clu_name: str, mydomain: str, cfg: dict, templ_add
     print("mcpo installed. Namespace: {}".format(ns))
     for name, url in server_urls(cfg, host):
         print("  {}: {} (its documentation at {}/docs)".format(name, url, url))
-    print("Every call carries the bearer token: Authorization: Bearer {}".format(key))
-    if not cfg.get("mcpo_api_key"):
-        print("  That token was generated for this install: set mcpo_api_key to keep one of your own across runs")
+    if cfg.get("mcpo_api_key"):
+        print("Every call carries the bearer token mcpo_api_key: Authorization: Bearer <mcpo_api_key>")
+    else:
+        print("Every call carries a bearer token generated for this install: set mcpo_api_key to keep one of your "
+              "own across runs")
+        lab_secrets.report("mcpo API key ({})".format(host), key)
     print("In Open WebUI, add each URL above under Settings > Tools as an OpenAPI tool server, with that token")
     return host
 
@@ -244,6 +248,8 @@ def setup_mcpo_podman(hostname: str, cfg: dict) -> str:
     for name, server_url in server_urls(cfg, "{}:{}".format(hostname, port)):
         print("  {}: {} (its documentation at {}/docs)".format(name, server_url, server_url))
     print("Every call carries the bearer token kept in {} on {}".format(_PODMAN_ENV, hostname))
+    if not cfg.get("mcpo_api_key"):
+        lab_secrets.report("mcpo API key ({})".format(url), key)
     print("The node itself must allow traffic on port {}: this add-on manages no firewall or security group".format(
         port))
     return url

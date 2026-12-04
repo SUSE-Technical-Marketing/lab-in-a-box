@@ -48,6 +48,7 @@ import addon_common as ac  # noqa: E402
 import apps  # noqa: E402
 import lab_examples  # noqa: E402
 import lab_registry  # noqa: E402
+import lab_secrets  # noqa: E402
 import qr_util  # noqa: E402
 import spacecmd_common as sc  # noqa: E402
 import services  # noqa: E402
@@ -140,7 +141,8 @@ class _RunReport:
     Statuses: nodes are "created", "reused", "existing" or "FAILED". clusters are "ok" or "FAILED". addons are "ok" or "FAILED (exit N)".
 
     Warnings and errors are free-text lines from the preflight and from non-fatal failures. The summary repeats them, so the log need
-    not be searched for what to fix.
+    not be searched for what to fix. Secrets are what the add-ons generated (libs/lab_secrets.py), {label: value}, kept in
+    secrets_file.
     """
 
     def __init__(self):
@@ -150,6 +152,8 @@ class _RunReport:
         self.warnings = []   # list of str
         self.errors = []     # list of str
         self.resources = None  # (cpu, mem_mib, disk_gib, node_count) or None
+        self.secrets = {}      # {label: value}
+        self.secrets_file = ""
 
     def add_node(self, name, status):
         self.nodes.append((name, status))
@@ -280,6 +284,10 @@ def print_summary(definition=None):
         for line in _node_access_lines(definition):
             print(line)
 
+    if r.secrets:
+        for line in _secret_lines(r.secrets, r.secrets_file, bool(os.environ.get("LAB_STATUS_JOB"))):
+            print(line)
+
     if r.warnings:
         print("{}Warnings ({}):{}".format(lc._ORANGE, len(r.warnings), lc._RESET))
         for w in r.warnings:
@@ -328,6 +336,20 @@ def _debug_wanted(args):
     with neither set keeps the original quiet default untouched.
     """
     return "--debug" in args or bool(os.environ.get("LAB_STATUS_JOB") and os.environ.get("LAB_STATUS_TOKEN"))
+
+
+def _secret_lines(secrets, path, shared):
+    """
+    The summary's lines for the generated `secrets` ({label: value}) kept in `path`. In a lab-builder job (`shared`)
+    the run's log is what the status page shows to whoever holds its link, so only the labels are listed and the
+    values are left to the file and to the lab-builder, which shows them to the user who created the lab.
+    """
+    lines = ["Generated secrets ({}), kept in {} until the lab is destroyed:".format(len(secrets), path)]
+    for label in sorted(secrets):
+        lines.append("  {}".format(label) if shared else "  {}: {}".format(label, secrets[label]))
+    if shared:
+        lines.append("  (their values are shown in the lab-builder to the user who created this lab)")
+    return lines
 
 
 def _status_page_url():
@@ -1091,6 +1113,10 @@ def setup_lab(definition, config, defaults, lab_file, keep=False, fresh=True, pa
     phase_keep_images(definition, config, defaults)
 
     lc.log("LAB setup completed")
+    if os.environ.get(lab_secrets.ENV):
+        lab = lab_registry.lab_name(lab_file)
+        _report.secrets = lab_secrets.save(lab)
+        _report.secrets_file = str(lab_secrets.lab_path(lab))
     print_summary(definition)
 
 
@@ -1261,6 +1287,11 @@ def main():
     # Recorded before anything is built, not after: a run that fails halfway has still created VMs, and a lab
     # nothing knows about is one no scheduled reconcile walks and no operator finds again.
     lab_registry.record(definition, lab_file, config)
+    # What the add-ons generate is collected for the summary and kept until destroy_lab.py removes it.
+    try:
+        os.environ[lab_secrets.ENV] = str(lab_secrets.run_path(lab_registry.lab_name(lab_file)))
+    except OSError as e:
+        _report.add_warning("generated secrets cannot be kept ({}): each add-on prints its own instead".format(e))
 
     setup_lab(definition, config, defaults, lab_file, keep=keep, fresh=False, parallel=parallel)
 

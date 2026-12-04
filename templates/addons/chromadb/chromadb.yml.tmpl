@@ -1,0 +1,98 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: chromadb-data
+  namespace: ${chromadb_ns:-chromadb}
+  labels:
+    app: chromadb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: ${chromadb_storage_size:-10Gi}
+...
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chromadb
+  namespace: ${chromadb_ns:-chromadb}
+  labels:
+    app: chromadb
+spec:
+  replicas: 1
+  # One pod owns the ReadWriteOnce volume: the old one stops before the new one mounts it.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: chromadb
+  template:
+    metadata:
+      labels:
+        app: chromadb
+    spec:
+      containers:
+        - name: chromadb
+          image: ${chromadb_image:-docker.io/chromadb/chroma}:${chromadb_image_tag:-1.5.9}
+          env:
+            - name: ANONYMIZED_TELEMETRY
+              value: "FALSE"
+          ports:
+            - name: http
+              containerPort: ${chromadb_container_port:-8000}
+          readinessProbe:
+            httpGet:
+              path: /api/v2/heartbeat
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: ${chromadb_container_data:-/data}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: chromadb-data
+...
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chromadb
+  namespace: ${chromadb_ns:-chromadb}
+  labels:
+    app: chromadb
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: ${chromadb_port:-8000}
+      targetPort: http
+  selector:
+    app: chromadb
+...
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: chromadb
+  namespace: ${chromadb_ns:-chromadb}
+  labels:
+    app: chromadb
+spec:
+  ${chromadb_ingress_class_line}
+  rules:
+    - host: ${chromadb_fqdn}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chromadb
+                port:
+                  number: ${chromadb_port:-8000}
+...

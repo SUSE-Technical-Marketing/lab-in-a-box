@@ -138,6 +138,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import k8s  # noqa: E402
 import primary  # noqa: E402
 from lab_creation import ssh_run, helm_repo_add, die, ensure_podman  # noqa: E402
@@ -182,7 +183,9 @@ def setup_seafile_podman(hostname, cfg, virt_srv=None):
     admin_password = cfg.get("seafile_admin_password") or ""
     if not admin_password:
         admin_password = secrets.token_urlsafe(18)
-        print("  No seafile_admin_password configured anywhere — generated one: {}".format(admin_password))
+        print("  No seafile_admin_password configured anywhere — generated one")
+        lab_secrets.report("seafile admin password, user {} ({})".format(admin_email, seafile_hostname),
+                           admin_password)
 
     jwt_key = cfg.get("seafile_jwt_private_key") or secrets.token_hex(20)
     if len(jwt_key) < 32:

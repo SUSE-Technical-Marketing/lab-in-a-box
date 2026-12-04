@@ -72,7 +72,7 @@ package_kind() {
     if command -v rpm >/dev/null 2>&1 && rpm -q "${_PACKAGE}" >/dev/null 2>&1; then
         echo rpm
     elif command -v dpkg-query >/dev/null 2>&1 \
-            && dpkg-query -W -f='${Status}' "${_PACKAGE}" 2>/dev/null | grep -q "install ok installed"; then
+            && [[ "$(dpkg-query -W -f='${Status}' "${_PACKAGE}" 2>/dev/null)" == "install ok installed" ]]; then
         echo deb
     fi
 }

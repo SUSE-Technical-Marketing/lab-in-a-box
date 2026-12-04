@@ -3902,28 +3902,80 @@ def _try_wget_legacy_bootstrap(hostname, exec_prefix, client_hostname, server_fq
     return r3.returncode == 0 and "bootstrap complete" in out3.lower()
 
 
+# Run on a client by _ensure_client_can_resolve_server(), after the assignments name, address, explicit and hosts. A line
+# ending in "# lab-in-a-box" for the server's name is lab-in-a-box's own pin. Prints "changed" when the file ends up different.
+_SERVER_PIN_SCRIPT = """
+before=$(cat "$hosts") || exit 1
+flush() { if command -v nscd >/dev/null 2>&1; then nscd -i hosts >/dev/null 2>&1 || true; fi; }
+write() {
+    if [ "$(cat "$hosts")" != "$1" ]; then printf '%s\\n' "$1" > "$hosts" || exit 1; flush; fi
+}
+# $1 is the new pin, or empty to drop the old one; it takes the place of the first line it replaces
+with_pin() {
+    printf '%s\\n' "$before" | awk -v name="$name" -v pin="$1" -v explicit="$explicit" '
+        ($2 == name && / # lab-in-a-box$/) || (explicit == 1 && NF == 2 && $2 == name) {
+            if (pin != "" && !done) { print pin; done = 1 }
+            next
+        }
+        { print }
+        END { if (pin != "" && !done) print pin }'
+}
+resolves() { getent ahostsv4 "$name" | awk '$1 !~ /^127[.]/ { found = 1 } END { exit !found }'; }
+
+if [ "$explicit" = 1 ]; then
+    write "$(with_pin "$address $name # lab-in-a-box")"
+else
+    write "$(with_pin "")"
+    if ! resolves; then
+        if [ -n "$address" ]; then
+            write "$(with_pin "$address $name # lab-in-a-box")"
+        else
+            write "$before"
+        fi
+    fi
+fi
+[ "$(cat "$hosts")" = "$before" ] || echo changed
+"""
+
+
 def _ensure_client_can_resolve_server(client_hostname, server_fqdn, server_ip=None):
     """
-    Push a static /etc/hosts entry for server_fqdn onto client_hostname. A client on a different network, such as an AWS VPC,
-    may not be able to resolve the server's FQDN through its own DNS.
+    Make sure the client can resolve the server's FQDN, and keep lab-in-a-box's own /etc/hosts pin for it current. Return True
+    when the client's /etc/hosts changed.
 
-    The address is resolved on the automation node with socket.gethostbyname, because the automation node always has working DNS for
-    the lab. The line "<ip> <fqdn>" is appended to the client's /etc/hosts only if it is not already there. If the FQDN cannot be
-    resolved on the automation node either, the function does nothing, and the bootstrap then reports the resolution error.
+    With server_ip, that address is pinned. It replaces the managed pin and any two-field line for server_fqdn.
 
-    server_ip, if given, is used as the address instead of resolving server_fqdn. Use it when the name means something different on
-    the automation node than on the client's network.
+    Without server_ip, the managed pin is removed, and the client is left to its own resolver when that returns a non-loopback
+    IPv4 address. Otherwise the client gets a pin with the address the automation node resolves. When the automation node cannot
+    resolve the name either, the file is left as it was. Other lines in the file are never touched.
+
+    A pin is a line ending in "# lab-in-a-box". A failure on the client is reported as a warning.
     """
-    if not server_ip:
+    address = server_ip
+    if not address:
         try:
-            server_ip = socket.gethostbyname(server_fqdn)
+            address = socket.gethostbyname(server_fqdn)
         except socket.gaierror:
-            return
-    hosts_line = "{} {}".format(server_ip, server_fqdn)
-    ssh_run(client_hostname,
-            "grep -qF {line} /etc/hosts || echo {line} >> /etc/hosts".format(
-                line=shlex.quote(hosts_line)),
-            check=False)
+            address = ""
+    assignments = "name={}\naddress={}\nexplicit={}\nhosts=/etc/hosts".format(
+        shlex.quote(server_fqdn), shlex.quote(address), 1 if server_ip else 0)
+    r = ssh_run(client_hostname, assignments + _SERVER_PIN_SCRIPT, check=False, capture=True)
+    if r.returncode != 0:
+        warn("could not check how '{}' resolves '{}': {}".format(
+            client_hostname, server_fqdn, (r.stderr or r.stdout or "").strip()))
+        return False
+    return "changed" in (r.stdout or "").split()
+
+
+def _restart_salt_minion(client_hostname):
+    """Restart whichever Salt minion service is running on the client. A failure is reported as a warning."""
+    r = ssh_run(client_hostname,
+                "for unit in venv-salt-minion salt-minion; do "
+                "if systemctl is-active --quiet $unit; then systemctl restart $unit || exit 1; fi; done",
+                check=False, capture=True)
+    if r.returncode != 0:
+        warn("could not restart the salt minion on '{}': {}".format(
+            client_hostname, (r.stderr or r.stdout or "").strip()))
 
 
 def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn, activation_key,
@@ -3932,8 +3984,8 @@ def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn
     """
     Register client_hostname as a Salt client of the Uyuni or SMLM server reached through (hostname, exec_prefix). The
     registration uses an activation key that the caller has already created with ensure_activation_key(). The function is
-    idempotent: it does nothing when the client is already a REAL, healthy registered system (see below) — not merely when
-    its salt key happens to be accepted. The minion ID is client_hostname, unless profile_name is given.
+    idempotent: it does not register again when the client is already a REAL, healthy registered system (see below) — not
+    merely when its salt key happens to be accepted. The minion ID is client_hostname, unless profile_name is given.
 
     The steps are:
       1. Generate a bootstrap script for this activation key on the server, with mgr-bootstrap --activation-keys=<key>. The file
@@ -3951,14 +4003,18 @@ def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn
     profile_name, optional, is the system's name on the server. It is passed to the bootstrap script as PROFILENAME, which sets it
     as the minion ID. The key checks then look for that ID, while SSH still targets client_hostname.
 
-    A client on another network may not resolve server_fqdn through its own DNS. The function therefore first writes a static
-    /etc/hosts entry for the server on the client, through _ensure_client_can_resolve_server(), before any bootstrap attempt. That
-    covers the script fetch, the checks inside the bootstrap, and the later salt connection.
+    A client on another network may not resolve server_fqdn through its own DNS. The function therefore first checks the
+    client's resolution through _ensure_client_can_resolve_server(), which pins the server in /etc/hosts only when needed or when
+    server_ip is given. This runs for an already registered client too; its salt minion is restarted when /etc/hosts changed.
     """
     minion_id = profile_name or client_hostname
+    pin_changed = _ensure_client_can_resolve_server(client_hostname, server_fqdn, server_ip)
     key_accepted = saltkey_accepted(hostname, exec_prefix, minion_id)
     if key_accepted and system_is_registered_and_healthy(hostname, exec_prefix, minion_id):
-        print("  '{}' is already a registered client — leaving it alone".format(client_hostname))
+        if pin_changed:
+            print("  /etc/hosts changed on '{}' — restarting its salt minion".format(client_hostname))
+            _restart_salt_minion(client_hostname)
+        print("  '{}' is already a registered client — leaving its registration alone".format(client_hostname))
         return
     if key_accepted:
         # A real, live-reported failure (2026-11-10): a cloud VM destroyed and recreated under the SAME
@@ -3975,8 +4031,6 @@ def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn
               "its VM was destroyed and recreated under the same name) — deleting the stale key and "
               "re-bootstrapping".format(client_hostname))
         saltkey_delete(hostname, exec_prefix, minion_id)
-
-    _ensure_client_can_resolve_server(client_hostname, server_fqdn, server_ip)
 
     # Resolve to Uyuni's real, org-id-prefixed key name (see
     # resolve_activation_key_name's docstring) — both mgr-bootstrap and the

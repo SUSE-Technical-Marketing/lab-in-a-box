@@ -1016,6 +1016,27 @@ const wizardCreateChecks = async () => {
   st.auth = saved.auth;
 };
 
+// -- a finished job's generated secrets, as the server gives them to the lab's creator --
+const jobSecretsChecks = async () => {
+  const nodes = stubNodes();
+  const realCall = sandbox.adminCall;
+  let asked = null;
+  sandbox.adminCall = async (action, body, params) => { asked = [action, params]; return { secrets: { "b key": "V2", "a pw": "V1" } }; };
+  await sandbox.showJobSecrets("job-1");
+  const shown = nodes["#jobSecretList"].childNodes.map((n) => n.tagName + ":" + n.textContent);
+  check("job secrets: asked for that job, then each label and value shown, sorted",
+        JSON.stringify(asked) === JSON.stringify(["lab-secrets", { id: "job-1" }]) && nodes["#jobSecrets"].hidden === false
+        && JSON.stringify(shown) === JSON.stringify(["DT:a pw", "DD:V1", "DT:b key", "DD:V2"]));
+  sandbox.adminCall = async () => { throw new Error("only the user who created this lab sees its generated secrets"); };
+  await sandbox.showJobSecrets("job-1");
+  check("job secrets: a refusal shows nothing", nodes["#jobSecrets"].hidden === true
+        && nodes["#jobSecretList"].childNodes.length === 0);
+  sandbox.adminCall = async () => ({ secrets: {} });
+  await sandbox.showJobSecrets("job-1");
+  check("job secrets: none generated, nothing shown", nodes["#jobSecrets"].hidden === true);
+  sandbox.adminCall = realCall;
+};
+
 // -- a missing credential links to the form that adds it, in a new tab -----
 const credentialLinkChecks = () => {
   const nodes = stubNodes();
@@ -1049,6 +1070,12 @@ const domChecks = (async () => {
   stepBuilderChecks();
   await wizardCreateChecks();
   credentialLinkChecks();
+  await jobSecretsChecks();
+  check("wizard totals: VMs, vCPU, RAM in GiB and disk, read off the server's totals",
+        sandbox.wizardTotalsText({ vms: 3, vcpu: 12, ram_mib: 24576, disk_gib: 240 }) === "3 VMs · 12 vCPU · 24 GiB RAM · 240 GiB disk"
+        && sandbox.wizardTotalsText({ vms: 1, vcpu: 2, ram_mib: 1536, disk_gib: 20 }) === "1 VM · 2 vCPU · 1.5 GiB RAM · 20 GiB disk");
+  check("wizard totals: nothing while there is no lab yet",
+        sandbox.wizardTotalsText(null) === "" && sandbox.wizardTotalsText({ vms: 0 }) === "");
 })();
 
 Promise.all([urlParamChecks(), credentialChecks, domChecks]).then(() => {

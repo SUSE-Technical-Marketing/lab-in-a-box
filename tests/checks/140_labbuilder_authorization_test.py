@@ -86,7 +86,7 @@ check("an allowlist of only comments is treated as absent, not as an empty allow
 
 # ── api.dispatch(): the order of the checks before any privileged work ──────
 _called = []
-admin.dispatch = lambda action, method, params, data: _called.append(action) or {"ok": True}
+admin.dispatch = lambda action, method, params, data, user=None: _called.append(action) or {"ok": True}
 _audits = []
 admin.audit = lambda user, action, outcome="ok": _audits.append((user, action, outcome))
 
@@ -123,7 +123,7 @@ check("a successful action is audited with its user", _audits == [("localuser", 
 _audits[:] = []
 
 
-def _boom(action, method, params, data):
+def _boom(action, method, params, data, user=None):
     raise ValueError("nope")
 
 

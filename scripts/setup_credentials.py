@@ -26,6 +26,19 @@ Usage:
         Encrypt the sensitive fields (password/secret/token-shaped keys) of
         an already-written plaintext credentials file. Never overwrites the
         input — writes "<file-without-ext>.encrypted.yaml" alongside it.
+
+    setup_credentials.py --schema [json]
+        Print the credential naming convention as JSON, for tools that write
+        or read these files: the directory, how a file is named and marked,
+        how a lab names one, how fields are named, and every cloud provider
+        and external-service kind with its fields. --input-definition is the
+        same option.
+
+Naming: a file is <provider>-<account>.yaml (marked "cloudtype: <provider>")
+or <kind>-<account>.yaml (marked "credential_kind: <kind>"); a lab names it
+by that name without the extension, as cloud_account or <kind>_account. An
+external-service field is <kind>_<field>, the same name in the file and in
+the lab.
 """
 
 __version__ = "1"
@@ -123,6 +136,47 @@ CORE_CREDENTIAL_FIELDS = {
             {"name": "scc_regcode", "secret": True}, {"name": "scc_email", "secret": False},
             {"name": "scc_url", "secret": False}],
 }
+
+
+def naming() -> dict:
+    """
+    The credential store's naming convention as data (--schema json): where the files are, how a file is named and
+    marked, how a lab names one, how fields are named, and every cloud provider and external-service kind with its
+    fields ({"name", "required", "secret"}).
+    """
+    import credential_kinds
+
+    def rows(table: dict) -> dict:
+        return {owner: [{"name": key, "required": required, "secret": secret} for key, required, secret in table[owner]]
+                for owner in sorted(table)}
+
+    return {
+        "schema": "credentials",
+        "schema_version": CREDENTIALS_SCHEMA_VERSION,
+        "directory": primary.credentials_dirs()[0],
+        "directory_setting": "CREDENTIALS_PATH in lab_creation.cfg",
+        "file_name": "<provider or kind>-<account>.yaml",
+        "file_extensions_read": primary.credential_file_extensions(),
+        "file_mode": "0600",
+        "reference": "a lab names a file by its name without the extension: <provider or kind>-<account>",
+        "name_pattern": credential_kinds.NAME_RE,
+        "cloud_accounts": {
+            "marker": "cloudtype",
+            "named_in_lab_by": "cloud_account",
+            "unnamed": "the only file of the node's backend is used; several are an error",
+            "field_name": "the provider's own key, as lab_creation.cfg names it",
+            "providers": rows(PROVIDER_FIELDS),
+        },
+        "services": {
+            "marker": "credential_kind",
+            "named_in_lab_by": "<kind>_account",
+            "unnamed": "the only file of the kind is used; several are an error",
+            "field_name": "<kind>_<field>, the same name in the file and in the add-on's section of a lab",
+            "placeholder": "\"??<field>\" in a lab leaves the field to the store",
+            "precedence": "per field: the value the lab sets, else the named file's, else the only file's of the kind",
+            "kinds": rows(service_kinds()),
+        },
+    }
 
 
 def service_kinds() -> dict:
@@ -356,6 +410,14 @@ def main():
     if args and args[0] in ("--version", "-v"):
         print("{} {}".format(Path(sys.argv[0]).name, __version__))
         sys.exit(0)
+
+    if args and args[0] in ("--schema", "--input-definition"):
+        fmt = args[1] if len(args) > 1 else "json"
+        if fmt != "json":
+            die("--schema prints json only, not '{}'".format(fmt))
+        import json
+        print(json.dumps(naming(), indent=2))
+        return
 
     if args and args[0] == "--encrypt-existing":
         if len(args) < 2:

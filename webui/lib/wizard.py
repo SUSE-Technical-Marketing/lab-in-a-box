@@ -393,14 +393,16 @@ def steps(workflow, catalogue=(), accounts=(), images=(), addable=None, service_
             {"name": "install_method", "title": "How should the nodes be installed?", "kind": "choice",
              "default": "pxe", "options": [
                  {"value": "pxe", "label": "Netboot (PXE)",
-                  "help": "Served over HTTP by this automation node; nothing is staged on the hypervisor."},
+                  "help": "Served over HTTP by this automation node; nothing is staged on the hypervisor. Each "
+                          "node downloads the ISO (over 8 GB) itself from an http(s) source."},
                  {"value": "iso", "label": "From the release ISO",
                   "help": "Staged on the hypervisor (over 8 GB); no PXE or DHCP service is needed."}]},
             {"name": "image_source", "title": "Where do the release files come from?", "kind": "text",
              "default": "",
              "help": "Empty: Harvester's community releases. For SUSE Virtualization, the directory holding the "
                      "files downloaded from SCC, as an http(s) or file:// URL or a path on this automation node; "
-                     "it must hold the release's .sha512 file."}]
+                     "it must hold the release's .sha512 file. A netbooting node downloads the ISO itself from an "
+                     "http(s) source; from a directory on this node it is verified and served from here."}]
 
     return common + [
         {"name": "count", "title": "How many virtual machines?", "kind": "count",

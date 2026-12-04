@@ -94,6 +94,28 @@ def podman_nodes(definition: dict, addon: str) -> list:
     return nodes
 
 
+def endpoint(definition: dict, addon: str, port: int, outside_cluster: bool = False) -> tuple:
+    """
+    (host, port) another add-on reaches `addon` at, ("", 0) when the lab does not install it. On a kcluster that is
+    its Service, named after it, in <addon>_ns at <addon>_port, or with `outside_cluster` its ingress
+    <addon>_shorthn.<kcluster>.<domain> on port 80; with podman, its node at that node's <addon>_port. `port` is the
+    add-on's own default port.
+    """
+    mode, place = location(definition, addon)
+    if mode == KUBERNETES:
+        cfg = definition.get(addon) or {}
+        if outside_cluster:
+            domain = ((definition.get("kclusters") or {}).get(place) or {}).get("mydomain")
+            return ".".join(p for p in (cfg.get(addon + "_shorthn") or addon, place, domain) if p), 80
+        return ("{}.{}.svc.cluster.local".format(addon, cfg.get(addon + "_ns") or addon),
+                int(cfg.get(addon + "_port") or port))
+    if mode == PODMAN:
+        import k8s
+
+        return place, int(k8s.addon_node_config(definition, addon, place).get(addon + "_port") or port)
+    return "", 0
+
+
 def node_url(node: str, port, path: str = "") -> str:
     """The URL a podman-mode service answers on: the node's own name, which the lab DNS already resolves."""
     return "http://{}:{}{}".format(node, port, path)

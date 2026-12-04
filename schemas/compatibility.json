@@ -67,6 +67,9 @@
    {"version": "1.1", "breaking": false, "changes": "podman mode: cerebras_deployment, and cerebras_image, cerebras_image_tag and cerebras_port for the LiteLLM container a node runs when it lists cerebras in its own addons[]"},
    {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'cerebras' credential (credential: cerebras): cerebras_account names one, else the only one in the store is used, so cerebras_api_key is no longer required in the lab."}
   ],
+  "addon:chromadb": [
+   {"version": "1.0", "breaking": false, "changes": "Chroma vector database, on a kcluster or as a podman container on a node"}
+  ],
   "addon:client_registration": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "Defaults written as literal values, or left unset where the code computes them: client_registration_admin_pass, client_registration_server_ip, client_registration_server_node, client_registration_server_type."},
@@ -330,11 +333,17 @@
    {"version": "1.1", "breaking": false, "changes": "podman mode: novita_deployment, and novita_image, novita_image_tag and novita_port for the LiteLLM container a node runs when it lists novita in its own addons[]"},
    {"version": "1.2", "breaking": false, "changes": "The provider key may come from a 'novita' credential (credential: novita): novita_account names one, else the only one in the store is used, so novita_api_key is no longer required in the lab."}
   ],
+  "addon:ntfy": [
+   {"version": "1.0", "breaking": false, "changes": "ntfy push-notification server, on a kcluster or as a podman container on a node"}
+  ],
   "addon:nv-demo-helm": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
   ],
   "addon:nv_testing": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
+  ],
+  "addon:odysseus": [
+   {"version": "1.0", "breaking": false, "changes": "Odysseus AI workspace, on a kcluster or as a podman container on a node, wired to the lab's ollama, searxng and chromadb"}
   ],
   "addon:ollama": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
@@ -531,6 +540,10 @@
    {"version": "3.0", "breaking": true, "changes": "The Hugging Face token fields carry the credential file's own names: huggingface_token and huggingface_account.", "migration": "vllm_3_0"},
    {"version": "3.1", "breaking": false, "changes": "Its external credential's fields are marked (credential: <kind>), so the credential tools offer that kind with these fields."}
   ],
+  "addon:voicebox": [
+   {"version": "1.0", "breaking": false, "changes": "Voicebox voice studio server, a podman container built on the node from the release tag's Dockerfile, CPU or ROCm"},
+   {"version": "1.1", "breaking": false, "changes": "voicebox_mode: server, desktop or both; the desktop app built on the node from the release tag with a pinned toolchain"}
+  ],
   "addon:voicestudio": [
    {"version": "1.0", "breaking": false, "changes": "VoiceStudio as a podman container on a node, with its API, web UI and MCP endpoint on one port"},
    {"version": "2.0", "breaking": true, "changes": "voicestudio_account removed: the credential store holds external accounts only, and voicestudio's own secrets are set in the lab or generated.", "migration": "voicestudio_2_0"}
@@ -622,7 +635,8 @@
    {"version": "4.1", "breaking": false, "changes": "Declare static_ip in common and per node: on a cloud backend \"true\" reserves a VM's public address with the provider, so a stop and start hands back the same address instead of a new one that leaves every record of the lab naming an address that answers nothing"},
    {"version": "4.2", "breaking": false, "changes": "nodes.keep_image and nodes.keep_image_version: keep a reusable image of a node under a product name, build the node from that image when it already exists, and capture it once the lab has finished with it"},
    {"version": "4.3", "breaking": false, "changes": "kclusters.harvester_install_method and harvester_image_source: a Harvester kcluster on a KVM hypervisor is installed by netboot or from the release ISO, from the community release or a directory of SCC files; harvester_device's default depends on where the node runs."},
-   {"version": "4.4", "breaking": false, "changes": "kclusters.harvester_password: the password of a Harvester cluster's nodes, hashed at install, instead of the lab's ROOT_PWD_HASH."}
+   {"version": "4.4", "breaking": false, "changes": "kclusters.harvester_password: the password of a Harvester cluster's nodes, hashed at install, instead of the lab's ROOT_PWD_HASH."},
+   {"version": "4.5", "breaking": false, "changes": "kclusters.harvester_image_source: a netbooting Harvester node downloads the release ISO itself from an http(s) location (the community release by default), unverified; from a file:// URL or a path, the automation node verifies the ISO and serves it, as before. No file changes shape."}
   ]
  }
 }

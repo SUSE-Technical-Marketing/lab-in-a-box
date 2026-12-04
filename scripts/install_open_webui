@@ -138,19 +138,10 @@ def searxng_query_url(definition, open_webui_searxng_url=None, outside_cluster=F
     """
     if open_webui_searxng_url:
         return str(open_webui_searxng_url)
-    mode, place = placement.location(definition, "searxng")
-    if mode == placement.KUBERNETES:
-        cfg = definition.get("searxng") or {}
-        if outside_cluster:
-            domain = ((definition.get("kclusters") or {}).get(place) or {}).get("mydomain")
-            host = ".".join(p for p in (cfg.get("searxng_shorthn") or "searxng", place, domain) if p)
-            return "http://{}/search?q=<query>".format(host)
-        return "http://searxng.{}.svc.cluster.local:{}/search?q=<query>".format(
-            cfg.get("searxng_ns") or "searxng", cfg.get("searxng_port") or "8080")
-    if mode == placement.PODMAN:
-        cfg = k8s.addon_node_config(definition, "searxng", place)
-        return placement.node_url(place, cfg.get("searxng_port") or "8080", "/search?q=<query>")
-    return ""
+    host, port = placement.endpoint(definition, "searxng", 8080, outside_cluster=outside_cluster)
+    if not host:
+        return ""
+    return "http://{}{}/search?q=<query>".format(host, "" if port == 80 else ":{}".format(port))
 
 
 def setup_open_webui(hostname, clu_name, mydomain, definition, open_webui_rel=None, open_webui_ns=None,

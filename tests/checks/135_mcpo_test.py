@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import sys
+import tempfile
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
@@ -156,8 +157,13 @@ check("the hostname of the ingress is returned, for the DNS record", host == "mc
 check("every served server's URL is printed", any("http://mcpo.c1.mydemo.lab/time" in p for p in printed))
 check("the documentation path of each server is printed, which is what makes it usable",
       any("/time/docs" in p for p in printed))
-check("the bearer token is printed, since nothing can call mcpo without it",
-      any("Bearer sk-lab" in p for p in printed))
+check("a token the add-on chose reaches the operator, printed when no setup_lab.py run collects it",
+      any(p.endswith(": sk-lab") and "mcpo API key" in p for p in printed))
+_run_file = Path(tempfile.mkdtemp()) / "run"
+with mock.patch.dict(os.environ, {"LAB_SECRETS_FILE": str(_run_file)}):
+    _printed = run_setup({"mcpo_servers": {"time": _TIME}}, key="sk-run")[2]
+check("...and under a run it goes to the run's secrets, never into the log",
+      not any("sk-run" in p for p in _printed) and "sk-run" in _run_file.read_text())
 check("a generated token says it was generated for this install",
       any("set mcpo_api_key" in p for p in run_setup({}, key="generated")[2]))
 check("a token the lab chose prints no such note",

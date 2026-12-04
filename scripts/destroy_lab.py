@@ -50,6 +50,7 @@ import lab_creation  # noqa: E402
 import lab_examples  # noqa: E402
 import backends  # noqa: E402
 import lab_registry  # noqa: E402
+import lab_secrets  # noqa: E402
 import dns_zone  # noqa: E402
 import overlay  # noqa: E402
 import ipalloc  # noqa: E402
@@ -223,6 +224,8 @@ def destroy_lab(definition, config, defaults, lab_file, with_infra=False):
     # teardown. A node whose destroy failed above is left to the scheduled check, which drops it when the provider
     # agrees it is gone rather than on the strength of this run having tried.
     lab_registry.forget(lab_file, config)
+    # The passwords and keys its add-ons generated go with it (libs/lab_secrets.py).
+    lab_secrets.remove(lab_registry.lab_name(lab_file))
 
 
 def main():

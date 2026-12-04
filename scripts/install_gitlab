@@ -64,6 +64,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import k8s  # noqa: E402
 import primary  # noqa: E402
 from lab_creation import ssh_run, helm_repo_add, die, ensure_podman  # noqa: E402
@@ -180,7 +181,9 @@ def setup_gitlab_podman(hostname, cfg):
     if password_file:
         for line in password_file.splitlines():
             if line.startswith("Password:"):
-                print("Initial root password: {}".format(line.split(":", 1)[1].strip()))
+                print("Initial root password: GitLab's generated one")
+                lab_secrets.report("gitlab root password, valid 24 hours ({})".format(gitlab_hostname),
+                                   line.split(":", 1)[1].strip())
                 print("(from /etc/gitlab/initial_root_password inside the container — GitLab's "
                       "own real file; it stops being readable there 24 hours after first boot, "
                       "per GitLab's own documented behavior — change the password before then)")

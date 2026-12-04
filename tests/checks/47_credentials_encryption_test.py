@@ -239,6 +239,38 @@ with mock.patch("builtins.input", side_effect=["99"]), mock.patch.object(sc, "di
         pass
 check("interactive_build: dies on an invalid choice", died.called and "Invalid choice '99'" in died.call_args[0][0])
 
+# ── --schema json: the naming convention as data ───────────────────────────────────────────────────────────────────
+import json  # noqa: E402
+import re  # noqa: E402
+
+proc = subprocess.run([sys.executable, str(_REPO / "scripts" / "setup_credentials.py"), "--schema", "json"],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+schema = json.loads(proc.stdout) if proc.returncode == 0 else {}
+check("--schema json: prints the convention with the file schema's version",
+      schema.get("schema") == "credentials" and schema.get("schema_version") == sc.CREDENTIALS_SCHEMA_VERSION
+      and schema.get("directory") == "/etc/lab_creation/credentials"
+      and schema.get("file_extensions_read") == primary.credential_file_extensions())
+services, clouds = schema.get("services") or {}, schema.get("cloud_accounts") or {}
+check("--schema json: services are marked credential_kind and named by <kind>_account, with every kind and field",
+      services.get("marker") == "credential_kind" and services.get("named_in_lab_by") == "<kind>_account"
+      and services.get("kinds") == {k: [{"name": n, "required": r, "secret": x} for n, r, x in rows]
+                                    for k, rows in sc.service_kinds().items()}
+      and {"name": "scc_password", "required": False, "secret": True} in services["kinds"]["scc"]
+      and services.get("precedence", "").startswith("per field: the value the lab sets"))
+check("--schema json: cloud accounts are marked cloudtype and named by cloud_account, with every provider",
+      clouds.get("marker") == "cloudtype" and clouds.get("named_in_lab_by") == "cloud_account"
+      and sorted(clouds.get("providers") or {}) == sorted(sc.PROVIDER_FIELDS))
+pattern = re.compile(schema.get("name_pattern") or "^$")
+check("--schema json: every kind matches name_pattern and every field of a kind is named <kind>_<field>",
+      all(pattern.match(k) and all(f["name"].startswith(k + "_") and pattern.match(f["name"]) for f in fields)
+          for k, fields in services.get("kinds", {}).items()))
+proc = subprocess.run([sys.executable, str(_REPO / "scripts" / "setup_credentials.py"), "--input-definition"],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+check("--input-definition: the same output as --schema json", proc.returncode == 0 and json.loads(proc.stdout) == schema)
+proc = subprocess.run([sys.executable, str(_REPO / "scripts" / "setup_credentials.py"), "--schema", "yaml"],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+check("--schema yaml: refused, json only", proc.returncode != 0 and "json only" in proc.stdout)
+
 if failures:
     print("{} check(s) failed".format(len(failures)))
     sys.exit(1)
