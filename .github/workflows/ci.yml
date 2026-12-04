@@ -210,6 +210,8 @@ jobs:
           ignore_names: "install_ds389 lab_creation.bash k8s_functions.bash primary_functions.bash extensions.sh"
           additional_files: ".githooks/*"
           severity: warning
+          # A fixed release: the checks this job applies change only when this line does.
+          version: v0.12.0
         env:
           # SC1090/SC1091 (can't follow a dynamic/non-constant source path)
           # and SC2154 (var referenced but not assigned) are both expected
