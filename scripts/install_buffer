@@ -23,7 +23,7 @@
 # accounts, so an agent given this server can post publicly: buffer_agents defaults to none for that reason, and
 # a lab has to name the agents it means.
 #
-# Schema version: 1.0
+# Schema version: 1.1
 #
 # JSON section: "buffer" — Buffer (buffer.com) for a node's coding agents
 #   buffer_agents       : which coding agents on this node to connect, as a list of
@@ -32,7 +32,7 @@
 #                         social accounts, so this is opt-in per lab.
 #   buffer_users        : list of existing accounts on the node to install for. An agent's MCP registration and
 #                         the API key both belong to one account's home. (default: root)
-#   buffer_api_key      : a Buffer API key, from Settings -> API in Buffer. Written to the node as BUFFER_TOKEN
+#   buffer_api_key      : (credential: buffer, secret) a Buffer API key, from Settings -> API in Buffer. Written to the node as BUFFER_TOKEN
 #                         for anything calling the API directly. The MCP server does not use it: it authenticates
 #                         over OAuth. Unset, nothing is written and only the MCP route works.
 #   buffer_account      : name of an encrypted credential file of kind "buffer" under

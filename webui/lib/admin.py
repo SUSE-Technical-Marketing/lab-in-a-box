@@ -28,7 +28,7 @@ import syslog
 import discovery
 
 ACTIONS = {"labs", "lab", "save", "credentials", "credentials-add", "credentials-encrypt",
-           "credentials-delete", "create", "validate-credentials", "job", "jobs", "power"}
+           "credentials-delete", "create", "validate-credentials", "job", "jobs", "lab-secrets", "power"}
 
 # Served without a login, and answered by api.py, not here: the step-by-step builder asks questions and returns a
 # definition, which is the public half's work, the same class as "schema" and "validate". Nothing it does reaches
@@ -209,9 +209,11 @@ def read_lab(name):
         return json.load(f)
 
 
-def dispatch(action, method, params, data):
+def dispatch(action, method, params, data, user=None):
     """Carry out login action `action`; returns the JSON answer. `params` is the
-    parsed query string, `data` the parsed POST body."""
+    parsed query string, `data` the parsed POST body, `user` the identity the
+    web server authenticated, which a lab's job records and its generated
+    secrets are shown to alone."""
     one = lambda k: (params.get(k) or [""])[0]
     if action == "labs" and method == "GET":
         return {"labs": list_labs()}
@@ -242,6 +244,8 @@ def dispatch(action, method, params, data):
             args.append("--keep")
         if data.get("cloud_account"):
             args += ["--cloud-account", str(data["cloud_account"])]
+        if user:
+            args += ["--user", str(user)]
         # The passphrase (for a lab whose credentials are encrypted) reaches the helper on stdin, never as an
         # argument other processes could read, and the helper puts it only in the job's own environment.
         return helper(args, {"passphrase": data.get("passphrase", "")})
@@ -265,6 +269,8 @@ def dispatch(action, method, params, data):
         return helper(["lab-status", one("id")])
     if action == "jobs" and method == "GET":
         return helper(["lab-jobs"])
+    if action == "lab-secrets" and method == "GET":
+        return helper(["lab-secrets", one("id"), "--user", str(user or "")])
     raise ValueError("unknown action %r (%s)" % (action, method))
 
 

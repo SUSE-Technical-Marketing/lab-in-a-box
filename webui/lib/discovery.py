@@ -153,7 +153,7 @@ def credential_types():
     """
     sc = _credentials_lib()
     table = lambda reg: {k: [{"name": n, "required": r, "secret": s} for n, r, s in v] for k, v in reg.items()}
-    return {"cloud": table(sc.PROVIDER_FIELDS), "service": table(sc.SERVICE_CREDENTIAL_FIELDS)}
+    return {"cloud": table(sc.PROVIDER_FIELDS), "service": table(sc.service_kinds())}
 
 
 def _primary_lib():
@@ -412,6 +412,7 @@ def discover():
             "provides_cluster": caps.get("provides_cluster") or [],
             "requires_kubernetes": caps.get("requires_kubernetes"),
             "aux_services": caps.get("aux_services") or [],
+            "server_images": caps.get("server_images") or [],
             "check": bool(caps.get("check")),
         })
     for item in items:
@@ -629,39 +630,57 @@ def _image_names():
     return names
 
 
-def wizard_workflows(service_accounts=None):
-    """
-    The workflows the step-by-step builder offers, each with whatever stands in its way on this installation.
+def _host_names():
+    """The KVM hypervisors the status snapshot reports, by name, in its order."""
+    return [str(h["host"]) for h in status().get("hosts") or [] if isinstance(h, dict) and h.get("host")]
 
-    `service_accounts` comes from the caller because the credential files are root-only: the web process reads
-    them through lab-builder-helper (webui/lib/admin.py) and passes the names in. Reading them here is the
-    fallback for a caller that runs as root itself.
-    """
-    wizard = _wizard()
-    accounts = service_accounts if service_accounts is not None else globals()["service_accounts"]()
-    out = []
-    for workflow in wizard.workflows():
-        workflow["prerequisites"] = wizard.prerequisites(workflow["name"], accounts)
-        out.append(workflow)
-    return out
+
+def wizard_workflows():
+    """The workflows the step-by-step builder offers. What stands in one's way depends on its answers, so
+    wizard_steps() reports it."""
+    return _wizard().workflows()
 
 
 def wizard_steps(workflow, answers=None, cloud_accounts=None, service_accounts=None):
     """
     `workflow`'s questions, with every option filled in from what this installation has, and narrowed by what has
     been answered so far: a later question can depend on an earlier one, so a caller re-reads these after each
-    answer.
+    answer. "totals" is what the lab these answers describe adds up to, wizard_totals(), the unanswered questions
+    taking their defaults; None while the answers cannot make a lab yet.
     """
     wizard = _wizard()
     accounts = service_accounts if service_accounts is not None else globals()["service_accounts"]()
     clouds = cloud_accounts if cloud_accounts is not None else globals()["cloud_accounts"]()
+    try:
+        totals = wizard_totals(_wizard_definition(workflow, answers or {}, clouds, accounts))
+    except ValueError:
+        totals = None
     return {
         "workflow": workflow,
-        "prerequisites": wizard.prerequisites(workflow, accounts),
+        "prerequisites": wizard.prerequisites(workflow, accounts, answers=answers or {}),
         "steps": wizard.steps(workflow, catalogue=catalogue(), accounts=clouds,
                               images=_image_names(), addable=addable_addons(),
-                              service_accounts=accounts, examples=examples(), answers=answers or {}),
+                              service_accounts=accounts, examples=examples(), answers=answers or {},
+                              hosts=_host_names()),
+        "totals": totals,
     }
+
+
+def wizard_totals(definition):
+    """{"vms", "vcpu", "ram_mib", "disk_gib"} of lab `definition`: its node count and their summed sizes."""
+    cpu, mem, disk = _lab_creation_lib().total_lab_resources(definition)
+    return {"vms": len(definition.get("nodes") or {}), "vcpu": cpu, "ram_mib": mem, "disk_gib": disk}
+
+
+def _wizard_definition(workflow, answers, clouds, accounts):
+    """The lab definition `answers` describe, the accounts being the ones the caller may name."""
+    # An example lab is the definition the builder hands back, so it is read here, where libs/lab_examples.py
+    # already resolves a name to its file; wizard.py reads no files of its own.
+    chosen = str(answers.get("example") or "")
+    definition = example(chosen) if workflow == "example" and chosen else None
+    return _wizard().build(workflow, answers, network=lab_network(), catalogue=catalogue(), accounts=clouds,
+                           images=_image_names(), addable=addable_addons(), service_accounts=accounts,
+                           examples=examples(), example_definition=definition, hosts=_host_names())
 
 
 def wizard_build(workflow, answers, cloud_accounts=None, service_accounts=None):
@@ -669,17 +688,9 @@ def wizard_build(workflow, answers, cloud_accounts=None, service_accounts=None):
     The lab definition these answers describe, ready for the canvas and for Validate. The accounts come from the
     caller for the same reason wizard_steps()' do.
     """
-    wizard = _wizard()
     accounts = service_accounts if service_accounts is not None else globals()["service_accounts"]()
     clouds = cloud_accounts if cloud_accounts is not None else globals()["cloud_accounts"]()
-    # An example lab is the definition the builder hands back, so it is read here, where libs/lab_examples.py
-    # already resolves a name to its file; wizard.py reads no files of its own.
-    chosen = str((answers or {}).get("example") or "")
-    definition = example(chosen) if workflow == "example" and chosen else None
-    return {"config": wizard.build(workflow, answers or {}, network=lab_network(), catalogue=catalogue(),
-                                   accounts=clouds, images=_image_names(),
-                                   addable=addable_addons(), service_accounts=accounts,
-                                   examples=examples(), example_definition=definition)}
+    return {"config": _wizard_definition(workflow, answers or {}, clouds, accounts)}
 
 
 _lab_creation = None
@@ -717,13 +728,12 @@ def preview_addresses(definition):
     (libs/ipalloc.py). Deterministic, so what this shows is what the run will do, and the ping gate is off because a
     browser cannot wait for it: the run's own probe and its preflight still have the last word.
 
-    A node whose lab has no network to take an address from, and a cloud node whose provider assigns one, are left
-    out of the answer rather than guessed at.
+    A node with no network to take an address from yet (ipalloc.node_network(): its hypervisor's is read only when
+    the lab is created), and a cloud node whose provider assigns one, are left out of the answer rather than guessed
+    at.
     """
     ipalloc = _lib("ipalloc")
     common = definition.get("common", {}) or {}
-    if ipalloc.lab_network(common) is None:
-        return {}
     cloud = set(_lib("backends").CLOUD_BACKEND_NAMES)
     out, taken = {}, set()
     for name, cfg in (definition.get("nodes") or {}).items():

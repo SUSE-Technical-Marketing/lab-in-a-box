@@ -151,19 +151,18 @@ check("setup_seafile_podman: a custom hostname/port/db-user/db-password reach th
       and env_val(run_cmd, "SEAFILE_MYSQL_DB_USER") == "sfuser"
       and env_val(run_cmd, "SEAFILE_MYSQL_DB_PASSWORD") == "sfpw123")
 
-# ── Credential-store path: same auto-discovery convention as every other
-#    addon in this project ───────────────────────────────────────────────────
+# ── The admin password is the lab's own secret: set in the lab or generated, never read from the credential
+#    store ──────────────────────────────────────────────────────────────────
 ssh_calls.clear()
 with mock.patch.object(isf.primary, "find_service_credential_for_kind",
                         return_value=("my-seafile-creds", ["my-seafile-creds"])), \
-     mock.patch.object(isf.primary, "load_service_credential",
-                        return_value={"seafile_admin_password": "pw-from-store"}), \
+     mock.patch.object(isf.primary, "load_service_credential", side_effect=AssertionError("store read")), \
      mock.patch.object(isf, "setup_mariadb_os",
                        return_value={"root_password": "rootpw", "password": "dbpw", "port": "3306"}):
     isf.setup_seafile_podman("host1", {})
 run_cmd = next(c[1] for c in ssh_calls if "--name seafile " in c[1] and "seafile-data" in c[1])
-check("setup_seafile_podman: auto-discovers a single matching credential-store file",
-      env_val(run_cmd, "INIT_SEAFILE_ADMIN_PASSWORD") == "pw-from-store")
+check("setup_seafile_podman: with no admin password set, one is generated and the credential store is not read",
+      len(env_val(run_cmd, "INIT_SEAFILE_ADMIN_PASSWORD") or "") >= 16)
 
 
 # ── setup_seafile_kubernetes: real Helm chart invocation ────────────────────

@@ -1,0 +1,201 @@
+#!/usr/bin/env python3.11
+# Part of lab-in-a-box, it will install ntfy (push notifications over plain HTTP, for phones and desktops)
+# Author/s: Raul Mahiques
+# License: GPLv3
+#
+# Schema version: 1.0
+#
+# JSON section: "ntfy" — ntfy push-notification server, on a kcluster or as a podman container on a node
+#   ntfy_deployment    : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes" when a
+#                        kcluster lists "ntfy" in its addons[], "podman" when only a node does
+#                        (options: podman, kubernetes)
+#   ntfy_image         : [OPTIONAL] container image (default: docker.io/binwiederhier/ntfy)
+#   ntfy_image_tag     : [OPTIONAL] tag of that image (default: v2.32.0)
+#   ntfy_port          : [OPTIONAL] port the Service answers on, or the host port in podman mode (default: 8091)
+#   ntfy_ns            : [OPTIONAL] namespace (default: ntfy)
+#   ntfy_storage_size  : [OPTIONAL] size of the PersistentVolumeClaim holding the message cache (default: 1Gi)
+#   ntfy_shorthn       : [OPTIONAL] hostname prefix of the ingress (default: ntfy)
+#   ntfy_ingress_class : [OPTIONAL] ingressClassName of the ingress. Unset takes the kcluster's own ingress
+#                        controller; "none" leaves the class off the ingress entirely
+#   ntfy_data_dir      : [OPTIONAL] host directory holding the message cache, in podman mode, so a new container
+#                        keeps it (default: /var/lib/ntfy)
+#
+# Kubernetes mode is one Deployment on the first server node's kcluster, its message cache on a
+# PersistentVolumeClaim, at http://<ntfy_shorthn>.<kcluster>.<domain>, whose hostname is registered in DNS. In
+# podman mode it runs as one container on every node that lists "ntfy" in its own addons[], at
+# http://<node>:<ntfy_port>. ntfy_ns, ntfy_storage_size, ntfy_shorthn and ntfy_ingress_class apply in kubernetes
+# mode, ntfy_data_dir in podman mode.
+#
+# Messages are kept in a cache file, so a phone that was offline still receives them. No access control is set:
+# anyone who can reach the server can publish and subscribe to any topic, so keep it on the lab network. The lab's
+# odysseus add-on registers this server as its ntfy integration.
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "ntfy",
+    # kubernetes mode is a Deployment behind an ingress, podman mode one container on a node.
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
+    "requires_kubernetes": None,
+    # The message cache lives on a PersistentVolumeClaim, and phones reach the server through an ingress.
+    "requires_cluster": ["storageclass", "ingress"],
+    "aux_services": [],
+    "check": True,
+}
+
+import shlex
+import sys
+from pathlib import Path
+
+for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().parent.parent / "libs")):
+    if Path(_candidate).is_dir() and _candidate not in sys.path:
+        sys.path.insert(0, _candidate)
+
+import addon_common as ac  # noqa: E402
+import apps  # noqa: E402
+import k8s  # noqa: E402
+import placement  # noqa: E402
+import podman_service as ps  # noqa: E402
+import primary  # noqa: E402
+from lab_creation import process_template, ssh_output, ssh_run  # noqa: E402
+
+DEFAULT_IMAGE = "docker.io/binwiederhier/ntfy"
+DEFAULT_IMAGE_TAG = "v2.32.0"
+DEFAULT_PORT = 8091
+DEFAULT_NS = "ntfy"
+DEFAULT_STORAGE_SIZE = "1Gi"
+DEFAULT_SHORTHN = "ntfy"
+DEFAULT_DATA_DIR = "/var/lib/ntfy"
+CONTAINER = "ntfy"
+# The port the image listens on, its health route, and where the message cache is kept inside it.
+CONTAINER_PORT = 80
+HEALTH = "/v1/health"
+CONTAINER_CACHE = "/var/cache/ntfy"
+CACHE_FILE = CONTAINER_CACHE + "/cache.db"
+# How long a fresh container gets to answer.
+START_WAIT = 300
+
+
+def image(cfg: dict) -> str:
+    """The image and tag the lab runs."""
+    return "{}:{}".format(cfg.get("ntfy_image") or DEFAULT_IMAGE, cfg.get("ntfy_image_tag") or DEFAULT_IMAGE_TAG)
+
+
+def fqdn(cfg: dict, clu_name: str, mydomain: str) -> str:
+    """The hostname the ingress answers for."""
+    return ".".join(p for p in (str(cfg.get("ntfy_shorthn") or DEFAULT_SHORTHN), clu_name, mydomain) if p)
+
+
+def template_variables(cfg: dict, host: str, ingress_class: str) -> dict:
+    """Everything the manifest template needs."""
+    return {
+        "ntfy_ns": ac.require_k8s_name(cfg, "ntfy_ns", DEFAULT_NS),
+        "ntfy_image": str(cfg.get("ntfy_image") or DEFAULT_IMAGE),
+        "ntfy_image_tag": str(cfg.get("ntfy_image_tag") or DEFAULT_IMAGE_TAG),
+        "ntfy_port": str(cfg.get("ntfy_port") or DEFAULT_PORT),
+        "ntfy_container_port": str(CONTAINER_PORT),
+        "ntfy_container_cache": CONTAINER_CACHE,
+        "ntfy_cache_file": CACHE_FILE,
+        "ntfy_storage_size": str(cfg.get("ntfy_storage_size") or DEFAULT_STORAGE_SIZE),
+        "ntfy_fqdn": host,
+        # An empty class leaves the ingress without ingressClassName, so the cluster's default controller serves it.
+        "ntfy_ingress_class_line": "ingressClassName: {}".format(ingress_class) if ingress_class else "",
+    }
+
+
+# ── installing ───────────────────────────────────────────────────────────────
+
+def setup_ntfy(hostname: str, clu_name: str, mydomain: str, cfg: dict, templ_addons_loc: str,
+               ingress_class: str = "") -> str:
+    """Install ntfy on the kcluster `hostname` belongs to, and return the hostname its ingress answers for."""
+    ns = ac.require_k8s_name(cfg, "ntfy_ns", DEFAULT_NS)
+    host = fqdn(cfg, clu_name, mydomain)
+    ssh_run(hostname, ac.namespace_command(ns))
+    print("- Deploying ntfy {} in namespace {}, behind {}".format(image(cfg), ns, host))
+    ssh_run(hostname, "kubectl apply -f -", input_text=process_template(
+        "{}/ntfy/ntfy.yml.tmpl".format(str(templ_addons_loc).rstrip("/")),
+        template_variables(cfg, host, ingress_class)))
+    print("ntfy installed at http://{}: subscribe to a topic there, or in the ntfy app with that server".format(host))
+    return host
+
+
+def setup_ntfy_podman(hostname: str, cfg: dict) -> str:
+    """Run ntfy as a podman container on `hostname` from the section `cfg`; returns its URL."""
+    port = int(cfg.get("ntfy_port") or DEFAULT_PORT)
+    data_dir = str(cfg.get("ntfy_data_dir") or DEFAULT_DATA_DIR)
+    url = placement.node_url(hostname, port)
+    ssh_run(hostname, "mkdir -p {}".format(shlex.quote(data_dir)))
+    ps.deploy(hostname, CONTAINER, image(cfg), description="ntfy push notifications (lab-in-a-box)",
+              ports=["{}:{}".format(port, CONTAINER_PORT)],
+              env={"NTFY_BASE_URL": url, "NTFY_CACHE_FILE": CACHE_FILE},
+              volumes=["{}:{}:Z".format(data_dir, CONTAINER_CACHE)], args=["serve"])
+    ps.wait_for_http(hostname, "http://127.0.0.1:{}{}".format(port, HEALTH), timeout=START_WAIT, what="ntfy")
+    print("ntfy on {}: {}: subscribe to a topic there, or in the ntfy app with that server".format(hostname, url))
+    print("The node itself must allow traffic on port {}: this add-on manages no firewall or security "
+          "group".format(port))
+    return url
+
+
+# ── --check ──────────────────────────────────────────────────────────────────
+
+def _check(c):
+    """Compare the deployed ntfy with the lab's own "ntfy" section."""
+    cfg = c.definition.get("ntfy", {}) or {}
+    host = c.vm_name
+    if not host:
+        c.fail("no target node to check: $_vm_name names none")
+        return
+    if placement.deployment(c.definition, "ntfy", cfg) != placement.KUBERNETES:
+        node_cfg = k8s.addon_node_config(c.definition, "ntfy", host)
+        c.expect("the ntfy container on {}".format(host), "running",
+                 "running" if ps.is_running(host, CONTAINER) else "absent")
+        c.expect("the image of the ntfy container", image(node_cfg), ps.container_image(host, CONTAINER))
+        return
+    ns = str(cfg.get("ntfy_ns") or DEFAULT_NS)
+    ready = ssh_output(host, "kubectl -n {} get deployment ntfy -o jsonpath='{{.status.readyReplicas}}' "
+                             "2>/dev/null".format(shlex.quote(ns))) or "0"
+    c.expect("the ready ntfy pods in {}".format(ns), "1", ready)
+    deployed = ssh_output(host, "kubectl -n {} get deployment ntfy -o jsonpath="
+                                "'{{.spec.template.spec.containers[0].image}}' 2>/dev/null".format(shlex.quote(ns)))
+    c.expect("the image of the ntfy deployment", image(cfg), deployed)
+
+
+# ── validation ───────────────────────────────────────────────────────────────
+
+def _validate(v):
+    v.vns("ntfy")
+    v.vport("ntfy", "ntfy_port")
+    v.vsize("ntfy", "ntfy_storage_size")
+    placement.validate(v, "ntfy")
+
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN, check_fn=_check)
+
+    if len(sys.argv) < 2:
+        print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
+        sys.exit(1)
+    definition = primary.load_definition(sys.argv[1])
+    cfg = definition.get("ntfy", {}) or {}
+    if placement.deployment(definition, "ntfy", cfg) != placement.KUBERNETES:
+        for vm_name in placement.podman_nodes(definition, "ntfy"):
+            setup_ntfy_podman(vm_name, k8s.addon_node_config(definition, "ntfy", vm_name))
+        return
+
+    target = k8s.first_server_node(definition)
+    if not target:
+        sys.exit(1)
+    vm_name, _ssh_cmd = target
+    clu_name = k8s.get_vm_kcluster(definition, vm_name)
+    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
+    ingress_class = cfg.get("ntfy_ingress_class") or (
+        k8s.cluster_choice(definition, clu_name, apps.CLUSTER_INGRESS) if clu_name else "")
+    host = setup_ntfy(vm_name, clu_name, clu_cfg.get("mydomain", ""), cfg,
+                      primary.load_defaults().get("_templ_addons_loc", "/usr/share/lab_creation/templates/addons/"),
+                      ingress_class="" if ingress_class == "none" else ingress_class)
+    ac.register_service_dns(definition, clu_name, host)
+
+
+if __name__ == "__main__":
+    main()

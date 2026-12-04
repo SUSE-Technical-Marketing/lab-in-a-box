@@ -28,6 +28,7 @@ import apps  # noqa: E402,F401
 import lab_creation as lc  # noqa: E402
 import primary  # noqa: E402
 import sizing  # noqa: E402
+import os_channels  # noqa: E402
 import wizard  # noqa: E402
 
 failures = []
@@ -41,6 +42,7 @@ def check(desc, cond):
 
 NETWORK = {"mygw": "192.168.90.1", "mymask": "24", "mydns": "192.168.90.10"}
 IMAGES = ["Leap-15.6.qcow2", "SLE-Micro-6.0.qcow2"]
+HOSTS = ["kvm1.mydemo.lab"]
 AMI = "ami-0123456789abcdef0"
 
 # One cloud account, so the sweep can walk the paths that need one — SUSE Virtualization runs nowhere else here.
@@ -115,7 +117,7 @@ CATALOGUE = [
     {"name": "install_anthropic", "kind": "addon", "title": "anthropic", "description": "needs a key",
      "layers": ["kubernetes"], "required_fields": ["anthropic_api_key"]},
     {"name": "install_longhorn", "kind": "addon", "title": "longhorn-credential", "description": "needs an account",
-     "layers": ["kubernetes"], "credential_fields": ["lh_appcollection_account"]},
+     "layers": ["kubernetes"], "credential_fields": ["appcollection_account"]},
     {"name": "pxe", "kind": "infrastructure", "title": "pxe", "layers": []},
 ]
 cluster_apps = [o["value"] for o in wizard.steps("kubernetes", catalogue=CATALOGUE)[5]["options"]]
@@ -132,13 +134,13 @@ check("what is not an add-on at all is never offered", "pxe" not in cluster_apps
 
 
 # ── what the answers build ────────────────────────────────────────────────
-lab = wizard.build("kubernetes", {"name": "My K8s Lab", "servers": 2, "agents": 3}, network=NETWORK)
+lab = wizard.build("kubernetes", {"name": "My K8s Lab", "nodes": 5}, network=NETWORK)
 check("the lab's name becomes a DNS zone of its own, which is what one lab per zone means",
       lab["common"]["mydomain"] == "my-k8s-lab.lab")
 check("every node is named inside that zone",
       all(name.endswith(".my-k8s-lab.lab") for name in lab["nodes"]))
-check("the counts are honoured", len([n for n in lab["nodes"] if n.startswith("server")]) == 2
-      and len([n for n in lab["nodes"] if n.startswith("agent")]) == 3)
+check("five nodes are three servers and two agents", len([n for n in lab["nodes"] if n.startswith("server")]) == 3
+      and len([n for n in lab["nodes"] if n.startswith("agent")]) == 2)
 check("the network it was given is the lab's own, and no node carries an address",
       lab["common"]["mygw"] == "192.168.90.1"
       and not [n for n in lab["nodes"].values() if n.get("myip")])
@@ -147,7 +149,24 @@ check("one kcluster, with the release the distribution needs",
 check("each node says which cluster it belongs to and which role it has",
       all(n.get("kcluster") and n.get("INSTALL_RKE2_TYPE") for n in lab["nodes"].values()))
 
-sized = wizard.build("kubernetes", {"name": "k", "servers": 1, "agents": 1, "apps": ["longhorn"]})
+check("kcluster_roles: 1 node is a server, 2 a server and an agent, 3 servers, past 3 the rest are agents",
+      [wizard.kcluster_roles(n) for n in (1, 2, 3, 4, 7)] == [(1, 0), (1, 1), (3, 0), (3, 1), (3, 4)])
+_k8s_steps = [s["name"] for s in wizard.steps("kubernetes")]
+check("the Kubernetes workflow asks how many clusters and nodes per cluster, not servers and agents",
+      "clusters" in _k8s_steps and "nodes" in _k8s_steps and "servers" not in _k8s_steps and "agents" not in _k8s_steps)
+_default = wizard.build("kubernetes", {"name": "d"})
+check("by default it is one cluster of three servers",
+      list(_default["kclusters"]) == ["d-cluster"]
+      and sorted(_default["nodes"]) == ["server1.d.lab", "server2.d.lab", "server3.d.lab"])
+_multi = wizard.build("kubernetes", {"name": "m", "clusters": 2, "nodes": 4, "apps": ["longhorn"]})
+check("several clusters are numbered, and so are their nodes, each in its own cluster",
+      sorted(_multi["kclusters"]) == ["m-cluster1", "m-cluster2"]
+      and _multi["nodes"]["c2-agent1.m.lab"]["kcluster"] == "m-cluster2"
+      and len([n for n, cfg in _multi["nodes"].items() if cfg["kcluster"] == "m-cluster1"]) == 4)
+check("the add-ons go on the first cluster only, and only its nodes are sized for them",
+      _multi["kclusters"]["m-cluster1"]["addons"] == ["longhorn"] and _multi["kclusters"]["m-cluster2"]["addons"] == []
+      and int(_multi["nodes"]["c1-server1.m.lab"]["VM_DSK"]) > int(_multi["nodes"]["c2-server1.m.lab"]["VM_DSK"]))
+sized = wizard.build("kubernetes", {"name": "k", "nodes": 2, "apps": ["longhorn"]})
 node = sized["nodes"]["server1.k.lab"]
 check("a node is sized for what it will actually run, from the documented figures",
       int(node["VM_MEM"]) >= sizing.PRODUCTS["rke2"]["memory_mb"]
@@ -158,37 +177,143 @@ check("a cluster add-on sizes the nodes it will land on, although it is listed o
 check("common carries the sizes the schema requires of it, and no more than the smallest node needs",
       int(sized["common"]["VM_MEM"]) == min(int(n["VM_MEM"]) for n in sized["nodes"].values()))
 
-k3s = wizard.build("kubernetes", {"name": "k", "distribution": "k3s", "servers": 1, "agents": 1})
+k3s = wizard.build("kubernetes", {"name": "k", "distribution": "k3s", "nodes": 2})
 check("a K3s agent is sized as an agent, which is smaller than its server",
       int(k3s["nodes"]["agent1.k.lab"]["VM_MEM"]) < int(k3s["nodes"]["server1.k.lab"]["VM_MEM"]))
-rke2 = wizard.build("kubernetes", {"name": "k", "distribution": "rke2", "servers": 1, "agents": 1})
+rke2 = wizard.build("kubernetes", {"name": "k", "distribution": "rke2", "nodes": 2})
 check("an RKE2 agent is sized like its server, because RKE2 documents one figure for both",
       rke2["nodes"]["agent1.k.lab"]["VM_MEM"] == rke2["nodes"]["server1.k.lab"]["VM_MEM"])
 
-mlm = wizard.build("multi-linux", {"name": "m", "clients": 2, "activation_key": "1-lab-key"})
+_ML_IMAGES = ["SLES-16.0-Minimal-VM.x86_64-kvm-and-xen-GM.qcow2", "debian-13-genericcloud-amd64.qcow2",
+              "Rocky-10-GenericCloud-Base.latest.x86_64.qcow2", "unknown-os.qcow2"]
+mlm = wizard.build("multi-linux", {"name": "m", "clients": 4, "registered": 3}, images=_ML_IMAGES)
+_clients = [mlm["nodes"]["client{}.m.lab".format(i)] for i in range(1, 5)]
 check("the server runs the product, and the clients are plain VMs",
-      mlm["nodes"]["smlm.m.lab"]["addons"] == ["smlm"]
-      and len([n for n in mlm["nodes"] if n.startswith("client")]) == 2)
-check("an activation key registers the clients against the lab's own server, which is the one add-on whose "
-      "fields this can fill in",
-      mlm["client_registration"]["client_registration_server"] == "smlm.m.lab"
-      and mlm["client_registration"]["client_registration_activation_key"] == "1-lab-key"
-      and mlm["nodes"]["client1.m.lab"]["addons"] == ["client_registration"])
+      mlm["nodes"]["smlm.m.lab"]["addons"] == ["smlm"] and len(_clients) == 4)
+check("each client boots a reported image of a known operating system, the first a SUSE one",
+      all(os_channels.os_of(c["SOURCE_IMAGE"]) for c in _clients)
+      and _clients[0]["SOURCE_IMAGE"].startswith("SLES-16.0"))
+check("the same lab name picks the same images, so going back and forth does not reshuffle them",
+      wizard.build("multi-linux", {"name": "m", "clients": 4, "registered": 3}, images=_ML_IMAGES)["nodes"]
+      == mlm["nodes"])
+_keys = {k["smlm_activation_key"]: k for k in mlm["smlm"]["smlm_activation_keys"]}
+check("the first clients asked for are registered, each with its own operating system's key",
+      all(c["addons"][0]["client_registration"]["client_registration_activation_key"]
+          == "1-" + os_channels.os_of(c["SOURCE_IMAGE"])["key"] for c in _clients[:3])
+      and not _clients[3].get("addons"))
+check("the server creates one key per client operating system, on a base channel it syncs, the child channels "
+      "read from the server",
+      sorted(_keys) == sorted({os_channels.os_of(c["SOURCE_IMAGE"])["key"] for c in _clients[:3]})
+      and all(k["smlm_activation_key_base_channel"] in mlm["smlm"]["smlm_channels"]
+              and k["smlm_activation_key_auto_child_channels"] == "true"
+              and "smlm_activation_key_child_channels" not in k for k in _keys.values()))
+check("registration points at the lab's own server",
+      mlm["client_registration"]["client_registration_server"] == "smlm.m.lab")
 check("the server is sized for the volumes its documentation asks for",
       int(mlm["nodes"]["smlm.m.lab"]["VM_DSK"]) >= sizing.PRODUCTS["smlm"]["extra_disk_gb"])
+uy = wizard.build("multi-linux", {"name": "u", "product": "uyuni", "clients": 3, "registered": 3},
+                  images=_ML_IMAGES + ["Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2"])
+_uy_clients = [uy["nodes"]["client{}.u.lab".format(i)] for i in range(1, 4)]
+_uy_keys = uy["uyuni"]["uyuni_activation_keys"]
+check("Uyuni: clients boot only images of systems it has common channels for, the first a SUSE one",
+      all(os_channels.supports(os_channels.os_of(c["SOURCE_IMAGE"]), "uyuni") for c in _uy_clients)
+      and _uy_clients[0]["SOURCE_IMAGE"].startswith("Leap-16.0"))
+_uy_oses = {e["key"]: e for e in (os_channels.os_of(c["SOURCE_IMAGE"]) for c in _uy_clients)}
+check("Uyuni: one key per client system on its base channel, created with spacewalk-common-channels",
+      {k["uyuni_activation_key"]: k["uyuni_activation_key_base_channel"] for k in _uy_keys}
+      == {key: e["uyuni_base"] for key, e in _uy_oses.items()}
+      and uy["uyuni"]["uyuni_common_channels"] == os_channels.common_channels(list(_uy_oses.values()))
+      and "smlm" not in uy and uy["client_registration"]["client_registration_server"] == "uyuni.u.lab")
+check("the Multi-Linux workflow asks how many to register, and nothing about an activation key or other add-ons",
+      [st["name"] for st in wizard.steps("multi-linux", images=_ML_IMAGES)
+       if st["name"] in ("registered", "activation_key", "apps")] == ["registered"])
 
-no_key = wizard.build("multi-linux", {"name": "m", "clients": 1, "activation_key": ""})
-check("without a key the clients are still built, and nothing claims to register them",
-      "client_registration" not in no_key and not no_key["nodes"]["client1.m.lab"].get("addons"))
+none = wizard.build("multi-linux", {"name": "m", "clients": 1, "registered": 0}, images=_ML_IMAGES)
+check("with none to register the clients are still built, and nothing claims to register them",
+      "client_registration" not in none and not none["nodes"]["client1.m.lab"].get("addons")
+      and "smlm_activation_keys" not in none["smlm"])
+unknown = wizard.build("multi-linux", {"name": "m", "clients": 1}, images=["unknown-os.qcow2"])
+check("with no reported image of a known system the clients keep the lab's own image and are not registered",
+      "SOURCE_IMAGE" not in unknown["nodes"]["client1.m.lab"] and "client_registration" not in unknown)
 
-harv = wizard.build("virtualization", {"name": "v", "product": "harvester", "nodes": 1})
+# ── the server boots the system its add-on prefers (PLUGIN server_images, read through discovery) ──
+# AlmaLinux sorts first, so it is what the image question would default to: an answer taken from that default
+# cannot pass for the preference.
+_SRV_IMAGES = ["AlmaLinux-10-GenericCloud-latest.x86_64.qcow2", "SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2", "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
+               "SL-Micro.x86_64-6.1-Default-qcow-Build2.qcow2", "Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2",
+               "debian-13-genericcloud-amd64.qcow2"]
+srv = wizard.build("multi-linux", {"name": "s", "clients": 1}, catalogue=CATALOGUE_LIVE, images=_SRV_IMAGES)
+check("SMLM: the server boots the newest SL Micro reported, ahead of SLES, with mgradm and podman",
+      srv["common"]["SOURCE_IMAGE"] == "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2"
+      and srv["smlm"]["smlm_deployment"] == "podman")
+check("SMLM: with a preferred image reported, the image question is not asked",
+      "image" not in [st["name"] for st in wizard.steps("multi-linux", catalogue=CATALOGUE_LIVE, images=_SRV_IMAGES)])
+srv = wizard.build("multi-linux", {"name": "s", "product": "uyuni", "clients": 1}, catalogue=CATALOGUE_LIVE,
+                   images=_SRV_IMAGES)
+check("Uyuni: the server boots openSUSE Leap, and is not given smlm_deployment",
+      srv["common"]["SOURCE_IMAGE"] == "Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2" and "uyuni_deployment" not in srv["uyuni"])
+_asked = [st for st in wizard.steps("multi-linux", catalogue=CATALOGUE_LIVE, images=["debian-13-genericcloud-amd64.qcow2"],
+                                    answers={"product": "uyuni"}) if st["name"] == "image"]
+check("with none of the preferred systems reported, the image question is asked for the server, naming them",
+      len(_asked) == 1 and _asked[0]["title"] == "Which image should the server boot?" and "leap16" in _asked[0]["help"])
+
+# ── os_channels: which system an image is, and what its clients register with ──
+check("os_of: image file names of the examples are told apart",
+      [os_channels.os_of(i).get("key") for i in ("SLES15-SP7-Minimal-VM.x86_64-Cloud-GM.qcow2",
+                                                   "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
+                                                   "Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2",
+                                                   "AlmaLinux-10-GenericCloud-latest.x86_64.qcow2",
+                                                   "ubuntu-24.04-server-cloudimg-amd64.img")]
+      == ["sles15sp7", "slmicro61", "leap16", "alma10", "ubuntu2404"])
+check("os_of: an image of another architecture is not one this registers",
+      os_channels.os_of("debian-13-genericcloud-arm64.qcow2") == {})
+check("supports: SLES needs SCC, so SMLM only; Leap Micro has common channels on Uyuni only",
+      os_channels.supports(os_channels.os_of("SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2"), "smlm")
+      and not os_channels.supports(os_channels.os_of("SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2"), "uyuni")
+      and os_channels.supports(os_channels.os_of("openSUSE-Leap-Micro.x86_64-6.1-Base-qcow.qcow2"), "uyuni")
+      and not os_channels.supports(os_channels.os_of("openSUSE-Leap-Micro.x86_64-6.1-Base-qcow.qcow2"), "smlm"))
+check("common_channels: the sections of every entry, in order, each once",
+      os_channels.common_channels([os_channels.os_of("AlmaLinux-10-GenericCloud-latest.x86_64.qcow2")] * 2)
+      == ["almalinux10", "almalinux10-appstream", "almalinux10-uyuni-client"])
+check("every system has a base channel on some server, and every Uyuni one names the label its sections create",
+      all(e.get("smlm") or e.get("uyuni") for e in os_channels.OSES)
+      and all(e.get("uyuni_base") for e in os_channels.OSES if e.get("uyuni")))
+
+harv = wizard.build("virtualization", {"name": "v", "nodes": 1})
 check("Harvester is a kcluster of its own type, sized by its own documentation",
       harv["kclusters"]["v-harvester"]["clu_type"] == "harvester"
       and int(harv["nodes"]["harvester1.v.lab"]["VM_MEM"]) == sizing.PRODUCTS["harvester"]["memory_mb"])
-kvm = wizard.build("virtualization", {"name": "v", "product": "kvm", "nodes": 2})
-check("a KVM node is a plain VM with no cluster", "kclusters" not in kvm and len(kvm["nodes"]) == 2)
+_virt = [s["name"] for s in wizard.steps("virtualization", accounts=ACCOUNTS, hosts=HOSTS)]
+check("virtualization is SUSE Virtualization only, asked where, how many and how it installs, with no add-on "
+      "or image question", _virt == ["name", "backend", "nodes", "install_method", "image_source"])
+check("each KVM hypervisor reported is offered by name, beside the AWS accounts and no other",
+      [o["value"] for o in wizard.steps("virtualization", accounts=[("aws-tmm", "aws"), ("gcp-tmm", "gcp")],
+                                        hosts=HOSTS)[1]["options"]] == ["kvm:kvm1.mydemo.lab", "account:aws-tmm"])
+check("with no hypervisor reported, this hypervisor is offered",
+      [o["value"] for o in wizard.steps("virtualization")[1]["options"]] == ["libvirt"])
+check("an AWS account asks for the AMI instead of how the nodes install",
+      [s["name"] for s in wizard.steps("virtualization", accounts=ACCOUNTS, hosts=HOSTS,
+                                       answers={"backend": "account:aws-sweep"})][2:] == ["nodes", "ami"])
+on_kvm = wizard.build("virtualization", {"name": "v", "backend": "kvm:kvm1.mydemo.lab", "nodes": 3,
+                                         "install_method": "iso", "image_source": "https://scc.example/v1.9.1/"},
+                      network=NETWORK, hosts=HOSTS)
+_clu = on_kvm["kclusters"]["v-harvester"]
+check("on a KVM hypervisor every node is pinned to it and installs by the method and from the source chosen",
+      all(n["kvm_host"] == "kvm1.mydemo.lab" and "aws_nested_virtualization" not in n
+          for n in on_kvm["nodes"].values()) and len(on_kvm["nodes"]) == 3
+      and _clu["harvester_install_method"] == "iso" and _clu["harvester_image_source"] == "https://scc.example/v1.9.1/"
+      and "SOURCE_IMAGE" not in on_kvm["common"])
+check("the nodes' password is generated, one per lab, beside the generated token",
+      len(_clu["harvester_password"]) >= 16 and _clu["harvester_password"] != _clu["harvester_token"]
+      and wizard.build("virtualization", {"name": "v"})["kclusters"]["v-harvester"]["harvester_password"]
+      != _clu["harvester_password"])
+on_aws = wizard.build("virtualization", {"name": "v", "backend": "account:aws-tmm", "ami": AMI},
+                      accounts=[("aws-tmm", "aws")])
+check("on AWS the nodes boot the AMI with nested virtualization, and no install method is written",
+      on_aws["common"]["SOURCE_IMAGE"] == AMI and "harvester_install_method" not in on_aws["kclusters"]["v-harvester"]
+      and all(n["aws_nested_virtualization"] == "true" for n in on_aws["nodes"].values()))
 
-cloud = wizard.build("kubernetes", {"name": "k", "backend": "account:aws-tmm", "servers": 1, "agents": 0},
+cloud = wizard.build("kubernetes", {"name": "k", "backend": "account:aws-tmm", "nodes": 1},
                      network=NETWORK)
 check("a cloud account is named as one, and the lab's own network is left out: the provider assigns those",
       cloud["common"]["cloud_account"] == "aws-tmm"
@@ -204,19 +329,24 @@ check("a name that is not a DNS label becomes one", wizard.build("vm", {"name": 
 
 
 # ── prerequisites: what an installation may be missing before a workflow can work ──
-check("a Multi-Linux Manager lab needs a registration credential, which nothing here can invent",
-      [m["what"] for m in wizard.prerequisites("multi-linux", {})] == ["a registration credential"])
-check("...and says how to fix it, since the operator is the only one who can",
-      all(m.get("why") and m.get("fix") for m in wizard.prerequisites("multi-linux", {})))
+_smlm = {"product": "smlm"}
+check("a SUSE Multi-Linux Manager server needs a registration credential, which nothing here can invent",
+      [m["what"] for m in wizard.prerequisites("multi-linux", {}, _smlm)] == ["a registration credential"])
+check("...and says how to fix it, naming the credential type the form adds",
+      all(m.get("why") and m.get("fix") and m.get("credential") == "scc"
+          for m in wizard.prerequisites("multi-linux", {}, _smlm)))
+check("it is said only once that server is chosen: not before, and not for Uyuni",
+      wizard.prerequisites("multi-linux", {}) == []
+      and wizard.prerequisites("multi-linux", {}, {"product": "uyuni"}) == [])
 check("with one in the store there is nothing in the way",
-      wizard.prerequisites("multi-linux", SERVICE_ACCOUNTS) == [])
+      wizard.prerequisites("multi-linux", SERVICE_ACCOUNTS, _smlm) == [])
 check("no other workflow asks for anything this installation might not have",
       all(wizard.prerequisites(w, {}) == [] for w in ("kubernetes", "virtualization", "vm")))
 
 mlm = wizard.build("multi-linux", {"name": "m", "clients": 1}, service_accounts=SERVICE_ACCOUNTS)
 check("the server is told the name it will answer to, which the wizard knows and its --validate insists on",
       mlm["smlm"]["smlm_fqdn"] == "smlm.m.lab")
-check("...and the credential the operator chose", mlm["smlm"]["smlm_scc_account"] == "scc-sweep")
+check("...and the credential the operator chose", mlm["smlm"]["scc_account"] == "scc-sweep")
 check("an add-on that needs a credential is not offered as an application either",
       ADDABLE is None or "longhorn" not in ADDABLE)
 check("the probe answered for the add-ons of this checkout, and half of them do need configuration",
@@ -264,7 +394,7 @@ check("the cloud accounts the helper reports are the ones offered as a backend",
       [o["value"] for o in logged_in("wizard-steps", params={"name": ["vm"]})["steps"][1]["options"]]
       == ["libvirt", "account:aws-tmm", "account:gcp-tmm"])
 check("a service credential it reports satisfies the workflow that needs one",
-      logged_in("wizard")["workflows"][1]["prerequisites"] == [])
+      logged_in("wizard-steps", params={"name": ["multi-linux"], "answers": [json.dumps(_smlm)]})["prerequisites"] == [])
 check("...and a build uses them too, so the account chosen in the form is one the lab can name",
       logged_in("wizard-build", "POST", body=json.dumps({"workflow": "vm", "answers": {
           "name": "cloudy", "backend": "account:aws-tmm", "count": 1}}).encode())["config"]["common"]["cloud_account"]
@@ -285,9 +415,9 @@ check("a helper that cannot be reached leaves the form working, with this hyperv
       [o["value"] for o in logged_in("wizard-steps", params={"name": ["vm"]})["steps"][1]["options"]]
       == ["libvirt"])
 
-answered = public("wizard-steps", params={"name": ["virtualization"], "answers": ['{"product": "kvm"}']})
+answered = public("wizard-steps", params={"name": ["virtualization"], "answers": ['{"backend": "account:x"}']})
 check("the answers so far reach the server, which decides what follows from them",
-      [s["name"] for s in answered["steps"]][-2:] == ["apps", "image"])
+      [s["name"] for s in answered["steps"]][-1] == "ami")
 check("an unparseable answers parameter is treated as none rather than failing the request",
       public("wizard-steps", params={"name": ["vm"], "answers": ["{oops"]})["steps"])
 
@@ -326,6 +456,15 @@ check("the dialog is wider than it was, since it now carries two columns",
       ".wizard-dialog { width: min(56rem, 94vw) }" in style)
 check("and becomes one column on a narrow screen rather than squeezing both",
       "@media (max-width:60rem)" in style and ".wizard-split{grid-template-columns:1fr}" in style)
+check("the questions scroll on their own, inside the dialog's height",
+      "grid-template-rows:minmax(0,1fr)" in style.split(".wizard-split{")[1].split("}")[0]
+      and "min-height:0" in style.split(".wizard-split{")[1].split("}")[0]
+      and "overflow-y: auto; min-height: 0" in style.split(".wizard-body {")[1].split("}")[0])
+check("...while Your lab so far stays where it is, scrolling only when it is itself taller",
+      "align-self:start;max-height:100%;overflow-y:auto" in style.split(".wizard-sofar{")[1].split("}")[0])
+check("...and on a narrow screen the two stack and scroll together",
+      ".wizard-split{grid-template-rows:none;overflow-y:auto}" in style
+      and ".wizard-split .wizard-body{overflow:visible}" in style)
 check("the strip and the box are themed from the project's own tokens",
       "var(--accent)" in style.split(".wizard-step.now")[1].split("}")[0]
       and "var(--accent)" in style.split(".wizard-sofar h4{")[1].split("}")[0])
@@ -407,7 +546,12 @@ def _example_definition(name):
 
 def _steps(workflow, answers=None):
     return wizard.steps(workflow, catalogue=CATALOGUE_LIVE, images=IMAGES, addable=ADDABLE,
-                        accounts=ACCOUNTS, service_accounts=SERVICE_ACCOUNTS, examples=EXAMPLES, answers=answers)
+                        accounts=ACCOUNTS, service_accounts=SERVICE_ACCOUNTS, examples=EXAMPLES, answers=answers,
+                        hosts=HOSTS)
+
+
+# The question a workflow's later questions depend on: the server's product, or for virtualization where it is built.
+PIVOTS = {"virtualization": "backend"}
 
 
 def paths(workflow):
@@ -416,17 +560,17 @@ def paths(workflow):
     backend it offers.
 
     A later question can depend on an earlier one, so the whole step list is rebuilt for each value of the
-    question others depend on — the virtualization product today — exactly as a caller re-reads the steps after
-    each answer.
+    question others depend on (PIVOTS) exactly as a caller re-reads the steps after each answer.
     """
-    product_step = next((s for s in _steps(workflow) if s["name"] == "product"), None)
-    products = [o["value"] for o in product_step["options"]] if product_step else [None]
+    pivot = PIVOTS.get(workflow, "product")
+    pivot_step = next((s for s in _steps(workflow) if s["name"] == pivot), None)
+    products = [o["value"] for o in pivot_step["options"]] if pivot_step else [None]
     for product in products:
-        fixed = {"product": product} if product else {}
+        fixed = {pivot: product} if product else {}
         axes = {}
         choices = {}
         for step in _steps(workflow, answers=fixed):
-            if step["name"] == "product":
+            if step["name"] == pivot:
                 continue
             if step["kind"] == "choice":
                 values = [o["value"] for o in step["options"]] or [step["default"]]
@@ -495,7 +639,7 @@ for workflow in [w["name"] for w in wizard.workflows() if w["name"] != "example"
         definition = wizard.build(workflow, dict(answers, name="sweep"), network=NETWORK,
                                   catalogue=CATALOGUE_LIVE, images=IMAGES, addable=ADDABLE,
                                   accounts=ACCOUNTS, service_accounts=SERVICE_ACCOUNTS, examples=EXAMPLES,
-                                  example_definition=_example_definition(answers.get("example")))
+                                  example_definition=_example_definition(answers.get("example")), hosts=HOSTS)
         ok, report = preflight(definition)
         swept += 1
         if not ok:
@@ -520,6 +664,22 @@ for name in offered:
         unchanged.append(name)
 check("and each one is handed over exactly as written: {}".format(", ".join(unchanged) or "all unchanged"),
       not unchanged)
+
+# ── "Your lab so far": the totals wizard_steps() adds up on every answer ─────────────────────────────────────────────
+import discovery  # noqa: E402
+from unittest import mock  # noqa: E402
+
+_installation = {"catalogue": [], "addable_addons": None, "examples": [], "lab_network": {}, "_image_names": [],
+                 "_host_names": []}
+with mock.patch.multiple(discovery, **{k: (lambda v=v: v) for k, v in _installation.items()}):
+    _steps = discovery.wizard_steps("kubernetes", {}, cloud_accounts=[], service_accounts={})
+    _lab = discovery.wizard_build("kubernetes", {}, cloud_accounts=[], service_accounts={})["config"]
+    _cpu, _mem, _disk = lc.total_lab_resources(_lab)
+    check("wizard_steps: the totals are the VM count and summed sizes of the lab wizard_build() makes of the answers",
+          _steps["totals"] == {"vms": len(_lab["nodes"]), "vcpu": _cpu, "ram_mib": _mem, "disk_gib": _disk}
+          and _steps["totals"]["vms"] > 0 and _cpu > 0)
+    check("wizard_steps: answers that cannot make a lab yet give no totals, and the steps still come back",
+          discovery.wizard_steps("example", {}, cloud_accounts=[], service_accounts={})["totals"] is None)
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

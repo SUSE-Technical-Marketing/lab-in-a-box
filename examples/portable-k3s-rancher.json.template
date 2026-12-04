@@ -28,7 +28,6 @@
     }
   },
   "rancher": {
-    "rancher_shorthn": "rancher",
-    "rancher_initial_pwd": "??rancher_initial_pwd"
+    "rancher_shorthn": "rancher"
   }
 }

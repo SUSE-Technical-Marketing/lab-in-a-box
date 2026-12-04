@@ -1,0 +1,366 @@
+#!/usr/bin/env python3.11
+# Part of lab-in-a-box, it will install Odysseus (self-hosted AI workspace: chat, research, memory, notes)
+# Author/s: Raul Mahiques
+# License: GPLv3
+#
+# Schema version: 1.0
+#
+# JSON section: "odysseus" — Odysseus AI workspace, wired to the lab's own Ollama, SearXNG and Chroma, on a kcluster or with podman
+#   odysseus_deployment     : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
+#                             when a kcluster lists "odysseus" in its addons[], "podman" when only a node does
+#                             (options: podman, kubernetes)
+#   odysseus_image          : [OPTIONAL] container image (default: ghcr.io/odysseus-dev/odysseus)
+#   odysseus_image_tag      : [OPTIONAL] tag of that image. "latest" moves with every upstream build; an
+#                             X.Y.Z-<sha> tag pins one (default: latest)
+#   odysseus_port           : [OPTIONAL] port the Service answers on, or the host port in podman mode (default: 7000)
+#   odysseus_admin_user     : [OPTIONAL] the first administrator's user name (default: admin)
+#   odysseus_admin_password : [OPTIONAL] that administrator's password, at least 8 characters. Odysseus reads it on
+#                             its first start only, when it creates the account. Unset generates one, kept for
+#                             later runs and listed in the LAB SUMMARY
+#   odysseus_ns             : [OPTIONAL] namespace (default: odysseus)
+#   odysseus_storage_size   : [OPTIONAL] size of the PersistentVolumeClaim holding its data, its model cache and
+#                             the tools it installs (default: 20Gi)
+#   odysseus_shorthn        : [OPTIONAL] hostname prefix of the ingress (default: odysseus)
+#   odysseus_ingress_class  : [OPTIONAL] ingressClassName of the ingress. Unset takes the kcluster's own ingress
+#                             controller; "none" leaves the class off the ingress entirely
+#   odysseus_data_dir       : [OPTIONAL] host directory holding its data, in podman mode, so a new container keeps
+#                             it (default: /var/lib/odysseus)
+#
+# Kubernetes mode is one Deployment on the first server node's kcluster, its data on a PersistentVolumeClaim, at
+# http://<odysseus_shorthn>.<kcluster>.<domain>. In podman mode it runs as one container on every node that lists
+# "odysseus" in its own addons[], at http://<node>:<odysseus_port>, with its data under odysseus_data_dir and the
+# administrator's credentials in the root-only /etc/odysseus/env. odysseus_ns, odysseus_storage_size,
+# odysseus_shorthn and odysseus_ingress_class apply in kubernetes mode, odysseus_data_dir in podman mode.
+#
+# Wiring, read from where the lab runs each add-on (in-cluster Services on the same kcluster, otherwise the
+# ingress or the node): the lab's ollama (or a model add-on that brings one) becomes OLLAMA_BASE_URL, which
+# Odysseus scans for models; searxng becomes SEARXNG_INSTANCE, its web search; chromadb becomes CHROMADB_HOST and
+# CHROMADB_PORT, its vector memory; ntfy is added as its ntfy integration (Settings > Integrations), through
+# Odysseus's own code run inside the container, unless one is already there. An add-on the lab does not install is
+# left out, and Odysseus works without it.
+# No Docker socket is mounted, so Odysseus's own container-launching features are not available.
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "odysseus",
+    # kubernetes mode is a Deployment behind an ingress, podman mode one container on a node.
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
+    "requires_kubernetes": None,
+    # Its data lives on a PersistentVolumeClaim, and its interface is reached through an ingress.
+    "requires_cluster": ["storageclass", "ingress"],
+    "aux_services": [],
+    "check": True,
+}
+
+import hashlib
+import json
+import secrets
+import shlex
+import sys
+from pathlib import Path
+
+for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().parent.parent / "libs")):
+    if Path(_candidate).is_dir() and _candidate not in sys.path:
+        sys.path.insert(0, _candidate)
+
+import addon_common as ac  # noqa: E402
+import apps  # noqa: E402
+import k8s  # noqa: E402
+import lab_secrets  # noqa: E402
+import ollama_common  # noqa: E402
+import placement  # noqa: E402
+import podman_service as ps  # noqa: E402
+import primary  # noqa: E402
+from lab_creation import process_template, ssh_output, ssh_run, warn  # noqa: E402
+
+DEFAULT_IMAGE = "ghcr.io/odysseus-dev/odysseus"
+DEFAULT_IMAGE_TAG = "latest"
+DEFAULT_NS = "odysseus"
+DEFAULT_STORAGE_SIZE = "20Gi"
+DEFAULT_SHORTHN = "odysseus"
+DEFAULT_ADMIN_USER = "admin"
+DEFAULT_DATA_DIR = "/var/lib/odysseus"
+CONTAINER = "odysseus"
+# The port the image listens on, and its health route.
+CONTAINER_PORT = 7000
+HEALTH = "/api/health"
+# Where the image keeps what it writes, each one a directory under the data volume (its own compose file's layout).
+MOUNTS = (("data", "/app/data"), ("logs", "/app/logs"), ("ssh", "/app/.ssh"),
+          ("huggingface", "/app/.cache/huggingface"), ("local", "/app/.local"))
+SECRET = "odysseus-admin"
+CONFIGMAP = "odysseus-env"
+PASSWORD_KEY = "ODYSSEUS_ADMIN_PASSWORD"
+PODMAN_ENV = "/etc/odysseus/env"
+PASSWORD_MIN = 8
+# The ports of the add-ons it is wired to, as their own defaults.
+SEARXNG_PORT = 8080
+CHROMADB_PORT = 8000
+NTFY_PORT = 8091
+# The user the image runs Odysseus as (its PUID/PGID default), which owns what is written under /app/data.
+APP_USER = "1000:1000"
+# Adds the lab's ntfy (sys.argv[1]) as Odysseus's ntfy integration through its own add_integration(), run inside
+# the container, unless one is already there; prints "added" or "kept".
+REGISTER_NTFY = (
+    "import sys\n"
+    "from src.integrations import load_integrations, add_integration\n"
+    "if any(i.get('preset') == 'ntfy' for i in load_integrations()):\n"
+    "    print('kept')\n"
+    "else:\n"
+    "    add_integration({'preset': 'ntfy', 'name': 'ntfy', 'base_url': sys.argv[1]})\n"
+    "    print('added')\n")
+# How long a fresh container gets to answer: the image is large and its first start prepares its data.
+START_WAIT = 600
+
+
+def image(cfg: dict) -> str:
+    """The image and tag the lab runs."""
+    return "{}:{}".format(cfg.get("odysseus_image") or DEFAULT_IMAGE, cfg.get("odysseus_image_tag") or DEFAULT_IMAGE_TAG)
+
+
+def admin_user(cfg: dict) -> str:
+    """The first administrator's user name."""
+    return str(cfg.get("odysseus_admin_user") or DEFAULT_ADMIN_USER)
+
+
+def fqdn(cfg: dict, clu_name: str, mydomain: str) -> str:
+    """The hostname the ingress answers for."""
+    return ".".join(p for p in (str(cfg.get("odysseus_shorthn") or DEFAULT_SHORTHN), clu_name, mydomain) if p)
+
+
+def _outside(definition: dict, addon: str, clu_name: str) -> bool:
+    """Whether an Odysseus on kcluster `clu_name` ("" with podman) reaches `addon` from outside its kcluster."""
+    return not clu_name or placement.location(definition, addon) != (placement.KUBERNETES, clu_name)
+
+
+def wiring(definition: dict, clu_name: str = "", node: str = "") -> dict:
+    """
+    The environment that points Odysseus at the lab's own add-ons, for an Odysseus on kcluster `clu_name` or, with
+    podman, on `node`: in-cluster Services for an add-on on the same kcluster, otherwise its ingress or its node.
+    """
+    env = {}
+    host, port = placement.endpoint(definition, "searxng", SEARXNG_PORT,
+                                    outside_cluster=_outside(definition, "searxng", clu_name))
+    if host:
+        env["SEARXNG_INSTANCE"] = "http://{}:{}".format(host, port)
+    host, port = placement.endpoint(definition, "chromadb", CHROMADB_PORT,
+                                    outside_cluster=_outside(definition, "chromadb", clu_name))
+    if host:
+        env["CHROMADB_HOST"], env["CHROMADB_PORT"] = host, str(port)
+    if clu_name:
+        ollama = ollama_common.service_url(definition, clu_name) or ollama_common.podman_url_for(definition) \
+            or ollama_common.ingress_url(definition)
+    else:
+        ollama = ollama_common.podman_url_for(definition, prefer=node) or ollama_common.ingress_url(definition)
+    if ollama:
+        # Odysseus scans the host and the port of this URL for models, so an ingress URL names its port.
+        env["OLLAMA_BASE_URL"] = ollama if ollama.count(":") > 1 else ollama + ":80"
+    return env
+
+
+def ntfy_url(definition: dict, clu_name: str = "", node: str = "") -> str:
+    """The lab's ntfy as an Odysseus on kcluster `clu_name` or, with podman, on `node` reaches it; "" without one."""
+    host, port = placement.endpoint(definition, "ntfy", NTFY_PORT, outside_cluster=_outside(definition, "ntfy", clu_name))
+    return "http://{}:{}".format(host, port) if host else ""
+
+
+def register_ntfy(hostname: str, exec_prefix: str, url: str) -> None:
+    """
+    Make the lab's ntfy at `url` Odysseus's ntfy integration, by running REGISTER_NTFY with `exec_prefix`, the
+    command that runs a program in the Odysseus container as its own user, on `hostname`. A failure is warned about,
+    with how to add it by hand: Odysseus works without it.
+    """
+    result = ssh_run(hostname, "{} python -c {} {}".format(exec_prefix, shlex.quote(REGISTER_NTFY), shlex.quote(url)),
+                     check=False, capture=True)
+    if result.returncode != 0:
+        warn("odysseus: could not add the lab's ntfy ({}) as its ntfy integration; add it under Settings > "
+             "Integrations with the ntfy preset".format(url))
+        return
+    print("  ntfy: {} ({})".format(url, "already set" if "kept" in (result.stdout or "") else "added as its ntfy "
+                                         "integration; choose ntfy as the reminder channel in its settings"))
+
+
+def environment(definition: dict, cfg: dict, public_url: str, clu_name: str = "", node: str = "") -> dict:
+    """Everything the container is started with but the administrator's password."""
+    env = {"ODYSSEUS_ADMIN_USER": admin_user(cfg), "ALLOWED_ORIGINS": public_url}
+    env.update(wiring(definition, clu_name=clu_name, node=node))
+    return env
+
+
+def revision(env: dict) -> str:
+    """A short digest of the environment, carried as a pod annotation so that a changed one rolls the pod."""
+    return hashlib.sha256(json.dumps(env, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+
+
+def template_variables(cfg: dict, host: str, ingress_class: str, env: dict) -> dict:
+    """Everything the manifest template needs."""
+    return {
+        "odysseus_ns": ac.require_k8s_name(cfg, "odysseus_ns", DEFAULT_NS),
+        "odysseus_image": str(cfg.get("odysseus_image") or DEFAULT_IMAGE),
+        "odysseus_image_tag": str(cfg.get("odysseus_image_tag") or DEFAULT_IMAGE_TAG),
+        "odysseus_port": str(cfg.get("odysseus_port") or CONTAINER_PORT),
+        "odysseus_container_port": str(CONTAINER_PORT),
+        "odysseus_storage_size": str(cfg.get("odysseus_storage_size") or DEFAULT_STORAGE_SIZE),
+        "odysseus_secret": SECRET,
+        "odysseus_configmap": CONFIGMAP,
+        "odysseus_env_revision": revision(env),
+        "odysseus_fqdn": host,
+        # An empty class leaves the ingress without ingressClassName, so the cluster's default controller serves it.
+        "odysseus_ingress_class_line": "ingressClassName: {}".format(ingress_class) if ingress_class else "",
+    }
+
+
+# ── installing ───────────────────────────────────────────────────────────────
+
+def admin_secret(hostname: str, ns: str, cfg: dict) -> str:
+    """
+    The Secret holding the administrator's password: replaced when odysseus_admin_password is set, otherwise created
+    once with a generated one. Returns the password in it. The password travels in an environment variable.
+    """
+    create = ("kubectl create secret generic {} -n {} --from-literal={}=\"$ODY_PASSWORD\"").format(
+        shlex.quote(SECRET), shlex.quote(ns), PASSWORD_KEY)
+    if cfg.get("odysseus_admin_password"):
+        cmd = create + " --dry-run=client -o yaml | kubectl apply -f -"
+    else:
+        cmd = "kubectl get secret {} -n {} >/dev/null 2>&1 || {}".format(shlex.quote(SECRET), shlex.quote(ns), create)
+    ssh_run(hostname, "ODY_PASSWORD={} bash -c {}".format(
+        shlex.quote(str(cfg.get("odysseus_admin_password") or secrets.token_urlsafe(18))), shlex.quote(cmd)))
+    return ssh_output(hostname, "kubectl get secret {} -n {} -o jsonpath='{{.data.{}}}' | base64 -d".format(
+        shlex.quote(SECRET), shlex.quote(ns), PASSWORD_KEY))
+
+
+def write_environment(hostname: str, ns: str, env: dict) -> None:
+    """Put the wiring into the ConfigMap the pod reads its environment from."""
+    literals = " ".join("--from-literal={}".format(shlex.quote("{}={}".format(k, v))) for k, v in sorted(env.items()))
+    ssh_run(hostname, "kubectl create configmap {} -n {} {} --dry-run=client -o yaml | kubectl apply -f -".format(
+        shlex.quote(CONFIGMAP), shlex.quote(ns), literals))
+
+
+def setup_odysseus(hostname: str, clu_name: str, mydomain: str, definition: dict, cfg: dict,
+                   templ_addons_loc: str, ingress_class: str = "") -> str:
+    """Install Odysseus on the kcluster `hostname` belongs to, and return the hostname its ingress answers for."""
+    ns = ac.require_k8s_name(cfg, "odysseus_ns", DEFAULT_NS)
+    host = fqdn(cfg, clu_name, mydomain)
+    env = environment(definition, cfg, "http://{}".format(host), clu_name=clu_name)
+    ssh_run(hostname, ac.namespace_command(ns))
+    password = admin_secret(hostname, ns, cfg)
+    write_environment(hostname, ns, env)
+    print("- Deploying Odysseus {} in namespace {}, behind {}".format(image(cfg), ns, host))
+    ssh_run(hostname, "kubectl apply -f -", input_text=process_template(
+        "{}/odysseus/odysseus.yml.tmpl".format(str(templ_addons_loc).rstrip("/")),
+        template_variables(cfg, host, ingress_class, env)))
+    _print_wiring(env)
+    ntfy = ntfy_url(definition, clu_name=clu_name)
+    if ntfy:
+        ssh_run(hostname, "kubectl -n {} rollout status deployment/odysseus --timeout={}s".format(
+            shlex.quote(ns), START_WAIT), check=False)
+        register_ntfy(hostname, "kubectl -n {} exec deployment/odysseus -- gosu {}".format(shlex.quote(ns), APP_USER),
+                      ntfy)
+    print("Odysseus installed at http://{} (user {})".format(host, admin_user(cfg)))
+    if not cfg.get("odysseus_admin_password"):
+        lab_secrets.report("odysseus admin password, user {} ({})".format(admin_user(cfg), host), password)
+    return host
+
+
+def setup_odysseus_podman(hostname: str, definition: dict, cfg: dict) -> str:
+    """Run Odysseus as a podman container on `hostname` from the section `cfg`; returns its URL."""
+    port = int(cfg.get("odysseus_port") or CONTAINER_PORT)
+    data_dir = str(cfg.get("odysseus_data_dir") or DEFAULT_DATA_DIR).rstrip("/")
+    url = placement.node_url(hostname, port)
+    password = str(cfg.get("odysseus_admin_password") or "") or ps.env_value(hostname, PODMAN_ENV, PASSWORD_KEY) \
+        or secrets.token_urlsafe(18)
+    env = environment(definition, cfg, url, node=hostname)
+    ps.write_env_file(hostname, PODMAN_ENV, {PASSWORD_KEY: password})
+    ssh_run(hostname, "mkdir -p {}".format(" ".join(shlex.quote("{}/{}".format(data_dir, sub)) for sub, _p in MOUNTS)))
+    ps.deploy(hostname, CONTAINER, image(cfg), description="Odysseus AI workspace (lab-in-a-box)",
+              ports=["{}:{}".format(port, CONTAINER_PORT)], env=env, env_file=PODMAN_ENV,
+              volumes=["{}/{}:{}:Z".format(data_dir, sub, path) for sub, path in MOUNTS])
+    ps.wait_for_http(hostname, "http://127.0.0.1:{}{}".format(port, HEALTH), timeout=START_WAIT, what="Odysseus")
+    _print_wiring(env)
+    ntfy = ntfy_url(definition, node=hostname)
+    if ntfy:
+        register_ntfy(hostname, "podman exec -u {} {}".format(APP_USER, CONTAINER), ntfy)
+    print("Odysseus on {}: {} (user {})".format(hostname, url, admin_user(cfg)))
+    print("The node itself must allow traffic on port {}: this add-on manages no firewall or security "
+          "group".format(port))
+    if not cfg.get("odysseus_admin_password"):
+        lab_secrets.report("odysseus admin password, user {} ({})".format(admin_user(cfg), url), password)
+    return url
+
+
+def _print_wiring(env: dict) -> None:
+    """Say which of the lab's add-ons Odysseus was pointed at."""
+    for name, value in (("Ollama", env.get("OLLAMA_BASE_URL")), ("SearXNG", env.get("SEARXNG_INSTANCE")),
+                        ("Chroma", env.get("CHROMADB_HOST") and "{}:{}".format(env["CHROMADB_HOST"],
+                                                                              env["CHROMADB_PORT"]))):
+        print("  {}: {}".format(name, value or "not in this lab"))
+
+
+# ── --check ──────────────────────────────────────────────────────────────────
+
+def _check(c):
+    """Compare the deployed Odysseus with the lab's own "odysseus" section."""
+    cfg = c.definition.get("odysseus", {}) or {}
+    host = c.vm_name
+    if not host:
+        c.fail("no target node to check: $_vm_name names none")
+        return
+    if placement.deployment(c.definition, "odysseus", cfg) != placement.KUBERNETES:
+        node_cfg = k8s.addon_node_config(c.definition, "odysseus", host)
+        c.expect("the odysseus container on {}".format(host), "running",
+                 "running" if ps.is_running(host, CONTAINER) else "absent")
+        c.expect("the image of the odysseus container", image(node_cfg), ps.container_image(host, CONTAINER))
+        return
+    ns = str(cfg.get("odysseus_ns") or DEFAULT_NS)
+    ready = ssh_output(host, "kubectl -n {} get deployment odysseus -o jsonpath='{{.status.readyReplicas}}' "
+                             "2>/dev/null".format(shlex.quote(ns))) or "0"
+    c.expect("the ready odysseus pods in {}".format(ns), "1", ready)
+    deployed = ssh_output(host, "kubectl -n {} get deployment odysseus -o jsonpath="
+                                "'{{.spec.template.spec.containers[0].image}}' 2>/dev/null".format(shlex.quote(ns)))
+    c.expect("the image of the odysseus deployment", image(cfg), deployed)
+
+
+# ── validation ───────────────────────────────────────────────────────────────
+
+def _validate(v):
+    cfg = v.definition.get("odysseus", {}) or {}
+    v.vns("odysseus")
+    v.vport("odysseus", "odysseus_port")
+    placement.validate(v, "odysseus")
+    password = cfg.get("odysseus_admin_password")
+    if ac.given(password) and len(str(password)) < PASSWORD_MIN:
+        v.errors.append("[ERROR] odysseus.odysseus_admin_password is too short: Odysseus refuses fewer than {} "
+                        "characters and then creates no administrator".format(PASSWORD_MIN))
+    v.vsize("odysseus", "odysseus_storage_size")
+
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN, check_fn=_check)
+
+    if len(sys.argv) < 2:
+        print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
+        sys.exit(1)
+    definition = primary.load_definition(sys.argv[1])
+    cfg = definition.get("odysseus", {}) or {}
+    if placement.deployment(definition, "odysseus", cfg) != placement.KUBERNETES:
+        for vm_name in placement.podman_nodes(definition, "odysseus"):
+            setup_odysseus_podman(vm_name, definition, k8s.addon_node_config(definition, "odysseus", vm_name))
+        return
+
+    target = k8s.first_server_node(definition)
+    if not target:
+        sys.exit(1)
+    vm_name, _ssh_cmd = target
+    clu_name = k8s.get_vm_kcluster(definition, vm_name)
+    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
+    ingress_class = cfg.get("odysseus_ingress_class") or (
+        k8s.cluster_choice(definition, clu_name, apps.CLUSTER_INGRESS) if clu_name else "")
+    host = setup_odysseus(vm_name, clu_name, clu_cfg.get("mydomain", ""), definition, cfg,
+                          primary.load_defaults().get("_templ_addons_loc", "/usr/share/lab_creation/templates/addons/"),
+                          ingress_class="" if ingress_class == "none" else ingress_class)
+    ac.register_service_dns(definition, clu_name, host)
+
+
+if __name__ == "__main__":
+    main()

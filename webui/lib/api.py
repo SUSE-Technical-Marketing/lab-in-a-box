@@ -30,7 +30,7 @@ def _wizard(action, method, params, data, clouds, services):
     admin.ACTIONS entry and is gated there, as before.
     """
     if action == "wizard" and method == "GET":
-        return {"workflows": discovery.wizard_workflows(service_accounts=services),
+        return {"workflows": discovery.wizard_workflows(),
                 "network": discovery.lab_network(), "accounts": bool(clouds)}
     if action == "wizard-steps" and method == "GET":
         # The answers so far ride along as JSON, because a GET is what the browser reads steps with and a later
@@ -85,7 +85,7 @@ def dispatch(action, method, params, body, user=None, https=False):
                                       "identity to %s" % (user, admin.authorized_file())}
             data = json.loads(body.decode("utf-8") or "{}") if body else {}
             try:
-                status, obj = 200, admin.dispatch(action, method, params, data)
+                status, obj = 200, admin.dispatch(action, method, params, data, user=user)
             except Exception as e:
                 admin.audit(user, action, "failed: {}".format(type(e).__name__))
                 raise

@@ -1,0 +1,92 @@
+{
+ "fields": {
+  "anthropic_account": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "anthropic_api_key": {
+   "credential": "anthropic",
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "azure_openai_account": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "azure_openai_api_key": {
+   "credential": "azure_openai",
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "gemini_account": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "gemini_api_key": {
+   "credential": "gemini",
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "kagent_model": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "kagent_ns": {
+   "default": "kagent-system",
+   "required": false,
+   "type": "namespace"
+  },
+  "kagent_ollama_host": {
+   "default": "ollama.ollama.svc.cluster.local:11434, where the ollama addon installs it",
+   "required": false,
+   "type": "string"
+  },
+  "kagent_provider": {
+   "default": "openAI",
+   "enum": [
+    "openAI",
+    "anthropic",
+    "gemini",
+    "azureOpenAI",
+    "ollama"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "kagent_registry": {
+   "default": "oci://ghcr.io/kagent-dev/kagent/helm",
+   "required": false,
+   "type": "string"
+  },
+  "kagent_shorthn": {
+   "default": "kagent",
+   "required": false,
+   "type": "string"
+  },
+  "kagent_version": {
+   "default": "",
+   "required": false,
+   "type": "version"
+  },
+  "openai_account": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "openai_api_key": {
+   "credential": "openai",
+   "default": "",
+   "required": false,
+   "type": "string"
+  }
+ },
+ "schema": "addon:kagent",
+ "version": "3.0"
+}

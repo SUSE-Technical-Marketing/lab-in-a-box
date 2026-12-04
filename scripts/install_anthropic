@@ -3,16 +3,29 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.1
+# Schema version: 2.3
 #
-# JSON section: "anthropic" — Anthropic Claude API proxy (LiteLLM)
-#   anthropic_api_key   : [MANDATORY] Anthropic API key (from https://console.anthropic.com)
+# JSON section: "anthropic" — Anthropic Claude API proxy (LiteLLM), on a kcluster or as a podman container on a node
+#   anthropic_api_key   : (credential: anthropic, secret) [OPTIONAL] Anthropic API key (from
+#                         https://console.anthropic.com). Required unless a "anthropic" credential holds it.
+#   anthropic_account   : [OPTIONAL] name of a "anthropic" credential file holding anthropic_api_key; unset, the only
+#                         such file in the store is used
 #   anthropic_model     : [OPTIONAL] default Claude model (default: anthropic/claude-sonnet-5)
 #                         Examples: anthropic/claude-opus-5, anthropic/claude-haiku-4-5
 #   anthropic_version   : [OPTIONAL] litellm-helm chart version (empty = latest)
 #   anthropic_chart     : [OPTIONAL] litellm-helm chart (default: oci://ghcr.io/berriai/litellm-helm)
 #   anthropic_ns        : [OPTIONAL] namespace (default: anthropic)
 #   anthropic_shorthn   : [OPTIONAL] hostname prefix (default: anthropic)
+#   anthropic_deployment : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
+#                          when a kcluster lists "anthropic" in its addons[], "podman" when only a node does
+#                          (options: podman, kubernetes)
+#   anthropic_image      : [OPTIONAL] LiteLLM container image, in podman mode (default: ghcr.io/berriai/litellm)
+#   anthropic_image_tag  : [OPTIONAL] tag of that image, in podman mode (default: main-stable)
+#   anthropic_port       : [OPTIONAL] host port the proxy answers on, in podman mode (default: 4000)
+#
+# In podman mode the proxy answers at http://<node>:<anthropic_port>/v1 on every node that lists "anthropic" in
+# its own addons[], and its master key is in /etc/litellm/anthropic/env there (libs/litellm_common.py). The
+# chart, namespace and hostname fields apply in kubernetes mode.
 #
 # Same shape as the "gemini" addon: deploys LiteLLM as an OpenAI-compatible proxy, this time in front
 # of Anthropic's own API. Any OpenAI SDK/client can reach Claude models through the resulting endpoint.
@@ -21,8 +34,9 @@ __version__ = "__LABVERSION__"
 
 PLUGIN = {
     "name": "anthropic",
-    "targets": ["container"],
-    "layers": ["kubernetes"],
+    # kubernetes mode is the litellm-helm chart on a kcluster, podman mode one container on a node.
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
     "requires_kubernetes": None,
     "aux_services": [],
 }
@@ -38,13 +52,15 @@ import addon_common as ac  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
 import litellm_common  # noqa: E402
+import placement  # noqa: E402
 from lab_creation import setup_helm  # noqa: E402
 
 
 def _validate(v):
-    v.vreq("anthropic", "anthropic_api_key")
+    litellm_common.validate_key(v, "anthropic")
     v.vns("anthropic")
     v.vver("anthropic")
+    litellm_common.validate_podman(v, "anthropic")
 
 
 def setup_anthropic(hostname: str, clu_name: str, mydomain: str, cfg: dict) -> str:
@@ -65,6 +81,11 @@ def main():
         sys.exit(1)
     lab_file = sys.argv[1]
     definition = primary.load_definition(lab_file)
+    cfg = litellm_common.with_key("anthropic", definition.get("anthropic", {}) or {})
+    if placement.deployment(definition, "anthropic", cfg) != placement.KUBERNETES:
+        litellm_common.install_podman_nodes(definition, "anthropic", "claude",
+                                            default_model="anthropic/claude-sonnet-5")
+        return
 
     target = k8s.first_server_node(definition)
     if not target:
@@ -73,9 +94,9 @@ def main():
 
     clu_name = k8s.get_vm_kcluster(definition, vm_name)
     clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
-    cfg = definition.get("anthropic", {}) or {}
     if not cfg.get("anthropic_api_key"):
-        print("ERROR: anthropic.anthropic_api_key is mandatory.", file=sys.stderr)
+        print("ERROR: anthropic.anthropic_api_key is mandatory: set it, set anthropic_account to a 'anthropic' credential file, or keep "
+              "exactly one such file in the store.", file=sys.stderr)
         sys.exit(1)
 
     setup_helm(vm_name, clu_name, online=definition.get("common", {}).get("online") == "1")

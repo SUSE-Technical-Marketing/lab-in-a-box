@@ -22,7 +22,7 @@
 # credentials, and its claude-code and claude-oauth provider plugins are for local testing only; neither is
 # configured here.
 #
-# Schema version: 1.0
+# Schema version: 1.1
 #
 # JSON section: "antseed" — Antseed, a peer-to-peer AI inference marketplace
 #   antseed_role         : "buyer" runs the local proxy, "seller" serves requests, "both" does each.
@@ -46,9 +46,9 @@
 #   antseed_desktop_url  : base URL the desktop asset is fetched from. The release tag and the file name are
 #                          appended, so a lab with no internet can point this at its own mirror.
 #                          (default: https://github.com/Antseed/antseed/releases/download)
-#   antseed_identity_hex : the node's Antseed identity key, written to the environment file as
+#   antseed_identity_hex : (credential: antseed, secret) the node's Antseed identity key, written to the environment file as
 #                          ANTSEED_IDENTITY_HEX. Unset, Antseed makes its own on first start.
-#   antseed_passphrase   : the passphrase for that key, written as ANTSEED_PASSPHRASE.
+#   antseed_passphrase   : (credential: antseed, secret) the passphrase for that key, written as ANTSEED_PASSPHRASE.
 #   antseed_account      : name of an encrypted credential file of kind "antseed" under
 #                          /etc/lab_creation/credentials/ to read antseed_identity_hex and antseed_passphrase
 #                          from. It is auto-discovered when exactly one such file exists and this is unset.

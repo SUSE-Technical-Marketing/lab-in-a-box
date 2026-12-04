@@ -288,6 +288,31 @@ job_json = json.loads((helper_jobs / out["job"] / "job.json").read_text())
 check("the job records which example it is building",
       job_json.get("lab") == "shipped-one.json" and job_json.get("example") is True)
 
+# ── the job's creator, the one its generated secrets are shown to ─────────────
+argv_log.unlink()
+r, out = helper(["lab-create", "--example", "shipped-one.json", "--user", "alice"])
+job_json = json.loads((helper_jobs / out["job"] / "job.json").read_text())
+check("lab-create --user records who started the job and the name its secrets are kept under",
+      job_json.get("user") == "alice" and job_json.get("secrets_lab") == "shipped-one"
+      and "--user" not in ran_with())
+import lab_secrets  # noqa: E402
+
+lab_secrets.secrets_dir().mkdir(parents=True, exist_ok=True)
+lab_secrets.lab_path("shipped-one").write_text(json.dumps({"demo admin password": "S3CR3T"}))
+r, mine = helper(["lab-secrets", out["job"], "--user", "alice"])
+check("lab-secrets: the job's creator gets the lab's generated secrets",
+      r.returncode == 0 and mine == {"secrets": {"demo admin password": "S3CR3T"}})
+for who in ("bob", ""):
+    r, theirs = helper(["lab-secrets", out["job"], "--user", who])
+    check("lab-secrets: refused to {!r}, who did not create it".format(who),
+          r.returncode != 0 and "S3CR3T" not in r.stdout.decode() and "only the user who created" in theirs.get("error", ""))
+argv_log.unlink()
+r, anon = helper(["lab-create", "--example", "shipped-one.json"])
+r, theirs = helper(["lab-secrets", anon["job"], "--user", "alice"])
+check("lab-secrets: a job started by nobody named shows its secrets to nobody", r.returncode != 0)
+lab_secrets.remove("shipped-one")
+ran_with()
+
 for args, expected in ((["lab-create", "--example", "nope.json"], "no example lab"),
                        (["lab-create", "--example", "../etc/passwd"], "invalid example lab name"),
                        (["lab-create", "--example"], "needs a name"),
@@ -311,6 +336,12 @@ with mock.patch.object(admin, "helper", lambda args, stdin=None: {"args": args, 
           answer["stdin"] == {"passphrase": "s3cret"} and "s3cret" not in " ".join(answer["args"]))
     saved = admin.dispatch("create", "POST", {}, {"filename": "mylab.json"})
     check("a saved lab is still created by its file name", saved["args"] == ["lab-create", "mylab.json"])
+    mine = admin.dispatch("create", "POST", {}, {"filename": "mylab.json"}, user="alice")
+    check("admin create names the logged-in user to the helper", mine["args"] == ["lab-create", "mylab.json",
+                                                                                   "--user", "alice"])
+    asked = admin.dispatch("lab-secrets", "GET", {"id": ["job-1"]}, {}, user="alice")
+    check("admin lab-secrets asks the helper for that job, as that user",
+          asked["args"] == ["lab-secrets", "job-1", "--user", "alice"])
 
 # ── a config file the caller cannot read counts as no config file ────────────
 # /etc/lab_creation.cfg is root-only on a real automation node and the lab-builder's web process is not root:

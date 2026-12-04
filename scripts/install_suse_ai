@@ -3,19 +3,19 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.3
+# Schema version: 3.1
 #
 # JSON section: "suse_ai" — SUSE's own Ollama + Open WebUI + Milvus AI stack
-#   suse_ai_registry_user      : [MANDATORY] SUSE Application Collection user. This is an Application Collection entitlement, separate
+#   appcollection_user      : (credential: appcollection) [MANDATORY] SUSE Application Collection user. This is an Application Collection entitlement, separate
 #                                from the SCC registration code.
-#   suse_ai_registry_password  : [MANDATORY] Application Collection access token
-#   suse_ai_registry_account   : [OPTIONAL] name of an encrypted credential file of kind "appcollection" under
+#   appcollection_password  : (credential: appcollection, secret) [MANDATORY] Application Collection access token
+#   appcollection_account   : [OPTIONAL] name of an encrypted credential file of kind "appcollection" under
 #                                /etc/lab_creation/credentials/ for the registry user and token. It is auto-discovered when exactly
 #                                one such file exists and this is unset. The plaintext fields remain valid.
-#   suse_ai_regcode            : [OPTIONAL] SCC registration code of a SUSE AI subscription, for registry.suse.com. When set, a second
+#   scc_regcode            : (credential: scc, secret) [OPTIONAL] SCC registration code of a SUSE AI subscription, for registry.suse.com. When set, a second
 #                                pull secret (suse-ai-registry) is created and Helm logs in to registry.suse.com as "regcode".
-#   suse_ai_scc_account        : [OPTIONAL] name of an encrypted credential file of kind "scc" whose scc_regcode is used as
-#                                suse_ai_regcode. Never auto-discovered: an SCC file usually holds a SLES code, not a SUSE AI one.
+#   scc_account        : [OPTIONAL] name of an encrypted credential file of kind "scc" whose scc_regcode is used as
+#                                scc_regcode. Never auto-discovered: an SCC file usually holds a SLES code, not a SUSE AI one.
 #   suse_ai_registry           : OCI registry host (default: dp.apps.rancher.io)
 #   suse_ai_ns                 : namespace, SUSE's documented default (default: suse-private-ai)
 #   suse_ai_components         : space-separated components (default: "ollama open-webui"). Add "milvus" for local RAG vector search.
@@ -64,6 +64,7 @@ import addon_common as ac  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
 from appco_common import SECRET_NAME as _APPCO_SECRET, helm_login, pull_secret, pull_secret_pairs, set_flags  # noqa: E402
+import appco_common  # noqa: E402
 from lab_creation import setup_helm, ssh_run  # noqa: E402
 
 _DEFAULT_COMPONENTS = ["ollama", "open-webui"]
@@ -74,10 +75,8 @@ _CERT_MANAGER_NS = "cert-manager"
 
 
 def _validate(v):
-    v.vreq_or_credential("suse_ai", "suse_ai_registry_user", "appcollection",
-                          account_field="suse_ai_registry_account")
-    v.vreq_or_credential("suse_ai", "suse_ai_registry_password", "appcollection",
-                          account_field="suse_ai_registry_account")
+    v.vreq_or_credential("suse_ai", "appcollection_user", "appcollection")
+    v.vreq_or_credential("suse_ai", "appcollection_password", "appcollection")
     v.vns("suse_ai")
     v.vbool("suse_ai", "suse_ai_gpu")
 
@@ -139,22 +138,17 @@ def setup_suse_ai_component(hostname: str, registry: str, component: str, ns: st
 
 
 def suse_regcode(cfg: dict) -> str:
-    """suse_ai_regcode, or scc_regcode from the "scc" credential file named by suse_ai_scc_account; "" when neither is set."""
-    if cfg.get("suse_ai_scc_account"):
-        return primary.load_service_credential(cfg["suse_ai_scc_account"]).get("scc_regcode") or ""
-    return cfg.get("suse_ai_regcode") or ""
+    """scc_regcode, or scc_regcode from the "scc" credential file named by scc_account; "" when neither is set."""
+    if cfg.get("scc_account"):
+        return primary.load_service_credential(cfg["scc_account"]).get("scc_regcode") or ""
+    return cfg.get("scc_regcode") or ""
 
 
 def setup_suse_ai(hostname: str, clu_name: str, mydomain: str, cfg: dict) -> str:
     """Install the configured SUSE AI components; returns the Open WebUI hostname, "" when open-webui is not installed."""
-    creds = ac.resolve_credential(cfg, "appcollection", {
-        "appcollection_user": "suse_ai_registry_user",
-        "appcollection_password": "suse_ai_registry_password",
-    }, account_key="suse_ai_registry_account")
-    registry_user = creds["appcollection_user"]
-    registry_password = creds["appcollection_password"]
+    registry_user, registry_password = appco_common.credentials(cfg)
     if not registry_user or not registry_password:
-        print("ERROR: suse_ai_registry_user and suse_ai_registry_password are mandatory "
+        print("ERROR: appcollection_user and appcollection_password are mandatory "
               "(SUSE Application Collection entitlement — see https://apps.rancher.io).", file=sys.stderr)
         sys.exit(1)
 

@@ -1,0 +1,116 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: odysseus-data
+  namespace: ${odysseus_ns:-odysseus}
+  labels:
+    app: odysseus
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: ${odysseus_storage_size:-20Gi}
+...
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: odysseus
+  namespace: ${odysseus_ns:-odysseus}
+  labels:
+    app: odysseus
+spec:
+  replicas: 1
+  # One pod owns the ReadWriteOnce volume: the old one stops before the new one mounts it.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: odysseus
+  template:
+    metadata:
+      labels:
+        app: odysseus
+      annotations:
+        lab-in-a-box.io/env-revision: "${odysseus_env_revision}"
+    spec:
+      containers:
+        - name: odysseus
+          image: ${odysseus_image:-ghcr.io/odysseus-dev/odysseus}:${odysseus_image_tag:-latest}
+          # The image's entrypoint starts as root, hands the mounted directories to its own user and drops to it.
+          envFrom:
+            - configMapRef:
+                name: ${odysseus_configmap:-odysseus-env}
+            - secretRef:
+                name: ${odysseus_secret:-odysseus-admin}
+          ports:
+            - name: http
+              containerPort: ${odysseus_container_port:-7000}
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+              subPath: data
+            - name: data
+              mountPath: /app/logs
+              subPath: logs
+            - name: data
+              mountPath: /app/.ssh
+              subPath: ssh
+            - name: data
+              mountPath: /app/.cache/huggingface
+              subPath: huggingface
+            - name: data
+              mountPath: /app/.local
+              subPath: local
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: odysseus-data
+...
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: odysseus
+  namespace: ${odysseus_ns:-odysseus}
+  labels:
+    app: odysseus
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: ${odysseus_port:-7000}
+      targetPort: http
+  selector:
+    app: odysseus
+...
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: odysseus
+  namespace: ${odysseus_ns:-odysseus}
+  labels:
+    app: odysseus
+spec:
+  ${odysseus_ingress_class_line}
+  rules:
+    - host: ${odysseus_fqdn}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: odysseus
+                port:
+                  number: ${odysseus_port:-7000}
+...

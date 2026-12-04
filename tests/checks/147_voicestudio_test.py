@@ -60,8 +60,7 @@ for module in (ps, vs):
     module.log = lambda m: logs.append(m)
 ps.ensure_podman = lambda host: True
 ps.warn = lambda m: logs.append(m)
-vs.ac.resolve_credential = lambda cfg, kind, field_map, account_key=None, config=None: \
-    {"voicestudio_api_key": cfg.get("voicestudio_api_key") or ""}
+vs.ac.resolve_credential = lambda *a, **kw: (_ for _ in ()).throw(AssertionError("store read"))
 
 
 def reset():

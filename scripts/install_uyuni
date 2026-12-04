@@ -7,7 +7,7 @@
 # dedicated host VM with mgradm, as a podman container deployment. The target VM must run openSUSE Leap 15.6 or SLE Micro with
 # podman available.
 #
-# Schema version: 1.3
+# Schema version: 2.1
 #
 # JSON section: "uyuni" — Uyuni server (upstream)
 #   uyuni_admin         : admin username (default: admin)
@@ -15,7 +15,7 @@
 #   uyuni_email         : admin e-mail (default: admin@lab.local)
 #   uyuni_org           : default organization (default: lab)
 #   uyuni_ssl_password  : SSL certificate password; when unset, uyuni_password
-#   uyuni_channels      : space-separated channels to sync after install
+#   uyuni_channels      : channels to sync after install (list or space-separated string)
 #   uyuni_extra_dsk     : extra disk to mount for storage, e.g. /dev/vdb,/srv/mirror
 #
 # Activation key (created after install; skipped when uyuni_activation_key is unset)
@@ -23,6 +23,11 @@
 #   uyuni_activation_key_desc                     : description; when unset, the key name
 #   uyuni_activation_key_base_channel             : base channel label, required when uyuni_activation_key is set
 #   uyuni_activation_key_child_channels           : space-separated child channel labels
+#   uyuni_activation_key_auto_child_channels      : "true" also gives the key, when it is configured, the channels the
+#                                                   server knows for its base channel: every child channel already under
+#                                                   it, such as the ones uyuni_common_channels created, or, for a product
+#                                                   channel mgr-sync knows, that product's mandatory channels and those
+#                                                   of its recommended extensions. (default: false)
 #   uyuni_activation_key_universal_default        : "true" marks the key as the organization's default (default: false)
 #   uyuni_activation_key_entitlements             : comma-separated, e.g. "enterprise_entitled,virtualization_host"
 #   uyuni_activation_key_contact_method           : contact method
@@ -93,15 +98,29 @@
 #                        For promote, from_env is the stage being promoted from. The server picks the next stage. "wait" polls the
 #                        environment until it is built or failed. Run with install_uyuni.py <lab-file> --run-clm-actions.
 #
-# SCAP compliance auditing
-#   uyuni_scap_scans    : [{"system", "xccdf_path", "profile"}]. The XCCDF path and the scanner must already exist on the target.
-#                         Idempotent by system and xccdf_path. Run with install_uyuni.py <lab-file> --run-scap-scans.
-#   uyuni_scap_policies : [{"policy_name", "scap_content_id" (a content id uploaded through the Web UI), "xccdf_profile_id"
-#                         (read it from the uploaded document), "description", "earliest" (ISO local date-time), "tailoring_file",
-#                         "tailoring_profile_id", "oval_files", "advanced_args", "fetch_remote_resources": false}]
-#                         Automatic and idempotent by name. It logs in as uyuni_admin through the Web UI route. That route is internal
-#                         and may change between releases. SCAP content and tailoring files are not uploaded by this script. Upload
-#                         them through the Web UI, then use their ids here.
+# SCAP compliance auditing (OpenSCAP)
+#   The server's own API decides what runs. SUSE Multi-Linux Manager 5.2, and the Uyuni release built from the same
+#   code, have SCAP content, policies and the scans below; older servers have only the legacy "xccdf_path" scans.
+#   uyuni_scap_content    : [{"name", "datastream" (e.g. "ssg-sle16-ds.xml"), "description", "url", "xccdf_url"}]
+#                            SCAP data streams uploaded as SCAP content, automatic and idempotent by name. Without "url"
+#                            the data stream comes from the ComplianceAsCode release uyuni_scap_content_release; a "url"
+#                            ending in .zip is such a release archive, any other "url" is the data stream itself.
+#                            "xccdf_url" adds a separate XCCDF file. Downloaded inside the server container.
+#   uyuni_scap_content_release : ComplianceAsCode release for content without its own url (default: 0.1.83)
+#   uyuni_scap_policies   : [{"policy_name", "scap_content" (a content name) or "scap_content_id", "xccdf_profile_id"
+#                            (e.g. "xccdf_org.ssgproject.content_profile_cis"), "description", "earliest" (ISO local
+#                            date-time), "tailoring_file", "tailoring_profile_id", "oval_files", "advanced_args",
+#                            "fetch_remote_resources": false}]
+#                            Automatic and idempotent by name. Content and policies are made through the Web UI routes,
+#                            logged in as the admin account; those routes are internal and may change between releases.
+#   uyuni_scap_scans      : [{"system" or "group", and one of: "policy" (a policy name); "scap_content" with
+#                            "xccdf_profile_id" and optionally "tailoring_file" (a tailoring file name),
+#                            "tailoring_profile_id", "oval_files", "advanced_args", "fetch_remote_resources"; or, on
+#                            servers older than 5.2, "xccdf_path" (an XCCDF file already on the client) with "profile"}]
+#                            A group expands to its members. For "policy" and "scap_content" the server first installs
+#                            the OpenSCAP scanner on each target (openscap-utils, openscap-scanner or libopenscap8,
+#                            whichever its channels offer). Run with install_uyuni.py <lab-file> --run-scap-scans. It never runs
+#                            automatically.
 #
 # CVE audit (read only, no JSON)
 #   install_uyuni.py <lab-file> --cve-audit CVE-YYYY-NNNNN         systems' patch status for the CVE
@@ -120,6 +139,78 @@
 #                            system_group and activation_key are references only. Run the schedules with
 #                            install_uyuni.py <lab-file> --run-recurring-schedules.
 #
+# Server install options
+#   uyuni_preinstalled     : "true" when the node's image already contains an installed server. When the uyuni-server
+#                            container exists, the repository, tooling install and mgradm install are skipped, and channels
+#                            already on the server are not added again. (default: false)
+#   uyuni_image_admin_pass : admin password the image was built with. When set and uyuni_password does not log in, the
+#                            admin password is changed to uyuni_password before any other step.
+#   uyuni_ssl_country      : CA subject country code (2 letters)
+#   uyuni_ssl_state        : CA subject state/province
+#   uyuni_ssl_city         : CA subject city
+#   uyuni_ssl_org          : CA subject organization
+#   uyuni_ssl_ou           : CA subject organizational unit
+#                            uyuni_ssl_country/state/city/org/ou are passed as --ssl-<field> only when set, and only on a
+#                            fresh install.
+#   uyuni_coco_replicas    : replicas of the confidential-computing attestation container. Unset omits the flag.
+#   uyuni_coco_image       : image of that container
+#   uyuni_coco_tag         : tag override for that image
+#   uyuni_salt_auto_accept : "true" accepts every new salt minion key (zz-lab-auto-accept.conf in the server container,
+#                            then salt-master restarts). For throw-away labs only. (default: false)
+#   uyuni_bootstrap_scripts: [{"name": "generic_bootstrap.sh", "url": "https://..."}]. Downloaded on the server host and
+#                            published under /pub/bootstrap/<name> (mode 0755). name is a plain file name.
+#
+# Channels
+#   scc_user         : (credential: scc) SUSE Customer Center organization (mirror) credentials, registered with "mgr-sync add
+#                            credentials" when set, so mgr-sync also lists the SUSE products this organization is entitled to
+#   scc_password     : (credential: scc, secret) password of scc_user
+#   scc_account      : name of an encrypted credential file (credential_kind "scc") to read scc_user and
+#                            scc_password from. Uyuni needs no SCC account, so no file is read unless this is set.
+#   uyuni_beta_channels    : BETA-flagged channel labels, merged into uyuni_channels
+#                            uyuni_channels, uyuni_beta_channels and every activation key's child channels are added with
+#                            "mgr-sync add channels" after a "mgr-sync refresh". A channel-sync monitor and a bootstrap
+#                            repository monitor (systemd timers on the host) then retry failed syncs and builds.
+#   uyuni_common_channels  : sections of the server's /etc/rhn/spacewalk-common-channels.ini to create with
+#                            spacewalk-common-channels (list or space-separated string), base section first, e.g.
+#                            ["almalinux10", "almalinux10-appstream", "almalinux10-uyuni-client"]. A base section's
+#                            channel is labelled <section>-<arch> unless the section sets its own label. The channels this
+#                            creates start syncing at once; a channel that already exists is left as it is. This is how
+#                            Uyuni gets channels for clients without SCC.
+#   uyuni_common_channels_archs : architectures to create them for, comma-separated (default: x86_64,amd64-deb)
+#
+# Everything below works as the field of the same name in install_smlm (smlm_<name>), with the uyuni_ prefix. See
+# install_smlm.py --schema for each one's entries.
+#   uyuni_monitoring_enabled   : "true" enables the bundled exporters (Admin -> Manager Configuration -> Monitoring)
+#   uyuni_snippets             : kickstart snippets, [{"name", "content"}]
+#   uyuni_distributions        : autoinstall trees, [{"name", "path", "base_channel", "install_type", "iso_url", ...}]
+#   uyuni_kickstart_profiles   : kickstart and Agama profiles, [{"name", "distribution", ...}]
+#   uyuni_image_stores         : image stores, [{"label", "uri", "type", "username", "password"}]
+#   uyuni_image_profiles       : image profiles, [{"label", "type", "store", "path", "activation_key"}]
+#   uyuni_image_build_hosts    : systems to give the container build host entitlement, [{"system"}]
+#   uyuni_image_imports        : image imports, run with --import-images
+#   uyuni_image_builds         : image builds, run with --build-images
+#   uyuni_mcp_server           : the Uyuni MCP server as a podman container next to uyuni-server, {"version", "port", ...}
+#   uyuni_virtual_host_managers: [{"label", "type": "aws" | "libvirt", ...}]
+#   vhm_aws_account      : 'vhm_aws' credential file for the "aws" managers
+#   vhm_aws_access_key_id : (credential: vhm_aws) access key ID of the AWS user the "aws" managers poll with, when no 'vhm_aws' credential has one
+#   vhm_aws_secret_access_key : (credential: vhm_aws, secret) its secret access key
+#   uyuni_virtual_guests       : guests to create on a registered host, run with --provision-guests
+#   uyuni_recurring_actions    : [{"name", "entity_type", "entity", "cron_expr", "schedule_type", "states"}]
+#   uyuni_maintenance_calendars: [{"label", "ical"} or {"label", "url"}], also pushed with --sync-maintenance-calendars
+#   uyuni_maintenance_schedules: [{"name", "type", "calendar", "systems"}]
+#   uyuni_action_chains        : [{"label", "actions": [...]}], created and left unscheduled
+#   uyuni_custom_channels      : [{"label", "name", "summary", "arch_label", "parent_label", "packages"}]
+#   uyuni_patches              : [{"advisory_name", "channel", "synopsis", "packages", ...}]
+#   uyuni_system_profiles      : [{"system", "label", "description"}]
+#   uyuni_system_custom_values : [{"system", "key", "value"}]
+#   uyuni_org_system_transfers : [{"org", "systems": [...]}]
+#   uyuni_grafana_formulas     : [{"system", "prometheus": [...], "dashboards": {...}}]
+#   uyuni_sso                  : SAML 2.0 single sign-on through Keycloak, {"keycloak_host", ...}, run with --enable-sso
+#
+# Read-only export of a running server (never runs automatically)
+#   install_uyuni.py <lab-file> --export-config [output.json] writes the "uyuni" section for channels, activation keys,
+#   system groups and access groups. Passwords cannot be recovered.
+#
 # The target node must have "uyuni" in its addons[] list in the JSON definition:
 #   "nodes": { "uyuni.lab": { "myip": "...", "addons": ["uyuni"] } }
 
@@ -132,11 +223,12 @@ PLUGIN = {
     "layers": ["standalone-container"],
     "requires_kubernetes": None,
     "aux_services": [],
+    # What the server node boots, best first: os_channels.OSES keys. The step builder gives the server the newest
+    # reported image of the first key that has one.
+    "server_images": ["leap16", "leap156"],
 }
 
 import os
-import re
-import shlex
 import sys
 import time
 from pathlib import Path
@@ -148,7 +240,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
 import addon_common as ac  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
-import spacecmd_common as sc  # noqa: E402
+import mgr_server as ms  # noqa: E402
 from lab_creation import ssh_run, reboot_vm, check_ssh_conn, die, install_packages  # noqa: E402
 # The shared mgradm helpers are in libs/mgradm_common.py, and they are imported here under their original names.
 from mgradm_common import (  # noqa: E402
@@ -157,13 +249,17 @@ from mgradm_common import (  # noqa: E402
 )
 
 
-def setup_uyuni(hostname, virt_srv, cfg):
-    """
-    Install Uyuni on a host VM with mgradm. This matches the bash setup_uyuni, with one addition.
+def _admin(cfg):
+    """The admin account (uyuni_admin, uyuni_password) with their defaults."""
+    return cfg.get("uyuni_admin") or "admin", cfg.get("uyuni_password") or "Uyuni12345"
 
-    mgradm and mgrctl are not in the default repositories of an SL Micro image, so Uyuni's community OBS repository is added first.
-    zypper ref can print a key-import error on the read-only RPM database and still exit 0. The exit code is the signal that counts.
-    The transactional-update install imports the key inside its own snapshot.
+
+def _install_tooling(hostname, virt_srv):
+    """
+    Add Uyuni's community OBS repository, install mgradm and mgrctl, and reboot through the hypervisor. mgradm and
+    mgrctl are not in the default repositories of an SL Micro image. zypper ref can print a key-import error on the
+    read-only RPM database and still exit 0, so the exit code is the signal that counts; the transactional-update
+    install imports the key inside its own snapshot.
     """
     repo_url = ("https://download.opensuse.org/repositories/systemsmanagement:/Uyuni:/Stable/"
                 "images/repo/Uyuni-Server-POOL-$(arch)-Media1/")
@@ -183,8 +279,25 @@ def setup_uyuni(hostname, virt_srv, cfg):
     time.sleep(5)
     check_ssh_conn(hostname)
 
+
+def setup_uyuni(hostname, virt_srv, cfg, lab_file=None):
+    """
+    Install Uyuni on a host VM with mgradm, then configure it through libs/mgr_server.py, the same steps install_smlm
+    runs for its podman deployment. lab_file: as setup_smlm_podman's, it lets a step that exhausts its retries hand
+    itself to a forever-retry worker.
+    """
+    admin, password = _admin(cfg)
+    container = "podman container exists uyuni-server"
+    preinstalled = ms.is_true(cfg.get("uyuni_preinstalled")) and ssh_run(
+        hostname, "systemctl cat uyuni-server.service >/dev/null 2>&1 && systemctl start uyuni-server.service; "
+                  + container, check=False).returncode == 0
+    if preinstalled:
+        print("- uyuni_preinstalled: uyuni-server already present — skipping the tooling install")
+    else:
+        _install_tooling(hostname, virt_srv)
+
     extra_dsk = cfg.get("uyuni_extra_dsk") or ""
-    if extra_dsk:
+    if extra_dsk and not preinstalled:
         for dsk in extra_dsk.split():
             print("- Mounting extra disk {}".format(dsk))
             device, mountpoint = dsk.split(",", 1)
@@ -193,345 +306,65 @@ def setup_uyuni(hostname, virt_srv, cfg):
         time.sleep(5)
         check_ssh_conn(hostname)
 
-    print("- Installing Uyuni server")
-    admin = cfg.get("uyuni_admin") or "admin"
-    password = cfg.get("uyuni_password") or "Uyuni12345"
-    # The admin e-mail is set with the top-level --email flag, because mgradm has no --admin-email flag.
-    # Every value is shell-quoted, so a value with spaces stays one argument.
-    install_cmd = (
-        "mgradm install podman "
-        "--admin-login {} "
-        "--admin-password {} "
-        "--email {} "
-        "--ssl-password {} "
-        "--organization {}".format(
-            shlex.quote(admin), shlex.quote(password),
-            shlex.quote(cfg.get("uyuni_email") or "admin@lab.local"),
-            shlex.quote(cfg.get("uyuni_ssl_password") or password),
-            shlex.quote(cfg.get("uyuni_org") or "lab")))
-    _run_install_with_pg_hba_guard(hostname, install_cmd)
-
-    time.sleep(60)
-    ssh_run(hostname, "reboot", check=False)
-    time.sleep(5)
-    check_ssh_conn(hostname)
+    # An existing container means an earlier install got past the bootstrap; mgradm refuses a second install.
+    if ssh_run(hostname, container, check=False).returncode == 0:
+        print("- uyuni-server container already exists — skipping mgradm install")
+    else:
+        print("- Installing Uyuni server")
+        _run_install_with_pg_hba_guard(hostname, ms.mgradm_install_cmd(
+            cfg, "uyuni", admin, password, cfg.get("uyuni_email") or "admin@lab.local", cfg.get("uyuni_org") or "lab"))
+        time.sleep(60)
+        ssh_run(hostname, "reboot", check=False)
+        time.sleep(5)
+        check_ssh_conn(hostname)
     _ensure_server_container_active(hostname)
+    if cfg.get("uyuni_image_admin_pass"):
+        ms.rotate_admin_password(hostname, admin, password, cfg["uyuni_image_admin_pass"], "uyuni")
+    if ms.is_true(cfg.get("uyuni_salt_auto_accept")):
+        ms.ensure_salt_auto_accept(hostname)
+    ms.ensure_bootstrap_scripts(hostname, cfg.get("uyuni_bootstrap_scripts") or [])
 
     print("Uyuni available at: https://{}  ({} / {})".format(hostname, admin, password))
 
-    channels = cfg.get("uyuni_channels") or ""
-    if channels:
-        count = 0
-        print("- Waiting for channel list to sync")
-        while True:
-            time.sleep(10)
-            count += 1
-            print("Retry {}".format(count), end="\r")
-            out = ssh_run(hostname, "mgrctl exec -- mgr-sync list channels 2>/dev/null",
-                          check=False, capture=True).stdout or ""
-            if any("no channels found." not in line.lower() for line in out.splitlines()):
-                break
-        time.sleep(300)
-        ssh_run(hostname, "mgrctl exec -- mgr-sync add channels {}".format(channels))
+    channels = ms.requested_channels(cfg, "uyuni")
+    if preinstalled and channels:
+        present = ms.existing_channels(hostname, admin, password)
+        channels = [c for c in channels if c not in present]
+    scc = bool(cfg.get("scc_user") and cfg.get("scc_password"))
+    if scc:
+        ms.add_mirror_credentials(hostname, admin, password, cfg["scc_user"], cfg["scc_password"])
+    common = cfg.get("uyuni_common_channels")
+    if common:
+        ms.add_common_channels(hostname, common, cfg.get("uyuni_common_channels_archs") or "x86_64,amd64-deb",
+                               admin, password)
+    # A key with uyuni_activation_key_auto_child_channels on a product channel reads the mgr-sync catalog.
+    if channels or (scc and ms.has_auto_child_channels(cfg, "uyuni")):
+        ms.refresh_catalog(hostname)
+        if channels:
+            ms.add_channels(hostname, channels)
+    if channels or common:
+        ms.ensure_sync_monitors(hostname, "uyuni", admin, password)
 
-    sync_channels = (cfg.get("uyuni_sync_channels") or "").split()
-    config_channels = cfg.get("uyuni_config_channels") or []
-    orgs = cfg.get("uyuni_orgs") or []
-    access_groups = cfg.get("uyuni_access_groups") or []
-    ansible_paths = cfg.get("uyuni_ansible_paths") or []
-    content_projects = cfg.get("uyuni_content_projects") or []
-    activation_keys = cfg.get("uyuni_activation_keys") or []
-    system_groups = cfg.get("uyuni_system_groups") or []
-    custom_info_keys = cfg.get("uyuni_custom_info_keys") or []
-    system_tags = cfg.get("uyuni_system_tags") or []
-    environments = cfg.get("uyuni_environments") or []
-    if (cfg.get("uyuni_activation_key") or sync_channels or config_channels or orgs
-            or access_groups or ansible_paths or content_projects or activation_keys
-            or system_groups or custom_info_keys or system_tags or environments):
-        exec_prefix = "mgrctl exec --"
-        sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-        rps = sc.run_provisioning_step
-        rps("channels sync", sc.ensure_channels_synced, hostname, exec_prefix, sync_channels)
-        rps("config channels", sc.ensure_config_channels, hostname, exec_prefix, cfg, "uyuni")
-        rps("salt states", sc.ensure_salt_states, hostname, exec_prefix, cfg, "uyuni")
-        # System groups BEFORE any activation key — see install_smlm's
-        # identical comment on the same reorder for why (activationkey_
-        # addgroups dies if the named group doesn't exist yet server-side).
-        rps("system groups", sc.ensure_system_groups, hostname, exec_prefix, cfg, "uyuni")
-        # activation key(s) depend on the system groups step just above —
-        # see install_smlm's identical comment on this same retry window.
-        rps("activation key", sc.ensure_activation_key, hostname, exec_prefix, cfg, "uyuni",
-            retries=3, retry_delay=15)
-        rps("appstreams", sc.ensure_appstreams, hostname, exec_prefix, cfg, "uyuni")
-        rps("activation key packages", sc.ensure_activation_key_packages, hostname, exec_prefix, cfg, "uyuni")
-        rps("activation keys", sc.ensure_activation_keys, hostname, exec_prefix, cfg, "uyuni",
-            retries=3, retry_delay=15)
-        rps("users", sc.ensure_users, hostname, exec_prefix, cfg, "uyuni")
-        rps("access groups", sc.ensure_access_groups, hostname, exec_prefix, cfg, "uyuni")
-        # Each step runs through run_provisioning_step(), so a failure in one step does not skip the steps after it.
-        # The Ansible control node and its paths get the largest retry window, because they depend on a client that registers on its own.
-        rps("ansible control node", sc.ensure_ansible_control_node, hostname, exec_prefix, cfg, "uyuni",
-            retries=10, retry_delay=60)
-        rps("ansible paths", sc.ensure_ansible_paths, hostname, exec_prefix, cfg, "uyuni",
-            retries=10, retry_delay=60)
-        rps("content projects", sc.ensure_content_projects, hostname, exec_prefix, cfg, "uyuni")
-        rps("SCAP policies", sc.ensure_scap_policies, hostname, exec_prefix, cfg, "uyuni", admin, password)
-        rps("custom info keys", sc.ensure_custom_info_keys, hostname, exec_prefix, cfg, "uyuni")
-        rps("system tags", sc.ensure_system_tags, hostname, exec_prefix, cfg, "uyuni")
-        rps("environments", sc.ensure_environments, hostname, exec_prefix, cfg, "uyuni")
-        rps("organizations", sc.ensure_orgs, hostname, exec_prefix, cfg, "uyuni", admin, password,
-            retries=3, retry_delay=15)
-
-
-def run_ansible_playbooks(hostname, cfg):
-    """
-    Schedules every entry in uyuni_ansible_playbooks (see the JSON section
-    comment above) via sc.schedule_ansible_playbook, once per invocation —
-    NOT idempotent, NOT part of the automatic setup_uyuni() flow (see
-    libs/spacecmd_common.py for why). Prints each run's action id and how
-    to check on it afterwards.
-    """
-    playbooks = cfg.get("uyuni_ansible_playbooks") or []
-    if not playbooks:
-        print("No uyuni_ansible_playbooks entries in the 'uyuni' JSON section — nothing to run.")
-        return
-    exec_prefix = "mgrctl exec --"
-    admin = cfg.get("uyuni_admin") or "admin"
-    password = cfg.get("uyuni_password") or "Uyuni12345"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-    for pb in playbooks:
-        control_node_id = pb.get("control_node_id")
-        playbook_path = pb.get("playbook_path")
-        inventory_path = pb.get("inventory_path")
-        if control_node_id is None or not playbook_path or not inventory_path:
-            print("ERROR: uyuni_ansible_playbooks entry missing 'control_node_id'/'playbook_path'/"
-                  "'inventory_path'", file=sys.stderr)
-            sys.exit(1)
-        action_id = sc.schedule_ansible_playbook(
-            hostname, exec_prefix, control_node_id, playbook_path, inventory_path,
-            earliest=pb.get("earliest"), action_chain_label=pb.get("action_chain_label") or "",
-            test_mode=bool(pb.get("test_mode")), extra_vars=pb.get("extra_vars"),
-            flush_cache=bool(pb.get("flush_cache")))
-        print("  Check status later with: spacecmd schedule_details {a} / schedule_getoutput {a}".format(
-            a=action_id))
-
-
-def _clm_action_key(hostname, project, wait_env):
-    """The forever-retry mechanism's own key for one content-lifecycle action — scoped to the server
-    AND to the project/environment pair, so two different actions (or the same project waited on by two
-    different servers) never collide into one shared pid/log file."""
-    return "uyuni:{}:clm:{}/{}".format(hostname, project, wait_env)
-
-
-def _clm_retry_argv(lab_file, project, wait_env):
-    """The argv a CLM action's own forever-retry worker is launched with: this same script, unbuffered,
-    re-invoked as --retry-step-worker <project>/<wait_env> against the SAME lab definition."""
-    return [sys.executable, "-u", str(Path(__file__).resolve()), str(Path(lab_file).resolve()),
-            "--retry-step-worker", "{}/{}".format(project, wait_env)]
-
-
-def run_clm_actions(hostname, cfg, lab_file=None, only_label=None):
-    """
-    Run every entry in uyuni_content_lifecycle_actions. The actions are not idempotent, and the automatic setup_uyuni() flow does
-    not run them.
-
-    Each wait is wrapped in a stuck-build recovery (see _wait_for_clm_with_restart_retry). Uyuni's asynchronous CLM align worker can
-    wedge after a few builds, and then every later build or promote stays in "building". The recovery restarts uyuni-server.service and
-    triggers the action again. It is specific to this deployment, which has host-level systemctl, so it lives here and not in
-    spacecmd_common.py. It is best effort: the wedge is an upstream issue that this script works around.
-
-    lab_file, only_label: this project's mandatory forever-retry policy for anything depending on SMLM/Uyuni server
-    state (see libs/spacecmd_common.py's own "Forever-retry background workers" section) — _wait_for_clm_with_restart_retry's
-    own restart-and-retry recovery still gives up after max_restarts and dies for real on a genuinely stuck build. With
-    lab_file given, a 'wait: true' entry that reaches that point is instead handed off to a detached background worker
-    (one per entry, so several run in parallel with each other and with the rest of this call, which returns at once)
-    that repeats the WHOLE trigger-then-wait-with-restart-recovery round forever rather than giving up. only_label
-    restricts this call to running just the one project/wait_env pair it names — see main()'s own --retry-step-worker
-    dispatch, which is what a launched worker re-enters this function through.
-    """
-    actions = cfg.get("uyuni_content_lifecycle_actions") or []
-    if not actions:
-        print("No uyuni_content_lifecycle_actions entries in the 'uyuni' JSON section — nothing to run.")
-        return
-    exec_prefix = "mgrctl exec --"
-    admin = cfg.get("uyuni_admin") or "admin"
-    password = cfg.get("uyuni_password") or "Uyuni12345"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-
-    for a in actions:
-        project = a.get("project")
-        action = a.get("action")
-        if not project or action not in ("build", "promote"):
-            die("uyuni_content_lifecycle_actions: an entry needs 'project' and "
-                "action 'build' or 'promote'")
-        wait_env = a.get("wait_env") if a.get("wait") else None
-        label = "{}/{}".format(project, wait_env) if wait_env else None
-        if only_label and label != only_label:
-            continue
-
-        if a.get("wait") and not wait_env:
-            die("content_lifecycle_actions: 'wait' requires 'wait_env' (the environment to poll — "
-                "the first stage for a build, the successor stage for a promote)")
-
-        if only_label:
-            # Worker-dispatch mode: repeat the WHOLE round — trigger, then wait with its existing
-            # bounded restart-recovery — forever, instead of dying for real once that recovery is
-            # exhausted. Never returns until an attempt finally reaches a terminal status.
-            def attempt():
-                _trigger_clm_action(hostname, exec_prefix, project, action, a)
-                return _wait_for_clm_with_restart_retry(hostname, exec_prefix, project, action, a, wait_env,
-                                                        timeout=a.get("wait_timeout") or 1800)
-            sc.run_forever_retry_worker(_clm_action_key(hostname, project, wait_env), attempt)
-            return
-
-        _trigger_clm_action(hostname, exec_prefix, project, action, a)
-
-        if wait_env:
-            try:
-                status = _wait_for_clm_with_restart_retry(hostname, exec_prefix, project, action, a, wait_env,
-                                                           timeout=a.get("wait_timeout") or 1800)
-                print("  Environment '{}/{}' reached status '{}'".format(project, wait_env, status))
-            except SystemExit:
-                if not lab_file:
-                    raise
-                sc.launch_forever_retry(_clm_action_key(hostname, project, wait_env),
-                                         _clm_retry_argv(lab_file, project, wait_env))
-                print("  Environment '{}/{}' still not built after the usual stuck-build recovery — "
-                      "handed off to a background retry that will keep trying (trigger + wait + "
-                      "recovery, repeated) until it actually succeeds.".format(project, wait_env))
-
-
-def _trigger_clm_action(hostname, exec_prefix, project, action, action_cfg):
-    """Shared helper for run_clm_actions / _wait_for_clm_with_restart_retry: issues one build or promote call."""
-    if action == "build":
-        sc.build_content_project(hostname, exec_prefix, project, action_cfg.get("message"))
-    else:
-        from_env = action_cfg.get("from_env")
-        if not from_env:
-            die("content_lifecycle_actions: a 'promote' entry requires 'from_env'")
-        sc.promote_content_project(hostname, exec_prefix, project, from_env)
-
-
-def _wait_for_clm_with_restart_retry(hostname, exec_prefix, project, action, action_cfg, wait_env,
-                                      timeout=1800, stall_timeout=300, max_restarts=1):
-    """
-    Wraps sc.wait_for_content_environment with the confirmed-live recovery
-    for Uyuni's own CLM async-align-worker wedge (see run_clm_actions'
-    docstring for the full story). Polls for up to `stall_timeout` seconds
-    first — short, to catch a wedge quickly rather than burning the whole
-    `timeout` budget on a build that was never going to finish on its own.
-    If the environment hasn't reached a terminal status by then: restarts
-    uyuni-server.service, waits for it to come back healthy (reusing
-    _ensure_server_container_active's own retry logic), re-triggers the
-    SAME action, then polls again for whatever time remains (up to
-    `timeout` total). Does this at most `max_restarts` times before
-    finally dying for real via wait_for_content_environment's own
-    die_on_timeout=True path on the last attempt, so a genuinely-broken
-    build still fails loudly rather than retrying forever.
-    """
-    remaining = timeout
-    restarts = 0
-    while True:
-        final_attempt = restarts >= max_restarts
-        this_wait = remaining if final_attempt else min(stall_timeout, remaining)
-        status = sc.wait_for_content_environment(hostname, exec_prefix, project, wait_env,
-                                                  timeout=this_wait, die_on_timeout=final_attempt)
-        if status in ("built", "failed"):
-            return status
-
-        remaining -= this_wait
-        restarts += 1
-        print("  Environment '{}/{}' still '{}' after {}s — restarting uyuni-server and retrying "
-              "the {} (recovery attempt {}/{})".format(
-                  project, wait_env, status, this_wait, action, restarts, max_restarts))
-        ssh_run(hostname, "systemctl restart uyuni-server.service", check=False)
-        _ensure_server_container_active(hostname)
-        _trigger_clm_action(hostname, exec_prefix, project, action, action_cfg)
-
-
-def run_scap_scans(hostname, cfg):
-    """
-    Runs every entry in uyuni_scap_scans (see the JSON section comment
-    above) via sc.run_scap_scans — heuristically idempotent per-scan, but
-    NOT part of the automatic setup_uyuni() flow (see
-    libs/spacecmd_common.py for why).
-    """
-    scans = cfg.get("uyuni_scap_scans") or []
-    if not scans:
-        print("No uyuni_scap_scans entries in the 'uyuni' JSON section — nothing to run.")
-        return
-    exec_prefix = "mgrctl exec --"
-    admin = cfg.get("uyuni_admin") or "admin"
-    password = cfg.get("uyuni_password") or "Uyuni12345"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-    sc.run_scap_scans(hostname, exec_prefix, cfg, "uyuni")
-
-
-def cve_audit(hostname, cfg, cve_id):
-    """Prints audit.listSystemsByPatchStatus's raw result for `cve_id` — a
-    pure read-only query, see libs/spacecmd_common.py."""
-    exec_prefix = "mgrctl exec --"
-    admin = cfg.get("uyuni_admin") or "admin"
-    password = cfg.get("uyuni_password") or "Uyuni12345"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-    print(sc.list_systems_by_patch_status(hostname, exec_prefix, cve_id))
-
-
-def cve_audit_images(hostname, cfg, cve_id):
-    """Prints audit.listImagesByPatchStatus's raw result for `cve_id` — the
-    container/OS-image counterpart of cve_audit() above, same real 'audit'
-    namespace, see libs/spacecmd_common.py's list_images_by_patch_status()."""
-    exec_prefix = "mgrctl exec --"
-    admin = cfg.get("uyuni_admin") or "admin"
-    password = cfg.get("uyuni_password") or "Uyuni12345"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-    print(sc.list_images_by_patch_status(hostname, exec_prefix, cve_id))
-
-
-def run_recurring_schedules(hostname, cfg):
-    """
-    Runs every uyuni_environments entry's recurring_schedule (see the JSON
-    section comment above) via sc.run_environment_schedules — NOT
-    idempotent, NOT part of the automatic setup_uyuni() flow (see
-    libs/spacecmd_common.py for why).
-    """
-    environments = cfg.get("uyuni_environments") or []
-    if not any(e.get("recurring_schedule") for e in environments):
-        print("No uyuni_environments entries with a recurring_schedule — nothing to run.")
-        return
-    exec_prefix = "mgrctl exec --"
-    admin = cfg.get("uyuni_admin") or "admin"
-    password = cfg.get("uyuni_password") or "Uyuni12345"
-    sc.ensure_spacecmd_config(hostname, exec_prefix, admin, password)
-    sc.run_environment_schedules(hostname, exec_prefix, cfg, "uyuni")
-
-
-_SALT_STATE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    ms.provision(hostname, ms.server_cfg(cfg, "uyuni", admin, password), "uyuni", __file__, lab_file=lab_file)
 
 
 def _validate(v):
     """Check what this add-on's own fields must satisfy before a deploy. Values are checked against the schema for
     us (libs/schema_validate.py); this is for what the schema cannot say."""
-    cfg = v.definition.get("uyuni", {}) or {}
-    for entry in cfg.get("uyuni_salt_states") or []:
-        if not isinstance(entry, dict) or not _SALT_STATE_NAME_RE.match(str(entry.get("name", ""))):
-            v.errors.append("[ERROR] uyuni.uyuni_salt_states: every entry needs a 'name' of letters, digits, "
-                            "'.', '_' and '-' (it is the directory under /srv/salt)")
-            continue
-        if bool(entry.get("url")) == bool(entry.get("rpm")):
-            v.errors.append("[ERROR] uyuni.uyuni_salt_states[{}]: set exactly one of 'url' and 'rpm'".format(
-                entry.get("name")))
-        for key in ("url", "rpm"):
-            if entry.get(key) and not str(entry[key]).startswith(("http://", "https://")):
-                v.errors.append("[ERROR] uyuni.uyuni_salt_states[{}].{}: must be an http(s) URL".format(
-                    entry.get("name"), key))
-        if entry.get("sha256") and not re.match(r"^[0-9a-fA-F]{64}$", str(entry["sha256"])):
-            v.errors.append("[ERROR] uyuni.uyuni_salt_states[{}].sha256: must be 64 hex characters".format(
-                entry.get("name")))
+    ms.validate(v, "uyuni")
+
+
+def _resolved(cfg):
+    """A copy of `cfg` with scc_user and scc_password read from scc_account's credential file when
+    that field is set, else left as given."""
+    if not cfg.get("scc_account"):
+        return dict(cfg)
+    return ac.with_credential(cfg, "scc", ("scc_user", "scc_password"))
 
 
 def main():
-    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN)
+    usage = "Usage: {0} <lab-file>\n{1}".format(Path(__file__).name, ms.trigger_usage(Path(__file__).name, "uyuni"))
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, usage=usage, plugin=PLUGIN)
 
     if len(sys.argv) < 2:
         print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
@@ -539,72 +372,21 @@ def main():
     lab_file = sys.argv[1]
     definition = primary.load_definition(lab_file)
     config = primary.load_config()
-
-    cfg = definition.get("uyuni", {}) or {}
+    cfg = _resolved(definition.get("uyuni", {}) or {})
     virt_srv = config.get("VIRT_SRV", "")
+    # on_addon_nodes semantics: respect an inherited _vm_name, else scan for nodes with "uyuni" in their addons[] list.
+    nodes = list(k8s.addon_nodes(definition, "uyuni", vm_name=os.environ.get("_vm_name") or None))
 
-    # on_addon_nodes semantics: respect an inherited _vm_name, else scan for
-    # nodes with "uyuni" in their addons[] list.
-    env_vm_name = os.environ.get("_vm_name") or None
-
-    # Schedule uyuni_ansible_playbooks instead of installing when requested —
-    # deliberately a separate, explicit trigger rather than part of the
-    # automatic flow below, since scheduling a playbook run is not
-    # idempotent (see libs/spacecmd_common.py).
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-ansible-playbooks":
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-            run_ansible_playbooks(vm_name, cfg)
+    flag = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] in ms.TRIGGERS else None
+    if flag:
+        argument = sys.argv[3] if len(sys.argv) > 3 else None
+        for vm_name, _ssh_cmd in nodes:
+            ms.run_trigger(flag, argument, vm_name, ms.server_cfg(cfg, "uyuni", *_admin(cfg)), "uyuni",
+                           ms.PODMAN_EXEC, __file__, lab_file)
         return
 
-    # Run uyuni_content_lifecycle_actions instead of installing when
-    # requested — same reasoning as --run-ansible-playbooks: build/promote
-    # are not idempotent (see libs/spacecmd_common.py).
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-clm-actions":
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-            run_clm_actions(vm_name, cfg, lab_file=lab_file)
-        return
-
-    # --retry-step-worker <project>/<wait_env>: a detached background worker launched by run_clm_actions()
-    # itself (once the usual stuck-build recovery is exhausted) — runs ONLY that single CLM action,
-    # forever, never the normal full --run-clm-actions path. See run_clm_actions()'s own only_label
-    # docstring.
-    if len(sys.argv) > 3 and sys.argv[2] == "--retry-step-worker":
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-            run_clm_actions(vm_name, cfg, only_label=sys.argv[3])
-        return
-
-    # Schedule uyuni_scap_scans instead of installing when requested — same
-    # reasoning as --run-ansible-playbooks/--run-clm-actions.
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-scap-scans":
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-            run_scap_scans(vm_name, cfg)
-        return
-
-    # Ad-hoc CVE/OVAL patch-status audit — read-only, takes the CVE id as a
-    # third argument.
-    if len(sys.argv) > 3 and sys.argv[2] == "--cve-audit":
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-            cve_audit(vm_name, cfg, sys.argv[3])
-        return
-
-    # audit.listImagesByPatchStatus's own CLI entry point — same shape as
-    # --cve-audit above, for container/OS images instead of systems.
-    if len(sys.argv) > 3 and sys.argv[2] == "--cve-audit-images":
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-            cve_audit_images(vm_name, cfg, sys.argv[3])
-        return
-
-    # Create uyuni_environments' recurring_schedule entries instead of
-    # installing when requested — same reasoning as
-    # --run-ansible-playbooks/--run-clm-actions/--run-scap-scans: recurring
-    # action idempotency was never confirmed (see libs/spacecmd_common.py).
-    if len(sys.argv) > 2 and sys.argv[2] == "--run-recurring-schedules":
-        for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-            run_recurring_schedules(vm_name, cfg)
-        return
-
-    for vm_name, _ssh_cmd in k8s.addon_nodes(definition, "uyuni", vm_name=env_vm_name):
-        setup_uyuni(vm_name, virt_srv, cfg)
+    for vm_name, _ssh_cmd in nodes:
+        setup_uyuni(vm_name, virt_srv, cfg, lab_file=lab_file)
 
 
 if __name__ == "__main__":

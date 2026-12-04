@@ -1,0 +1,55 @@
+{
+ "fields": {
+  "chromadb_data_dir": {
+   "default": "/var/lib/chromadb",
+   "required": false,
+   "type": "string"
+  },
+  "chromadb_deployment": {
+   "default": "",
+   "enum": [
+    "podman",
+    "kubernetes"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "chromadb_image": {
+   "default": "docker.io/chromadb/chroma",
+   "required": false,
+   "type": "string"
+  },
+  "chromadb_image_tag": {
+   "default": "1.5.9",
+   "required": false,
+   "type": "string"
+  },
+  "chromadb_ingress_class": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "chromadb_ns": {
+   "default": "chromadb",
+   "required": false,
+   "type": "namespace"
+  },
+  "chromadb_port": {
+   "default": "8000",
+   "required": false,
+   "type": "port"
+  },
+  "chromadb_shorthn": {
+   "default": "chromadb",
+   "required": false,
+   "type": "string"
+  },
+  "chromadb_storage_size": {
+   "default": "10Gi",
+   "required": false,
+   "type": "string"
+  }
+ },
+ "schema": "addon:chromadb",
+ "version": "1.0"
+}

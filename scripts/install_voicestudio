@@ -13,7 +13,7 @@
 # The service is reached at the node's own name, which the lab registered when it created the node, so this
 # add-on registers no DNS record of its own — the same as every other podman service here.
 #
-# Schema version: 1.0
+# Schema version: 2.0
 #
 # JSON section: "voicestudio" — VoiceStudio, a local voice and speech service
 #   voicestudio_image    : container image (default: ghcr.io/debpalash/voicestudio)
@@ -25,9 +25,6 @@
 #                          (default: 0.0.0.0)
 #   voicestudio_api_key  : the key clients send. Unset, a random one is generated on the node and kept, so the
 #                          service is never left open with no key at all; the log says where to read it.
-#   voicestudio_account  : name of an encrypted credential file of kind "voicestudio" under
-#                          /etc/lab_creation/credentials/ to read voicestudio_api_key from. It is auto-discovered
-#                          when exactly one such file exists and this is unset.
 #   voicestudio_data_dir : directory on the node for its data, models and databases
 #                          (default: /var/lib/voicestudio)
 #   voicestudio_cache_dir : directory on the node for the Hugging Face cache, so a rebuilt container does not
@@ -64,6 +61,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import k8s  # noqa: E402
 import podman_service as ps  # noqa: E402
 import primary  # noqa: E402
@@ -118,9 +116,7 @@ def ensure_api_key(hostname, cfg):
     generated on the node and kept, so a second run does not invalidate the first run's clients. The file is
     root-only and the key never reaches the command line, where the node's process list would show it.
     """
-    creds = ac.resolve_credential(cfg, "voicestudio", {"voicestudio_api_key": "voicestudio_api_key"},
-                                  account_key="voicestudio_account")
-    key = str((creds or {}).get("voicestudio_api_key") or "")
+    key = str(cfg.get("voicestudio_api_key") or "")
     ssh_run(hostname, "mkdir -p {} && chmod 0700 {}".format(
         shlex.quote(os.path.dirname(ENV_FILE)), shlex.quote(os.path.dirname(ENV_FILE))))
     if key:
@@ -132,6 +128,7 @@ def ensure_api_key(hostname, cfg):
     ssh_run(hostname, "test -s {f} || {{ umask 077; printf 'OMNIVOICE_API_KEY=%s\\n' "
                       "\"$(openssl rand -hex 32)\" > {f}; }}".format(f=shlex.quote(ENV_FILE)))
     log("- No voicestudio_api_key in the lab: generated one on the node, in {}".format(ENV_FILE))
+    lab_secrets.report("voicestudio API key ({})".format(hostname), ps.env_value(hostname, ENV_FILE, "OMNIVOICE_API_KEY"))
     return ""
 
 

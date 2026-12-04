@@ -3,7 +3,7 @@
 <ul>
 <li><strong>1 つのファイル、1 つのコマンド。</strong>VM、Kubernetes クラスター（RKE2 または K3s）、アドオンを宣言的に記述します。<code>setup_lab.py</code> が依存関係の順に構築するので、<code>virt-install</code> や Ansible を手動で実行する必要はありません。</li>
 <li><strong>ホームラボでもクラウドでも同じ定義。</strong>ラボの VM は自前の KVM ホスト、Harvester HCI、または AWS、Google Cloud、Alibaba Cloud、Hetzner、Scaleway、UpCloud、OVHcloud、Exoscale で実行されます。ラボは複数の KVM ホストにまたがることができ、<a href="#cross-cloud-wireguard-overlay">クラウド間 WireGuard オーバーレイ</a>によって 1 つのラボで複数のクラウドや拠点を組み合わせられます。</li>
-<li><strong><span data-addon-count>109</span> 個の既製アドオン。</strong>Rancher、Longhorn、NeuVector、Harbor、Keycloak、Jenkins、Argo CD、SUSE Multi-Linux Manager/Uyuni、Nextcloud などに加え、セキュリティトレーニング用に意図的に脆弱にしたデモアプリもあります。</li>
+<li><strong><span data-addon-count>113</span> 個の既製アドオン。</strong>Rancher、Longhorn、NeuVector、Harbor、Keycloak、Jenkins、Argo CD、SUSE Multi-Linux Manager/Uyuni、Nextcloud などに加え、セキュリティトレーニング用に意図的に脆弱にしたデモアプリもあります。</li>
 <li><strong>コードに追従する Web UI。</strong><a href="#web-ui-lab-builder">lab-builder</a> はアドオン自身のスキーマから各フォームを生成するため、スクリプトに追加したフィールドはフロントエンドを変更しなくても UI に表示されます。</li>
 <li><strong>差し替え可能なプロビジョニング。</strong>SLE Micro には Ignition と Combustion、openSUSE と Ubuntu には cloud-init、古いイメージには <code>virt-customize</code>、またはインストーラー ISO からの自動インストール（AutoYaST、Kickstart、Preseed、AutoInstall）を使います。</li>
 <li><strong>認証情報はラボファイルの外に。</strong>クラウドやサービスの認証情報は、アカウントごとの暗号化ファイルに保存できます（Argon2id で鍵を導出し、AES-256-GCM と ChaCha20-Poly1305 をカスケードで適用）。</li>
@@ -519,7 +519,8 @@ python3.11 webui/run-local.py            # → http://localhost:8677/
     Nodes -. &quot;addons&quot; .-&gt; AddonSections
 </pre>
 <aside class="callout callout-note"><p><code>.yaml</code>/<code>.yml</code> ファイルも使えます。形式は拡張子から判別され（有効な JSON でなければ YAML として試行）、<code>setup_lab.py</code> の事前チェック、<code>install_&lt;addon&gt; --validate</code>、各アドオンの読み込み処理のいずれでも同じように扱われます。YAML の入力にはオートメーション VM 上に <code>pyyaml</code>（<code>pip install pyyaml</code>）が必要です。ない場合は、JSON だけを受け付けて黙って失敗するのではなく、インストールを促す明確なエラーが表示されます。</p></aside>
-<aside class="callout callout-note"><p><code>myip</code> と <code>mymac</code> は省略できます。省略すると、<code>common.mygw</code> と <code>common.mymask</code> がすでに表しているネットワークからアドレスが割り当てられるため、ゲートウェイや DNS サーバーと整合させるべきアドレス範囲を別に持つ必要はありません。割り当てはノード名から決まるので、同じ定義からは常に同じアドレスになり、作り直したラボも DNS レコード、PXE エントリ、kubeconfig をそのまま保てます。ゲートウェイ、DNS サーバー、この自動化ノード自身のアドレス、ラボの他のノード、ラボ DNS にレコードがあるアドレス、ping に応答するものは、いずれも先に除外されます。選ばれたアドレスはラボのファイルに上書きせず、その隣に書き出されます。プリフライトは何も作る前に各ノードのアドレスを示し、lab-builder の <em>Addresses automatically</em> チェックボックスはブラウザーで同じことを行います。アドレスを持たないラボ定義はどこでも動き、それが <code>examples/</code> のファイルを拠点間で持ち運べるものにしています。</p></aside>
+<aside class="callout callout-note"><p><code>myip</code> と <code>mymac</code> は省略できます。省略すると、<code>common.mygw</code> と <code>common.mymask</code> がすでに表しているネットワークからアドレスが割り当てられるため、ゲートウェイや DNS サーバーと整合させるべきアドレス範囲を別に持つ必要はありません。割り当てはノード名から決まるので、同じ定義からは常に同じアドレスになり、作り直したラボも DNS レコード、PXE エントリ、kubeconfig をそのまま保てます。ゲートウェイ、DNS サーバー、この自動化ノード自身のアドレス、ラボの他のノード、ラボ DNS にレコードがあるアドレス、ping に応答するものは、いずれも先に除外されます。選ばれたアドレスはラボのファイルに上書きせず、その隣に書き出されます。プリフライトは何も作る前に各ノードのアドレスを示し、lab-builder の <em>Addresses automatically</em> チェックボックスはブラウザーで同じことを行います。アドレスを持たないラボ定義はどこでも動き、それが <code>examples/</code> のファイルを拠点間で持ち運べるものにしています。 ノードにも <code>common</code> にも <code>mygw</code> と <code>mymask</code> がない場合、<code>setup_lab.py</code>（つまり lab builder の Create lab）は、VM が動作する KVM ホスト上で VM の接続先ブリッジ（<code>BRIDGE</code>、既定は <code>br0</code>）から読み取ります。ホストの既定ルートがそのブリッジを通る場合はホストの既定ゲートウェイ、そうでなければ <code>virbr0</code> のような NAT ブリッジと同様にブリッジ自身のアドレスです。該当する VM がすべて同じネットワークにあれば <code>common</code> に、そうでなければ各 VM に、<code>&lt;ファイル&gt;.system_modified.json</code> へ書き込まれます。Harvester の VM では引き続きラボに指定する必要があります。</p></aside>
+<aside class="callout callout-note"><p><code>mydomain</code> も省略できます。<code>common</code>、ノードまたは Kubernetes クラスター、あるいは FQDN のノード名のどこかでドメインを指定しているラボは、そのドメインを使い続けます。どこにも指定していないラボには、lab builder で初めて保存、ダウンロード、送信、作成したとき、または <code>setup_lab.py</code> で実行したとき（<code>&lt;ファイル&gt;.system_modified.json</code> に書き込み）に、<code>common.mydomain</code> に <code>&lt;ラボ名&gt;-&lt;ランダムな6文字&gt;.lab</code> が設定され、以後そのドメインを使います。独自の <code>mydomain</code> を持たない Kubernetes クラスターは <code>common.mydomain</code> を使います。それも空の場合は同じ方法で設定され、ノード名が共通のドメインを持つときはそのドメインになります。</p></aside>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
     &quot;node101.mydemo.lab&quot;: {
@@ -780,22 +781,38 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <h3 id="harvester--suse-virtualization">Harvester / SUSE Virtualization</h3>
-<p>Harvester クラスタは 4 つの方法で構築できます。どの方法も同じリリース資材から同じアプライアンスをインストールし、違うのはノードがインストーラーに到達する経路だけです。したがって、どの入口を使うかはノードがどこで動くかで決まります。</p>
+<p><code>clu_type: &quot;harvester&quot;</code> を持つ <code>kclusters</code> エントリは、ノードがどこで動くかにかかわらず Harvester クラスタであり、KVM ハイパーバイザー上でもクラウド上でも同じ書き方をします。どの方法も同じリリースファイルから同じアプライアンスをインストールし、違うのはノードがインストーラーに到達する経路だけで、それはノードが動く場所で決まります。</p>
 <table>
 <thead>
 <tr><th>ノードが動く場所</th><th>方法</th><th>構築するもの</th></tr>
 </thead>
 <tbody>
-<tr><td>KVM ハイパーバイザー</td><td><code>pxe</code>（既定）: ネットワークブート。ハイパーバイザー側に何も置きません</td><td><code>setup_harvester_cluster.py</code></td></tr>
-<tr><td>KVM ハイパーバイザー</td><td><code>iso</code>: リリース ISO を各ノードに接続します。PXE も DHCP サービスも不要です</td><td><code>setup_harvester_cluster.py</code></td></tr>
-<tr><td>任意のクラウドバックエンド</td><td><code>image</code>: <code>SOURCE_IMAGE</code> で指定する、あらかじめ作成された Harvester イメージ</td><td>ラボ定義、<code>clu_type: &quot;harvester&quot;</code></td></tr>
+<tr><td>KVM ハイパーバイザー</td><td><code>pxe</code>（既定）: ネットワークブート。ハイパーバイザーには何も置きません</td><td>ラボ定義の <code>clu_type: &quot;harvester&quot;</code>、または <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>KVM ハイパーバイザー</td><td><code>iso</code>: リリース ISO を各ノードに接続。PXE も DHCP サービスも不要</td><td>ラボ定義の <code>clu_type: &quot;harvester&quot;</code>、または <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>任意のクラウドバックエンド</td><td><code>image</code>: <code>SOURCE_IMAGE</code> として指定する、あらかじめ作成した Harvester イメージ</td><td>ラボ定義の <code>clu_type: &quot;harvester&quot;</code></td></tr>
 <tr><td>既存の Kubernetes クラスタ</td><td>Harvester の Helm チャート</td><td><code>harvester</code> アドオン</td></tr>
 </tbody>
 </table>
-<p><strong>ハイパーバイザー上。</strong> <code>setup_harvester_cluster.py</code> はラボ定義ではなく独自の単独設定ファイルを使い（<code>templates/harvester-cluster.json.example</code> に全キーがあります）、その <code>install_method</code> キーでここで使える 2 つの方法を選びます。<code>pxe</code> はインストーラーを HTTP で配信し、ハイパーバイザーには何も置きません。<code>iso</code> はリリースの ISO、カーネル、initrd を <code>ISO_LOC</code> に配置して各ノードをそこから起動します。PXE も DHCP サービスも不要ですが、リリースごとに 8 GB 超をハイパーバイザーへ転送します。各ファイルは Harvester プロジェクトが公開する sha512 で検証され、検証済みのコピーは二度と取得されません。その対象で使えない方法を指定した場合は警告し、使える方法に置き換えるので、ある対象向けに書いた設定でも別の対象で構築できます。バージョンは <code>harvester_version</code> から取り、省略すると Harvester プロジェクトが示す最新の安定版をインストールします。</p>
-<p><strong>クラウド上。</strong> <code>clu_type: &quot;harvester&quot;</code> を持つ <code>kclusters</code> エントリは、クラウドのインスタンスからクラスタを構築します。各ノードは <code>SOURCE_IMAGE</code> で指定した、あらかじめ作成された Harvester イメージで起動し（SUSE は公開していません。<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> が Harvester ISO から AMI を作る手順を説明しています）、lab-in-a-box が user-data として渡す Harvester 設定から初回起動時に自分をインストールします。ファイル内の最初のノードがクラスタを作成し、残りはクラスタ VIP 経由で参加します。クラスタのバージョンは <code>clu_rel</code> に入れます。他のすべてのディストリビューションがバージョンを取るのと同じフィールドで、<code>v1.9.1</code> のようなリリースタグを指定します。ここではチャネル名は受け付けません。以下の例は AWS で、ネストした仮想化も有効にする必要があります。</p>
+<p><strong>KVM ハイパーバイザー上。</strong> ノードは通常のラボ VM で、他のノードと同じく <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code>、<code>kvm_host</code> を持ちます。Harvester 自身のインストーラーが、ノードの <code>myip</code>、<code>mymask</code>、<code>mygw</code>、<code>mydns</code> から取った静的アドレスでアプライアンスをインストールします。管理インターフェースはノードの MAC で特定するため、ハイパーバイザーのデバイス名は関係ありません。<code>harvester_install_method</code> で方法を選びます。<code>pxe</code>（既定）はこの自動化ノードからインストーラーを HTTP で配信し、PXE サービスをラボ自身のネットワーク上でプロキシモードで構成します。そのため本物の DHCP サーバーも応答するブリッジ上でも PXE 要求にだけ応答し、その後各ノードのインストーラーがリリース ISO をダウンロードします。<code>iso</code> はリリースの ISO、カーネル、initrd をノードのハイパーバイザーの <code>ISO_LOC</code> に配置し、各ノードをそこから起動します。PXE も DHCP サービスも不要ですが、リリースごとに 8 GB 超をハイパーバイザーへ転送します。各ファイルは公開されている sha512 で検証され、検証済みのコピーは二度と取得されません。VIP は <code>harvester_vip</code>、または一度だけ選ばれるラボのネットワークの空きアドレスです。ネストした仮想化（Harvester のノードを VM として動かすこと）は SUSE のサポート範囲外ですが、テスト用ラボではまさに必要なものです。<code>setup_harvester_cluster.py</code> は、以前からその方法で構築してきたクラスタ向けに、独自の単独ファイル（<code>templates/harvester-cluster.json.example</code>）から同じクラスタを構築します。</p>
+<p><strong>リリースファイルの入手元。</strong> 既定では <code>releases.rancher.com</code> にある Harvester のコミュニティリリースです。SUSE Virtualization の場合は、固定アドレスのない SCC からリリースファイルをダウンロードし、それを置いたディレクトリを <code>harvester_image_source</code> に指定します。http(s) または <code>file://</code> の URL、あるいは自動化ノード上のパスです。ファイルはまず SUSE Virtualization の名前（<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> など）で、なければ Harvester の名前で探され、ディレクトリにはリリースの <code>.sha512</code> ファイルが必要です。ネットワークブートするノードは、コミュニティリリースも含め、http(s) の場所から ISO（8 GB 超）を自分でダウンロードするため、この自動化ノードが持つのはカーネル、initrd、ルートイメージだけです。その ISO を守るのは HTTPS だけで、各ノードがそれぞれ自分のコピーをダウンロードします。<code>file://</code> の URL かパスの場合は、この自動化ノードが <code>.sha512</code> ファイルで ISO を検証して配信し、全ノードで 1 つのコピーを使います。</p>
+<p><strong>クラウド上。</strong> 各ノードは <code>SOURCE_IMAGE</code> で指定した、あらかじめ作成された Harvester イメージで起動し（SUSE は公開していません。<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> が Harvester ISO から AMI を作る手順を説明しています）、lab-in-a-box が user-data として渡す Harvester 設定から初回起動時に自分をインストールします。</p>
+<p>どこでも、ファイル内のクラスタの最初のノードがクラスタを作成し、残りはクラスタ VIP 経由で参加します。クラスタのバージョンは <code>clu_rel</code> に入れます。他のすべてのディストリビューションがバージョンを取るのと同じフィールドで、<code>v1.9.1</code> のようなリリースタグを指定します。空なら最新の安定版をインストールし、チャネル名は受け付けません。KVM ハイパーバイザー上のクラスタ:</p>
 <pre><code class="language-json">{
-  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;cloud_account&quot;: &quot;aws-main&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
+  &quot;common&quot;: { &quot;mygw&quot;: &quot;192.168.88.1&quot;, &quot;mymask&quot;: &quot;24&quot;, &quot;mydns&quot;: &quot;192.168.88.73&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;VM_MEM&quot;: 36864, &quot;VM_CPU&quot;: 12, &quot;VM_DSK&quot;: 260 },
+  &quot;nodes&quot;: {
+    &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.143&quot; },
+    &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.144&quot; }
+  },
+  &quot;kclusters&quot;: {
+    &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+  }
+}
+</code></pre>
+<p>同じクラスタを AWS 上に作る例です。AWS ではネストした仮想化も有効にする必要があります:</p>
+<pre><code class="language-json">{
+  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
               &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
               &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
   &quot;nodes&quot;: {
@@ -809,10 +826,10 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <ul>
-<li><strong>ノード</strong>はクラウドバックエンドを使う必要があります。<code>aws</code> では <code>aws_nested_virtualization: &quot;true&quot;</code> と対応する <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i ファミリ。<a href="#compute-backends_1">コンピュートバックエンド</a>を参照）、そして <code>SOURCE_IMAGE</code> に Harvester AMI の ID が必要です。AMI の最小ディスクは 250 GiB です。</li>
-<li><strong>クラスタのフィールド</strong>: <code>harvester_token</code>（必須。全ノードで共有）、<code>harvester_vip</code>（既定は <code>AWS_SUBNET_ID</code> の空きアドレスで、作成ノードのセカンダリプライベート IP として登録）、<code>harvester_mtu</code>（既定 1500。全ノードで同一）、<code>harvester_replica_count</code>（3 ノード未満では 1）、<code>harvester_device</code>（既定 <code>/dev/nvme0n1p6</code>。コミュニティ AMI の構成）、<code>harvester_ntp_servers</code>（既定は AWS の時刻サービス 169.254.169.123）、<code>harvester_config</code>（各ノードの Harvester 設定に最後にマージ）、<code>harvester_settings</code>（クラスタ起動後に適用する Harvester 設定）。ノード単位では <code>harvester_role</code>（default、management、worker、witness）。</li>
-<li><strong>アクセス</strong>: ノードは <code>rancher</code> ユーザー向けに自動化ノードの SSH 鍵を受け付け（Harvester は root の SSH を禁止しています）、パスワードはラボの <code>ROOT_PWD_HASH</code> です。セキュリティグループには 80、443、6443、9345 と自身のインスタンス間の全通信が許可されます。クラスタが起動すると <code>setup_lab.py</code> が UI のアドレス（<code>https://&lt;作成ノード&gt;/</code>）を表示し、kubeconfig を <code>/etc/lab_creation/harvester-&lt;クラスタ&gt;.kubeconfig</code> に保持します。</li>
-<li><strong>制限</strong>: VIP は作成ノードに留まります（AWS はセカンダリ IP を移動しないため、フェイルオーバーしません）。EC2 は他の MAC アドレスのフレームを破棄するため、Harvester の VM はブリッジした VLAN ネットワークを使えません。Harvester クラスタにはまだアドオンをインストールしません。各ノードの費用は、そのインスタンスタイプの時間単価に 250 GiB の EBS を加えたおおよその額です。</li>
+<li><strong>ノード</strong>（クラウドバックエンド上）: <code>aws</code> では <code>aws_nested_virtualization: &quot;true&quot;</code> と対応する <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i ファミリ。<a href="#compute-backends_1">コンピュートバックエンド</a>を参照）、そして <code>SOURCE_IMAGE</code> に Harvester AMI の ID が必要です。AMI の最小ディスクは 250 GiB です。</li>
+<li><strong>クラスタのフィールド</strong>: <code>harvester_token</code>（必須。全ノードで共有）、<code>harvester_password</code>（各ノードの <code>rancher</code> ユーザーのパスワード。ノードのインストール時にハッシュ化。既定はラボの <code>ROOT_PWD_HASH</code>）、<code>harvester_vip</code>（既定は、AWS では <code>AWS_SUBNET_ID</code> の空きアドレスで、作成ノードのセカンダリプライベート IP として登録。KVM ハイパーバイザーではラボのネットワークの空きアドレス）、<code>harvester_install_method</code>（KVM ハイパーバイザーで <code>pxe</code> または <code>iso</code>）、<code>harvester_image_source</code>（SCC のファイルを置いたディレクトリ。上記参照）、<code>harvester_mtu</code>（既定 1500。全ノードで同一）、<code>harvester_replica_count</code>（3 ノード未満では 1）、<code>harvester_device</code>（既定 <code>/dev/nvme0n1p6</code>。コミュニティ AMI の構成。KVM ハイパーバイザーでは <code>/dev/vda</code>）、<code>harvester_ntp_servers</code>（既定は、AWS では AWS の時刻サービス 169.254.169.123、それ以外では SUSE の NTP プール）、<code>harvester_config</code>（各ノードの Harvester 設定に最後にマージ）、<code>harvester_settings</code>（クラスタ起動後に適用する Harvester 設定）。ノード単位では <code>harvester_role</code>（default、management、worker、witness）。</li>
+<li><strong>アクセス</strong>: ノードは <code>rancher</code> ユーザー向けに自動化ノードの SSH 鍵を受け付け（Harvester は root の SSH を禁止しています）、パスワードはラボの <code>ROOT_PWD_HASH</code> です。AWS ではセキュリティグループに 80、443、6443、9345 と自身のインスタンス間の全通信が許可されます。クラスタが起動すると <code>setup_lab.py</code> が UI のアドレス（<code>https://&lt;作成ノード&gt;/</code>）を表示し、kubeconfig を <code>/etc/lab_creation/harvester-&lt;クラスタ&gt;.kubeconfig</code> に保持します。</li>
+<li><strong>AWS での制限</strong>: VIP は作成ノードに留まります（AWS はセカンダリ IP を移動しないため、フェイルオーバーしません）。EC2 は他の MAC アドレスのフレームを破棄するため、Harvester の VM はブリッジした VLAN ネットワークを使えません。Harvester クラスタにはまだアドオンをインストールしません。各ノードの費用は、そのインスタンスタイプの時間単価に 250 GiB の EBS を加えたおおよその額です。</li>
 </ul>
 
 <h3 id="reusable-machine-images">再利用できるマシンイメージ</h3>
@@ -1098,6 +1115,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <hr />
 <h2 id="available-addons">使用できるアドオン</h2>
 <p>アドオンは、kcluster またはノードの <code>addons</code> 配列で名前によって指定します。対応する <code>install_&lt;name&gt;</code> スクリプトが <code>PATH</code> 上にある必要があります。</p>
+<p>どちらの方法でも動作できるアドオンは、ラボがどこに記載したかに従います。kcluster の <code>addons</code> に記載するとその kcluster 上の Kubernetes ワークロードになり、ノード自身の <code>addons</code> に記載するとそのノード上の podman コンテナーになり、ノード名と <code>&lt;addon&gt;_port</code> フィールドで指定したポートでアクセスできます。<code>&lt;addon&gt;_deployment</code> フィールド（<code>kubernetes</code> または <code>podman</code>）を指定すると、これより優先されます。</p>
 <p><sub>移動先：<a href="#addons-k8s">Kubernetes と GitOps</a> · <a href="#addons-security">セキュリティとコンプライアンス</a> · <a href="#addons-smlm">SUSE Multi-Linux Manager / Uyuni</a> · <a href="#addons-storage">ストレージとデータベース</a> · <a href="#addons-collaboration">コラボレーションとファイル共有</a> · <a href="#addons-cicd">CI/CD とツール</a> · <a href="#addons-ai">AI / ML</a> · <a href="#addons-virt">仮想化</a> · <a href="#addons-desktop">デスクトップ</a> · <a href="#addons-demos">デモアプリケーション</a> · <a href="#addons-games">ゲーム</a></sub></p>
 <p><a id="addons-k8s"></a></p>
 <details open>
@@ -1249,11 +1267,11 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
-<td>Uyuni サーバー（アップストリーム）：アクティベーションキー、組織、RBAC、Content Lifecycle Management、Ansible 連携、SCAP/CVE 監査、dev/QA/prod の環境トポロジー。全フィールドは <code>install_uyuni --schema</code> を参照</td>
+<td>Uyuni サーバー（アップストリーム）：アクティベーションキー、組織、RBAC、Content Lifecycle Management、Ansible 連携、SCAP/CVE 監査、dev/QA/prod の環境トポロジー。全フィールドは <code>install_uyuni --schema</code> を参照。<code>smlm</code> の podman デプロイのすべての機能を <code>uyuni_</code> 接頭辞で備えています。また、SCC を必要としないクライアント向けのチャンネルを <code>spacewalk-common-channels</code> で作成し（<code>uyuni_common_channels</code>）、アクティベーションキーは子チャンネルをサーバーから読み取れます（<code>uyuni_activation_key_auto_child_channels</code>）。</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
-<td>SUSE Multi-Linux Manager サーバー：<code>uyuni</code> と同じ機能で、Kubernetes 上に Helm でデプロイするか、<code>smlm_deployment: "podman"</code> を指定してホストや VM に <code>mgradm</code> で直接デプロイします。SUSE Linux 16 と openSUSE Leap 16 の自動インストールにも対応し、<code>agama_profile</code> を持つ <code>smlm_kickstart_profiles</code> のエントリーは Agama の JSON プロファイルを配信し、<code>iso_url</code> を持つ <code>smlm_distributions</code> のエントリーは ISO からインストールツリーを取り込みます この製品と <code>uyuni</code> はいずれも独自の Salt ステートやフォーミュラも導入できます。<code>smlm_salt_states</code>/<code>uyuni_salt_states</code> のエントリは、tarball、単一の <code>.sls</code>、または Salt フォーミュラの RPM をサーバの永続的な <code>/srv/salt</code> に配置します（RPM は展開するだけでインストールはしません。<code>/usr/share/salt-formulas</code> はサーバのアップグレードで失われるためです）</td>
+<td>SUSE Multi-Linux Manager サーバー：<code>uyuni</code> と同じ機能で、Kubernetes 上に Helm でデプロイするか、<code>smlm_deployment: "podman"</code> を指定してホストや VM に <code>mgradm</code> で直接デプロイします。SUSE Linux 16 と openSUSE Leap 16 の自動インストールにも対応し、<code>agama_profile</code> を持つ <code>smlm_kickstart_profiles</code> のエントリーは Agama の JSON プロファイルを配信し、<code>iso_url</code> を持つ <code>smlm_distributions</code> のエントリーは ISO からインストールツリーを取り込みます この製品と <code>uyuni</code> はいずれも独自の Salt ステートやフォーミュラも導入できます。<code>smlm_salt_states</code>/<code>uyuni_salt_states</code> のエントリは、tarball、単一の <code>.sls</code>、または Salt フォーミュラの RPM をサーバの永続的な <code>/srv/salt</code> に配置します（RPM は展開するだけでインストールはしません。<code>/usr/share/salt-formulas</code> はサーバのアップグレードで失われるためです）。どちらも OpenSCAP 監査を実行します（<code>smlm_scap_content</code>、<code>smlm_scap_policies</code>、<code>smlm_scap_scans</code>）。SCAP コンテンツは固定した ComplianceAsCode リリースまたは独自の URL から取得し、ポリシーとスキャンは SUSE Multi-Linux Manager 5.2 以降の API で、古いサーバでは従来の <code>xccdf_path</code> スキャンで行います。</td>
 </tr>
 <tr>
 <td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm_proxy</code></a></td>
@@ -1393,7 +1411,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tbody>
 <tr>
 <td><a href="https://ollama.com/"><code>ollama</code></a></td>
-<td>ローカル LLM ランタイム</td>
+<td>ローカル LLM ランタイム。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://docs.vllm.ai/"><code>vllm</code></a></td>
@@ -1401,107 +1419,107 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/open-webui/mcpo"><code>mcpo</code></a></td>
-<td>MCP サーバーを OpenAPI ツールエンドポイントとして公開</td>
+<td>MCP サーバーを OpenAPI ツールエンドポイントとして公開。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://studio.ai21.com"><code>ai21</code></a></td>
-<td>AI21 API プロキシ（LiteLLM）</td>
+<td>AI21 API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://cloud.cerebras.ai"><code>cerebras</code></a></td>
-<td>Cerebras API プロキシ（LiteLLM）</td>
+<td>Cerebras API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://dashboard.cohere.com"><code>cohere</code></a></td>
-<td>Cohere API プロキシ（LiteLLM）</td>
+<td>Cohere API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://dashscope.console.aliyun.com"><code>dashscope</code></a></td>
-<td>Alibaba Cloud DashScope API プロキシ（LiteLLM）</td>
+<td>Alibaba Cloud DashScope API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://deepinfra.com/dash/api_keys"><code>deepinfra</code></a></td>
-<td>DeepInfra API プロキシ（LiteLLM）</td>
+<td>DeepInfra API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://console.bce.baidu.com"><code>ernie</code></a></td>
-<td>Baidu ERNIE API プロキシ（LiteLLM）</td>
+<td>Baidu ERNIE API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://fireworks.ai"><code>fireworks</code></a></td>
-<td>Fireworks AI API プロキシ（LiteLLM）</td>
+<td>Fireworks AI API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://console.groq.com"><code>groq</code></a></td>
-<td>Groq API プロキシ（LiteLLM）</td>
+<td>Groq API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://huggingface.co/settings/tokens"><code>huggingface</code></a></td>
-<td>Hugging Face Inference API プロキシ（LiteLLM）</td>
+<td>Hugging Face Inference API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://app.hyperbolic.xyz"><code>hyperbolic</code></a></td>
-<td>Hyperbolic API プロキシ（LiteLLM）</td>
+<td>Hyperbolic API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://jina.ai"><code>jina</code></a></td>
-<td>Jina AI 埋め込み API プロキシ（LiteLLM）</td>
+<td>Jina AI 埋め込み API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://studio.nebius.com"><code>nebius</code></a></td>
-<td>Nebius AI Studio API プロキシ（LiteLLM）</td>
+<td>Nebius AI Studio API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://novita.ai"><code>novita</code></a></td>
-<td>Novita AI API プロキシ（LiteLLM）</td>
+<td>Novita AI API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://openrouter.ai/keys"><code>openrouter</code></a></td>
-<td>OpenRouter API プロキシ（LiteLLM）</td>
+<td>OpenRouter API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://www.perplexity.ai/settings/api"><code>perplexity</code></a></td>
-<td>Perplexity API プロキシ（LiteLLM）</td>
+<td>Perplexity API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://replicate.com/account/api-tokens"><code>replicate</code></a></td>
-<td>Replicate API プロキシ（LiteLLM）</td>
+<td>Replicate API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://cloud.sambanova.ai"><code>sambanova</code></a></td>
-<td>SambaNova Cloud API プロキシ（LiteLLM）</td>
+<td>SambaNova Cloud API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://api.together.ai"><code>together</code></a></td>
-<td>Together AI API プロキシ（LiteLLM）</td>
+<td>Together AI API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://dash.voyageai.com"><code>voyage</code></a></td>
-<td>Voyage AI 埋め込み API プロキシ（LiteLLM）</td>
+<td>Voyage AI 埋め込み API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://console.x.ai"><code>xai</code></a></td>
-<td>xAI Grok API プロキシ（LiteLLM）</td>
+<td>xAI Grok API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://z.ai"><code>zai</code></a></td>
-<td>Z.ai GLM API プロキシ（LiteLLM）</td>
+<td>Z.ai GLM API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://www.deepseek.com/"><code>deepseek</code></a></td>
-<td>DeepSeek モデル（Ollama で提供）</td>
+<td>DeepSeek モデル（Ollama で提供）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://www.swiss-ai.org/apertus"><code>apertus</code></a></td>
-<td>Apertus（Swiss AI Initiative）モデル（Ollama で提供）</td>
+<td>Apertus（Swiss AI Initiative）モデル（Ollama で提供）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://ai.google.dev/gemini-api"><code>gemini</code></a></td>
-<td>Google Gemini API プロキシ（LiteLLM）</td>
+<td>Google Gemini API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/"><code>anthropic</code></a></td>
-<td>Anthropic Claude API プロキシ（LiteLLM）</td>
+<td>Anthropic Claude API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://www.anthropic.com/claude-code"><code>anthropic_tools</code></a></td>
@@ -1517,15 +1535,15 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://openai.com/"><code>openai</code></a></td>
-<td>OpenAI API プロキシ（LiteLLM）</td>
+<td>OpenAI API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://www.moonshot.ai/"><code>kimi</code></a></td>
-<td>Moonshot AI Kimi API プロキシ（LiteLLM）</td>
+<td>Moonshot AI Kimi API プロキシ（LiteLLM）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://openwebui.com/"><code>open_webui</code></a></td>
-<td>Ollama および OpenAI 互換エンドポイント用のチャットフロントエンド</td>
+<td>Ollama および OpenAI 互換エンドポイント用のチャットフロントエンド。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://searxng.org/"><code>searxng</code></a></td>
@@ -1533,7 +1551,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/NousResearch/hermes-agent"><code>hermes</code></a></td>
-<td>Hermes Agent：Nous Research による自己改善型のパーソナル AI エージェント（Telegram/Discord/Slack ボット + Web ダッシュボード）</td>
+<td>Hermes Agent：Nous Research による自己改善型のパーソナル AI エージェント（Telegram/Discord/Slack ボット + Web ダッシュボード）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://github.com/NVIDIA/OpenShell"><code>openshell</code></a></td>
@@ -1548,8 +1566,20 @@ build_man_pages.py --installed      # write them again after an upgrade
 <td>Milvus ベクトルデータベース（RAG/埋め込み検索）</td>
 </tr>
 <tr>
+<td><a href="https://ntfy.sh/"><code>ntfy</code></a></td>
+<td>ntfy プッシュ通知サーバー（スマートフォンとデスクトップ、HTTP 経由）。ラボの odysseus が ntfy 連携として追加。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
+</tr>
+<tr>
+<td><a href="https://github.com/odysseus-dev/odysseus"><code>odysseus</code></a></td>
+<td>Odysseus セルフホスト型 AI ワークスペース（チャット、調査、メモリー、ノート）。ラボの ollama、searxng、chromadb に接続。ラボの ntfy を ntfy 連携として登録。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
+</tr>
+<tr>
+<td><a href="https://www.trychroma.com/"><code>chromadb</code></a></td>
+<td>Chroma ベクトルデータベース（RAG/埋め込み検索）。Odysseus が使うもの。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
+</tr>
+<tr>
 <td><a href="https://qdrant.tech/"><code>qdrant</code></a></td>
-<td>Qdrant ベクトルデータベース（RAG/埋め込み検索）</td>
+<td>Qdrant ベクトルデータベース（RAG/埋め込み検索）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://weaviate.io/"><code>weaviate</code></a></td>
@@ -1561,19 +1591,19 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://qwenlm.github.io/"><code>qwen</code></a></td>
-<td>Qwen2.5 モデル（Ollama で提供）</td>
+<td>Qwen2.5 モデル（Ollama で提供）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://mistral.ai/"><code>mistral</code></a></td>
-<td>Mistral モデル（Ollama で提供）</td>
+<td>Mistral モデル（Ollama で提供）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://github.com/meta-llama/codellama"><code>codellama</code></a></td>
-<td>Code Llama モデル（Ollama で提供）</td>
+<td>Code Llama モデル（Ollama で提供）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://github.com/bigcode-project/starcoder2"><code>starcoder2</code></a></td>
-<td>StarCoder2 モデル（Ollama で提供）</td>
+<td>StarCoder2 モデル（Ollama で提供）。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 </tbody>
 </table>
@@ -1677,6 +1707,10 @@ build_man_pages.py --installed      # write them again after an upgrade
 <td>LibreTranslate: セルフホストの翻訳 API。選択した言語だけ、または 49 言語すべてを読み込みます</td>
 </tr>
 <tr>
+<td><a href="https://github.com/jamiepine/voicebox"><code>voicebox</code></a></td>
+<td>Voicebox: ローカルの音声クローン、音声合成、文字起こし。サーバーと Web インターフェースを、リリースの Dockerfile からノード上でビルドした podman コンテナーとして実行（CPU または AMD ROCm）。デスクトップのあるノードではソースからビルドしたデスクトップアプリ、または両方</td>
+</tr>
+<tr>
 <td><a href="https://github.com/debpalash/VoiceStudio"><code>voicestudio</code></a></td>
 <td>VoiceStudio: 完全ローカルな音声クローン、吹き替え、ディクテーション、文字起こし。API、Web UI、MCP エンドポイントを一つのポートで提供します</td>
 </tr>
@@ -1703,7 +1737,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://github.com/edisgreat/skynet-simulator"><code>skynet_simulator</code></a></td>
-<td>Skynet Simulator：自前でホストするオープンソースのブラウザー向けパズル/放置ゲーム</td>
+<td>Skynet Simulator：自前でホストするオープンソースのブラウザー向けパズル/放置ゲーム。kcluster 上、またはノードに記載した場合は podman コンテナーとして動作</td>
 </tr>
 <tr>
 <td><a href="https://github.com/leandrodreamer/BeepSaber"><code>open_saber</code></a></td>
@@ -1795,10 +1829,23 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p><strong>実行がどのアカウントを使うか</strong>は実行時にも指定できます。<code>setup_lab.py</code>、<code>setup_vm.py</code>、<code>destroy_lab.py</code>、<code>destroy_vm.py</code> の <code>--cloud-account &lt;名前&gt;</code> はその実行のすべてのクラウドノードに適用され、ラボ定義の <code>cloud_account</code> より優先されます。これにより、各担当者が自分のアカウントを持っていても、1 つのラボファイルを共有できます。ノードのバックエンドに一致する認証情報ファイルが複数ある場合は必須です。それらはリージョン、ネットワーク、セキュリティグループ、イメージ、アドレスがそれぞれ異なる別個のプラットフォームであり、推測できる正解はないため、実行は選択せずに停止します。1 回の実行で複数のアカウントが選ばれた場合は、異なるアカウントのノードは同じネットワーク上になく、<a href="#overlay">オーバーレイ</a>経由でしか互いに到達できないことを警告します。</p>
 <p>暗号方式（<code>libs/crypto_store.py</code> を参照）：パスフレーズは <strong>Argon2id</strong>（意図的に遅くメモリを多く使う KDF。パスフレーズで暗号化したファイルの本当の安全性の境界は、暗号ではなくこの KDF です）を通して 512 ビットのマスターシークレットを導出します。続いて <strong>HKDF-SHA512</strong> が独立した 256 ビットのサブキーを 2 つ導出します（単に半分に分けるのではなく、ラベルでドメインを分離）。データは <strong>AES-256-GCM の後に ChaCha20-Poly1305 をカスケードで</strong>適用して暗号化します。構造の異なる、独立した鍵を持つ 2 つの AEAD 暗号なので、どちらか一方のアルゴリズムが完全に破られても、それだけでは足りません。認証情報を必要とするツール（<code>setup_lab.py</code>、<code>setup_vm.py</code> など）は、すべてが通る唯一の関数である <code>libs/primary.py</code> の <code>try_load_cloud_account()</code> を通じて、実行ごとに一度パスフレーズを尋ねます（プロセスのメモリにのみ保持され、どこにも書き込まれません）。 問いかけられない実行（Web UI の <strong>Create lab</strong>、スケジュール実行、パイプライン）は、パスフレーズを <code>LAB_CREDENTIALS_PASSPHRASE</code> から受け取ります。一度だけ試され、どこにも書き出されません。新しいパスフレーズの設定は常に対話的に尋ねられるため、この変数が黙ってファイルを暗号化することはありません。</p>
 <p>ファイルは最上位に <code>unencrypted: true</code> を書くことで暗号化をしないこともできます（デフォルトではなく、<code>setup_credentials.py</code> はそのように書き込む前に確認します）。<code>--encrypt-existing</code> は機密に見えるフィールド（シークレット、パスワード、トークンらしい名前）だけをその場で暗号化し、たとえば <code>AWS_REGION</code>/<code>AWS_PROFILE</code> は読める状態のまま残します。入力ファイルは上書きせず、確認して配置できるように隣に <code>&lt;name&gt;.encrypted.yaml</code> を書き出します。オートメーション VM に Python パッケージ <code>cryptography</code>（<code>python311-cryptography</code>、または <code>pip install cryptography</code>。Argon2id には 41 以上）が必要です。実際に暗号化されたファイルを扱うときにだけ読み込まれるので、<code>cloud_account</code> を一度も設定しないラボでは新たな依存関係は不要です。</p>
-<p><strong>外部サービスの認証情報（SCC、SUSE Application Collection、Hermes など）。</strong>同じ <code>/etc/lab_creation/credentials/</code> のストア、同じ暗号化、同じ <code>setup_credentials.py</code> ツールで、クラウドプロバイダー以外の外部サービスの認証情報も扱えます。ファイルには <code>cloudtype</code> の代わりに <code>credential_kind</code>（例：<code>scc</code>、<code>appcollection</code>、<code>hermes</code>）を記述するので、2 つの概念はディレクトリと形式を共有しながら衝突しません。外部サービスの認証情報を必要とする各アドオンは、それを明示的に指定するための任意フィールド <code>&lt;field&gt;_account</code>（例：<code>smlm_scc_account</code>、<code>suse_ai_registry_account</code>、<code>hermes_account</code>）を文書化しています。未設定の場合は、<code>cloud_account</code> と同じく、該当する <code>credential_kind</code> のファイルが 1 つだけあればそれが自動で使われます。<strong>ラボ JSON に平文で書く方法も引き続き完全に有効です。</strong>このストアは認証情報の任意の代替手段であり、必須ではありません。認証情報ストアを一切使わなくても、各アドオンの平文のフィールド（<code>smlm_scc_user</code>、<code>suse_ai_registry_user</code>、<code>hermes_llm_api_key</code> など）はそのまま動作します。</p>
+<p><strong>外部サービスの認証情報（SCC、SUSE Application Collection、Anthropic など）。</strong>同じ <code>/etc/lab_creation/credentials/</code> のストア、同じ暗号化、同じ <code>setup_credentials.py</code> ツールで、クラウドプロバイダー以外の外部サービスの認証情報も扱えます。ファイルには <code>cloudtype</code> の代わりに <code>credential_kind</code>（例：<code>scc</code>、<code>appcollection</code>、<code>anthropic</code>）を記述するので、2 つの概念はディレクトリと形式を共有しながら衝突しません。外部サービスの認証情報を必要とする各アドオンは、それを明示的に指定するための任意フィールド <code>&lt;kind&gt;_account</code>（例：<code>scc_account</code>、<code>appcollection_account</code>、<code>anthropic_account</code>）を文書化しています。未設定の場合は、<code>cloud_account</code> と同じく、該当する <code>credential_kind</code> のファイルが 1 つだけあればそれが自動で使われます。<strong>ラボ JSON に平文で書く方法も引き続き完全に有効です。</strong>このストアは認証情報の任意の代替手段であり、必須ではありません。認証情報ストアを一切使わなくても、各アドオンの平文のフィールド（<code>scc_user</code>、<code>appcollection_user</code>、<code>anthropic_api_key</code> など）はそのまま動作します。<strong>ストアに保存するのは外部アカウントだけです</strong>。ラボが作成するものの秘密情報（管理者パスワード、自身のクライアントが送るキーなど）はストアから読み取られず、ラボで設定するか、未設定の場合は生成されます。アドオンが生成し、ログインや呼び出しに使うもの（管理者パスワード、API キーなど）は <code>setup_lab.py</code> の実行の最後に一覧表示され、<code>destroy_lab.py</code> がラボを削除するまで root 専用の <code>/var/lib/lab_creation/secrets/running_labs/&lt;lab&gt;.yaml</code> に保存されます。lab-builder からの実行では、ステータスリンクが実行ログを表示するため、値は表示せず生成された項目だけを一覧表示します。<strong>種類はアドオン自身が定義します</strong>。アドオンは認証情報から取得できる各フィールドに <code>(credential: &lt;kind&gt;)</code> を付け、<code>setup_credentials.py</code> と lab-builder の Credentials フォームは付けられたすべての種類をそのフィールドとともに提示します。どのアドオンも宣言していないサービスには <em>other</em> を選び、種類とそのフィールド（<code>&lt;kind&gt;_&lt;field&gt;</code>）を指定します。<code>"??&lt;field&gt;"</code> と書いた認証情報フィールド（<code>"scc_password": "??scc_password"</code>）はその認証情報を要求します。アドオンはストアの認証情報を使い、ストアに無い場合はプリフライトが <code>[NEED-CREDENTIAL] &lt;kind&gt;</code> を報告します。プレースホルダーが値として使われることはありません。それ以外のフィールドでは未設定として扱われ、プリフライトが警告し、既定値または生成された値が使われます。rodeo-cli が lab-in-a-box 経由でラボをデプロイするとき、各 <code>??</code> プレースホルダーを自身のシークレットファイルから、または入力を求めて埋めます。埋められないもの、または回答のないものはそのまま lab-in-a-box に渡され、上記のストアが埋めます。</p>
 <pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
 </code></pre>
 <p>種類ごとの認証情報ファイル 1 つを、その種類を必要とするすべてのアドオンで再利用できます（例：1 つの <code>scc</code> ファイルで、どのアドオンの SCC 認証情報もまかなえます）。各アドオンの JSON フィールドの接頭辞には関係ありません。仕組みについては <code>libs/addon_common.py</code> の <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> と、<code>libs/primary.py</code> の <code>*_service_credential*</code> 関数を参照してください。</p>
+<p><strong>認証情報の命名規則。</strong> すべての認証情報ファイルは 1 つの規則に従います。<code>setup_credentials.py --schema json</code> は、これらのファイルを書き込み・読み取りするツール向けに、その規則をすべてのプロバイダーと種類、それぞれのフィールドとともにデータとして出力します:</p>
+<table>
+<thead>
+<tr><th></th><th>クラウドアカウント</th><th>外部サービス</th></tr>
+</thead>
+<tbody>
+<tr><td>ファイル</td><td><code>&lt;provider&gt;-&lt;account&gt;.yaml</code></td><td><code>&lt;kind&gt;-&lt;account&gt;.yaml</code></td></tr>
+<tr><td>ファイル内のマーカー</td><td><code>cloudtype: &lt;provider&gt;</code></td><td><code>credential_kind: &lt;kind&gt;</code></td></tr>
+<tr><td>フィールド</td><td><code>lab_creation.cfg</code> と同じ、プロバイダー自身のキー（<code>AWS_REGION</code>）</td><td><code>&lt;kind&gt;_&lt;field&gt;</code>。ファイルでもラボでも同じ名前（<code>scc_password</code>）</td></tr>
+<tr><td>ラボでの選択方法</td><td><code>cloud_account</code>、または <code>--cloud-account</code></td><td>アドオンのセクションの <code>&lt;kind&gt;_account</code></td></tr>
+</tbody>
+</table>
+<p>ラボはファイルを拡張子なしの名前で指定します: <code>"cloud_account": "aws-sandbox"</code>、<code>"scc_account": "scc-main"</code>。ラボが何も指定しない場合は、そのプロバイダーまたは種類の唯一のファイルを使い、複数あればエラーです。プロバイダーや種類の名前は、小文字の単語を 1 つのアンダースコアでつないだものです（<code>azure_openai</code>）。ファイルは <code>/etc/lab_creation/credentials/</code>（<code>CREDENTIALS_PATH</code>）に置かれ、モード 0600、所有者は root です。ラボで設定した値は、フィールドごとに常にストアより優先されます。ストアが埋めるのは、ラボが設定していないか <code>??&lt;field&gt;</code> と書いたフィールドだけで、すべてのフィールドを設定したラボはストアを読みません。</p>
 <p><strong>クラウドバックエンド（Hetzner/AWS/GCP/Alibaba/Scaleway/UpCloud/OVHcloud/Exoscale）と <code>myip</code>：</strong>クラウドバックエンドのノードでは、ラボ JSON の <code>myip</code> を空にしておきます。実際の IP は作成時にプロバイダーが割り当てて初めてわかるもので、libvirt/Harvester の固定 IP のように事前に決められるものではありません。<code>setup_vm.py</code> は <code>create_vm()</code> の戻り値から実際の IP を受け取り、ノードが実際に存在するようになった<em>後で</em> DNS に登録します（AWSBackend の実機テストで見つかった実際のバグ、2026-09-06。TODO を参照）。<code>mymac</code> もクラウドバックエンドでは意味がないので未設定のままにします。生成や重複チェックはされず、無視されます。</p>
 <p><strong>再起動をまたいでクラウドノードのアドレスを保つ（<code>static_ip</code>）：</strong>インスタンスの停止時に自動割り当ての公開アドレスを解放するプロバイダーは、起動時に別のアドレスを割り当てます。その結果、そのノードを指すすべてのレコードは何も応答しないアドレスを指したままになります。<code>common</code> または個々のノードでの <code>"static_ip": "true"</code> は、代わりにそのノードのアドレスをプロバイダー側で予約します。AWS では Elastic IP、GCP では既に割り当てられているアドレスを予約済みアドレスに昇格、Alibaba Cloud では EIP、Scaleway では動的 IP の代わりにフレキシブル IP です。Hetzner Cloud、UpCloud、OVHcloud はインスタンスのアドレスをその生存期間中ずっと保持するため予約するものがなく、Exoscale はゲスト自身が設定しなければならない追加アドレスしか提供しません。この 4 つではフラグは失敗せず、ログでそのことを伝えます。予約済みアドレスは VM が停止している間も課金され、VM を破棄すると解放されます。AWS の既定では Elastic IP はリージョンあたり 5 個までなので、大きなラボのすべてのノードではなく、ほかから参照されるアドレスを持つノードを予約してください。各サイトの DNS VM とオーバーレイハブは、ラボ定義が何を言おうとも自分のアドレスを予約します。そのアカウントのすべてのラボが前者で名前を解決し、後者を経由してルーティングするからです。</p>
 <p><strong>それでもアドレスが変わってしまったとき（<code>reconcile_lab.py</code>）：</strong>既存のラボに作用するすべてのコマンド（<code>setup_lab.py</code>、<code>vm_power.py start</code>、<code>check_lab.py</code>）は、まずそのレコードをプロバイダーの報告する内容に合わせます。プロバイダー自身のコンソールから再起動されたノードや、クラッシュして復帰したノードも、現在のアドレスで再登録されます。<code>reconcile_lab.py &lt;lab.json&gt;</code> は同じことを単体で行い、<code>--dry-run</code> は変わったものを報告するだけです。 クラウドノードを含むゾーンは、1日ではなく300秒のTTLに抑えられます。これがないと、ここで修復したレコードは、すでに問い合わせ済みのリゾルバーが古い回答をキャッシュしている間ずっと無視され続けます。</p>
@@ -1888,6 +1935,18 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>spacecmd_common.py</code></td>
 <td><code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code> が使う、SUSE Multi-Linux Manager/Uyuni の共通の自動化処理（アクティベーションキー、組織、RBAC、CLM、Ansible、SCAP/CVE）</td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td><code>mgradm</code> でインストールした SUSE Multi-Linux Manager または Uyuni サーバーが起動後に受ける処理。<code>install_smlm</code>（podman）と <code>install_uyuni</code> が共有：チャンネル、同期モニター、すべてのプロビジョニング手順、トリガーオプション</td>
+</tr>
+<tr>
+<td><code>os_channels.py</code></td>
+<td>ソースイメージがどの OS かをファイル名から判定し、そのクライアントが SUSE Multi-Linux Manager（SUSE の製品ツリー）または Uyuni（<code>spacewalk-common-channels</code> のセクション）に登録するベースチャンネルを示します。ステップビルダーの Multi-Linux ワークフローが使用します</td>
+</tr>
+<tr>
+<td><code>netinstall.py</code></td>
+<td>自身のインストーラーでしかインストールできない製品を、ネットワークブート（iPXE）または ISO から KVM ハイパーバイザー上のラボノードにインストールします。チェックサムで検証したファイル、iPXE スクリプト、PXE サービスの設定を扱い、Harvester の kcluster が使用します</td>
 </tr>
 <tr>
 <td><code>primary.py</code></td>

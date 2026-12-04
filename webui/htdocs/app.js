@@ -401,6 +401,7 @@ function wizardButtons({ back = false, next = false, open = false, create = fals
 function renderWizard() {
   const body = $("#wizardBody");
   body.innerHTML = "";
+  wizardSay("");
   if (!wiz.workflow) {
     renderWizardStrip(false);
     renderWizardSoFar(false);
@@ -474,6 +475,15 @@ function renderWizardSoFar(show) {
   if (!(wiz.steps || []).length) {
     box.appendChild(el("p", "wizard-help", "Nothing answered yet."));
   }
+  const totals = wizardTotalsText(wiz.totals);
+  if (totals) box.appendChild(el("p", "wizard-totals", totals));
+}
+
+/* What the lab adds up to, from the server's totals of the answers so far ({vms, vcpu, ram_mib, disk_gib}), or "". */
+function wizardTotalsText(totals) {
+  if (!totals || !totals.vms) return "";
+  const ram = Math.round((totals.ram_mib / 1024) * 10) / 10;
+  return `${totals.vms} VM${totals.vms === 1 ? "" : "s"} · ${totals.vcpu} vCPU · ${ram} GiB RAM · ${totals.disk_gib} GiB disk`;
 }
 
 /* Go back to a question already answered. Forward is Next's job: an answer can change which questions follow, so
@@ -502,9 +512,6 @@ function renderWizardWorkflows(body) {
     const text = el("span");
     text.appendChild(el("strong", "", workflow.title));
     text.appendChild(el("span", "opt-help", workflow.description));
-    (workflow.prerequisites || []).forEach((p) => {
-      text.appendChild(el("span", "opt-help", "Needs " + p.what + ": " + p.fix));
-    });
     label.appendChild(text);
     list.appendChild(label);
   });
@@ -519,6 +526,7 @@ async function startWizardWorkflow(name) {
   wiz.answers = {};
   wiz.index = 0;
   wiz.steps = [];
+  wiz.totals = null;
   if (!(await loadWizardSteps())) wiz.workflow = "";
   renderWizard();
 }
@@ -531,6 +539,7 @@ async function loadWizardSteps() {
     const data = await wizardCall("wizard-steps", undefined, { name: wiz.workflow, answers: JSON.stringify(wiz.answers) });
     wiz.steps = data.steps || [];
     wiz.prerequisites = data.prerequisites || [];
+    wiz.totals = data.totals || null;
     return true;
   } catch (e) {
     toastError(e.message);
@@ -545,6 +554,14 @@ function renderWizardStep(body, step) {
     const warn = el("div", "wizard-blocked");
     warn.appendChild(el("strong", "", "This needs " + p.what + "."));
     warn.appendChild(el("div", "opt-help", p.why + " " + p.fix));
+    if (p.credential) {
+      // A new tab, so the answers given here are still here once the credential is added.
+      const link = el("a", "", "Open Credentials in a new tab");
+      link.href = "?credentials=" + encodeURIComponent(p.credential);
+      link.target = "_blank";
+      link.rel = "noopener";
+      warn.appendChild(link);
+    }
     body.appendChild(warn);
   });
   body.appendChild(el("p", "wizard-q", step.title));
@@ -651,6 +668,8 @@ function renderWizardSummary(body) {
   Object.keys(wiz.config.kclusters || {}).forEach((name) => {
     const clu = wiz.config.kclusters[name];
     rows.push(["Cluster " + name, clu.clu_type + (clu.addons && clu.addons.length ? " with " + clu.addons.join(", ") : "")]);
+    // A password the builder generated is shown here, once: it is in the lab file, and nowhere else says it.
+    if (clu.harvester_password) rows.push(["Harvester password", "user rancher, password " + clu.harvester_password]);
   });
   rows.forEach(([key, text]) => {
     list.appendChild(el("dt", "", key));
@@ -673,12 +692,42 @@ function wizardToCanvas() {
   toast("On the canvas: every field can be changed before you create it");
 }
 
+// Why the step builder's lab cannot be created from here, or "": the canvas's Create lab rules (serverLock(), the
+// lab's own errors), checked before the step builder closes so a refusal is said where the reader is.
+function wizardCreateBlocker() {
+  const lock = serverLock();
+  if (lock) return lock;
+  const errors = lintLab(decompileLab(wiz.config)).errors;
+  return errors.length ? "Open it in the canvas and fix this first: " + errors.join(" ") : "";
+}
+
+// Shows `text` under the step builder's question, or hides the line when it is "".
+function wizardSay(text) {
+  const msg = $("#wizardMsg");
+  if (!msg) return;
+  msg.textContent = text;
+  msg.hidden = !text;
+}
+
 async function wizardCreate() {
   if (!wiz.config) return;
-  // Straight into the canvas's own Create lab, which saves the definition, asks for the passphrase it needs and
-  // follows the job: one path, whichever way the lab was written.
+  wizardSay("");
+  const why = wizardCreateBlocker();
+  if (why) { wizardSay(why); return; }
+  // No login yet: an admin call is what makes the browser ask for one, and Create lab only goes on once it is given.
+  if (!(state.auth && state.auth.user)) {
+    try {
+      await adminCall("jobs");
+    } catch (e) {
+      wizardSay("Creating a lab needs a login: " + e.message);
+      return;
+    }
+  }
+  // Onto the canvas and through its Validate, whose report stays there when the lab is refused; then the canvas's
+  // own Create lab, which saves the definition, asks for the passphrase it needs and follows the job: one path,
+  // whichever way the lab was written.
   wizardToCanvas();
-  await openCreate();
+  await createLab();
 }
 
 // ---- hypervisor status panel (read-only) ------------------------------------
@@ -956,22 +1005,82 @@ function getPath(obj, path) {
   return o;
 }
 
+// Kubernetes-cluster fields that take the Common settings value when the cluster leaves them empty
+// (same rule as k8s.load_kclu_vars).
+const CLUSTER_FROM_COMMON = new Set(["mydomain"]);
+const isSet = (o, k) => !!o && o[k] !== undefined && o[k] !== null && o[k] !== "";
+// Whether Kubernetes cluster setting `name` has a value, its own or the one it takes from `common`.
+function clusterFieldSet(cfg, name, common) {
+  return isSet(cfg, name) || (CLUSTER_FROM_COMMON.has(name) && isSet(common, name));
+}
+
+// The common.mydomain lab definition `lab` is given when it is written, or "" when it needs none (same rule as
+// primary.default_domain()): only a lab that names no domain anywhere, or has a Kubernetes cluster without one while
+// common has none either, gets one. The domain the node names share, else "<name>-<6 random characters>.lab".
+function defaultDomain(lab, name) {
+  const common = lab.common || {};
+  if (isSet(common, "mydomain")) return "";
+  const nodes = Object.entries(lab.nodes || {});
+  const clusters = Object.values(lab.kclusters || {}).map((c) => c || {});
+  if (!nodes.length && !clusters.length) return "";
+  const domains = new Set(nodes.filter(([, cfg]) => !isSet(cfg, "mydomain"))
+    .map(([n]) => (n.includes(".") ? n.slice(n.indexOf(".") + 1) : "")));
+  const fqdn = [...domains].filter((d) => d);
+  if (fqdn.length && domains.size > 1) return "";
+  const shared = fqdn[0] || "";
+  const named = !!shared || nodes.some(([, cfg]) => isSet(cfg, "mydomain")) || clusters.some((c) => isSet(c, "mydomain"));
+  if (named && clusters.every((c) => isSet(c, "mydomain"))) return "";
+  if (shared) return shared;
+  const label = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .slice(0, 40).replace(/-+$/, "") || "lab";
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let suffix = "";
+  for (let i = 0; i < 6; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+  return label + "-" + suffix + ".lab";
+}
+// Writes defaultDomain() into `definition` (a lab definition the caller is about to save or send); returns it.
+function fillDefaultDomain(definition, name) {
+  const domain = defaultDomain(definition, name);
+  if (domain) definition.common = Object.assign({}, definition.common, { mydomain: domain });
+  return definition;
+}
+// The canvas's lab name, as Save and Create file it.
+function canvasLabName() {
+  return ($("#labName").value.trim() || "lab").replace(/\.json$/, "");
+}
+// Gives the canvas's lab its default domain before it is written, in Common settings where the reader sees it.
+function fillCanvasDomain() {
+  const domain = defaultDomain(state.lab, canvasLabName());
+  if (!domain) return;
+  state.model.common.mydomain = domain;
+  refreshLab();
+  toast("This lab names no domain: it is " + domain + " from now on (Common settings, mydomain).");
+}
+
+// `model`'s Common settings, with the domain defaultDomain() gives the lab when it is written, if any.
+function withPendingDomain(model) {
+  return isSet(model.common, "mydomain") ? model.common
+    : Object.assign({}, model.common, { mydomain: defaultDomain(compileLab(model), "lab") });
+}
+
 // "needs input" markers: required fields with no value and no schema default.
 function missingRequired(item) {
   const secs = state.base && state.base.sections;
   if (!secs) return 0;
   const m = state.model;
-  const miss = (fields, cfg) => (fields || []).filter((f) => f.required && (f.default === undefined || f.default === "")
-    && (cfg[f.name] === undefined || cfg[f.name] === "")).length;
+  const needed = (fields) => (fields || []).filter((f) => f.required && (f.default === undefined || f.default === ""));
+  const miss = (fields, cfg) => needed(fields).filter((f) => cfg[f.name] === undefined || cfg[f.name] === "").length;
   if (item === "common") return miss(secs.common.fields, m.common);
   if (item.type === "node") return miss(secs.nodes.fields, item.cfg) + (item.name ? 0 : 1);
-  if (item.type === "cluster") return miss(secs.kclusters.fields, item.cfg) + (item.name ? 0 : 1);
+  if (item.type === "cluster") {
+    const common = withPendingDomain(m);
+    return needed(secs.kclusters.fields).filter((f) => !clusterFieldSet(item.cfg, f.name, common)).length
+      + (item.name ? 0 : 1);
+  }
   const sc = state.schemaCache[item.comp];
   return sc ? miss(sc.fields, m.addonCfg[item.section] || {}) : 0;
 }
 
-// Backends whose VMs get their IP from the provider, so `myip` stays empty.
-const LOCAL_BACKENDS = new Set(["", "libvirt", "harvester"]);
 
 // What is wrong with the lab in `model`: { errors, warnings }, each a list of
 // sentences. Errors block Download, Save and Create; warnings do not. Checks
@@ -1077,17 +1186,9 @@ function lintLab(model) {
       const without = nodes.filter((n) => !n.cfg.existing && !set(n.cfg, f.name)).map((n) => n.name);
       if (without.length) errors.push("Common setting " + f.name + " is not set, and VM " + without.join(", ") + " has no value of its own.");
     });
-    nodes.forEach((n) => {
-      const backend = has(n.cfg, "backend") ? n.cfg.backend : (model.common.backend || "");
-      // No myip is not a mistake: the run allocates one from the lab's own network and the preflight names it.
-      // It is only a problem when the lab has no network to take an address from.
-      if (!has(n.cfg, "myip") && LOCAL_BACKENDS.has(backend)
-          && !(set(model.common, "mygw") && set(model.common, "mymask"))) {
-        errors.push("VM " + n.name + " has no IP address (myip), and the lab has no mygw and mymask to allocate one from.");
-      }
-    });
+    const clusterCommon = withPendingDomain(model);
     clusters.forEach((c) => {
-      secs.kclusters.fields.filter((f) => f.required && !has(c.cfg, f.name)).forEach((f) => {
+      secs.kclusters.fields.filter((f) => f.required && !clusterFieldSet(c.cfg, f.name, clusterCommon)).forEach((f) => {
         errors.push("Kubernetes cluster " + c.name + ": " + f.name + " is not set.");
       });
     });
@@ -2372,7 +2473,33 @@ function askPassphrase(failed) {
   });
 }
 
-async function validateLab() {
+// The credential kinds validation report `output` says the store lacks: its "[NEED-CREDENTIAL] <kind> ..." lines.
+function missingCredentialKinds(output) {
+  const kinds = [...String(output || "").matchAll(/\[NEED-CREDENTIAL\] ([a-z][a-z0-9_]*) /g)].map((m) => m[1]);
+  return [...new Set(kinds)].sort();
+}
+
+// Under the report, a button per credential kind in `kinds` opening Credentials with that kind chosen.
+function renderCredentialNeeds(kinds) {
+  const box = $("#validateNeeds");
+  box.innerHTML = "";
+  box.hidden = !kinds.length;
+  if (!kinds.length) return;
+  box.appendChild(el("span", "", "The credential store holds none of: "));
+  const lock = serverLock();
+  kinds.forEach((kind) => {
+    const b = el("button", "btn", "Add " + kind);
+    b.type = "button";
+    b.disabled = !!lock;
+    b.title = lock || `Opens Credentials with a '${kind}' credential to fill in`;
+    b.addEventListener("click", () => openCredentials(kind));
+    box.appendChild(b);
+  });
+}
+
+// Validates the canvas's lab and shows the report; resolves whether it is valid. With `openMissing`, a credential the
+// store lacks opens Credentials on the first such kind.
+async function validateLab(openMissing) {
   const box = $("#validateResult");
   try {
     // A lab with a cloud account is validated with its credentials when the server actions can be used: through the
@@ -2393,12 +2520,17 @@ async function validateLab() {
     box.textContent = r.ok
       ? "✓ Valid lab definition." + (r.output ? "\n" + r.output : "")
       : (r.output || "Validation failed.");
-  } catch (e) { toastError("Validate error: " + e.message); }
+    const missing = missingCredentialKinds(r.output);
+    renderCredentialNeeds(missing);
+    if (openMissing === true && missing.length && !serverLock()) openCredentials(missing[0]);
+    return !!r.ok;
+  } catch (e) { toastError("Validate error: " + e.message); return false; }
 }
 // `definition`/`filename` let the step-by-step builder download or save what it just wrote without putting it on
 // the canvas first; with neither, this is the canvas's own button and takes the canvas's lab and name.
 function downloadLab(definition, filename) {
   if (!definition && $("#downloadBtn").disabled) return;
+  if (definition) fillDefaultDomain(definition, filename); else fillCanvasDomain();
   const name = (filename || $("#labName").value.trim() || "lab").replace(/[^A-Za-z0-9._-]/g, "_");
   const blob = new Blob([JSON.stringify(definition || state.lab, null, 2) + "\n"], { type: "application/json" });
   const a = el("a"); a.href = URL.createObjectURL(blob);
@@ -2407,6 +2539,7 @@ function downloadLab(definition, filename) {
 }
 async function saveLab(definition, filename) {
   if (!definition && $("#saveBtn").disabled) return;
+  if (definition) fillDefaultDomain(definition, filename); else fillCanvasDomain();
   try {
     const r = await adminCall("save", { filename: filename || $("#labName").value.trim() || "lab",
                                         config: definition || state.lab });
@@ -2420,6 +2553,7 @@ async function saveLab(definition, filename) {
 // ---- URL prefill and embedding (Rodeo Builder hand-off) --------------------
 // ?addons=a,b      puts those add-ons on the canvas (install_ prefix optional)
 // ?lab=<base64url> opens that lab definition (JSON)
+// ?credentials=<type> opens Credentials with that credential type (scc, aws, ...) chosen in the form
 // ?embed=1&origin=<origin>  inside an iframe: "Send this lab to <origin>" posts
 //   {type: "labinabox:lab", lab} to the parent, with every password field as a
 //   "??<field name>" placeholder; {type: "labinabox:load", lab} from that origin
@@ -2489,6 +2623,7 @@ async function prefillAddons(names) {
 
 async function applyUrlParams() {
   const q = new URLSearchParams(location.search);
+  if (q.get("credentials") !== null) openCredentials(q.get("credentials"));
   if (q.get("lab")) {
     try { loadLab(decodeLabParam(q.get("lab"))); toast("Opened the lab from the link"); }
     catch (e) { toastError("Cannot open the lab from the link: " + e.message); }
@@ -2502,6 +2637,7 @@ async function applyUrlParams() {
 
 async function sendLab(origin) {
   if ($("#sendBtn").disabled) return;
+  fillCanvasDomain();
   let sent = [];
   try { sent = JSON.parse(localStorage.getItem(SENT_ORIGINS_KEY) || "[]"); } catch (e) { sent = []; }
   if (!sent.includes(origin)) {
@@ -2662,8 +2798,10 @@ function closeDialog(sel) {
 
 // ---- credentials (login, HTTPS) ---------------------------------------------------
 // The field tables come from lab-builder-helper (setup_credentials.py's
-// PROVIDER_FIELDS / SERVICE_CREDENTIAL_FIELDS); values are never read back.
-async function openCredentials() {
+// PROVIDER_FIELDS / service_kinds()); values are never read back.
+// `type`, a credential type such as "scc" or "aws", is preselected in the form, with its kind.
+async function openCredentials(type) {
+  state.credPreset = typeof type === "string" ? type : "";
   showDialog("#credDialog");
   const lock = serverLock();
   $("#credMsg").textContent = lock;
@@ -2715,18 +2853,67 @@ async function loadCredentials() {
 }
 
 function renderCredTypes() {
+  const preset = state.credPreset || "";
+  const presetKind = preset && Object.keys(state.credTypes || {}).find((k) => (state.credTypes[k] || {})[preset]);
+  if (presetKind) { $("#credKind").value = presetKind; state.credPreset = ""; }
+  // A kind no add-on declares: "Other", with its name filled in.
+  const newKind = preset && !presetKind && Object.keys(state.credTypes || {}).length ? preset : "";
+  if (newKind) { $("#credKind").value = "service"; state.credPreset = ""; }
   const kind = $("#credKind").value;
   const sel = $("#credType");
-  const prev = sel.value;
+  const prev = presetKind ? preset : sel.value;
   sel.innerHTML = "";
   Object.keys((state.credTypes || {})[kind] || {}).sort().forEach((t) => sel.appendChild(new Option(t, t)));
+  if (kind === "service") sel.appendChild(new Option("Other: a kind no add-on declares", NEW_KIND));
   if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  if (newKind) sel.value = NEW_KIND;
   renderCredFields();
+  if (newKind) $("#credNewKind").value = newKind;
+}
+
+// The #credType value of a service kind no add-on declares; never a kind's name (credential_kinds.new_kind_problems()).
+const NEW_KIND = "_new";
+
+// One field row of a new kind: its name and its value, the value never echoed since nothing says which are secret.
+function newKindRow() {
+  const row = el("div", "cred-grid");
+  const name = el("label", "field");
+  name.appendChild(el("span", "f-name", "Field name (<kind>_<field>)"));
+  const n = el("input");
+  n.dataset.credName = "";
+  name.appendChild(n);
+  const value = el("label", "field");
+  value.appendChild(el("span", "f-name", "Value"));
+  const v = el("input");
+  v.type = "password";
+  v.autocomplete = "off";
+  value.appendChild(v);
+  row.append(name, value);
+  return row;
+}
+
+function renderNewKind(box) {
+  const lab = el("label", "field");
+  lab.appendChild(el("span", "f-name", "New kind *"));
+  const kind = el("input");
+  kind.id = "credNewKind";
+  kind.required = true;
+  kind.pattern = "[a-z][a-z0-9]*(_[a-z0-9]+)*";
+  kind.title = "Lowercase letters and digits, words joined by single underscores";
+  lab.appendChild(kind);
+  const rows = el("div");
+  rows.id = "credNewFields";
+  rows.appendChild(newKindRow());
+  const more = el("button", "btn", "Add a field");
+  more.type = "button";
+  more.addEventListener("click", () => rows.appendChild(newKindRow()));
+  box.append(lab, rows, more);
 }
 
 function renderCredFields() {
   const box = $("#credFields");
   box.innerHTML = "";
+  if ($("#credType").value === NEW_KIND) { renderNewKind(box); return; }
   ((((state.credTypes || {})[$("#credKind").value]) || {})[$("#credType").value] || []).forEach((f) => {
     const lab = el("label", "field");
     lab.appendChild(el("span", "f-name", f.name + (f.required ? " *" : "")));
@@ -2750,13 +2937,19 @@ function passphraseFrom(a, b) {
 
 async function addCredential() {
   const fields = {};
+  const custom = $("#credType").value === NEW_KIND;
   document.querySelectorAll("#credFields [data-cred]").forEach((i) => { if (i.value !== "") fields[i.dataset.cred] = i.value; });
+  document.querySelectorAll("#credNewFields [data-cred-name]").forEach((n) => {
+    const value = n.closest(".cred-grid").querySelector("input[type=password]").value;
+    if (n.value.trim() !== "" && value !== "") fields[n.value.trim()] = value;
+  });
   const encrypt = $("#credEncrypt").checked;
   const passphrase = encrypt ? passphraseFrom("#credPass", "#credPass2") : null;
   if (encrypt && passphrase === null) return;
   try {
     const r = await adminCall("credentials-add", {
-      kind: $("#credKind").value, type: $("#credType").value, account: $("#credAccount").value.trim(), fields, passphrase,
+      kind: $("#credKind").value, type: custom ? $("#credNewKind").value.trim() : $("#credType").value,
+      account: $("#credAccount").value.trim(), fields, passphrase, custom,
     });
     toast("Saved " + r.file);
     ["#credAccount", "#credPass", "#credPass2"].forEach((s) => { $(s).value = ""; });
@@ -2803,7 +2996,7 @@ function labSummary(lab) {
 // here, and the server materialises it for the run and removes it afterwards.
 // Which stored credentials a lab actually names: every value in it that matches a credential the server listed.
 // Matching on the listed names rather than on a list of field names here means a cloud_account, an add-on's
-// service account (smlm_scc_account and the like) and anything added later are all found without this knowing
+// service account (scc_account and the like) and anything added later are all found without this knowing
 // which fields those are.
 function labCredentials(lab, listed) {
   const names = new Set((listed || []).map((c) => c.name));
@@ -2864,8 +3057,18 @@ async function setCreatePassphrase(definition) {
   }
 }
 
+// Create lab for the canvas's lab: its Validate first, since a lab the preflight refuses would only fail on the
+// server. The report stays on the canvas, and a credential the store lacks opens Credentials.
+async function createLab() {
+  if ($("#createBtn").disabled) return;
+  fillCanvasDomain();
+  if (!(await validateLab(true))) return;
+  await openCreate();
+}
+
 async function openCreate(example) {
   if (!example && $("#createBtn").disabled) return;
+  if (!example) fillCanvasDomain();
   state.createExample = example || "";
   const name = example || ($("#labName").value.trim() || "lab").replace(/\.json$/, "");
   $("#createExampleNote").hidden = !example;
@@ -2878,6 +3081,7 @@ async function openCreate(example) {
   $("#createPass").value = "";
   $("#createMsg").hidden = true;
   $("#jobStatusLink").hidden = true;
+  $("#jobSecrets").hidden = true;
   $("#createPassRow").hidden = true;
   showDialog("#createDialog");
 
@@ -2967,7 +3171,24 @@ async function watchJob(id) {
     log.innerHTML = ansiToHtml(j.log || "");
     if (atEnd) log.scrollTop = log.scrollHeight;
     if (j.state === "running") watchJob._t = setTimeout(() => watchJob(id), 3000);
+    else showJobSecrets(id);
   } catch (e) { $("#jobState").textContent = "Cannot read the job: " + e.message; }
+}
+
+// The passwords and keys job `id`'s lab generated, which the server gives only to the user who created it; nothing
+// is shown when there are none or the server refuses.
+async function showJobSecrets(id) {
+  const box = $("#jobSecrets");
+  const list = $("#jobSecretList");
+  list.innerHTML = "";
+  box.hidden = true;
+  let secrets = {};
+  try { secrets = (await adminCall("lab-secrets", undefined, { id })).secrets || {}; } catch (e) { return; }
+  Object.keys(secrets).sort().forEach((label) => {
+    list.appendChild(el("dt", "", label));
+    list.appendChild(el("dd", "", secrets[label]));
+  });
+  box.hidden = !list.childElementCount;
 }
 
 // ---- wire up ---------------------------------------------------------------
@@ -3008,7 +3229,7 @@ window.addEventListener("DOMContentLoaded", () => {
   $("#credType").addEventListener("change", renderCredFields);
   $("#credEncrypt").addEventListener("change", (e) => { $("#credPassBox").hidden = !e.target.checked; });
   $("#credAddForm").addEventListener("submit", (e) => { e.preventDefault(); addCredential(); });
-  $("#createBtn").addEventListener("click", openCreate);
+  $("#createBtn").addEventListener("click", createLab);
   $("#createGo").addEventListener("click", startCreate);
   $("#createClose").addEventListener("click", () => { clearTimeout(watchJob._t); closeDialog("#createDialog"); });
   $("#refreshImagesBtn").addEventListener("click", refreshImages);

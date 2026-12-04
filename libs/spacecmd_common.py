@@ -30,8 +30,8 @@ Feature areas:
     and playbooks and inventories stay on that system's filesystem, managed outside this module.
   - Content Lifecycle Management: projects, filters, environments and sources, with software
     channels only.
-  - SCAP audits (the legacy XCCDF scan path and the SMLM 5.2 beta policy calls) and CVE/OVAL
-    patch-status queries.
+  - SCAP audits: content, policies and scans through the system.scap calls the server has (SMLM 5.2
+    and later, the 5.2 beta, or the legacy XCCDF scans), and CVE/OVAL patch-status queries.
   - Environment topology: system groups, activation-key-to-group links, custom-info tags, and
     recurring highstate or custom schedules, which the install flow runs only when asked to.
   - Client registration: registers an existing host as a Salt minion. It runs the bootstrap script
@@ -462,6 +462,7 @@ def ensure_activation_key(hostname, exec_prefix, cfg, prefix):
     if not base_channel:
         die("{p}_activation_key_base_channel is required to create activation key '{k}'".format(
             p=prefix, k=key_name))
+    child_channels = key_child_channels(hostname, exec_prefix, cfg, prefix)
 
     desc = k("_desc") or key_name
     create_args = "activationkey_create -n {n} -d {d} -b {b}".format(
@@ -484,7 +485,6 @@ def ensure_activation_key(hostname, exec_prefix, cfg, prefix):
     # that actually exists. See resolve_activation_key_name()'s docstring.
     key_name = resolve_activation_key_name(hostname, exec_prefix, key_name)
 
-    child_channels = (k("_child_channels") or "").split()
     if child_channels:
         # The call fails if a listed child channel is not on the server, for example a managertools channel
         # that was never enabled with mgr-sync. The return code is checked, so the failure is reported.
@@ -2242,6 +2242,83 @@ def _api_call(hostname, exec_prefix, method, args):
                               check=False, capture=True))
 
 
+def api_json(hostname, exec_prefix, method, args):
+    """
+    Call API `method` with `args` (see _api_call) and return its parsed JSON result. Dies when the call fails or prints
+    something that is not JSON.
+    """
+    r = _api_call(hostname, exec_prefix, method, args)
+    if r.returncode != 0:
+        die("{} failed: {}".format(method, (r.stderr or r.stdout or "").strip()))
+    try:
+        return json.loads(r.stdout)
+    except (json.JSONDecodeError, TypeError):
+        die("{} returned unparseable output: {}".format(method, r.stdout))
+
+
+def product_child_channels(products, base):
+    """
+    The channels a client of base channel `base` needs, read from sync.content.listProducts' `products`: the mandatory
+    channels of the product whose base channel is `base`, then those of each recommended extension, recursively. The
+    client tools are such an extension. Returns None when no product has `base` as its base channel.
+    """
+    out = []
+
+    def add(channels):
+        for channel in channels or []:
+            if not channel.get("optional") and channel.get("label") != base and channel.get("label") not in out:
+                out.append(channel["label"])
+
+    def walk(extensions):
+        for ext in extensions or []:
+            if ext.get("recommended"):
+                add(ext.get("channels"))
+                walk(ext.get("extensions"))
+
+    for product in products or []:
+        if any(c.get("label") == base and c.get("parent") == "BASE" for c in product.get("channels") or []):
+            add(product.get("channels"))
+            walk(product.get("extensions"))
+            return out
+    return None
+
+
+def auto_child_channels(hostname, exec_prefix, base):
+    """
+    The child channels the server knows for base channel `base`: product_child_channels() when `base` belongs to a
+    product in sync.content.listProducts, else every child channel already on the server under it
+    (channel.software.listChildren), such as the ones spacewalk-common-channels created.
+    """
+    r = _api_call(hostname, exec_prefix, "sync.content.listProducts", [])
+    products = []
+    if r.returncode == 0:
+        try:
+            products = json.loads(r.stdout)
+        except (json.JSONDecodeError, TypeError):
+            products = []
+    labels = product_child_channels(products, base)
+    if labels is not None:
+        return labels
+    return [c["label"] for c in api_json(hostname, exec_prefix, "channel.software.listChildren", [base])]
+
+
+def key_child_channels(hostname, exec_prefix, key_cfg, prefix):
+    """
+    The child channels of the activation key `key_cfg` describes: <prefix>_activation_key_child_channels, and with
+    <prefix>_activation_key_auto_child_channels "true" also auto_child_channels() of its base channel, each once. Those
+    are synced first (ensure_channels_synced, base channel included), so they can be linked.
+    """
+    labels = (key_cfg.get("{}_activation_key_child_channels".format(prefix)) or "").split()
+    auto = key_cfg.get("{}_activation_key_auto_child_channels".format(prefix))
+    if not (auto is True or str(auto).lower() == "true"):
+        return labels
+    base = key_cfg.get("{}_activation_key_base_channel".format(prefix))
+    if not base:
+        die("{}_activation_key_auto_child_channels needs {}_activation_key_base_channel".format(prefix, prefix))
+    found = auto_child_channels(hostname, exec_prefix, base)
+    ensure_channels_synced(hostname, exec_prefix, [base] + found)
+    return labels + [c for c in found if c not in labels]
+
 def content_project_exists(hostname, exec_prefix, label):
     """Whether `label` appears in contentmanagement.listProjects' raw
     output. Deliberately not using lookupProject's fault/exit-code behavior
@@ -2567,32 +2644,6 @@ def ensure_scap_scan(hostname, exec_prefix, system, xccdf_path, profile=None):
     print("  Scheduled XCCDF scan of '{}' on '{}' (profile: {})".format(xccdf_path, system, profile or "default"))
 
 
-def run_scap_scans(hostname, exec_prefix, cfg, prefix):
-    """
-    Orchestrate <prefix>_scap_scans: a list of {system or group, xccdf_path, profile} dicts, run in order through
-    ensure_scap_scan(). Give exactly one of `system` or `group`. A group expands to every member of that system group through
-    list_group_systems(), so one entry can scan a whole group. The scans are one-shot work, so the automatic install flow does
-    not run them. Use the install scripts' --run-scap-scans flag. The function does nothing if the field is unset or empty.
-    """
-    scans = cfg.get("{}_scap_scans".format(prefix)) or []
-    for s in scans:
-        system = s.get("system")
-        group = s.get("group")
-        xccdf_path = s.get("xccdf_path")
-        if bool(system) == bool(group):
-            die("{}_scap_scans: an entry needs exactly one of 'system' or 'group'".format(prefix))
-        if not xccdf_path:
-            die("{}_scap_scans: an entry is missing 'xccdf_path'".format(prefix))
-        targets = [system] if system else [
-            line.strip() for line in list_group_systems(hostname, exec_prefix, group).splitlines()
-            if line.strip()
-        ]
-        if group and not targets:
-            warn("{}_scap_scans: group '{}' has no members — nothing to scan".format(prefix, group))
-        for target in targets:
-            ensure_scap_scan(hostname, exec_prefix, target, xccdf_path, profile=s.get("profile"))
-
-
 def list_systems_by_patch_status(hostname, exec_prefix, cve_id, patch_status_labels=None):
     """
     Return the raw output of audit.listSystemsByPatchStatus(cveId[, statusLabels]). spacecmd has no subcommand for the audit
@@ -2612,12 +2663,6 @@ def list_images_by_patch_status(hostname, exec_prefix, cve_id, patch_status_labe
     Return the raw output of audit.listImagesByPatchStatus(cveId[, statusLabels]). This is the counterpart of
     list_systems_by_patch_status() for container and OS images, not registered systems. The audit namespace has these two
     methods only. It is read-only, and it takes the same optional `patch_status_labels` filter.
-
-    The SMLM 5.2 beta policy methods in the system.scap namespace (listPolicies, listScapContent, listTailoringFiles,
-    scheduleBetaXccdfScanCustom and scheduleBetaXccdfScanWithPolicy) exist on the server. Their catalog objects can only be
-    uploaded through the Web UI, and the beta scan calls need beta features enabled in the acting user's account preferences.
-    This module uses the older system.scap.scheduleXccdfScan instead, which reads XCCDF files already on the target system and
-    needs no catalog objects or beta flag.
     """
     args = [cve_id, list(patch_status_labels)] if patch_status_labels else [cve_id]
     r = _api_call(hostname, exec_prefix, "audit.listImagesByPatchStatus", args)
@@ -2626,9 +2671,7 @@ def list_images_by_patch_status(hostname, exec_prefix, cve_id, patch_status_labe
     return r.stdout or ""
 
 
-# ─── SCAP policies (system.scap.*, Beta) ─────────────────────────────────────
-# Wraps the Beta system.scap.listPolicies method; parameter names follow the 5.2 API reference. The acting user must enable
-# beta features in the Web UI account preferences. The XML-RPC API has no toggle for that.
+# ─── SCAP policies (system.scap.listPolicies) ────────────────────────────────
 
 def list_scap_policies(hostname, exec_prefix):
     """
@@ -2655,9 +2698,8 @@ def list_scap_policies(hostname, exec_prefix):
 # session cookie from a scripted login is enough. This is a private, internal API, not a versioned public one, and it may
 # change between releases.
 #
-# Content and tailoring files are uploaded through the same controller as multipart POST requests. This module does not
-# upload them. The files would first have to be copied into the container that spacecmd runs in, and this project has no
-# helper for that copy yet.
+# SCAP content is uploaded through the same controller as a multipart POST request (upload_scap_content). Tailoring
+# files are not uploaded by this module.
 
 _SCAP_WEB_COOKIE_JAR = "/tmp/lab-in-a-box-scap-session.jar"
 
@@ -2733,9 +2775,10 @@ def create_scap_policy(hostname, exec_prefix, policy_name, scap_content_id, xccd
 
 def ensure_scap_policies(hostname, exec_prefix, cfg, prefix, admin_user, admin_pass):
     """
-    Orchestrate <prefix>_scap_policies: a list of dicts with the ScapPolicyJson keys. policy_name, scap_content_id and
-    xccdf_profile_id are required. description, earliest, tailoring_file, tailoring_profile_id, oval_files, advanced_args and
-    fetch_remote_resources are optional, and they match create_scap_policy()'s parameters.
+    Orchestrate <prefix>_scap_policies: a list of dicts with the ScapPolicyJson keys. policy_name, xccdf_profile_id and the
+    content are required: "scap_content", the name of a <prefix>_scap_content entry or other content on the server, or
+    "scap_content_id", its numeric id. description, earliest, tailoring_file, tailoring_profile_id, oval_files,
+    advanced_args and fetch_remote_resources are optional, and they match create_scap_policy()'s parameters.
 
     The function is idempotent. It logs in once with scap_web_login(), using `admin_user` and `admin_pass` from the caller, which
     are the admin account the caller resolved. The config key names differ between install_smlm and install_uyuni, so the
@@ -2749,22 +2792,275 @@ def ensure_scap_policies(hostname, exec_prefix, cfg, prefix, admin_user, admin_p
     existing = list_scap_policies(hostname, exec_prefix)
     existing_names = {p.get("policyName") for p in existing}
 
+    contents = None
     for p in policies:
         policy_name = p.get("policy_name")
         scap_content_id = p.get("scap_content_id")
         xccdf_profile_id = p.get("xccdf_profile_id")
-        if not policy_name or scap_content_id is None or not xccdf_profile_id:
-            die("{}_scap_policies: an entry needs 'policy_name', 'scap_content_id' and "
+        if not policy_name or (scap_content_id is None and not p.get("scap_content")) or not xccdf_profile_id:
+            die("{}_scap_policies: an entry needs 'policy_name', 'scap_content' (or 'scap_content_id') and "
                 "'xccdf_profile_id'".format(prefix))
         if policy_name in existing_names:
             print("  SCAP policy '{}' already exists — leaving it alone".format(policy_name))
             continue
+        if scap_content_id is None:
+            if contents is None:
+                contents = api_json(hostname, exec_prefix, "system.scap.listScapContent", [])
+            scap_content_id = _scap_lookup(contents, p["scap_content"], "SCAP content")
         create_scap_policy(hostname, exec_prefix, policy_name, scap_content_id, xccdf_profile_id,
                            description=p.get("description"), earliest=p.get("earliest"),
                            tailoring_file=p.get("tailoring_file"),
                            tailoring_profile_id=p.get("tailoring_profile_id"),
                            oval_files=p.get("oval_files"), advanced_args=p.get("advanced_args"),
                            fetch_remote_resources=bool(p.get("fetch_remote_resources")))
+
+
+# ─── OpenSCAP: content, policies and scans ───────────────────────────────────
+# The system.scap namespace changed with SUSE Multi-Linux Manager 5.2 and the Uyuni release built from the same code:
+# scheduleXccdfScanWithPolicy, scheduleXccdfScanCustom, listScapContent, listTailoringFiles and listPolicies replace the
+# legacy scheduleXccdfScan, which reads an XCCDF file already on the client; the 5.2 beta named the first two
+# scheduleBetaXccdfScanWithPolicy and scheduleBetaXccdfScanCustom. scap_api() reads which of them a server has, so one lab
+# works against either. Uploading content and creating a policy have no API method; they go through the Web UI routes
+# under /rhn/manager/api/audit/scap/ with a scripted login (scap_web_login).
+
+SCAP_CONTENT_RELEASE = "0.1.83"
+_SCAP_CONTENT_ZIP = "https://github.com/ComplianceAsCode/content/releases/download/v{0}/scap-security-guide-{0}.zip"
+_SCAP_WORKDIR = "/tmp/lab-in-a-box-scap"
+# The scanner the server checks for before a scan, in the order the server prefers it: openscap-utils (SUSE, Debian 12
+# and later, Ubuntu 24.04 and later), openscap-scanner (Enterprise Linux, also what openscap-utils pulls in there) and
+# libopenscap8 (older Debian and Ubuntu).
+_SCAP_SCANNER_PACKAGES = ("openscap-utils", "openscap-scanner", "libopenscap8")
+
+# Extracts one member of a zip file, matched by its base name: python3 - <zip> <name> <destination>.
+_UNZIP_MEMBER = """import shutil, sys, zipfile
+archive, name, dest = sys.argv[1:4]
+with zipfile.ZipFile(archive) as z:
+    member = next((m for m in z.namelist() if m.rsplit("/", 1)[-1] == name), None)
+    if member is None:
+        sys.exit("no {} in {}".format(name, archive))
+    with z.open(member) as src, open(dest, "wb") as out:
+        shutil.copyfileobj(src, out)
+"""
+
+
+def scap_api(hostname, exec_prefix):
+    """
+    The names of the system.scap methods the server has (api.getApiNamespaceCallList), as a dict of what the callers
+    use: "policy" and "custom" (the scan methods of SMLM 5.2 and later, or their beta names, or None), "legacy"
+    (scheduleXccdfScan, or None) and "catalog" (True when listScapContent exists, so content and policies can be made).
+    """
+    methods = {m.get("name") for m in (api_json(hostname, exec_prefix, "api.getApiNamespaceCallList",
+                                                ["system.scap"]) or {}).values()}
+
+    def first(*names):
+        return next((n for n in names if n in methods), None)
+
+    return {"policy": first("scheduleXccdfScanWithPolicy", "scheduleBetaXccdfScanWithPolicy"),
+            "custom": first("scheduleXccdfScanCustom", "scheduleBetaXccdfScanCustom"),
+            "legacy": first("scheduleXccdfScan"),
+            "catalog": "listScapContent" in methods}
+
+
+def _scap_lookup(items, name, what, field="name"):
+    """The id of the item of `items` whose `field` is `name`; dies naming `what` when there is none."""
+    match = next((i for i in items or [] if i.get(field) == name), None)
+    if match is None:
+        die("no {} named '{}' on the server".format(what, name))
+    return match["id"]
+
+
+def upload_scap_content(hostname, exec_prefix, entry, release=SCAP_CONTENT_RELEASE):
+    """
+    Upload one SCAP data stream as SCAP content through POST /rhn/manager/api/audit/scap/content/create, after
+    scap_web_login(). `entry`: "name" (required), "description", "datastream" (the file name, such as
+    "ssg-sle16-ds.xml"), "url" (where it comes from) and "xccdf_url" (an optional separate XCCDF file).
+
+    Without "url", the data stream is taken from the ComplianceAsCode release `release` (its
+    scap-security-guide-<release>.zip). A "url" ending in .zip is such an archive too, and "datastream" names the member;
+    any other "url" is the data stream file itself. Everything is downloaded inside the server container, where the
+    upload runs. Returns the new content id.
+    """
+    name = entry.get("name")
+    url = entry.get("url") or _SCAP_CONTENT_ZIP.format(release)
+    datastream = entry.get("datastream") or url.rsplit("/", 1)[-1]
+    if not name or not datastream.endswith(".xml"):
+        die("scap_content: an entry needs a 'name' and a 'datastream' (an .xml file name) or a 'url' to one")
+    work = "{}/{}".format(_SCAP_WORKDIR, re.sub(r"[^A-Za-z0-9._-]", "_", name))
+    ds_path = "{}/{}".format(work, datastream)
+    steps = ["rm -rf {w} && mkdir -p {w}".format(w=shlex.quote(work))]
+    if url.endswith(".zip"):
+        archive = "{}/{}".format(_SCAP_WORKDIR, url.rsplit("/", 1)[-1])
+        steps.append("test -s {a} || curl -fsSL --retry 5 -o {a} {u}".format(a=shlex.quote(archive), u=shlex.quote(url)))
+        r = _run(hostname, exec_prefix, " && ".join(steps), check=False, capture=True)
+        if r.returncode != 0:
+            die("could not download '{}' for SCAP content '{}': {}".format(url, name, (r.stderr or "").strip()))
+        r = _run(hostname, exec_prefix, "python3 - {} {} {}".format(
+            shlex.quote(archive), shlex.quote(datastream), shlex.quote(ds_path)),
+            input_text=_UNZIP_MEMBER, check=False, capture=True)
+        if r.returncode != 0:
+            die("could not take '{}' out of '{}': {}".format(datastream, url, (r.stderr or "").strip()))
+    else:
+        steps.append("curl -fsSL --retry 5 -o {p} {u}".format(p=shlex.quote(ds_path), u=shlex.quote(url)))
+        r = _run(hostname, exec_prefix, " && ".join(steps), check=False, capture=True)
+        if r.returncode != 0:
+            die("could not download '{}' for SCAP content '{}': {}".format(url, name, (r.stderr or "").strip()))
+    form = "-F {} -F {}".format(shlex.quote("name=" + name), shlex.quote("scapFile=@" + ds_path))
+    if entry.get("description"):
+        form += " -F {}".format(shlex.quote("description=" + entry["description"]))
+    if entry.get("xccdf_url"):
+        xccdf_path = "{}/{}".format(work, entry["xccdf_url"].rsplit("/", 1)[-1])
+        r = _run(hostname, exec_prefix, "curl -fsSL --retry 5 -o {} {}".format(
+            shlex.quote(xccdf_path), shlex.quote(entry["xccdf_url"])), check=False, capture=True)
+        if r.returncode != 0:
+            die("could not download '{}' for SCAP content '{}'".format(entry["xccdf_url"], name))
+        form += " -F {}".format(shlex.quote("xccdfFile=@" + xccdf_path))
+    r = _run(hostname, exec_prefix, "curl -sk -b {jar} -c {jar} {form} "
+             "https://localhost/rhn/manager/api/audit/scap/content/create".format(
+                 jar=shlex.quote(_SCAP_WEB_COOKIE_JAR), form=form), check=False, capture=True)
+    try:
+        result = json.loads(r.stdout)
+    except (json.JSONDecodeError, TypeError):
+        die("SCAP content upload for '{}' returned unparseable output: {}".format(name, r.stdout))
+    if r.returncode != 0 or not result.get("success"):
+        die("could not upload SCAP content '{}': {}".format(name, "; ".join(result.get("messages") or []) or r.stdout))
+    print("  Uploaded SCAP content '{}' ({})".format(name, datastream))
+    return result.get("data")
+
+
+def ensure_scap_content(hostname, exec_prefix, cfg, prefix, admin_user, admin_pass):
+    """
+    Upload every <prefix>_scap_content entry (upload_scap_content) whose name the server does not list yet
+    (system.scap.listScapContent). <prefix>_scap_content_release picks the ComplianceAsCode release for entries without
+    their own url (default SCAP_CONTENT_RELEASE). Dies on a server without the SCAP content catalog, which is older than
+    SMLM 5.2. Does nothing when the field is unset.
+    """
+    entries = cfg.get("{}_scap_content".format(prefix)) or []
+    if not entries:
+        return
+    if not scap_api(hostname, exec_prefix)["catalog"]:
+        die("{}_scap_content needs a server with SCAP content (SUSE Multi-Linux Manager 5.2, or the Uyuni release "
+            "built from it); this one only has the legacy XCCDF scans ({}_scap_scans with xccdf_path)".format(
+                prefix, prefix))
+    existing = {c.get("name") for c in api_json(hostname, exec_prefix, "system.scap.listScapContent", [])}
+    scap_web_login(hostname, exec_prefix, admin_user, admin_pass)
+    release = cfg.get("{}_scap_content_release".format(prefix)) or SCAP_CONTENT_RELEASE
+    for entry in entries:
+        if entry.get("name") in existing:
+            print("  SCAP content '{}' already exists — leaving it alone".format(entry.get("name")))
+            continue
+        upload_scap_content(hostname, exec_prefix, entry, release)
+
+
+def ensure_scap_scanner(hostname, exec_prefix, system, timeout=900, interval=15):
+    """
+    Make sure `system` has the OpenSCAP scanner the server checks for before a scan: when none of
+    _SCAP_SCANNER_PACKAGES is installed (system.listPackages), schedule the first one its channels offer
+    (system.listLatestInstallablePackages) through the server and wait, up to `timeout` seconds, for the action to
+    finish (schedule.listCompletedSystems). Warns, and returns False, when no channel offers one or the install fails.
+    """
+    sid = _system_id(hostname, exec_prefix, system)
+    installed = {p.get("name") for p in api_json(hostname, exec_prefix, "system.listPackages", [sid])}
+    if installed & set(_SCAP_SCANNER_PACKAGES):
+        return True
+    offered = {p.get("name"): p for p in api_json(hostname, exec_prefix, "system.listLatestInstallablePackages", [sid])}
+    package = next((offered[n] for n in _SCAP_SCANNER_PACKAGES if n in offered), None)
+    if package is None:
+        warn("no OpenSCAP scanner ({}) in the channels of '{}' — its scans will fail".format(
+            ", ".join(_SCAP_SCANNER_PACKAGES), system))
+        return False
+    earliest = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    action_id = api_json(hostname, exec_prefix, "system.schedulePackageInstall", [sid, [package["id"]], earliest])
+    print("  Installing {} on '{}' (action {})".format(package["name"], system, action_id))
+    waited = 0
+    while waited < timeout:
+        if api_json(hostname, exec_prefix, "schedule.listCompletedSystems", [action_id]):
+            return True
+        if api_json(hostname, exec_prefix, "schedule.listFailedSystems", [action_id]):
+            break
+        time.sleep(interval)
+        waited += interval
+    warn("installing {} on '{}' did not complete — its scans may fail".format(package["name"], system))
+    return False
+
+
+def _scan_targets(hostname, exec_prefix, entry, prefix):
+    """The system names a <prefix>_scap_scans entry names: its "system", or the members of its "group"."""
+    system, group = entry.get("system"), entry.get("group")
+    if bool(system) == bool(group):
+        die("{}_scap_scans: an entry needs exactly one of 'system' or 'group'".format(prefix))
+    if system:
+        return [system]
+    targets = [line.strip() for line in list_group_systems(hostname, exec_prefix, group).splitlines() if line.strip()]
+    if not targets:
+        warn("{}_scap_scans: group '{}' has no members — nothing to scan".format(prefix, group))
+    return targets
+
+
+def run_scap_scans(hostname, exec_prefix, cfg, prefix):
+    """
+    Schedule every <prefix>_scap_scans entry, once per run (the install scripts' --run-scap-scans; never automatic).
+    Each entry names a "system" or a "group" (its members), and exactly one of:
+
+      "policy"        a SCAP policy name: system.scap.scheduleXccdfScanWithPolicy, SMLM 5.2 and later
+      "scap_content"  a SCAP content name with "xccdf_profile_id", and optionally "tailoring_file" (a tailoring file
+                      name), "tailoring_profile_id", "oval_files", "advanced_args" and "fetch_remote_resources":
+                      system.scap.scheduleXccdfScanCustom, SMLM 5.2 and later
+      "xccdf_path"    an XCCDF file already on the client, with an optional "profile": the legacy
+                      system.scap.scheduleXccdfScan of servers older than SMLM 5.2 (ensure_scap_scan)
+
+    scap_api() decides which calls the server has, and an entry it cannot run dies naming the server's generation. For
+    the first two, ensure_scap_scanner() installs the scanner on each target first. Does nothing when the field is unset.
+    """
+    scans = cfg.get("{}_scap_scans".format(prefix)) or []
+    if not scans:
+        return
+    api = scap_api(hostname, exec_prefix)
+    for s in scans:
+        kinds = [k for k in ("policy", "scap_content", "xccdf_path") if s.get(k)]
+        if len(kinds) != 1:
+            die("{}_scap_scans: an entry needs exactly one of 'policy', 'scap_content' or 'xccdf_path'".format(prefix))
+        kind = kinds[0]
+        targets = _scan_targets(hostname, exec_prefix, s, prefix)
+        if kind == "xccdf_path":
+            if not api["legacy"]:
+                die("{}_scap_scans: this server has no system.scap.scheduleXccdfScan, which SUSE Multi-Linux Manager 5.2 "
+                    "removed; scan with 'policy' or 'scap_content' instead of 'xccdf_path'".format(prefix))
+            for target in targets:
+                ensure_scap_scan(hostname, exec_prefix, target, s["xccdf_path"], profile=s.get("profile"))
+            continue
+        method = api["policy"] if kind == "policy" else api["custom"]
+        if not method:
+            die("{}_scap_scans: '{}' scans need SUSE Multi-Linux Manager 5.2 or the Uyuni release built from it; this "
+                "server only has the legacy 'xccdf_path' scans".format(prefix, kind))
+        if not targets:
+            continue
+        for target in targets:
+            ensure_scap_scanner(hostname, exec_prefix, target)
+        sids = [_system_id(hostname, exec_prefix, t) for t in targets]
+        earliest = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+        if kind == "policy":
+            what = "policy '{}'".format(s["policy"])
+            policy_id = _scap_lookup(list_scap_policies(hostname, exec_prefix), s["policy"], "SCAP policy", "policyName")
+            args = [sids, policy_id, earliest]
+        else:
+            what = "content '{}'".format(s["scap_content"])
+            if not s.get("xccdf_profile_id"):
+                die("{}_scap_scans: a 'scap_content' entry needs 'xccdf_profile_id'".format(prefix))
+            params = {"scapContentId": _scap_lookup(api_json(hostname, exec_prefix, "system.scap.listScapContent", []),
+                                                     s["scap_content"], "SCAP content"),
+                      "xccdfProfileId": s["xccdf_profile_id"],
+                      "fetchRemoteResources": bool(s.get("fetch_remote_resources"))}
+            if s.get("tailoring_file"):
+                params["tailoringFileId"] = _scap_lookup(
+                    api_json(hostname, exec_prefix, "system.scap.listTailoringFiles", []), s["tailoring_file"],
+                    "tailoring file")
+            for field, key in (("tailoring_profile_id", "tailoringProfileId"), ("oval_files", "ovalFiles"),
+                               ("advanced_args", "advancedArgs")):
+                if s.get(field):
+                    params[key] = s[field]
+            args = [sids, params, earliest]
+        action_id = api_json(hostname, exec_prefix, "system.scap." + method, args)
+        print("  Scheduled the SCAP scan with {} on {} (action {})".format(what, ", ".join(targets), action_id))
 
 
 # ─── dev/QA/prod environment topology ────────────────────────────────────────
@@ -2805,12 +3101,16 @@ def ensure_activation_key_child_channels(hostname, exec_prefix, cfg, prefix):
     on every configuration pass, not only when the key is created.
 
     ensure_activation_key() links child channels only when it creates the key. A key that already exists therefore never gets a
-    child channel added from a later edit of the lab JSON. This function closes that gap. The function does nothing if the key or
-    the child-channels field is unset. It is harmless alongside the creation-time linking.
+    child channel added from a later edit of the lab JSON. This function closes that gap. The channels are
+    key_child_channels()'s, so a key with <prefix>_activation_key_auto_child_channels also gets the ones the server
+    knows. The function does nothing if the key is unset or has no child channels. It is harmless alongside the
+    creation-time linking.
     """
     key_name = cfg.get("{}_activation_key".format(prefix))
-    spec = (cfg.get("{}_activation_key_child_channels".format(prefix)) or "").split()
-    if not key_name or not spec:
+    if not key_name:
+        return
+    spec = key_child_channels(hostname, exec_prefix, cfg, prefix)
+    if not spec:
         return
     key_name = resolve_activation_key_name(hostname, exec_prefix, key_name)
 
@@ -3602,28 +3902,80 @@ def _try_wget_legacy_bootstrap(hostname, exec_prefix, client_hostname, server_fq
     return r3.returncode == 0 and "bootstrap complete" in out3.lower()
 
 
+# Run on a client by _ensure_client_can_resolve_server(), after the assignments name, address, explicit and hosts. A line
+# ending in "# lab-in-a-box" for the server's name is lab-in-a-box's own pin. Prints "changed" when the file ends up different.
+_SERVER_PIN_SCRIPT = """
+before=$(cat "$hosts") || exit 1
+flush() { if command -v nscd >/dev/null 2>&1; then nscd -i hosts >/dev/null 2>&1 || true; fi; }
+write() {
+    if [ "$(cat "$hosts")" != "$1" ]; then printf '%s\\n' "$1" > "$hosts" || exit 1; flush; fi
+}
+# $1 is the new pin, or empty to drop the old one; it takes the place of the first line it replaces
+with_pin() {
+    printf '%s\\n' "$before" | awk -v name="$name" -v pin="$1" -v explicit="$explicit" '
+        ($2 == name && / # lab-in-a-box$/) || (explicit == 1 && NF == 2 && $2 == name) {
+            if (pin != "" && !done) { print pin; done = 1 }
+            next
+        }
+        { print }
+        END { if (pin != "" && !done) print pin }'
+}
+resolves() { getent ahostsv4 "$name" | awk '$1 !~ /^127[.]/ { found = 1 } END { exit !found }'; }
+
+if [ "$explicit" = 1 ]; then
+    write "$(with_pin "$address $name # lab-in-a-box")"
+else
+    write "$(with_pin "")"
+    if ! resolves; then
+        if [ -n "$address" ]; then
+            write "$(with_pin "$address $name # lab-in-a-box")"
+        else
+            write "$before"
+        fi
+    fi
+fi
+[ "$(cat "$hosts")" = "$before" ] || echo changed
+"""
+
+
 def _ensure_client_can_resolve_server(client_hostname, server_fqdn, server_ip=None):
     """
-    Push a static /etc/hosts entry for server_fqdn onto client_hostname. A client on a different network, such as an AWS VPC,
-    may not be able to resolve the server's FQDN through its own DNS.
+    Make sure the client can resolve the server's FQDN, and keep lab-in-a-box's own /etc/hosts pin for it current. Return True
+    when the client's /etc/hosts changed.
 
-    The address is resolved on the automation node with socket.gethostbyname, because the automation node always has working DNS for
-    the lab. The line "<ip> <fqdn>" is appended to the client's /etc/hosts only if it is not already there. If the FQDN cannot be
-    resolved on the automation node either, the function does nothing, and the bootstrap then reports the resolution error.
+    With server_ip, that address is pinned. It replaces the managed pin and any two-field line for server_fqdn.
 
-    server_ip, if given, is used as the address instead of resolving server_fqdn. Use it when the name means something different on
-    the automation node than on the client's network.
+    Without server_ip, the managed pin is removed, and the client is left to its own resolver when that returns a non-loopback
+    IPv4 address. Otherwise the client gets a pin with the address the automation node resolves. When the automation node cannot
+    resolve the name either, the file is left as it was. Other lines in the file are never touched.
+
+    A pin is a line ending in "# lab-in-a-box". A failure on the client is reported as a warning.
     """
-    if not server_ip:
+    address = server_ip
+    if not address:
         try:
-            server_ip = socket.gethostbyname(server_fqdn)
+            address = socket.gethostbyname(server_fqdn)
         except socket.gaierror:
-            return
-    hosts_line = "{} {}".format(server_ip, server_fqdn)
-    ssh_run(client_hostname,
-            "grep -qF {line} /etc/hosts || echo {line} >> /etc/hosts".format(
-                line=shlex.quote(hosts_line)),
-            check=False)
+            address = ""
+    assignments = "name={}\naddress={}\nexplicit={}\nhosts=/etc/hosts".format(
+        shlex.quote(server_fqdn), shlex.quote(address), 1 if server_ip else 0)
+    r = ssh_run(client_hostname, assignments + _SERVER_PIN_SCRIPT, check=False, capture=True)
+    if r.returncode != 0:
+        warn("could not check how '{}' resolves '{}': {}".format(
+            client_hostname, server_fqdn, (r.stderr or r.stdout or "").strip()))
+        return False
+    return "changed" in (r.stdout or "").split()
+
+
+def _restart_salt_minion(client_hostname):
+    """Restart whichever Salt minion service is running on the client. A failure is reported as a warning."""
+    r = ssh_run(client_hostname,
+                "for unit in venv-salt-minion salt-minion; do "
+                "if systemctl is-active --quiet $unit; then systemctl restart $unit || exit 1; fi; done",
+                check=False, capture=True)
+    if r.returncode != 0:
+        warn("could not restart the salt minion on '{}': {}".format(
+            client_hostname, (r.stderr or r.stdout or "").strip()))
 
 
 def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn, activation_key,
@@ -3632,8 +3984,8 @@ def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn
     """
     Register client_hostname as a Salt client of the Uyuni or SMLM server reached through (hostname, exec_prefix). The
     registration uses an activation key that the caller has already created with ensure_activation_key(). The function is
-    idempotent: it does nothing when the client is already a REAL, healthy registered system (see below) — not merely when
-    its salt key happens to be accepted. The minion ID is client_hostname, unless profile_name is given.
+    idempotent: it does not register again when the client is already a REAL, healthy registered system (see below) — not
+    merely when its salt key happens to be accepted. The minion ID is client_hostname, unless profile_name is given.
 
     The steps are:
       1. Generate a bootstrap script for this activation key on the server, with mgr-bootstrap --activation-keys=<key>. The file
@@ -3651,14 +4003,18 @@ def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn
     profile_name, optional, is the system's name on the server. It is passed to the bootstrap script as PROFILENAME, which sets it
     as the minion ID. The key checks then look for that ID, while SSH still targets client_hostname.
 
-    A client on another network may not resolve server_fqdn through its own DNS. The function therefore first writes a static
-    /etc/hosts entry for the server on the client, through _ensure_client_can_resolve_server(), before any bootstrap attempt. That
-    covers the script fetch, the checks inside the bootstrap, and the later salt connection.
+    A client on another network may not resolve server_fqdn through its own DNS. The function therefore first checks the
+    client's resolution through _ensure_client_can_resolve_server(), which pins the server in /etc/hosts only when needed or when
+    server_ip is given. This runs for an already registered client too; its salt minion is restarted when /etc/hosts changed.
     """
     minion_id = profile_name or client_hostname
+    pin_changed = _ensure_client_can_resolve_server(client_hostname, server_fqdn, server_ip)
     key_accepted = saltkey_accepted(hostname, exec_prefix, minion_id)
     if key_accepted and system_is_registered_and_healthy(hostname, exec_prefix, minion_id):
-        print("  '{}' is already a registered client — leaving it alone".format(client_hostname))
+        if pin_changed:
+            print("  /etc/hosts changed on '{}' — restarting its salt minion".format(client_hostname))
+            _restart_salt_minion(client_hostname)
+        print("  '{}' is already a registered client — leaving its registration alone".format(client_hostname))
         return
     if key_accepted:
         # A real, live-reported failure (2026-11-10): a cloud VM destroyed and recreated under the SAME
@@ -3675,8 +4031,6 @@ def ensure_client_registered(hostname, exec_prefix, client_hostname, server_fqdn
               "its VM was destroyed and recreated under the same name) — deleting the stale key and "
               "re-bootstrapping".format(client_hostname))
         saltkey_delete(hostname, exec_prefix, minion_id)
-
-    _ensure_client_can_resolve_server(client_hostname, server_fqdn, server_ip)
 
     # Resolve to Uyuni's real, org-id-prefixed key name (see
     # resolve_activation_key_name's docstring) — both mgr-bootstrap and the

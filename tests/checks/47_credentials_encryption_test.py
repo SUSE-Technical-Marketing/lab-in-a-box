@@ -204,23 +204,72 @@ check("interactive_build: writes <provider>-<account>.yaml with the fields fille
       path.name == "hetzner-lab.yaml" and data == {"cloudtype": "hetzner", "schema_version": sc.CREDENTIALS_SCHEMA_VERSION,
                                                    "unencrypted": True, "HETZNER_TOKEN": "tok-123"}
       and oct(path.stat().st_mode & 0o777) == "0o600")
-kinds = sorted(sc.SERVICE_CREDENTIAL_FIELDS)
-answers = [str(kinds.index("scc") + 1), "main", "", "user1", "", "", ""]  # kind, account, scc_user empty then
-                                                                          # given, scc_email (skip), scc_url (skip), encrypt
+kinds = sorted(sc.service_kinds())
+check("service_kinds: the kinds the add-ons mark, and scc, which the project's own tools read",
+      {"scc", "appcollection", "anthropic", "huggingface", "vhm_aws", "openrouter", "telegram"} <= set(kinds)
+      and not [r for rows in sc.service_kinds().values() for r in rows if r[1]])
+answers = [str(kinds.index("scc") + 1), "main", "user1", "", "", ""]  # kind, account, scc_user, scc_email (skip),
+                                                                      # scc_url (skip), encrypt
 path, data = interactive(sc.interactive_build_service, answers, ["sccpw", "", "pass-phrase-1", "pass-phrase-1"])
-check("interactive_build_service: asks again for an empty required field and encrypts by default",
+check("interactive_build_service: writes the fields given, skips the rest, and encrypts by default",
       path.name == "scc-main.yaml" and data["credential_kind"] == "scc" and data.get("encrypted") is True
       and "scc_user" not in data)
 loaded, err = primary.try_load_service_credential(
     "scc-main", config={"CREDENTIALS_PATH": str(path.parent)}, passphrase_prompt=lambda *a, **k: "pass-phrase-1")
 check("interactive_build_service: the encrypted file loads back with its fields",
       err is None and loaded.get("scc_user") == "user1" and loaded.get("scc_password") == "sccpw")
+answers = [str(len(kinds) + 1), "acme", "acme_user, acme_token", "lab", "n"]  # other, kind, its fields, account,
+                                                                              # no encryption
+path, data = interactive(sc.interactive_build_service, answers, ["u1", "t1"])
+check("interactive_build_service: \"other\" writes a kind no add-on declares, with the fields named, values unechoed",
+      path.name == "acme-lab.yaml" and data == {"credential_kind": "acme", "schema_version": sc.CREDENTIALS_SCHEMA_VERSION,
+                                                "unencrypted": True, "acme_user": "u1", "acme_token": "t1"})
+with mock.patch("builtins.input", side_effect=[str(len(kinds) + 1), "scc", "scc_x"]), \
+        mock.patch.object(sc, "die", side_effect=SystemExit("bad")) as died:
+    try:
+        sc.interactive_build_service(tempfile.mkdtemp())
+    except SystemExit:
+        pass
+check("interactive_build_service: \"other\" refuses a kind that already exists",
+      died.called and "already a kind" in died.call_args[0][0])
 with mock.patch("builtins.input", side_effect=["99"]), mock.patch.object(sc, "die", side_effect=SystemExit("bad")) as died:
     try:
         sc.interactive_build(tempfile.mkdtemp())
     except SystemExit:
         pass
 check("interactive_build: dies on an invalid choice", died.called and "Invalid choice '99'" in died.call_args[0][0])
+
+# ── --schema json: the naming convention as data ───────────────────────────────────────────────────────────────────
+import json  # noqa: E402
+import re  # noqa: E402
+
+proc = subprocess.run([sys.executable, str(_REPO / "scripts" / "setup_credentials.py"), "--schema", "json"],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+schema = json.loads(proc.stdout) if proc.returncode == 0 else {}
+check("--schema json: prints the convention with the file schema's version",
+      schema.get("schema") == "credentials" and schema.get("schema_version") == sc.CREDENTIALS_SCHEMA_VERSION
+      and schema.get("directory") == "/etc/lab_creation/credentials"
+      and schema.get("file_extensions_read") == primary.credential_file_extensions())
+services, clouds = schema.get("services") or {}, schema.get("cloud_accounts") or {}
+check("--schema json: services are marked credential_kind and named by <kind>_account, with every kind and field",
+      services.get("marker") == "credential_kind" and services.get("named_in_lab_by") == "<kind>_account"
+      and services.get("kinds") == {k: [{"name": n, "required": r, "secret": x} for n, r, x in rows]
+                                    for k, rows in sc.service_kinds().items()}
+      and {"name": "scc_password", "required": False, "secret": True} in services["kinds"]["scc"]
+      and services.get("precedence", "").startswith("per field: the value the lab sets"))
+check("--schema json: cloud accounts are marked cloudtype and named by cloud_account, with every provider",
+      clouds.get("marker") == "cloudtype" and clouds.get("named_in_lab_by") == "cloud_account"
+      and sorted(clouds.get("providers") or {}) == sorted(sc.PROVIDER_FIELDS))
+pattern = re.compile(schema.get("name_pattern") or "^$")
+check("--schema json: every kind matches name_pattern and every field of a kind is named <kind>_<field>",
+      all(pattern.match(k) and all(f["name"].startswith(k + "_") and pattern.match(f["name"]) for f in fields)
+          for k, fields in services.get("kinds", {}).items()))
+proc = subprocess.run([sys.executable, str(_REPO / "scripts" / "setup_credentials.py"), "--input-definition"],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+check("--input-definition: the same output as --schema json", proc.returncode == 0 and json.loads(proc.stdout) == schema)
+proc = subprocess.run([sys.executable, str(_REPO / "scripts" / "setup_credentials.py"), "--schema", "yaml"],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+check("--schema yaml: refused, json only", proc.returncode != 0 and "json only" in proc.stdout)
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

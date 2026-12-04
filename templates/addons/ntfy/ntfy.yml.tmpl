@@ -1,0 +1,104 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ntfy-data
+  namespace: ${ntfy_ns:-ntfy}
+  labels:
+    app: ntfy
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: ${ntfy_storage_size:-1Gi}
+...
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+  namespace: ${ntfy_ns:-ntfy}
+  labels:
+    app: ntfy
+spec:
+  replicas: 1
+  # One pod owns the ReadWriteOnce volume: the old one stops before the new one mounts it.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ntfy
+  template:
+    metadata:
+      labels:
+        app: ntfy
+    spec:
+      containers:
+        - name: ntfy
+          image: ${ntfy_image:-docker.io/binwiederhier/ntfy}:${ntfy_image_tag:-v2.32.0}
+          args: ["serve"]
+          env:
+            - name: NTFY_BASE_URL
+              value: "http://${ntfy_fqdn}"
+            - name: NTFY_CACHE_FILE
+              value: "${ntfy_cache_file:-/var/cache/ntfy/cache.db}"
+            # The ingress forwards every request: the client's own address, for rate limiting, is in its headers.
+            - name: NTFY_BEHIND_PROXY
+              value: "true"
+          ports:
+            - name: http
+              containerPort: ${ntfy_container_port:-80}
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: ${ntfy_container_cache:-/var/cache/ntfy}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ntfy-data
+...
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+  namespace: ${ntfy_ns:-ntfy}
+  labels:
+    app: ntfy
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: ${ntfy_port:-8091}
+      targetPort: http
+  selector:
+    app: ntfy
+...
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ntfy
+  namespace: ${ntfy_ns:-ntfy}
+  labels:
+    app: ntfy
+spec:
+  ${ntfy_ingress_class_line}
+  rules:
+    - host: ${ntfy_fqdn}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ntfy
+                port:
+                  number: ${ntfy_port:-8091}
+...

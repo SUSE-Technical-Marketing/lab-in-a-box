@@ -106,7 +106,7 @@ do
     cp "${i}" /usr/local/lib/lab_creation/
 done
 
-cp -r  templates/addons/* ${_templ_addons_loc}/
+cp -R templates/addons/* ${_templ_addons_loc}/
 
 # Schema versions of every configuration file and add-on, read by migrate_config.py and setup_lab.py (libs/migrations.py).
 mkdir -p /usr/share/lab_creation/schemas
@@ -501,7 +501,7 @@ then
     for _d in htdocs cgi-bin lib
     do
         mkdir -p "${_lb_root}/${_d}"
-        cp -r "webui/${_d}/." "${_lb_root}/${_d}/"
+        cp -R "webui/${_d}/." "${_lb_root}/${_d}/"
         while read -r _rel
         do
             [[ -e "webui/${_d}/${_rel}" ]] || rm -rf "${_lb_root:?}/${_d}/${_rel}"

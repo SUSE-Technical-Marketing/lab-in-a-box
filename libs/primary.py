@@ -13,6 +13,8 @@ Typical usage:
 import json
 import os
 import re
+import secrets
+import string
 import sys
 from pathlib import Path
 
@@ -41,12 +43,58 @@ class LabDefinition(dict):
     call chain — logic that mutates a value (e.g. backends.py's MAC-
     conflict resolution) shouldn't need to know or care where the file
     lives or what format it's in; that's this object's job, not theirs.
+
+    .placeholders holds the "??name" values drop_placeholders() took out of it, {path: value}, which save_definition()
+    writes back.
     """
 
     def __init__(self, data, source_path, fmt):
         super().__init__(data)
         self.source_path = source_path
         self.fmt = fmt
+        self.placeholders = {}
+
+
+# A value starting with this stands for one supplied elsewhere ("??name"): rodeo-cli's secrets, an external credential.
+PLACEHOLDER_PREFIX = "??"
+
+
+def placeholder_paths(data, path=()) -> dict:
+    """
+    {path: value} of every "??name" value of a mapping in `data`, at any depth (lists included); a path is the tuple
+    of keys and list indices that leads to it.
+    """
+    found = {}
+    items = data.items() if isinstance(data, dict) else enumerate(data) if isinstance(data, list) else ()
+    for key, value in items:
+        if isinstance(data, dict) and isinstance(value, str) and value.strip().startswith(PLACEHOLDER_PREFIX):
+            found[path + (key,)] = value
+        elif isinstance(value, (dict, list)):
+            found.update(placeholder_paths(value, path + (key,)))
+    return found
+
+
+def _parent(data, path):
+    """The container `path` (see placeholder_paths()) ends in, or None when it no longer exists."""
+    for key in path[:-1]:
+        try:
+            data = data[key]
+        except (KeyError, IndexError, TypeError):
+            return None
+    return data if isinstance(data, dict) else None
+
+
+def drop_placeholders(definition) -> None:
+    """
+    Take every "??name" value out of LabDefinition `definition`, into its .placeholders: what the lab leaves to be
+    supplied elsewhere is unset for whatever reads it, so a placeholder is never used as the value itself. A
+    credential's is then filled from the credential store (addon_common.resolve_credential()); any other field gets
+    its default or a generated value.
+    """
+    found = placeholder_paths(definition)
+    for path in found:
+        del _parent(definition, path)[path[-1]]
+    definition.placeholders.update(found)
 
 
 def wants_help(argv: list) -> bool:
@@ -62,13 +110,16 @@ def load_definition(path):
     list, see try_load_definition() below (this function is a thin wrapper
     around it).
 
-    Returns a LabDefinition (see above). YAML input requires pyyaml
+    Returns a LabDefinition (see above) without its "??name" placeholders
+    (drop_placeholders()); try_load_definition() keeps them, for a
+    validation that reports them. YAML input requires pyyaml
     (pip install pyyaml). Falls back to YAML parsing if the file is not
     valid JSON.
     """
     definition, error = try_load_definition(path)
     if error:
         _die(error)
+    drop_placeholders(definition)
     return definition
 
 
@@ -143,6 +194,36 @@ def node_name_domain(definition) -> str:
                      "mydomain".format(", ".join(sorted(d or "short names" for d in domains))))
 
 
+def default_domain(definition, lab_name: str) -> str:
+    """
+    The common.mydomain a lab is given when it is written, or "" when it needs none. A lab that names a domain
+    anywhere (common, a node or kcluster mydomain, FQDN node names) keeps resolving it as it does without one, so it
+    needs none, unless one of its kclusters sets no mydomain and common sets none either. The value is the domain the
+    node names share, else "<lab name>-<6 random characters>.lab" ("lab" for a lab without a usable name).
+    A lab without nodes or kclusters needs none. Node names in different domains give "", so the preflight still
+    reports them.
+    """
+    common = definition.get("common") or {}
+    if common.get("mydomain"):
+        return ""
+    nodes = list((definition.get("nodes") or {}).values())
+    kclusters = list((definition.get("kclusters") or {}).values())
+    if not nodes and not kclusters:
+        return ""
+    try:
+        shared = node_name_domain(definition)
+    except ValueError:
+        return ""
+    named = bool(shared) or any((cfg or {}).get("mydomain") for cfg in nodes + kclusters)
+    if named and all((cfg or {}).get("mydomain") for cfg in kclusters):
+        return ""
+    if shared:
+        return shared
+    label = re.sub(r"[^a-z0-9]+", "-", str(lab_name or "").lower()).strip("-")[:40].strip("-") or "lab"
+    suffix = "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(6))
+    return "{}-{}.lab".format(label, suffix)
+
+
 def save_definition(definition):
     """
     Persist a change made to an in-memory `definition` (a LabDefinition, or
@@ -170,6 +251,11 @@ def save_definition(definition):
     path = definition.source_path
     fmt = definition.fmt
     suffix = ".system_modified.{}".format(fmt)
+    data = json.loads(json.dumps(dict(definition)))
+    for key_path, value in (getattr(definition, "placeholders", None) or {}).items():
+        parent = _parent(data, key_path)
+        if parent is not None:
+            parent.setdefault(key_path[-1], value)
     output_path = path if str(path).endswith(suffix) else "{}{}".format(path, suffix)
 
     if fmt == "yaml":
@@ -180,9 +266,9 @@ def save_definition(definition):
                 "PyYAML is required to write '{}' as YAML.\n"
                 "Install it with:  pip install pyyaml".format(output_path)
             )
-        Path(output_path).write_text(yaml.safe_dump(dict(definition), sort_keys=False))
+        Path(output_path).write_text(yaml.safe_dump(data, sort_keys=False))
     else:
-        Path(output_path).write_text(json.dumps(dict(definition), indent=2))
+        Path(output_path).write_text(json.dumps(data, indent=2))
 
     return output_path
 
@@ -251,6 +337,11 @@ _PASSPHRASE_CACHE = {}
 
 def clear_passphrase_cache():
     _PASSPHRASE_CACHE.clear()
+
+
+def credential_file_extensions() -> list:
+    """The extensions a credential or cloud-account file is read with, in the order they are tried."""
+    return list(_CLOUD_ACCOUNT_EXTS)
 
 
 def credentials_dirs(config=None):
@@ -355,7 +446,8 @@ def list_service_credentials(config=None):
 
     Each file's credential_kind, or kind, is read. That marker differs from the cloud account marker, cloudtype. The two concepts share
     the directory, file format and encryption, and a file is one or the other. Unparseable files and files without a marker are
-    skipped, as in list_cloud_accounts().
+    skipped, as in list_cloud_accounts(). A file the caller may not read (they are root's) counts under the kind its
+    <kind>-<account> name gives, so a caller without root, the lab-builder's public Validate, still sees what is stored.
     """
     creds = []
     seen = set()
@@ -370,6 +462,14 @@ def list_service_credentials(config=None):
                     continue
                 try:
                     text = p.read_text()
+                except PermissionError:
+                    if "-" in name:
+                        creds.append((name, name.split("-", 1)[0]))
+                        seen.add(name)
+                    continue
+                except OSError:
+                    continue
+                try:
                     if ext == ".json":
                         data = json.loads(text)
                     elif ext in (".yaml", ".yml"):

@@ -93,10 +93,17 @@ bad = {"kclusters": {"hv": {"clu_type": "harvester", "addons": ["rancher"]}, "e"
 out = harvester.problems(bad, lambda vm: "libvirt")
 for expected in ("'e' has no node", "'hv' has no harvester_token", "lists add-ons"):
     check("problems: reports " + expected, any(expected in p for p in out))
-check("problems: a node on a hypervisor is sent to the entry point that builds it there",
-      any("setup_harvester_cluster.py" in p and "libvirt" in p for p in out))
+check("problems: a node on a KVM hypervisor is installed there, so it needs no image and is not refused",
+      not any("libvirt" in p or "image" in p for p in out))
 check("problems: and is not told it must be on AWS, since any cloud will do",
       not any("must use the aws backend" in p for p in out))
+check("problems: an image source must be an http(s) or file:// URL or a path",
+      any("harvester_image_source" in p for p in harvester.problems(
+          {"kclusters": {"hv": {"clu_type": "harvester", "harvester_token": "t", "harvester_image_source": "ftp://x/y"}},
+           "nodes": {"h1": {"kcluster": "hv"}}}, lambda vm: "libvirt"))
+      and harvester.problems({"kclusters": {"hv": {"clu_type": "harvester", "harvester_token": "t",
+                                                   "harvester_image_source": "/srv/scc"}},
+                              "nodes": {"h1": {"kcluster": "hv"}}}, lambda vm: "libvirt") == [])
 
 # A cloud other than AWS needs a prebuilt image and nothing AWS-specific.
 other = {"kclusters": {"hv": {"clu_type": "harvester", "mydomain": "x.lab", "harvester_token": "t"}},
@@ -147,6 +154,125 @@ check("wait_https: dies after the timeout", died.called)
 check("kubeconfig_path: per cluster under /etc/lab_creation",
       harvester.kubeconfig_path("hv") == Path("/etc/lab_creation/harvester-hv.kubeconfig"))
 remote = "clusters:\n- cluster:\n    server: https://127.0.0.1:6443\n  name: default\n"
+# ── on a KVM hypervisor ────────────────────────────────────────────────────────────────────────────────────────────
+KVM = {"common": {"mymask": "24", "mygw": "192.168.88.1", "mydns": "192.168.88.73", "mydomain": "lab"},
+       "kclusters": {"hv": {"clu_type": "harvester", "clu_rel": "v1.9.1", "harvester_token": "tok",
+                            "harvester_vip": "192.168.88.140"}},
+       "nodes": {"h1.lab": {"kcluster": "hv", "myip": "192.168.88.141"},
+                 "h2.lab": {"kcluster": "hv", "myip": "192.168.88.142"}}}
+check("password_hash: no harvester_password keeps the lab's ROOT_PWD_HASH",
+      harvester.password_hash(KVM, "hv", "$6$lab") == "$6$lab")
+_pw = json.loads(json.dumps(KVM))
+_pw["kclusters"]["hv"]["harvester_password"] = "s3cret"
+with mock.patch.object(harvester.subprocess, "run",
+                       return_value=subprocess.CompletedProcess([], 0, "$6$salt$hash\n", "")) as _run:
+    _hashed = harvester.password_hash(_pw, "hv", "$6$lab")
+check("password_hash: harvester_password is hashed by openssl passwd -6, the password on stdin only",
+      _hashed == "$6$salt$hash" and _run.call_args[0][0] == ["openssl", "passwd", "-6", "-stdin"]
+      and _run.call_args[1]["input"] == "s3cret\n" and "s3cret" not in " ".join(_run.call_args[0][0]))
+with mock.patch.object(harvester.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "boom")), \
+        mock.patch.object(harvester, "die", side_effect=SystemExit("die")):
+    try:
+        harvester.password_hash(_pw, "hv", "$6$lab")
+        check("password_hash: a hash that cannot be made dies", False)
+    except SystemExit:
+        pass
+net = harvester.static_network(KVM, "h1.lab", "52:54:00:00:00:01")
+check("static_network: the node's address, a dotted mask from the prefix, gateway and DNS, the NIC by MAC",
+      net == {"mac": "52:54:00:00:00:01", "ip": "192.168.88.141", "netmask": "255.255.255.0",
+              "gateway": "192.168.88.1", "dns": ["192.168.88.73"]})
+kvm = harvester.node_config(KVM, "hv", "h1.lab", "192.168.88.140", ["k"], "$6$h", network=net, iso_url="http://a/i.iso")
+mgmt = kvm["install"]["management_interface"]
+check("node_config on a hypervisor: a static address on the NIC with that MAC, in the netboot install's spellings",
+      mgmt["interfaces"] == [{"hwAddr": "52:54:00:00:00:01"}] and mgmt["method"] == "static"
+      and mgmt["ip"] == "192.168.88.141" and mgmt["subnetmask"] == "255.255.255.0" and mgmt["gateway"] == "192.168.88.1")
+check("node_config on a hypervisor: the virtio disk, the ISO URL, DNS servers and the SUSE NTP pool",
+      kvm["install"]["device"] == "/dev/vda" and kvm["install"]["iso_url"] == "http://a/i.iso"
+      and kvm["os"]["dns_nameservers"] == ["192.168.88.73"] and kvm["os"]["ntp_servers"] == list(harvester.LIBVIRT_NTP))
+check("node_config on a cloud is unchanged: eth0 by DHCP, the AMI's device",
+      create["install"]["management_interface"]["interfaces"] == [{"name": "eth0"}]
+      and create["install"]["device"] == harvester.DEFAULT_DEVICE and "iso_url" not in create["install"])
+
+check("release_files: the community release by default, with its published checksum",
+      harvester.release_files("v1.9.1", ("amd64.iso",)) == (
+          [("harvester-v1.9.1-amd64.iso", harvester.asset_url("v1.9.1", "amd64.iso"))], harvester.checksum_url("v1.9.1")))
+scc = Path(tempfile.mkdtemp())
+(scc / "suse-virtualization-v1.9.1-amd64.sha512").write_text("x" * 128 + "  suse-virtualization-v1.9.1-amd64.iso\n")
+files, digest = harvester.release_files("v1.9.1", ("amd64.iso", "vmlinuz-amd64"), str(scc))
+check("release_files: a directory of SCC files, found by SUSE Virtualization's own names, as file:// URLs",
+      files == [("suse-virtualization-v1.9.1-amd64.iso", (scc / "suse-virtualization-v1.9.1-amd64.iso").as_uri()),
+                ("suse-virtualization-v1.9.1-vmlinuz-amd64",
+                 (scc / "suse-virtualization-v1.9.1-vmlinuz-amd64").as_uri())]
+      and digest == (scc / "suse-virtualization-v1.9.1-amd64.sha512").as_uri())
+with mock.patch.object(harvester, "die", side_effect=SystemExit("none")):
+    try:
+        harvester.release_files("v1.9.1", ("amd64.iso",), tempfile.mkdtemp())
+        check("release_files: a source with no checksum file dies", False)
+    except SystemExit:
+        pass
+check("pxe_kernel_args: the live root image and the node configuration",
+      "root=live:http://a/r.squashfs" in harvester.pxe_kernel_args("http://a/r.squashfs", "http://a/c.yaml")
+      and "harvester.install.config_url=http://a/c.yaml" in harvester.pxe_kernel_args("http://a/r", "http://a/c.yaml"))
+
+# prepare_libvirt_node: PXE publishes the files, writes the node's configuration and iPXE script, configures PXE
+web = Path(tempfile.mkdtemp())
+published, configured = [], []
+svc = mock.Mock()
+svc.configure.side_effect = lambda d, c: configured.append(d)
+with mock.patch.object(harvester.netinstall, "publish_assets", side_effect=lambda f, w, d: published.append((f, w, d))), \
+        mock.patch.object(harvester.netinstall, "interface_towards", return_value="eth1"), \
+        mock.patch("services.get", return_value=svc):
+    args = harvester.prepare_libvirt_node(KVM, {"mysource": "192.168.88.73"}, {"LAB_SETUP_PATH": str(web)},
+                                          "h1.lab", "52:54:00:00:00:01", ["k"], "$6$h", "kvm1")
+check("prepare_libvirt_node pxe: netboot, with the release files published under harvester/<version>",
+      args == {"config_method": "netboot"} and KVM["kclusters"]["hv"]["clu_rel"]
+      and published[0][1] == web / "harvester" / KVM["kclusters"]["hv"]["clu_rel"])
+check("prepare_libvirt_node pxe: the community ISO is not published, only the kernel, initrd and root image",
+      [name for name, _ in published[0][0]] == ["harvester-v1.9.1-vmlinuz-amd64", "harvester-v1.9.1-initrd-amd64",
+                                                "harvester-v1.9.1-rootfs-amd64.squashfs"])
+ipxe = (web / "harvester" / "hv" / "ipxe-h1.lab").read_text()
+check("prepare_libvirt_node pxe: the iPXE script boots the kernel with the node's configuration URL",
+      ipxe.startswith("#!ipxe\ndhcp\nkernel http://192.168.88.73/lab_creation/harvester/")
+      and "harvester.install.config_url=http://192.168.88.73/lab_creation/harvester/hv/config-h1.lab.yaml" in ipxe)
+check("prepare_libvirt_node pxe: the PXE service answers this node, in proxy mode on the lab's network",
+      configured[0]["nodes"] == {"h1.lab": {"mymac": "52:54:00:00:00:01",
+                                            "pxe_ipxe_url": "http://192.168.88.73/lab_creation/harvester/hv/ipxe-h1.lab"}}
+      and configured[0]["pxe"] == {"pxe_mode": "ipxe-uefi", "pxe_bridge": "eth1", "pxe_dhcp_mode": "proxy",
+                                   "pxe_dhcp_proxy_subnet": "192.168.88.0"})
+written = json.loads((web / "harvester" / "hv" / "config-h1.lab.yaml").read_text())
+check("prepare_libvirt_node pxe: the configuration creates the cluster on the VIP, its ISO from the release's URL",
+      written["install"]["mode"] == "create" and written["install"]["vip"] == "192.168.88.140"
+      and written["install"]["iso_url"] == harvester.asset_url("v1.9.1", "amd64.iso"))
+check("iso_location: an http(s) ISO is downloaded by the node, a file:// one is served by this automation node",
+      harvester.iso_location("https://a/h.iso") == "https://a/h.iso"
+      and harvester.iso_location("http://a/h.iso") == "http://a/h.iso"
+      and harvester.iso_location("file:///s/h.iso") == "")
+_local = json.loads(json.dumps(KVM))
+_local["kclusters"]["hv"]["harvester_image_source"] = str(scc)
+published.clear()
+with mock.patch.object(harvester.netinstall, "publish_assets",
+                       side_effect=lambda f, w, d: published.append((f, w, d))), \
+        mock.patch.object(harvester.netinstall, "interface_towards", return_value="eth1"), \
+        mock.patch("services.get", return_value=svc):
+    harvester.prepare_libvirt_node(_local, {"mysource": "192.168.88.73"}, {"LAB_SETUP_PATH": str(web)},
+                                   "h1.lab", "52:54:00:00:00:01", ["k"], "$6$h", "kvm1")
+check("prepare_libvirt_node pxe: an ISO in a directory on this node is published and served from here",
+      "suse-virtualization-v1.9.1-amd64.iso" in [name for name, _ in published[0][0]]
+      and json.loads((web / "harvester" / "hv" / "config-h1.lab.yaml").read_text())["install"]["iso_url"]
+      == "http://192.168.88.73/lab_creation/harvester/v1.9.1/suse-virtualization-v1.9.1-amd64.iso")
+
+KVM["kclusters"]["hv"]["harvester_install_method"] = "iso"
+with mock.patch.object(harvester.netinstall, "stage_assets", return_value=["/s/h.iso", "/s/vmlinuz", "/s/initrd"]) as st:
+    args = harvester.prepare_libvirt_node(KVM, {"mysource": "192.168.88.73"}, {"LAB_SETUP_PATH": str(web)},
+                                          "h2.lab", "52:54:00:00:00:02", ["k"], "", "kvm1")
+check("prepare_libvirt_node iso: the files staged on the node's hypervisor, booted through the release kernel",
+      st.call_args[0][0] == "kvm1" and args["config_method"] == "kernel_iso" and args["boot_media"] == "/s/h.iso"
+      and args["boot_kernel"] == "/s/vmlinuz" and args["boot_initrd"] == "/s/initrd"
+      and "harvester.install.config_url=http://192.168.88.73/lab_creation/harvester/hv/config-h2.lab.yaml"
+      in args["boot_cmdline"])
+check("prepare_libvirt_node iso: the joining node's configuration has no ISO URL",
+      "iso_url" not in json.loads((web / "harvester" / "hv" / "config-h2.lab.yaml").read_text())["install"])
+
 dest = Path(tempfile.mkdtemp()) / "sub" / "hv.kubeconfig"
 with mock.patch.object(harvester, "ssh_run", return_value=subprocess.CompletedProcess([], 0, remote, "")) as ssh:
     got = harvester.fetch_kubeconfig("10.0.0.5", dest, "https://10.0.0.5:6443", tls_server_name="localhost")

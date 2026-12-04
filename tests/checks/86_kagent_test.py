@@ -16,6 +16,9 @@ _loader.exec_module(ka)
 
 import addon_common as ac  # noqa: E402
 
+# The credential store is empty unless a check says otherwise.
+mock.patch.object(ac.primary, "find_service_credential_for_kind", return_value=(None, [])).start()
+
 failures = []
 
 
@@ -49,10 +52,10 @@ check("defaults: provider openAI, the UI's external URL set",
 check("defaults: an idempotent ingress routes the UI hostname to kagent-ui:8080",
       any(c.startswith("kubectl create ingress kagent-ui -n kagent-system --rule=kagent.c1.mydemo.lab/*=kagent-ui:8080 "
                        "--dry-run=client") and "kubectl apply -f -" in c for c in cmds))
-check("defaults: no API-key secret without kagent_api_key", not any("create secret" in c for c in cmds))
+check("defaults: no API-key secret without an openai_api_key", not any("create secret" in c for c in cmds))
 check("defaults: says how to add the missing key", any("kagent-openai" in p and "OPENAI_API_KEY" in p for p in printed))
 
-cmds, printed, _ = run({"kagent_provider": "anthropic", "kagent_api_key": "sk-secret", "kagent_model": "claude-haiku-4-5",
+cmds, printed, _ = run({"kagent_provider": "anthropic", "anthropic_api_key": "sk-secret", "kagent_model": "claude-haiku-4-5",
                         "kagent_version": "0.10.3", "kagent_ns": "agents"})
 secret = [c for c in cmds if "create secret" in c]
 check("anthropic: the key goes to kagent-anthropic/ANTHROPIC_API_KEY through an environment variable",
@@ -86,6 +89,33 @@ def errors(cfg):
 
 check("validate: every listed provider is accepted", all(errors({"kagent_provider": p}) == [] for p in ka._PROVIDER_SECRETS))
 check("validate: an unknown provider is rejected", len(errors({"kagent_provider": "openai"})) == 1)
+
+# ── the provider's key from its own credential ───────────────────────────────
+with mock.patch.object(ac.primary, "find_service_credential_for_kind",
+                       side_effect=lambda kind, config=None: ("gemini-lab", ["gemini-lab"]) if kind == "gemini" else (None, [])), \
+        mock.patch.object(ac.primary, "load_service_credential", return_value={"gemini_api_key": "g-store"}):
+    cmds, printed, _ = run({"kagent_provider": "gemini"})
+secret = [c for c in cmds if "create secret" in c]
+check("gemini: the only 'gemini' credential's key reaches kagent-gemini/GOOGLE_API_KEY",
+      len(secret) == 1 and secret[0].startswith("KAGENT_API_KEY=g-store ") and "kagent-gemini" in secret[0])
+cmds, printed, _ = run({"kagent_provider": "anthropic", "openai_api_key": "sk-o"})
+check("only the key of kagent_provider is read", not any("create secret" in c for c in cmds)
+      and any("anthropic_api_key" in p for p in printed))
+check("ollama: no key is read", ka.api_key({"kagent_provider": "ollama", "openai_api_key": "x"}) == "")
+
+# ── migration to 3.0 ─────────────────────────────────────────────────────────
+import migrations  # noqa: E402
+
+old = {"kagent": {"kagent_provider": "azureOpenAI", "kagent_api_key": "k"},
+       "nodes": {"n1": {"addons": [{"kagent": {"kagent_api_key": "k2"}}]}}}
+changes = migrations.kagent_3_0(old)
+check("kagent_3_0: the key becomes the provider's own field, an override taking the section's provider",
+      old["kagent"] == {"kagent_provider": "azureOpenAI", "azure_openai_api_key": "k"}
+      and old["nodes"]["n1"]["addons"][0]["kagent"] == {"azure_openai_api_key": "k2"} and len(changes) == 2)
+_d = {"kagent": {"kagent_api_key": "k"}}
+migrations.kagent_3_0(_d)
+check("kagent_3_0: without a provider the key is OpenAI's, the default", _d["kagent"] == {"openai_api_key": "k"})
+check("kagent_3_0: a second run changes nothing", migrations.kagent_3_0(_d) == [])
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

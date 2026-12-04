@@ -291,6 +291,137 @@ def lab_4_0(definition: dict) -> list:
         changes.append("{}: clu_type \"kubeadm\" renamed to \"vanilla\"".format(where))
     return changes
 
+def harvester_cluster_2_0(cluster: dict) -> list:
+    """config:harvester-cluster.json 2.0: management_interface is gone; the installer finds the interface by MAC."""
+    if "management_interface" not in cluster:
+        return []
+    del cluster["management_interface"]
+    return ["management_interface removed (the management interface is now found by each node's MAC)"]
+
+
+def _rename_keys(name: str, version: str, renames: dict, reason: str):
+    """
+    The step that renames, in the "<name>" section and its addons[] overrides, each key of `renames` to its value.
+    A lab that already sets the new name keeps that value and loses the old key.
+    """
+    def step(definition: dict) -> list:
+        changes = []
+        for cfg in _section_configs(definition, name):
+            for old, new in renames.items():
+                if old not in cfg:
+                    continue
+                value = cfg.pop(old)
+                if new in cfg:
+                    changes.append("{}: {} removed, {} is already set".format(name, old, new))
+                else:
+                    cfg[new] = value
+                    changes.append("{}: {} renamed to {} ({})".format(name, old, new, reason))
+        return changes
+
+    step.__doc__ = "addon:{} {}: renames {} ({}).".format(
+        name, version, ", ".join("{} to {}".format(o, n) for o, n in renames.items()), reason)
+    return step
+
+
+def _appcollection_names(name: str, version: str, prefix: str):
+    """The step that gives an add-on's Application Collection credential fields the credential file's own names."""
+    return _rename_keys(name, version, {"{}_appcollection_{}".format(prefix, s): "appcollection_{}".format(s)
+                                        for s in ("user", "password", "account")},
+                        "a credential field carries the credential file's own name")
+
+
+def _scc_names(name: str, version: str, prefix: str, scc=("user", "password", "regcode", "account"),
+               vhm=("account", "access_key_id", "secret_access_key")):
+    """The step that gives an add-on's SCC (and vhm_aws) credential fields the credential file's own names."""
+    renames = {"{}_scc_{}".format(prefix, s): "scc_{}".format(s) for s in scc}
+    renames.update({"{}_vhm_aws_{}".format(prefix, s): "vhm_aws_{}".format(s) for s in vhm})
+    return _rename_keys(name, version, renames, "a credential field carries the credential file's own name")
+
+
+def _internal_secret_2_0(name: str):
+    """
+    The step for an add-on whose secrets are its own (an admin password, a key its clients send): they are set in
+    the lab or generated, never read from the credential store, which holds external accounts only. Drops
+    <name>_account.
+    """
+    def step(definition: dict) -> list:
+        return _drop_keys(definition, name, ("{}_account".format(name),),
+                          "{}'s own secrets are set in the lab or generated, not read from the credential "
+                          "store".format(name))
+
+    step.__doc__ = "addon:{0} 2.0: {0}_account removed; its secrets are set in the lab or generated.".format(name)
+    return step
+
+
+def credentials_2_0(data: dict) -> list:
+    """
+    config:credentials 2.0: the store holds external accounts only. A "hermes" file loses hermes_dashboard_password,
+    the lab's own dashboard password; a "ds389" or "searxng" file is no longer read by anything.
+    """
+    kind = str(data.get("credential_kind") or "")
+    if kind == "hermes" and "hermes_dashboard_password" in data:
+        del data["hermes_dashboard_password"]
+        return ["hermes_dashboard_password removed: the dashboard password is set in the lab or generated"]
+    if kind in ("ds389", "searxng"):
+        return ["a '{}' credential is no longer read: that add-on's own secrets are set in the lab or generated, "
+                "so this file can be deleted".format(kind)]
+    return []
+
+
+def hermes_2_0(definition: dict) -> list:
+    """
+    addon:hermes 2.0: the LLM key and the Telegram token are credentials of their own services. hermes_llm_api_key
+    becomes <provider>_api_key for the section's hermes_llm_provider (default openrouter), hermes_telegram_token becomes
+    telegram_token, and hermes_account is dropped: the "hermes" credential file it named held both services' keys.
+    """
+    main = definition.get("hermes") if isinstance(definition.get("hermes"), dict) else {}
+    changes = []
+    for cfg in _section_configs(definition, "hermes"):
+        provider = str(cfg.get("hermes_llm_provider") or main.get("hermes_llm_provider") or "openrouter")
+        for old, new in (("hermes_llm_api_key", "{}_api_key".format(provider)),
+                         ("hermes_telegram_token", "telegram_token")):
+            if old in cfg:
+                value = cfg.pop(old)
+                cfg.setdefault(new, value)
+                changes.append("hermes: {} renamed to {}".format(old, new))
+        if "hermes_account" in cfg:
+            del cfg["hermes_account"]
+            changes.append("hermes: hermes_account removed; store the keys as a '{}' and a 'telegram' credential, "
+                           "found on their own or named with {}_account and telegram_account".format(provider, provider))
+    return changes
+
+
+def kagent_3_0(definition: dict) -> list:
+    """
+    addon:kagent 3.0: the provider's API key is a credential of that provider's own: kagent_api_key becomes
+    <kind>_api_key for the section's kagent_provider (default openAI): openai, anthropic, gemini or azure_openai.
+    """
+    kinds = {"openAI": "openai", "anthropic": "anthropic", "gemini": "gemini", "azureOpenAI": "azure_openai"}
+    main = definition.get("kagent") if isinstance(definition.get("kagent"), dict) else {}
+    changes = []
+    for cfg in _section_configs(definition, "kagent"):
+        if "kagent_api_key" not in cfg:
+            continue
+        provider = str(cfg.get("kagent_provider") or main.get("kagent_provider") or "openAI")
+        value = cfg.pop("kagent_api_key")
+        if provider in kinds:
+            new = "{}_api_key".format(kinds[provider])
+            cfg.setdefault(new, value)
+            changes.append("kagent: kagent_api_key renamed to {}".format(new))
+        else:
+            changes.append("kagent: kagent_api_key removed; provider {} takes no key".format(provider))
+    return changes
+
+
+def credentials_3_0(data: dict) -> list:
+    """config:credentials 3.0: the "hermes" kind is gone; its two keys belong to the LLM provider and to Telegram."""
+    if str(data.get("credential_kind") or "") != "hermes":
+        return []
+    return ["a 'hermes' credential is no longer read: store hermes_llm_api_key as <provider>_api_key in a credential "
+            "of that provider's kind (openrouter, openai or anthropic), and hermes_telegram_token as telegram_token "
+            "in a 'telegram' credential"]
+
+
 def _appcollection_default_2_0(name: str, prefix: str = ""):
     """
     The step for an add-on whose chart now comes from the SUSE Application Collection by default. It writes
@@ -325,30 +456,68 @@ def _appcollection_default_2_0(name: str, prefix: str = ""):
 
 MIGRATIONS = {
     "anthropic_2_0": _litellm_2_0("anthropic"),
+    "anthropic_tools_2_0": _rename_keys("anthropic_tools", "2.0", {"anthropic_tools_api_key": "anthropic_api_key",
+                                                            "anthropic_tools_oauth_token": "anthropic_oauth_token",
+                                                            "anthropic_tools_anthropic_account": "anthropic_account"},
+                                        "a credential field carries the credential file's own name"),
     "appcollection_2_0": appcollection_2_0,
     "appcollection_3_0": appcollection_3_0,
     "argocd_2_0": _appcollection_default_2_0("argocd"),
+    "argocd_3_0": _appcollection_names("argocd", "3.0", "argocd"),
     "complianceascode_2_0": complianceascode_2_0,
     "coredns_2_0": _appcollection_default_2_0("coredns"),
+    "coredns_3_0": _appcollection_names("coredns", "3.0", "coredns"),
+    "credentials_2_0": credentials_2_0,
+    "credentials_3_0": credentials_3_0,
+    "ds389_2_0": _internal_secret_2_0("ds389"),
     "fluentd_2_0": _appcollection_default_2_0("fluentd"),
+    "fluentd_3_0": _appcollection_names("fluentd", "3.0", "fluentd"),
     "gemini_2_0": _litellm_2_0("gemini"),
+    "gitlab_2_0": _internal_secret_2_0("gitlab"),
     "harbor_2_0": _appcollection_default_2_0("harbor"),
+    "harbor_3_0": _appcollection_names("harbor", "3.0", "harbor"),
+    "harvester_cluster_2_0": harvester_cluster_2_0,
+    "hermes_2_0": hermes_2_0,
+    "huggingface_2_0": _rename_keys("huggingface", "2.0", {"huggingface_api_key": "huggingface_token"},
+                                    "a Hugging Face token has one name, the 'huggingface' credential's own"),
     "kagent_2_0": kagent_2_0,
+    "kagent_3_0": kagent_3_0,
     "keycloak_2_0": keycloak_2_0,
     "kimi_2_0": _litellm_2_0("kimi"),
     "lab_3_0": lab_3_0,
     "lab_4_0": lab_4_0,
     "linkerd_2_0": linkerd_2_0,
     "longhorn_2_0": _appcollection_default_2_0("longhorn", "lh"),
+    "longhorn_3_0": _appcollection_names("longhorn", "3.0", "lh"),
     "milvus_2_0": _appcollection_default_2_0("milvus"),
+    "milvus_3_0": _appcollection_names("milvus", "3.0", "milvus"),
+    "nextcloud_2_0": _internal_secret_2_0("nextcloud"),
     "ollama_2_0": _appcollection_default_2_0("ollama"),
+    "ollama_3_0": _appcollection_names("ollama", "3.0", "ollama"),
     "open_ports_2_0": open_ports_2_0,
     "open_webui_2_0": _appcollection_default_2_0("open_webui"),
+    "open_webui_3_0": _appcollection_names("open_webui", "3.0", "open_webui"),
     "openai_2_0": _litellm_2_0("openai"),
+    "openshell_2_0": _appcollection_names("openshell", "2.0", "openshell"),
     "postgresql_2_0": postgresql_2_0,
     "rancher_2_0": rancher_2_0,
+    "seafile_2_0": _internal_secret_2_0("seafile"),
+    "searxng_2_0": _internal_secret_2_0("searxng"),
+    "smlm_2_0": _scc_names("smlm", "2.0", "smlm"),
+    "smlm_proxy_2_0": _scc_names("smlm_proxy", "2.0", "smlm_proxy", scc=("user", "password"), vhm=()),
+    "suse_ai_2_0": _rename_keys("suse_ai", "2.0", {"suse_ai_registry_{}".format(s): "appcollection_{}".format(s)
+                                                   for s in ("user", "password", "account")},
+                                "a credential field carries the credential file's own name"),
+    "suse_ai_3_0": _rename_keys("suse_ai", "3.0", {"suse_ai_scc_account": "scc_account", "suse_ai_regcode": "scc_regcode"},
+                                "a credential field carries the credential file's own name"),
     "traefik_2_0": _appcollection_default_2_0("traefik"),
+    "traefik_3_0": _appcollection_names("traefik", "3.0", "traefik"),
     "trento_2_0": trento_2_0,
+    "uyuni_2_0": _scc_names("uyuni", "2.0", "uyuni", scc=("user", "password", "account")),
+    "vllm_2_0": _appcollection_names("vllm", "2.0", "vllm"),
+    "vllm_3_0": _rename_keys("vllm", "3.0", {"vllm_hf_token": "huggingface_token", "vllm_hf_token_account": "huggingface_account"},
+                             "a credential field carries the credential file's own name"),
+    "voicestudio_2_0": _internal_secret_2_0("voicestudio"),
 }
 
 

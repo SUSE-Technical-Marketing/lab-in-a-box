@@ -3,9 +3,12 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
-# JSON section: "qwen" — Qwen2.5 model, served via Ollama
+# JSON section: "qwen" — Qwen2.5 model, served via Ollama, on a kcluster or in a node's own podman Ollama
+#   qwen_deployment : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes" when
+#                    a kcluster lists "qwen" in its addons[], "podman" when only a node does
+#                    (options: podman, kubernetes)
 #   qwen_model      : [OPTIONAL] Qwen model tag (default: qwen2.5:7b)
 #                     Examples: qwen2.5:0.5b, qwen2.5:14b, qwen2.5:32b, qwen2.5:72b,
 #                     qwen2.5-coder:7b (coding-focused variant)
@@ -14,6 +17,15 @@
 #   qwen_rel        : [OPTIONAL] Helm repo alias (default: ollama-helm)
 #   qwen_repo_url   : [OPTIONAL] Helm repo URL (default: https://otwld.github.io/ollama-helm/)
 #   qwen_version    : [OPTIONAL] Helm chart version (empty = latest)
+#
+# The model goes into the kcluster's one Ollama, the Helm release "ollama" shared with the ollama add-on and
+# the other model add-ons (libs/ollama_common.py), which pulls every model they ask for. Its namespace, chart
+# and hostname are the ollama add-on's when the kcluster lists it, else this section's own qwen_ns,
+# qwen_shorthn, qwen_rel, qwen_repo_url and qwen_version.
+#
+# In podman mode the model goes into the node's own Ollama container instead, the ollama add-on's
+# (libs/ollama_common.py), which this add-on starts from the ollama section when it is not running yet.
+# The namespace, hostname and chart fields above apply in kubernetes mode only.
 #
 # This script installs Ollama (if not present) and pulls the configured Qwen2.5 model — same shape
 # as the "deepseek"/"apertus" addons. Qwen2.5 (Alibaba) ships base and instruction-tuned sizes from
@@ -24,14 +36,15 @@ __version__ = "__LABVERSION__"
 
 PLUGIN = {
     "name": "qwen",
-    "targets": ["container"],
-    "layers": ["kubernetes"],
+    # kubernetes mode pulls into the kcluster's Ollama release, podman mode into a node's Ollama container
+    # (libs/ollama_common.py's run() dispatches between them).
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
     "requires_kubernetes": None,
     "requires_cluster": ["ingress"],
     "aux_services": [],
 }
 
-import shlex
 import sys
 from pathlib import Path
 
@@ -40,43 +53,14 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import ollama_common  # noqa: E402
 import primary  # noqa: E402
-import k8s  # noqa: E402
-from lab_creation import setup_helm, helm_repo_add, ssh_run  # noqa: E402
 
 
 def _validate(v):
     v.vns("qwen")
     v.vver("qwen")
-
-
-def setup_qwen_repo(hostname, qwen_rel=None, qwen_repo_url=None):
-    """Add the Ollama Helm repo."""
-    helm_repo_add(hostname, qwen_rel or "ollama-helm", qwen_repo_url or "https://otwld.github.io/ollama-helm/")
-
-
-def setup_qwen(hostname, clu_name, mydomain, qwen_rel=None, qwen_ns=None, qwen_version=None,
-               qwen_shorthn=None, qwen_model=None):
-    """Install Ollama (if needed) and pull the configured Qwen2.5 model."""
-    rel = qwen_rel or "ollama-helm"
-    ns = qwen_ns or "ollama"
-    ver_arg = "--version {}".format(shlex.quote(qwen_version)) if qwen_version else ""
-    model = qwen_model or "qwen2.5:7b"
-    fqdn = "{}.{}.{}".format(qwen_shorthn or "ollama", clu_name, mydomain)
-
-    ssh_run(hostname,
-            "helm upgrade -i ollama {}/ollama --namespace {} --create-namespace "
-            "--set ollama.models.pull={{{}}} "
-            "--set ingress.enabled=true "
-            "--set ingress.hosts[0].host={} "
-            "--set ingress.hosts[0].paths[0].path=/ "
-            "--set ingress.hosts[0].paths[0].pathType=Prefix "
-            "{}".format(rel, ns, shlex.quote(model), shlex.quote(fqdn), ver_arg))
-
-    print("Qwen2.5 deployed via Ollama. Namespace: {}".format(ns))
-    print("API available at: http://{}".format(fqdn))
-    print("Model pre-pulled: {}".format(model))
-    return fqdn
+    ollama_common.validate_podman(v, "qwen")
 
 
 def main():
@@ -85,26 +69,7 @@ def main():
     if len(sys.argv) < 2:
         print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
         sys.exit(1)
-    lab_file = sys.argv[1]
-    definition = primary.load_definition(lab_file)
-
-    target = k8s.first_server_node(definition)
-    if not target:
-        sys.exit(1)
-    vm_name, _ssh_cmd = target
-
-    clu_name = k8s.get_vm_kcluster(definition, vm_name)
-    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
-    cfg = definition.get("qwen", {}) or {}
-    online = definition.get("common", {}).get("online") == "1"
-
-    setup_helm(vm_name, clu_name, online=online)
-    setup_qwen_repo(vm_name, qwen_rel=cfg.get("qwen_rel"), qwen_repo_url=cfg.get("qwen_repo_url"))
-    fqdn = setup_qwen(vm_name, clu_name, clu_cfg.get("mydomain"),
-                      qwen_rel=cfg.get("qwen_rel"), qwen_ns=cfg.get("qwen_ns"),
-                      qwen_version=cfg.get("qwen_version"), qwen_shorthn=cfg.get("qwen_shorthn"),
-                      qwen_model=cfg.get("qwen_model"))
-    ac.register_service_dns(definition, clu_name, fqdn)
+    ollama_common.run(primary.load_definition(sys.argv[1]), "qwen")
 
 
 if __name__ == "__main__":

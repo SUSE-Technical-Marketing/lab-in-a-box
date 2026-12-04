@@ -48,12 +48,14 @@ import addon_common as ac  # noqa: E402
 import apps  # noqa: E402
 import lab_examples  # noqa: E402
 import lab_registry  # noqa: E402
+import lab_secrets  # noqa: E402
 import qr_util  # noqa: E402
 import spacecmd_common as sc  # noqa: E402
 import services  # noqa: E402
 import backends  # noqa: E402
 import harvester  # noqa: E402
 import images  # noqa: E402
+import ipalloc  # noqa: E402
 import ssh_keys  # noqa: E402
 from destroy_vm import destroy_vm  # noqa: E402
 from setup_vm import ensure_cloud_dns_ready, provision_vm, refresh_kept_node_dns  # noqa: E402
@@ -139,7 +141,8 @@ class _RunReport:
     Statuses: nodes are "created", "reused", "existing" or "FAILED". clusters are "ok" or "FAILED". addons are "ok" or "FAILED (exit N)".
 
     Warnings and errors are free-text lines from the preflight and from non-fatal failures. The summary repeats them, so the log need
-    not be searched for what to fix.
+    not be searched for what to fix. Secrets are what the add-ons generated (libs/lab_secrets.py), {label: value}, kept in
+    secrets_file.
     """
 
     def __init__(self):
@@ -149,6 +152,8 @@ class _RunReport:
         self.warnings = []   # list of str
         self.errors = []     # list of str
         self.resources = None  # (cpu, mem_mib, disk_gib, node_count) or None
+        self.secrets = {}      # {label: value}
+        self.secrets_file = ""
 
     def add_node(self, name, status):
         self.nodes.append((name, status))
@@ -279,6 +284,10 @@ def print_summary(definition=None):
         for line in _node_access_lines(definition):
             print(line)
 
+    if r.secrets:
+        for line in _secret_lines(r.secrets, r.secrets_file, bool(os.environ.get("LAB_STATUS_JOB"))):
+            print(line)
+
     if r.warnings:
         print("{}Warnings ({}):{}".format(lc._ORANGE, len(r.warnings), lc._RESET))
         for w in r.warnings:
@@ -327,6 +336,20 @@ def _debug_wanted(args):
     with neither set keeps the original quiet default untouched.
     """
     return "--debug" in args or bool(os.environ.get("LAB_STATUS_JOB") and os.environ.get("LAB_STATUS_TOKEN"))
+
+
+def _secret_lines(secrets, path, shared):
+    """
+    The summary's lines for the generated `secrets` ({label: value}) kept in `path`. In a lab-builder job (`shared`)
+    the run's log is what the status page shows to whoever holds its link, so only the labels are listed and the
+    values are left to the file and to the lab-builder, which shows them to the user who created the lab.
+    """
+    lines = ["Generated secrets ({}), kept in {} until the lab is destroyed:".format(len(secrets), path)]
+    for label in sorted(secrets):
+        lines.append("  {}".format(label) if shared else "  {}: {}".format(label, secrets[label]))
+    if shared:
+        lines.append("  (their values are shown in the lab-builder to the user who created this lab)")
+    return lines
 
 
 def _status_page_url():
@@ -638,6 +661,60 @@ def _create_one_vm(definition, config, defaults, lab_file, keep, vm_name, node_c
         if log_prefix is not None:
             lc.set_log_prefix(None)
 
+
+
+def phase_default_domain(definition, lab_file):
+    """
+    Give a lab that sets no domain its common.mydomain (primary.default_domain()) and save it, so every later run and
+    every add-on, which reads the lab from disk, uses the same domain. Returns the path the rest of the run must use:
+    the sibling file the domain was saved to, or `lab_file` unchanged when the lab needed none.
+    """
+    domain = primary.default_domain(definition, lab_registry.lab_name(lab_file))
+    if not domain:
+        return lab_file
+    definition["common"] = dict(definition.get("common") or {}, mydomain=domain)
+    saved = str(primary.save_definition(definition))
+    lc.log("The lab sets no mydomain: it is '{}' from now on, saved in '{}'".format(domain, saved))
+    return saved
+
+
+def phase_vm_network(definition, config, lab_file):
+    """
+    Give every node that has no myip and no network to allocate one from (ipalloc.node_network()) the mygw and mymask
+    of the bridge it attaches to (BRIDGE, br0 by default), read on the hypervisor it resolves to
+    (backend.vm_network()). The values go into common when common has neither and every such node is on the same
+    network, else onto each node, and are saved like an allocated address. A node with a myip, or with a network
+    already, is left as it is.
+
+    Returns the path the rest of the run must use: the sibling file the values were saved to, or `lab_file`
+    unchanged when nothing was filled.
+    """
+    common = definition.get("common") or {}
+    found = {}
+    seen = {}
+    for vm_name, cfg in (definition.get("nodes") or {}).items():
+        cfg = cfg or {}
+        if str(cfg.get("myip") or "").strip() or ipalloc.node_network(definition, vm_name) is not None:
+            continue
+        backend = backends.get_backend(definition, config, vm_name, for_existing=False)
+        bridge = str(cfg.get("BRIDGE") or common.get("BRIDGE") or "br0")
+        key = (type(backend).__name__, getattr(backend, "remote_host", None), getattr(backend, "virt_srv", None), bridge)
+        if key not in seen:
+            seen[key] = backend.vm_network(bridge)
+        if seen[key]:
+            found[vm_name] = seen[key]
+    if not found:
+        return lab_file
+    networks = {(net["mygw"], net["mymask"]) for net in found.values()}
+    if len(networks) == 1 and not common.get("mygw") and not common.get("mymask"):
+        definition["common"] = dict(common, **next(iter(found.values())))
+        lc.log("Network of the lab's VMs read from their hypervisor: mygw {mygw}, mymask {mymask}".format(
+            **definition["common"]))
+    else:
+        for vm_name, net in found.items():
+            definition["nodes"][vm_name] = dict(definition["nodes"][vm_name] or {}, **net)
+            lc.log("Network of \"{}\" read from its hypervisor: mygw {mygw}, mymask {mymask}".format(vm_name, **net))
+    return str(primary.save_definition(definition))
 
 
 def phase_allocate_ips(definition, config, lab_file):
@@ -1036,6 +1113,10 @@ def setup_lab(definition, config, defaults, lab_file, keep=False, fresh=True, pa
     phase_keep_images(definition, config, defaults)
 
     lc.log("LAB setup completed")
+    if os.environ.get(lab_secrets.ENV):
+        lab = lab_registry.lab_name(lab_file)
+        _report.secrets = lab_secrets.save(lab)
+        _report.secrets_file = str(lab_secrets.lab_path(lab))
     print_summary(definition)
 
 
@@ -1183,6 +1264,8 @@ def main():
     # A node with no myip gets one before anything is validated, so the preflight sees the addresses the run will
     # actually use and the lab's own file can be written without any (see libs/ipalloc.py). Deterministic, so the
     # same definition always resolves to the same addresses.
+    lab_file = phase_default_domain(definition, lab_file)
+    lab_file = phase_vm_network(definition, config, lab_file)
     lab_file = phase_allocate_ips(definition, config, lab_file)
 
     preflight_issues = []
@@ -1204,6 +1287,11 @@ def main():
     # Recorded before anything is built, not after: a run that fails halfway has still created VMs, and a lab
     # nothing knows about is one no scheduled reconcile walks and no operator finds again.
     lab_registry.record(definition, lab_file, config)
+    # What the add-ons generate is collected for the summary and kept until destroy_lab.py removes it.
+    try:
+        os.environ[lab_secrets.ENV] = str(lab_secrets.run_path(lab_registry.lab_name(lab_file)))
+    except OSError as e:
+        _report.add_warning("generated secrets cannot be kept ({}): each add-on prints its own instead".format(e))
 
     setup_lab(definition, config, defaults, lab_file, keep=keep, fresh=False, parallel=parallel)
 

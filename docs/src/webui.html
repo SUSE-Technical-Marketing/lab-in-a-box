@@ -297,7 +297,10 @@ the Apache config):</p>
    <code>VM_MEM</code> below its minimum, a value outside a field's declared list). Its host checks are off, so a
    node's reachability and the source image on the KVM host are not checked here. Credential files are never read
    by it: a <code>cloud_account</code> is only looked for, and its type is taken from its
-   <code>&lt;type&gt;-&lt;account&gt;</code> file name.<br>
+   <code>&lt;type&gt;-&lt;account&gt;</code> file name, and so is a service credential's kind. A credential the lab
+   needs and the store lacks (a <code>"??&lt;field&gt;"</code> placeholder, or a required credential field left
+   unset) is reported as <code>[NEED-CREDENTIAL] &lt;kind&gt;</code>, with an <em>Add &lt;kind&gt;</em> button under
+   the report that opens Credentials with that kind chosen.<br>
    When the lab uses a <code>cloud_account</code> and you can log in (HTTPS, a login set up), Validate runs the full
    preflight as root instead, through <code>lab-builder-helper</code>, with its credentials read: host checks on, and
    encrypted credentials decrypted. If they are encrypted, it asks for their passphrase, which is used for that
@@ -307,7 +310,7 @@ the Apache config):</p>
    the usual way, <code>setup_lab.py &lt;lab&gt;.json</code>, or with <strong>Create lab</strong>.</li>
 </ol>
 <h2 id="simplify--the-step-by-step-builder">Simplify — the step-by-step builder</h2>
-<p><strong>Simplify</strong>, on the Lab panel, opens a dialog over the page and asks a few questions instead of asking you to draw the lab. It is for the lab of a familiar shape: a Kubernetes cluster, a Multi-Linux Manager server with clients, a virtualization node, plain VMs, or one of the example labs this installation ships. Pick one, answer, and the server builds the definition. The canvas, the catalogue and the lab panel stay where they are underneath, and <strong>no login is needed to reach any of it</strong>: the questions and the definition are the public API's work, as the schemas and Validate are. A login adds one thing, the credential store's cloud accounts by name in the "where" question; without one, this hypervisor is the only backend offered.</p>
+<p><strong>Simplify</strong>, on the Lab panel, opens a dialog over the page and asks a few questions instead of asking you to draw the lab. It is for the lab of a familiar shape: a Kubernetes cluster, a Multi-Linux Manager server with clients, a SUSE Virtualization (Harvester) cluster, plain VMs, or one of the example labs this installation ships. Pick one, answer, and the server builds the definition. The canvas, the catalogue and the lab panel stay where they are underneath, and <strong>no login is needed to reach any of it</strong>: the questions and the definition are the public API's work, as the schemas and Validate are. A login adds one thing, the credential store's cloud accounts by name in the "where" question; without one, this hypervisor is the only backend offered.</p>
 <p>What it decides, and what it asks:</p>
 <ul>
 <li><strong>Where to build it is always asked</strong>, because nothing else implies it: this hypervisor, or one of the cloud accounts in the credential store.</li>
@@ -315,12 +318,16 @@ the Apache config):</p>
 <li><strong>The sizes come from each product's documentation</strong> (<code>libs/sizing.py</code>), per node, for what that node will run: an RKE2 server, a K3s agent, a Rancher node, a Multi-Linux Manager server with its volumes, a Harvester node.</li>
 <li><strong>The name becomes the lab's own DNS zone</strong>, one zone per lab, which is what the rest of the project expects.</li>
 <li><strong>Only add-ons that need no configuration are offered.</strong> Each one is asked, once and cached, whether its own <code>--validate</code> accepts a lab that configures it not at all; about half do. The rest want a credential, a required field or a choice only you can make, and the canvas is where those are added.</li>
-<li><strong>A later question can depend on an earlier one.</strong> Choosing SUSE Virtualization narrows the backends to the AWS accounts, asks for the Harvester AMI, and drops the add-on question entirely, because this project does not install add-ons on a Harvester cluster. Harvester itself installs on bare metal and on KVM; the path a <em>lab definition</em> can express today is the AWS one (<code>libs/harvester.py</code>), which is what the question says.</li>
+<li><strong>A later question can depend on an earlier one.</strong> The virtualization workflow builds a SUSE Virtualization (Harvester) cluster of one to three nodes, and asks no add-on or image question: this project installs no add-ons on a Harvester cluster, and its nodes run Harvester's own installer or boot an AMI. Where to build it offers each KVM hypervisor the hypervisor status reports, by name, and the AWS accounts. On a hypervisor every node is created on it, and two questions follow: how the nodes are installed (netboot, the default, or the release ISO), and where the release files come from (empty for Harvester's community releases, or the location of the SUSE Virtualization files downloaded from SCC, as an http(s) or <code>file://</code> URL or a path). On an AWS account it asks for the Harvester AMI instead, and the nodes run with nested virtualization. The cluster's join token and its nodes' password (<code>harvester_password</code>, for the <code>rancher</code> user) are generated, and the password is shown in the summary.</li>
 <li><strong>The Kubernetes distributions are the lab format's own.</strong> They come from the <code>clu_type</code> enum (<code>libs/lab_schema_base.py</code>), so RKE2, K3s and upstream Kubernetes are all offered and a distribution added to the schema appears here with no change to the builder. Upstream installs a named minor rather than a channel, and the lab is built with one.</li>
+<li><strong>A Kubernetes lab is asked how many clusters and how many nodes each</strong>, three by default, never how many servers and agents: the roles follow from the count. One node is a server, two are a server and an agent (two servers cannot keep a quorum when one is lost), three are servers, and the nodes past three are agents. The add-ons chosen go on the first cluster.</li>
+<li><strong>A Multi-Linux lab's server boots the system its add-on prefers</strong>, read from the add-on's own <code>server_images</code> capability: SL Micro 6.2 or 6.1, else SLES 16 or 15 SP7, for SUSE Multi-Linux Manager, which it installs with <code>mgradm</code> and podman on that node (<code>smlm_deployment: "podman"</code>); openSUSE Leap 16, else 15.6, for Uyuni. The newest reported image of that system is taken, and the image question is asked only when the installation reports none of them.</li>
+<li><strong>A Multi-Linux lab's clients boot the images this installation reports</strong>, picked at random but the same for the same lab name, with at least one SUSE system among them. It asks how many to register, never for an activation key: the server creates one key per client operating system and the first clients asked for register with their own system's key. <code>libs/os_channels.py</code> holds only each system's base channel, from SUSE's product tree for SUSE Multi-Linux Manager and from Uyuni's <code>spacewalk-common-channels.ini</code>; the key reads its child channels, the client tools among them, from the server when it is created. SUSE Multi-Linux Manager syncs the base channels from SCC, Uyuni creates them with <code>uyuni_common_channels</code>, so a SUSE Linux Enterprise client is offered only with SUSE Multi-Linux Manager. An image of a system the chosen server cannot register is not offered to a client.</li>
 <li><strong>An example lab is taken as it is written.</strong> The example workflow asks which example and what to call the file, nothing else: where it is built, how big its nodes are and what it installs are the example's own answers. It is copied, so changing it on the canvas never changes the example.</li>
-<li><strong>What the installation is missing is said up front.</strong> A Multi-Linux Manager lab needs a registration credential of kind <code>scc</code>; with none in the store, the workflow says so and how to fix it rather than building a lab that fails its own preflight.</li>
+<li><strong>What the lab adds up to is shown as you answer.</strong> Beside the questions, "Your lab so far" ends with the number of VMs and their total vCPU, RAM and disk, which the server works out on every answer by building the lab those answers describe (the unanswered questions taking their defaults) and summing its nodes' sizes, the same sums <code>setup_lab.py</code> reports.</li>
+<li><strong>What the installation is missing is said where it matters.</strong> A SUSE Multi-Linux Manager server needs a registration credential of kind <code>scc</code>; once that server is chosen and the store holds none, the questions that follow say so, with a link that opens Credentials in a new tab, rather than building a lab that fails its own preflight. Uyuni needs none.</li>
 </ul>
-<p>It ends with the lab summarised and four endings: <strong>Download</strong>, which saves the definition as a file and needs no login; <strong>Save to server</strong>, which keeps it among the saved labs; <strong>Open in the canvas</strong>, which loads it exactly as an example or an opened file would, so every field can still be changed; and <strong>Create lab</strong>, which is the canvas's own, with the same save and the same job to follow.</p>
+<p>It ends with the lab summarised and four endings: <strong>Download</strong>, which saves the definition as a file and needs no login; <strong>Save to server</strong>, which keeps it among the saved labs; <strong>Open in the canvas</strong>, which loads it exactly as an example or an opened file would, so every field can still be changed; and <strong>Create lab</strong>, which puts the lab on the canvas, runs its Validate there (with the credentials, through the login, for a lab with a cloud account) and stops with the report when the lab is refused; a lab it accepts goes on to the canvas's own Create lab, with the same save and the same job to follow. The canvas's Create lab validates the same way first, and a credential the store lacks opens Credentials on that kind.</p>
 <p>The questions and the definition they build live in <code>webui/lib/wizard.py</code>, on the server rather than in the browser, for two reasons: a generated lab is checked by the same preflight a hand-written one goes through, and <code>tests/checks/151_wizard.sh</code> walks every answer of every workflow, builds each lab and validates it, so a question whose answer produces an invalid lab fails there rather than in front of you.</p>
 
 <h2 id="links-and-embedding">Links and embedding</h2>
@@ -330,6 +337,7 @@ with a lab already started:</p>
 <li><code>?addons=rancher,longhorn</code> puts those add-ons on the canvas (the <code>install_</code>
   prefix is optional). Names no add-on matches are reported and skipped.</li>
 <li><code>?lab=&lt;base64url&gt;</code> opens that lab definition (JSON, base64url-encoded).</li>
+<li><code>?credentials=&lt;type&gt;</code> opens Credentials with that credential type (<code>scc</code>, <code>aws</code>, …) already chosen in the form. The step builder links to it, in a new tab, when the lab needs a credential the store does not hold.</li>
 </ul>
 <p><code>?embed=1&amp;origin=&lt;origin&gt;</code> is for a page that shows the lab-builder in an iframe;
 <code>&lt;origin&gt;</code> is that page's origin (scheme, host and port, e.g.
@@ -347,6 +355,7 @@ with a lab already started:</p>
 <p>Without a frame, or with an origin that is not a plain <code>http(s)://host[:port]</code>,
 <code>embed</code> is ignored.</p>
 <h2 id="login-credentials-and-create-lab">Login, credentials and Create lab</h2>
+<p><strong>What the lab generated is shown to whoever created it.</strong> When a Create lab job ends, its dialog lists the passwords and keys the lab's add-ons generated because the lab left them unset (an admin password, an API key), read by <code>lab-builder-helper</code> from <code>/var/lib/lab_creation/secrets/running_labs/&lt;lab&gt;.yaml</code>. The job records the logged-in identity that started it, and the helper answers that identity alone; the job's log and its public status page list only what was generated, without the values. The file goes when <code>destroy_lab.py</code> removes the lab.</p>
 <p><strong>Create lab asks for a credential passphrase only when one is needed.</strong> The credentials list reports each file's encryption, whole-file and per field, so the dialog reads whether anything this lab names is encrypted: if nothing is, the field is not shown at all; if something is, it is required and says which credential it is for. Where that list cannot be read, the field is offered anyway, since not asking is the one answer that cannot be put right afterwards.</p>
 <p><strong>Save to server</strong>, <strong>Saved labs…</strong>, <strong>Credentials</strong> and <strong>Create lab</strong>
 need a login and HTTPS. Over plain HTTP they are disabled and say "You must connect via HTTPS to use this UI";
@@ -384,7 +393,9 @@ on the static GitHub Pages build they are hidden, and Credentials is greyed out.
   the only record of which identity asked.</li>
 <li><strong>Credentials</strong> — lists the cloud accounts (<code>cloud_account</code>) and service credentials (SCC, SUSE
   Application Collection, …) stored on the automation node, never their values. <em>Add a credential</em> writes
-  <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>, encrypted with a passphrase unless you untick it.
+  <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>, encrypted with a passphrase unless you untick it. The
+  services listed are the credential kinds the installed add-ons declare; <em>Other</em> takes one none declares, with
+  the kind and each field (<code>&lt;kind&gt;_&lt;field&gt;</code>) named in the form and every value entered masked.
   <em>Encrypt…</em> writes an <code>.encrypted.yaml</code> copy of a file with plaintext secrets and keeps the original
   until you delete it. <em>Delete</em> removes a file.</li>
 <li><strong>Stop or start a lab</strong> — each row of <strong>Saved labs…</strong> carries <em>Status</em>,
@@ -438,7 +449,7 @@ on the static GitHub Pages build they are hidden, and Credentials is greyed out.
 <tr>
 <td>GET</td>
 <td><code>api?action=wizard</code>, <code>api?action=wizard-steps&amp;name=WORKFLOW</code></td>
-<td>Simplify: the workflows it offers, and one workflow's questions. No login; with one, over HTTPS, the "where" question also carries the credential store's account names.</td>
+<td>Simplify: the workflows it offers, and one workflow's questions with the totals (<code>vms</code>, <code>vcpu</code>, <code>ram_mib</code>, <code>disk_gib</code>) of the lab its answers so far describe. No login; with one, over HTTPS, the "where" question also carries the credential store's account names.</td>
 </tr>
 <tr>
 <td>POST</td>

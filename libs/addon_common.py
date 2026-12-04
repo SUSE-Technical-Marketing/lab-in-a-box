@@ -115,6 +115,13 @@ def namespace_command(namespace):
 # Mirror bash's _vreq/_vns/_vver/_vurl/_vbool/_vport exactly (same jq `// ""`
 # semantics via .get(key, ""), same regexes, same [ERROR] message text).
 
+def given(value):
+    """`value` as a lab sets it, or "" when it is unset or a "??name" placeholder, which stands for a value still to be
+    supplied (an external credential), never for itself."""
+    import schema_validate
+    return "" if not value or schema_validate.is_placeholder(value) else value
+
+
 class Validator:
     """
     Accumulates [ERROR] lines against a loaded definition dict, mirroring the
@@ -173,29 +180,69 @@ class Validator:
         if v and not re.match(r'^[0-9]+$', str(v)):
             self.errors.append("[ERROR] {}.{}='{}': must be a port number".format(section, field, v))
 
+    def vsize(self, section, field):
+        """<section>.<field>, if set, must be a Kubernetes storage size in whole Mi, Gi or Ti (10Gi)."""
+        v = self._get(section, field)
+        if v and not re.match(r'^[1-9][0-9]*(Mi|Gi|Ti)$', str(v)):
+            self.errors.append("[ERROR] {}.{}='{}': must be a whole number of Mi, Gi or Ti, e.g. 10Gi".format(
+                section, field, v))
+
     def vreq_or_credential(self, section, field, kind, account_field=None):
         """
-        Like vreq(), but also satisfied by the external-service credential
-        store (see resolve_credential() below). Passes if
-        EITHER the plaintext <section>.<field> is set, OR <section>.
-        <account_field> (default "<kind>_account") names an explicit
-        credential file (trusted without decrypting it here — --validate
-        never prompts for a passphrase; a bad reference still fails loudly
-        at real run time), OR exactly one credential_kind==kind file is
-        auto-discoverable. Only errors if none of the three apply.
+        Like vreq(), but also satisfied by the external-service credential store (see resolve_credential() below):
+        passes when <section>.<field> is set to a value, else as vcredential() decides. A "??name" placeholder is
+        no value: it asks for the credential.
         """
-        if self._get(section, field):
+        if given(self._get(section, field)):
             return
+        self.vcredential(section, field, kind, account_field)
+
+    def vcredential(self, section, field, kind, account_field=None, cfg=None, where=None):
+        """
+        Whether a "<kind>" credential stands for <section>.<field>: <account_field> (default "<kind>_account") of
+        `cfg` (default the section) names a credential file, trusted without decrypting it here (--validate never
+        asks for a passphrase; a bad name still fails at run time), or the store holds exactly one file of the kind.
+        Otherwise an error: several files, ambiguous without a name, or none, reported as the line
+        "[ERROR] [NEED-CREDENTIAL] <kind> <where>: ..." (where defaults to <section>.<field>), which a caller can
+        collect by its tag.
+        """
+        cfg = (self.definition.get(section) or {}) if cfg is None else cfg
+        where = where or "{}.{}".format(section, field)
         account_field = account_field or "{}_account".format(kind)
-        if self._get(section, account_field):
+        if given(cfg.get(account_field)):
             return
         _, matches = primary.find_service_credential_for_kind(kind)
         if len(matches) == 1:
             return
-        self.errors.append(
-            "[ERROR] {0}.{1} is required (no default) — set it directly, set {0}.{2} to a real "
-            "'{3}' credential file, or leave both unset with exactly one '{3}' credential file "
-            "in the store to auto-discover".format(section, field, account_field, kind))
+        if matches:
+            line = "[ERROR] {}: several '{}' credentials are stored ({}): set {}.{} to the one to use".format(
+                where, kind, ", ".join(matches), section, account_field)
+        else:
+            line = ("[ERROR] [NEED-CREDENTIAL] {0} {1}: needs a '{0}' credential and the store holds none: add one with "
+                    "setup_credentials.py or the lab-builder's Credentials, set {2}.{3} to one, or set {1}".format(
+                        kind, where, section, account_field))
+        if line not in self.errors:
+            self.errors.append(line)
+
+    def vplaceholders(self, section, fields):
+        """
+        vcredential() for every "??name" placeholder in a field of `fields` (schema field dicts) marked with a
+        credential kind, in the section and in each node's override of it: such a placeholder asks for that
+        credential. Any other field's placeholder is left alone.
+        """
+        kinds = {f["name"]: f["credential"] for f in fields or [] if f.get("credential")}
+        configs = [(self.definition.get(section), section)]
+        for node, node_cfg in (self.definition.get("nodes") or {}).items():
+            for entry in (node_cfg or {}).get("addons") or []:
+                if isinstance(entry, dict):
+                    configs.append((entry.get(section), "nodes.{}.addons.{}".format(node, section)))
+        for cfg, where in configs:
+            if not isinstance(cfg, dict):
+                continue
+            for name, kind in sorted(kinds.items()):
+                if name in cfg and cfg[name] and not given(cfg[name]):
+                    merged = dict(self.definition.get(section) or {}, **cfg)
+                    self.vcredential(section, name, kind, cfg=merged, where="{}.{}".format(where, name))
 
 
 def require_k8s_name(cfg, field, default):
@@ -224,15 +271,16 @@ def require_k8s_name(cfg, field, default):
     return v
 
 
-def schema_value_errors(script_path, definition):
+def schema_value_errors(script_path, definition, schema=None):
     """
     The "[ERROR]"/"[WARNING]" lines for this add-on's own values in `definition` — its section and the per-node
     overrides of it — against the types, enums, patterns and bounds its "JSON section:" block declares
     (libs/schema_validate.py). Returns (errors, warnings); an add-on whose block declares no section gives neither.
+    `schema` is that block parsed, when the caller has it already.
     """
     import schema_validate
 
-    schema = _lab_schema(script_path).parse_script(script_path)
+    schema = schema or _lab_schema(script_path).parse_script(script_path)
     section = schema.get("section")
     if not section:
         return [], []
@@ -363,6 +411,7 @@ def run_check(json_path, check_fn, plugin=None):
     if parse_error:
         print("[FAIL] {}".format(parse_error))
         return CHECK_MISMATCH
+    primary.drop_placeholders(definition)
     checker = Checker(definition, os.environ.get("_vm_name", ""), os.environ.get("clu_name", ""))
     try:
         check_fn(checker)
@@ -393,7 +442,10 @@ def run_validate(json_path, check_fn, plugin=None, script_path=None):
     if check_fn is not None:
         check_fn(v)
     if script_path:
-        schema_errors, schema_warnings = schema_value_errors(script_path, definition)
+        schema = _lab_schema(script_path).parse_script(script_path)
+        if schema.get("section"):
+            v.vplaceholders(schema["section"], schema.get("fields"))
+        schema_errors, schema_warnings = schema_value_errors(script_path, definition, schema)
         v.errors.extend("[ERROR] " + line for line in schema_errors)
         for line in schema_warnings:
             print("[WARNING] " + line)
@@ -551,41 +603,35 @@ def handle_common_args(script_path, version, validate_fn=None, usage=None, plugi
 
 def resolve_credential(cfg, kind, field_map, account_key=None, config=None):
     """
-    Resolves a named external-service credential (SCC, SUSE Application
-    Collection, …) from /etc/lab_creation/credentials/ the same way
-    backends.resolve_cloud_account() already does for cloud providers. An addon's own plaintext
-    lab-JSON fields remain fully valid and are the fallback whenever no
-    matching credentials file is used; this is purely additive.
+    Resolves the fields of an external-service credential (SCC, SUSE Application Collection, an LLM provider, ...):
+    each field the lab sets in `cfg` is used as given, and only the fields it leaves unset (or writes as a "??name"
+    placeholder) come from a credential file in the store (/etc/lab_creation/credentials/, the same store
+    backends.resolve_cloud_account() reads for cloud providers).
 
-    Resolution order:
-      1. cfg.get(account_key) (default "<kind>_account") names a real
-         credentials file with credential_kind == kind -> use it.
-      2. No explicit name, but exactly one such file exists -> auto-use it
-         (mirrors resolve_cloud_account()'s own auto-discovery).
-      3. No explicit name and more than one matching file exists ->
-         genuinely ambiguous, die() rather than guess.
-      4. Otherwise (no explicit name, zero matching files) -> every field
-         comes straight from cfg via field_map.
+    Resolution, per field:
+      1. The lab sets it -> that value, whatever the store holds.
+      2. Otherwise, from the file cfg[account_key] (default "<kind>_account") names.
+      3. No name -> from the only file whose credential_kind is `kind`; several such files are ambiguous: die().
+      4. No file -> "".
+    When the lab sets every field, the store is not read at all: no file is opened, no passphrase asked, and several
+    files of the kind are no error.
 
-    kind      : credential_kind to look for, e.g. "scc", "appcollection".
-    field_map : {canonical_field: cfg_key} — canonical_field is the kind's
-                own credential-file field name (e.g. "scc_user"), cfg_key is
-                this addon's own lab-JSON field (e.g. "smlm_scc_user") that
-                a plaintext fallback (or a mismatched/missing credential
-                file's own field) reads. One credential file's canonical
-                fields work unchanged across every addon that needs that
-                kind, regardless of each addon's own JSON-field prefix.
-    account_key : JSON field naming an explicit account (default
-                "<kind>_account"). Only meaningful if the caller's own
-                schema documents it.
+    kind        : credential_kind to look for, e.g. "scc", "appcollection".
+    field_map   : {canonical_field: cfg_key}. canonical_field is the field's name in the credential file
+                  ("scc_user"), cfg_key its name in the add-on's lab section, which is the same name throughout the
+                  project (see setup_credentials.py --schema json).
+    account_key : lab field naming the credential file (default "<kind>_account").
 
-    Returns {canonical_field: value} — every field_map key present, ""
-    where genuinely unset everywhere.
+    Returns {canonical_field: value}, every field_map key present, "" where unset everywhere.
     """
     from lab_creation import die
 
+    lab = {canon: given(cfg.get(cfg_key)) for canon, cfg_key in field_map.items()}
+    if all(lab.values()):
+        return lab
+
     account_key = account_key or "{}_account".format(kind)
-    name = cfg.get(account_key)
+    name = given(cfg.get(account_key))
     if not name:
         found, matches = primary.find_service_credential_for_kind(kind, config)
         if len(matches) > 1:
@@ -595,9 +641,17 @@ def resolve_credential(cfg, kind, field_map, account_key=None, config=None):
 
     if name:
         data = primary.load_service_credential(name, config)
-        return {canon: (data.get(canon) or cfg.get(cfg_key) or "")
-                for canon, cfg_key in field_map.items()}
-    return {canon: (cfg.get(cfg_key) or "") for canon, cfg_key in field_map.items()}
+        return {canon: lab[canon] or given(data.get(canon)) for canon in field_map}
+    return lab
+
+
+def with_credential(cfg: dict, kind: str, fields) -> dict:
+    """
+    A copy of an add-on's section `cfg` with each of `fields`, a credential's own field names (scc_user, ...),
+    resolved by resolve_credential(): as the section sets it, else from the "<kind>" credential file cfg's
+    <kind>_account names, or the only one in the store.
+    """
+    return dict(cfg, **resolve_credential(cfg, kind, {field: field for field in fields}))
 
 
 # ── Service DNS ──────────────────────────────────────────────────────────────

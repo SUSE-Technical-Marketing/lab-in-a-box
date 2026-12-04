@@ -1,0 +1,65 @@
+{
+ "fields": {
+  "odysseus_admin_password": {
+   "default": "",
+   "required": false,
+   "type": "password"
+  },
+  "odysseus_admin_user": {
+   "default": "admin",
+   "required": false,
+   "type": "string"
+  },
+  "odysseus_data_dir": {
+   "default": "/var/lib/odysseus",
+   "required": false,
+   "type": "string"
+  },
+  "odysseus_deployment": {
+   "default": "",
+   "enum": [
+    "podman",
+    "kubernetes"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "odysseus_image": {
+   "default": "ghcr.io/odysseus-dev/odysseus",
+   "required": false,
+   "type": "string"
+  },
+  "odysseus_image_tag": {
+   "default": "latest",
+   "required": false,
+   "type": "string"
+  },
+  "odysseus_ingress_class": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "odysseus_ns": {
+   "default": "odysseus",
+   "required": false,
+   "type": "namespace"
+  },
+  "odysseus_port": {
+   "default": "7000",
+   "required": false,
+   "type": "port"
+  },
+  "odysseus_shorthn": {
+   "default": "odysseus",
+   "required": false,
+   "type": "string"
+  },
+  "odysseus_storage_size": {
+   "default": "20Gi",
+   "required": false,
+   "type": "string"
+  }
+ },
+ "schema": "addon:odysseus",
+ "version": "1.0"
+}

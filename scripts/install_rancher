@@ -79,6 +79,7 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import addon_common as ac  # noqa: E402
+import lab_secrets  # noqa: E402
 import primary  # noqa: E402
 import k8s  # noqa: E402
 import versions  # noqa: E402
@@ -247,7 +248,11 @@ def setup_rancher(hostname, definition, clu_name, mydomain, clu_type, cfg, remot
 
     admin_pwd = finish_bootstrap(hostname, hostname_fqdn, initial_rancher_pwd,
                                  cfg.get("rancher_admin_pwd") or initial_rancher_pwd)
-    print("# Admin password: {}".format(admin_pwd))
+    if cfg.get("rancher_admin_pwd") or cfg.get("rancher_initial_pwd"):
+        print("# Admin password: the one the lab sets")
+    else:
+        print("# Admin password: Rancher's bootstrap password, kept as the admin's")
+        lab_secrets.report("rancher admin password ({})".format(hostname_fqdn), admin_pwd)
 
     import_clusters(hostname, definition, hostname_fqdn, admin_pwd, cfg, own_kcluster=clu_name)
 

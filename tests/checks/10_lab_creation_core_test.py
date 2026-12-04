@@ -7,6 +7,7 @@
 # from 10_lab_creation_core.sh, in its own container — see tests/run_tests.sh.
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -337,6 +338,28 @@ for _label, _nodes in (("different domains", {"a.sko.lab": {}, "b.other.lab": {}
     check("node_name_domain: {} raise, asking for mydomain".format(_label),
           "cannot determine the default domain name" in _msg and "mydomain" in _msg)
 
+# default_domain: a lab that names a domain keeps resolving it; only one that names none, or has a kcluster without
+# one while common has none, is given common.mydomain when it is written.
+_dd = primary.default_domain
+check("default_domain: a lab without nodes or kclusters needs none", _dd({"common": {}}, "x") == "")
+check("default_domain: a lab with common.mydomain needs none",
+      _dd({"common": {"mydomain": "set.lab"}, "nodes": {"a": {}}}, "x") == "")
+check("default_domain: FQDN node names need none",
+      _dd({"nodes": {"a.sko.lab": {}}}, "x") == "")
+check("default_domain: a node's own mydomain needs none",
+      _dd({"nodes": {"a": {"mydomain": "own.lab"}, "b": {}}}, "x") == "")
+check("default_domain: every kcluster with its own mydomain needs none",
+      _dd({"nodes": {"a": {}}, "kclusters": {"k1": {"mydomain": "k.lab"}}}, "x") == "")
+check("default_domain: a kcluster without mydomain takes the node names' domain",
+      _dd({"nodes": {"a.sko.lab": {}}, "kclusters": {"k1": {"clu_type": "rke2"}}}, "x") == "sko.lab")
+_gen = _dd({"nodes": {"a": {}, "b": {}}}, "My Lab_1")
+check("default_domain: a lab naming no domain gets <name>-<6 random>.lab ({})".format(_gen),
+      re.match(r"^my-lab-1-[a-z0-9]{6}\.lab$", _gen) is not None)
+check("default_domain: a lab without a usable name is 'lab'",
+      re.match(r"^lab-[a-z0-9]{6}\.lab$", _dd({"nodes": {"a": {}}}, "__")) is not None)
+check("default_domain: node names in different domains give none, for the preflight to report",
+      _dd({"nodes": {"a.sko.lab": {}, "b.other.lab": {}}, "kclusters": {"k1": {}}}, "x") == "")
+
 env = lc.load_vm_vars({"common": {}, "nodes": {"rodeo1.mydemosko.lab": {}}}, "rodeo1.mydemosko.lab")
 check("load_vm_vars: no mydomain takes the node names' shared domain, not this host's",
       env["mydomain"] == "mydemosko.lab")
@@ -441,6 +464,33 @@ check("validate_lab_definition: node names in different domains with no mydomain
                                  issues_out=_issues) is False)
 check("validate_lab_definition: and the error asks for mydomain",
       any("cannot determine the default domain name" in line for line in _issues))
+_nonet = _lab_def({"common": dict(base_common, mydomain="sko.lab"),
+                   "nodes": {"vm1": {"mymac": "aa:bb:cc:dd:ee:0f", "config_method": "virt_customize"}}})
+_net_issues = []
+check("validate_lab_definition: no myip and no network is only a warning without host checks",
+      lc.validate_lab_definition(_nonet, single_host_cfg, "/iso", "/lab", host_checks=False,
+                                 issues_out=_net_issues) is True
+      and any("read from its hypervisor when the lab is created" in line for line in _net_issues))
+_net_issues = []
+lc.validate_lab_definition(_nonet, single_host_cfg, "/iso", "/lab", issues_out=_net_issues)
+check("validate_lab_definition: ...and an error in a real run, where the hypervisor was already asked",
+      any("nor its hypervisor's bridge gives a network" in line for line in _net_issues))
+_kclu_node = {"myip": "192.168.1.55", "mymac": "aa:bb:cc:dd:ee:0e", "config_method": "virt_customize",
+              "kcluster": "k1", "INSTALL_RKE2_TYPE": "server"}
+_kclu_issues = []
+check("validate_lab_definition: a kcluster without mydomain takes common.mydomain",
+      lc.validate_lab_definition(_lab_def({"common": dict(base_common, mydomain="sko.lab"),
+                                           "kclusters": {"k1": {"clu_type": "rke2", "clu_rel": "stable"}},
+                                           "nodes": {"vm1.sko.lab": dict(_kclu_node)}}),
+                                 single_host_cfg, "/iso", "/lab", host_checks=False, issues_out=_kclu_issues) is True
+      and not any("'mydomain' is required" in line for line in _kclu_issues))
+_kclu_issues = []
+lc.validate_lab_definition(_lab_def({"common": dict(base_common),
+                                     "kclusters": {"k1": {"clu_type": "rke2", "clu_rel": "stable", "mydomain": ""}},
+                                     "nodes": {"vm1.sko.lab": dict(_kclu_node)}}),
+                           single_host_cfg, "/iso", "/lab", host_checks=False, issues_out=_kclu_issues)
+check("validate_lab_definition: a kcluster mydomain empty here and in common is an error",
+      any("kclusters.k1: 'mydomain' is required, here or in common" in line for line in _kclu_issues))
 _keys_bad = _lab_def({"common": dict(base_common, ssh_authorized_keys=["http://example.com/keys"]),
                       "nodes": {"vm1": {"myip": "192.168.1.54", "mymac": "aa:bb:cc:dd:ee:0d",
                                         "config_method": "virt_customize"}}})
@@ -566,8 +616,8 @@ check("validate_lab_definition: the same names pass once mydomain is set",
       lc.validate_lab_definition(_mixed_set, single_host_cfg, "/iso", "/lab", host_checks=False) is True)
 bad_no_ip = _lab_def({"common": dict(base_common),
                       "nodes": {"vm1": {"mymac": "aa:bb:cc:dd:ee:09", "config_method": "virt_customize"}}})
-check("validate_lab_definition: host_checks=False reports a missing myip",
-      lc.validate_lab_definition(bad_no_ip, single_host_cfg, "/iso", "/lab", host_checks=False) is False)
+check("validate_lab_definition: host_checks=False leaves a missing myip and network to the run",
+      lc.validate_lab_definition(bad_no_ip, single_host_cfg, "/iso", "/lab", host_checks=False) is True)
 check("validate_lab_definition: host_checks=False skips the source-image check (no ISO_LOC error)",
       lc.validate_lab_definition(_lab_def({"common": dict(base_common),
                                            "nodes": {"vm1": dict({"myip": "192.168.1.51",

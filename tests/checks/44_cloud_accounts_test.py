@@ -327,48 +327,69 @@ import addon_common as ac  # noqa: E402
 with tempfile.TemporaryDirectory() as d:
     _write(d, "scc-mine", ".cfg",
            "credential_kind=scc\nscc_user=joe@example.com\nscc_password=hunter2\n")
-    cfg_with_account = {"smlm_scc_account": "scc-mine"}
+    cfg_with_account = {"scc_account": "scc-mine"}
     creds = ac.resolve_credential(
         cfg_with_account, "scc",
-        {"scc_user": "smlm_scc_user", "scc_password": "smlm_scc_password"},
-        account_key="smlm_scc_account", config={"CREDENTIALS_PATH": d})
+        {"scc_user": "scc_user", "scc_password": "scc_password"},
+        account_key="scc_account", config={"CREDENTIALS_PATH": d})
     check("resolve_credential: an explicit account name resolves from the credential file",
           creds == {"scc_user": "joe@example.com", "scc_password": "hunter2"})
 
     cfg_auto = {}
     creds_auto = ac.resolve_credential(
-        cfg_auto, "scc", {"scc_user": "smlm_scc_user", "scc_password": "smlm_scc_password"},
-        account_key="smlm_scc_account", config={"CREDENTIALS_PATH": d})
+        cfg_auto, "scc", {"scc_user": "scc_user", "scc_password": "scc_password"},
+        account_key="scc_account", config={"CREDENTIALS_PATH": d})
     check("resolve_credential: no explicit account, exactly one match -> auto-discovered",
           creds_auto == {"scc_user": "joe@example.com", "scc_password": "hunter2"})
 
-    cfg_plaintext = {"smlm_scc_user": "plain@example.com", "smlm_scc_password": "plainpw"}
+    cfg_plaintext = {"scc_user": "plain@example.com", "scc_password": "plainpw"}
     creds_plain = ac.resolve_credential(
         cfg_plaintext, "appcollection",
-        {"appcollection_user": "smlm_scc_user", "appcollection_password": "smlm_scc_password"},
+        {"appcollection_user": "scc_user", "appcollection_password": "scc_password"},
         config={"CREDENTIALS_PATH": d})
     check("resolve_credential: no matching credential file -> falls back to plaintext cfg fields "
           "unchanged", creds_plain == {"appcollection_user": "plain@example.com",
                                         "appcollection_password": "plainpw"})
 
+    scc_map = {"scc_user": "scc_user", "scc_password": "scc_password"}
+    creds_named = ac.resolve_credential({"scc_account": "scc-mine", "scc_user": "lab@example.com",
+                                         "scc_password": "labpw"}, "scc", scc_map, config={"CREDENTIALS_PATH": d})
+    creds_found = ac.resolve_credential({"scc_user": "lab@example.com", "scc_password": "labpw"}, "scc", scc_map,
+                                        config={"CREDENTIALS_PATH": d})
+    check("resolve_credential: a value the lab sets wins over the file it names and over the only file in the store",
+          creds_named == creds_found == {"scc_user": "lab@example.com", "scc_password": "labpw"})
+
+    creds_mixed = ac.resolve_credential({"scc_user": "lab@example.com", "scc_password": "??scc_password"}, "scc",
+                                        scc_map, config={"CREDENTIALS_PATH": d})
+    check("resolve_credential: field by field, only what the lab leaves unset comes from the store",
+          creds_mixed == {"scc_user": "lab@example.com", "scc_password": "hunter2"})
+
+    _write(d, "scc-other", ".cfg", "credential_kind=scc\nscc_user=other@example.com\nscc_password=otherpw\n")
+    with mock.patch.object(primary, "load_service_credential",
+                           side_effect=AssertionError("store read")) as read:
+        creds_all = ac.resolve_credential({"scc_user": "lab@example.com", "scc_password": "labpw"}, "scc", scc_map,
+                                          config={"CREDENTIALS_PATH": d})
+    check("resolve_credential: a lab that sets every field never reads the store, so several files are no error",
+          creds_all == {"scc_user": "lab@example.com", "scc_password": "labpw"} and not read.called)
+
     v = ac.Validator({"smlm": {}})
     with mock.patch.object(primary, "find_service_credential_for_kind",
                            return_value=("scc-mine", ["scc-mine"])):
-        v.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
+        v.vreq_or_credential("smlm", "scc_user", "scc", account_field="scc_account")
     check("vreq_or_credential: unset field, but exactly one matching credential file exists -> no error",
           v.errors == [])
 
-    v2 = ac.Validator({"smlm": {"smlm_scc_account": "does-not-exist"}})
+    v2 = ac.Validator({"smlm": {"scc_account": "does-not-exist"}})
     with mock.patch.object(primary, "find_service_credential_for_kind", return_value=(None, [])):
-        v2.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
+        v2.vreq_or_credential("smlm", "scc_user", "scc", account_field="scc_account")
     check("vreq_or_credential: an explicit (even unverified) account reference is trusted, no error",
           v2.errors == [])
 
     v3 = ac.Validator({"smlm": {}})
     with mock.patch.object(primary, "find_service_credential_for_kind", return_value=(None, [])):
-        v3.vreq_or_credential("smlm", "smlm_scc_user", "scc", account_field="smlm_scc_account")
+        v3.vreq_or_credential("smlm", "scc_user", "scc", account_field="scc_account")
     check("vreq_or_credential: unset field, no account, no matching credential file -> real error",
-          len(v3.errors) == 1 and "smlm_scc_account" in v3.errors[0])
+          len(v3.errors) == 1 and "scc_account" in v3.errors[0])
 
 
 if failures:

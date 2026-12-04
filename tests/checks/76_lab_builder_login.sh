@@ -61,6 +61,13 @@ grep -q TOPSECRET1 <<<"${_r}" && fail "a credential value came back to the brows
     || fail "adding a credential overwrote an existing file"
 [[ "$(call credentials-add admin "${_a[@]}" -X POST -d '{"kind": "cloud", "type": "aws", "account": "../x", "fields": {"AWS_REGION": "x"}, "passphrase": null}')" == 400* ]] \
     || fail "an account name with a path was accepted"
+_r=$(call credentials-add admin "${_a[@]}" -X POST -d '{"kind": "service", "type": "acme", "custom": true, "account": "main", "fields": {"acme_token": "TOPSECRET2"}, "passphrase": null}')
+[[ "${_r}" == '200 {"file": "acme-main.yaml"}' ]] || fail "adding a credential of a kind no add-on declares failed: ${_r}"
+grep -q "credential_kind: acme" /etc/lab_creation/credentials/acme-main.yaml || fail "the new kind's file is not marked with it"
+[[ "$(call credentials-add admin "${_a[@]}" -X POST -d '{"kind": "service", "type": "scc", "custom": true, "account": "x", "fields": {"scc_x": "y"}, "passphrase": null}')" == 400*already\ a\ kind* ]] \
+    || fail "a new kind reusing an existing kind's name was accepted"
+[[ "$(call credentials-add admin "${_a[@]}" -X POST -d '{"kind": "service", "type": "acme2", "custom": true, "account": "x", "fields": {"token": "y"}, "passphrase": null}')" == 400* ]] \
+    || fail "a new kind with a field not named <kind>_<field> was accepted"
 _r=$(call credentials-encrypt admin "${_a[@]}" -X POST -d '{"file": "aws-main.yaml", "passphrase": "pass-phrase-1"}')
 [[ "${_r}" == '200 {"file": "aws-main.encrypted.yaml", "encrypted": ["AWS_SECRET_ACCESS_KEY"]}' ]] || fail "encrypting a credential failed: ${_r}"
 grep -q TOPSECRET1 /etc/lab_creation/credentials/aws-main.encrypted.yaml && fail "the encrypted copy holds the secret in plaintext"
