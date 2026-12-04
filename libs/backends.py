@@ -35,6 +35,7 @@ from pathlib import Path
 
 import aws_catalog
 import cloud_images
+import cloud_prices
 import dns_zone
 import ipalloc
 import netinstall
@@ -502,6 +503,18 @@ class VMBackend(object):
         a saving everywhere, so scripts/vm_power.py prints this with every stop rather than implying one.
         """
         return ""
+
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        What one VM of this size costs per hour on this backend, as a list of cost lines (libs/cloud_prices.py): its
+        compute, its disk where the provider bills that separately from the instance, and its public address where
+        that has a price of its own. A price the provider does not give is an unknown line, never an omitted or an
+        assumed one. `cloud_instance_type` is the lab's explicit instance type and replaces the size picked from
+        vm_cpu and vm_mem_mb. Traffic, snapshots and image licence charges are not part of the answer.
+
+        The default is [], for a hypervisor of the operator's own. Every cloud backend overrides it.
+        """
+        return []
 
     def open_vm_ports(self, vm_name, ports):
         """
@@ -1976,6 +1989,34 @@ class HetznerBackend(VMBackend):
             "extend HetznerBackend.SERVER_TYPES or set HETZNER_SERVER_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
 
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        VMBackend.hourly_cost() override: net prices from GET /server_types and GET /pricing, in the currency of the
+        token's account. The disk is part of the server type. Without HETZNER_LOCATION the prices are the highest of
+        any location, since Hetzner picks the location only when it creates the server.
+        """
+        server_type = cloud_instance_type or self._pick_server_type(vm_cpu, vm_mem_mb, vm_dsk_gb, "cost estimate")
+
+        def pricing():
+            return cloud_prices.cached(("hetzner-pricing", self.token),
+                                       lambda: (self._api("GET", "/pricing") or {})["pricing"])
+
+        def compute():
+            found = (self._api("GET", "/server_types?name={}".format(server_type)) or {}).get("server_types")
+            if not found:
+                raise LookupError("Hetzner knows no server type '{}'".format(server_type))
+            return cloud_prices.hetzner_server_hourly(found[0], self.location), pricing()["currency"]
+
+        def address():
+            return cloud_prices.hetzner_ipv4_hourly(pricing(), self.location), pricing()["currency"]
+
+        lines = [cloud_prices.priced(cloud_prices.COMPUTE, server_type, compute),
+                 cloud_prices.priced(cloud_prices.ADDRESS, "primary IPv4", address)]
+        if not self.location:
+            for entry in lines:
+                entry["note"] = entry["note"] or "HETZNER_LOCATION is not set: the highest price of any location"
+        return lines
+
     def vm_exists(self, vm_name):
         return self._find_server(vm_name) is not None
 
@@ -2397,6 +2438,39 @@ class AWSBackend(VMBackend):
         die("AWSBackend found no instance type big enough for VM '{}' ({} vCPU / {} MiB), neither in region {} "
             "nor in its sizing table — raise it with AWS_INSTANCE_TYPES in /etc/lab_creation.cfg, or name a type "
             "outright with cloud_instance_type".format(vm_name, vm_cpu, vm_mem_mb, self.region))
+
+    # The EBS volume type the disk of an instance is priced as.
+    COST_VOLUME_TYPE = "gp3"
+
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        VMBackend.hourly_cost() override: on-demand Linux prices from the Price List API, which needs the
+        pricing:GetProducts permission. The root volume is priced as COST_VOLUME_TYPE and the address as one public
+        IPv4 address in use.
+        """
+        instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem_mb, "cost estimate")
+
+        def compute():
+            prices = self._region_catalog("x86_64")[1]
+            if instance_type not in prices:
+                raise LookupError("AWS returned no on-demand price for {} in {}".format(instance_type, self.region))
+            return prices[instance_type], "USD"
+
+        def disk():
+            gb_month = cloud_prices.cached(
+                ("aws-ebs", self.region, self.COST_VOLUME_TYPE),
+                lambda: aws_catalog.ebs_gb_month_price(self._aws, self.region, self.COST_VOLUME_TYPE))
+            return gb_month * int(vm_dsk_gb) / cloud_prices.HOURS_PER_MONTH, "USD"
+
+        def address():
+            return cloud_prices.cached(
+                ("aws-ipv4", self.region), lambda: aws_catalog.public_ipv4_hour_price(self._aws, self.region)), "USD"
+
+        return [
+            cloud_prices.priced(cloud_prices.COMPUTE, instance_type, compute),
+            cloud_prices.priced(cloud_prices.DISK, "EBS {}, {} GiB".format(self.COST_VOLUME_TYPE, vm_dsk_gb), disk),
+            cloud_prices.priced(cloud_prices.ADDRESS, "public IPv4", address),
+        ]
 
     def vm_exists(self, vm_name):
         return self._find_instance(vm_name) is not None
@@ -3340,6 +3414,48 @@ class GCPBackend(VMBackend):
             mem_mb += 256 - (mem_mb % 256)
         return cpu, mem_mb
 
+    def _access_token(self):
+        """An OAuth access token of the active gcloud account. Raises RuntimeError when gcloud gives none."""
+        result = subprocess.run(["gcloud", "auth", "print-access-token"], stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, universal_newlines=True)
+        if result.returncode != 0:
+            raise RuntimeError("gcloud auth print-access-token failed: {}".format(result.stderr.strip()))
+        return result.stdout.strip()
+
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        VMBackend.hourly_cost() override: on-demand prices from the Cloud Billing Catalog for the E2 custom shape
+        create_vm() builds, per vCPU and per GiB of memory, with a balanced persistent boot disk and one external
+        IPv4 address. An explicit cloud_instance_type is an unknown compute line: the catalog prices parts, not
+        machine types.
+        """
+        cpu, mem_mb = self._normalize_custom_shape(vm_cpu, vm_mem_mb)
+        machine_type = cloud_instance_type or "e2-custom-{}-{}".format(cpu, mem_mb)
+        region = self._region()
+
+        def part(name):
+            prices = cloud_prices.cached(
+                ("gcp-prices", region),
+                lambda: cloud_prices.gcp_unit_prices(cloud_prices.gcp_skus(self._access_token()), region))
+            return cloud_prices.gcp_unit_price(prices, name, region)
+
+        def compute():
+            if cloud_instance_type:
+                raise LookupError("only the E2 custom shape this backend builds is priced, not an explicit "
+                                  "machine type")
+            (core, currency), (ram, _currency) = part("core"), part("ram")
+            return core * cpu + ram * mem_mb / 1024.0, currency
+
+        def disk():
+            rate, currency = part("disk")
+            return rate * int(vm_dsk_gb), currency
+
+        return [
+            cloud_prices.priced(cloud_prices.COMPUTE, machine_type, compute),
+            cloud_prices.priced(cloud_prices.DISK, "balanced persistent disk, {} GiB".format(vm_dsk_gb), disk),
+            cloud_prices.priced(cloud_prices.ADDRESS, "external IPv4", lambda: part("address")),
+        ]
+
     def vm_exists(self, vm_name):
         return self._find_instance(vm_name) is not None
 
@@ -3826,6 +3942,21 @@ class AlibabaBackend(VMBackend):
             "extend AlibabaBackend.INSTANCE_TYPES or set ALIBABA_INSTANCE_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
 
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        VMBackend.hourly_cost() override: the pay-as-you-go price DescribePrice gives for the instance type with its
+        system disk, in the currency of the account's site. A public address has no price of its own here: what it
+        costs is the traffic through it.
+        """
+        instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem_mb, "cost estimate")
+        try:
+            answer = self._aliyun(
+                "DescribePrice", "--ResourceType", "instance", "--InstanceType", instance_type,
+                "--SystemDisk.Size", str(int(vm_dsk_gb)), "--PriceUnit", "Hour")
+            return cloud_prices.alibaba_lines(answer, instance_type, int(vm_dsk_gb))
+        except (LookupError, RuntimeError, OSError, ValueError, TypeError) as e:
+            return [cloud_prices.line(cloud_prices.COMPUTE, instance_type, note=str(e))]
+
     def vm_exists(self, vm_name):
         return self._find_instance(vm_name) is not None
 
@@ -4283,6 +4414,36 @@ class ScalewayBackend(VMBackend):
             "extend ScalewayBackend.SERVER_TYPES or set SCALEWAY_SERVER_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
 
+    PRODUCTS_URL = "https://api.scaleway.com/instance/v1/zones/{}/products/servers?per_page={}&page={}"
+    PRODUCTS_PER_PAGE = 100
+
+    def _server_products(self):
+        """Every server type of this zone with its prices, keyed by name, read page by page."""
+        products, page = {}, 1
+        while True:
+            answer = cloud_prices.http_json(self.PRODUCTS_URL.format(self.zone, self.PRODUCTS_PER_PAGE, page),
+                                            {"X-Auth-Token": self.secret_key}) or {}
+            found = answer.get("servers") or {}
+            products.update(found)
+            if len(found) < self.PRODUCTS_PER_PAGE:
+                return products
+            page += 1
+
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        VMBackend.hourly_cost() override: the hourly price the products list gives for the server type, whose disk
+        is part of it. The public address is an unknown line: Scaleway bills it and its API prices none.
+        """
+        server_type = cloud_instance_type or self._pick_server_type(vm_cpu, vm_mem_mb, "cost estimate")
+
+        def compute():
+            products = cloud_prices.cached(("scaleway-products", self.zone), self._server_products)
+            return cloud_prices.scaleway_hourly(products, server_type), cloud_prices.SCALEWAY_CURRENCY
+
+        return [cloud_prices.priced(cloud_prices.COMPUTE, server_type, compute),
+                cloud_prices.line(cloud_prices.ADDRESS, "public IPv4",
+                                  note="Scaleway's API gives no address price")]
+
     def vm_exists(self, vm_name):
         return self._find_server(vm_name) is not None
 
@@ -4676,6 +4837,38 @@ class UpCloudBackend(VMBackend):
             "UpCloudBackend.PLANS or set UPCLOUD_PLANS in /etc/lab_creation.cfg".format(
                 vm_name, vm_cpu, vm_mem_mb))
 
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        VMBackend.hourly_cost() override: the plan's price in this zone from GET /price, in the account's currency,
+        and MaxIOPS storage for what VM_DSK asks beyond the storage the plan includes. The public address is an
+        unknown line: the price list does not say whether a plan includes it.
+        """
+        plan = cloud_instance_type or self._pick_plan(vm_cpu, vm_mem_mb, "cost estimate")
+
+        def zone_prices():
+            prices = cloud_prices.cached(("upcloud-price", self.username), lambda: self._api("GET", "/price"))
+            return cloud_prices.upcloud_zone(prices, self.zone)
+
+        def currency():
+            return cloud_prices.cached(("upcloud-currency", self.username),
+                                       lambda: (self._api("GET", "/account") or {})["account"]["currency"])
+
+        def compute():
+            return cloud_prices.upcloud_hourly(zone_prices(), "server_plan_{}".format(plan)), currency()
+
+        def disk():
+            plans = cloud_prices.cached(("upcloud-plans", self.username), lambda: self._api("GET", "/plan"))
+            extra_gb = max(0, int(vm_dsk_gb) - cloud_prices.upcloud_plan_storage_gb(plans, plan))
+            return cloud_prices.upcloud_hourly(zone_prices(), "storage_maxiops") * extra_gb, currency()
+
+        return [
+            cloud_prices.priced(cloud_prices.COMPUTE, plan, compute),
+            cloud_prices.priced(cloud_prices.DISK, "MaxIOPS beyond the plan's own, of {} GiB".format(vm_dsk_gb),
+                                disk),
+            cloud_prices.line(cloud_prices.ADDRESS, "public IPv4",
+                              note="UpCloud's price list does not say whether the plan includes it"),
+        ]
+
     def vm_exists(self, vm_name):
         return self._find_server(vm_name) is not None
 
@@ -5018,6 +5211,32 @@ class OVHcloudBackend(VMBackend):
         candidates.sort(key=lambda f: (f.get("vcpus", 0), f.get("ram", 0)))
         return candidates[0]["id"]
 
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """
+        VMBackend.hourly_cost() override: the hourly price of the flavor's plan in the public cloud order catalog of
+        the account's subsidiary, which sets the currency. Disk and public address are part of the flavor. The
+        subsidiary is read from GET /me, so a consumer key limited to /cloud/project gives an unknown line.
+        """
+        flavor_id = cloud_instance_type or self._pick_flavor(vm_cpu, vm_mem_mb, "cost estimate")
+        try:
+            flavor = self._api("GET", "/cloud/project/{}/flavor/{}".format(self.service_name, flavor_id)) or {}
+        except RuntimeError as e:
+            return [cloud_prices.line(cloud_prices.COMPUTE, flavor_id, note=str(e))]
+
+        def compute():
+            plan_code = (flavor.get("planCodes") or {}).get("hourly")
+            if not plan_code:
+                raise LookupError("OVHcloud flavor {} has no hourly plan".format(flavor_id))
+            subsidiary = cloud_prices.cached(("ovh-subsidiary", self.consumer_key),
+                                             lambda: (self._api("GET", "/me") or {})["ovhSubsidiary"])
+            catalog = cloud_prices.cached(
+                ("ovh-catalog", self.endpoint, subsidiary),
+                lambda: cloud_prices.http_json("{}/order/catalog/public/cloud?ovhSubsidiary={}".format(
+                    self.endpoint, subsidiary)))
+            return cloud_prices.ovh_hourly(catalog, plan_code)
+
+        return [cloud_prices.priced(cloud_prices.COMPUTE, flavor.get("name") or flavor_id, compute)]
+
     def vm_exists(self, vm_name):
         return self._find_instance(vm_name) is not None
 
@@ -5329,6 +5548,11 @@ class ExoscaleBackend(VMBackend):
         die("ExoscaleBackend has no known instance-type big enough for VM '{}' ({} vCPU / {} MiB) "
             "— extend ExoscaleBackend.INSTANCE_TYPES or set EXOSCALE_INSTANCE_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
+
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        """VMBackend.hourly_cost() override: one unknown line, since Exoscale documents no price API."""
+        instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem_mb, "cost estimate")
+        return [cloud_prices.line(cloud_prices.COMPUTE, instance_type, note="Exoscale documents no price API")]
 
     def vm_exists(self, vm_name):
         return self._find_instance(vm_name) is not None
