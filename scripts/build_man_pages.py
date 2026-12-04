@@ -60,6 +60,7 @@ COMMANDS = {
     "destroy_vm.py": 1,
     "vm_power.py": 1,
     "check_lab.py": 1,
+    "estimate_lab_cost.py": 1,
     "check_addon.py": 1,
     "migrate_config.py": 1,
     "overlay_ctl.py": 1,
