@@ -4238,7 +4238,7 @@ class AlibabaBackend(VMBackend):
 
 class ScalewayBackend(VMBackend):
     """
-    Talks to the Scaleway Instance API (api.scaleway.com/instance/v2alpha1) directly with the stdlib
+    Talks to the Scaleway Instance API (api.scaleway.com/instance/v1) directly with the stdlib
     urllib.request. This is the same Bearer-token REST shape as HetznerBackend. Scaleway's X-Auth-Token
     header needs no request signing, so no CLI is required.
 
@@ -4258,7 +4258,7 @@ class ScalewayBackend(VMBackend):
       - MAC addresses are not a customer-assignable concept on Scaleway.
     """
 
-    API_BASE = "https://api.scaleway.com/instance/v2alpha1"
+    API_BASE = "https://api.scaleway.com/instance/v1"
 
     # Used only when SCALEWAY_SERVER_TYPES isn't set — see resolve() and README's Compute
     # backends table for the override and the real URL to Scaleway's own current lineup.
@@ -4414,15 +4414,14 @@ class ScalewayBackend(VMBackend):
             "extend ScalewayBackend.SERVER_TYPES or set SCALEWAY_SERVER_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
 
-    PRODUCTS_URL = "https://api.scaleway.com/instance/v1/zones/{}/products/servers?per_page={}&page={}"
     PRODUCTS_PER_PAGE = 100
 
     def _server_products(self):
         """Every server type of this zone with its prices, keyed by name, read page by page."""
         products, page = {}, 1
         while True:
-            answer = cloud_prices.http_json(self.PRODUCTS_URL.format(self.zone, self.PRODUCTS_PER_PAGE, page),
-                                            {"X-Auth-Token": self.secret_key}) or {}
+            answer = self._api("GET", "/products/servers?per_page={}&page={}".format(
+                self.PRODUCTS_PER_PAGE, page)) or {}
             found = answer.get("servers") or {}
             products.update(found)
             if len(found) < self.PRODUCTS_PER_PAGE:

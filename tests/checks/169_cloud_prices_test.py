@@ -249,12 +249,14 @@ fresh()
 scaleway = backends.ScalewayBackend("sk", "pid", "fr-par-1")
 page_one = {"servers": {"T{}".format(i): {"hourly_price": 1.0} for i in range(100)}}
 page_two = {"servers": {"DEV1-M": {"hourly_price": 0.0198}, "DEV1-L": {"hourly_price": 0.0}}}
-with mock.patch.object(cp, "http_json", side_effect=[page_one, page_two]) as http:
+with mock.patch.object(scaleway, "_api", side_effect=[page_one, page_two]) as api:
     found = by_item(scaleway.hourly_cost(3, 4096, 40))
     free = by_item(scaleway.hourly_cost(4, 8192, 40))
-check("scaleway: reads the products list to its last page, with the account's key",
-      http.call_count == 2 and "page=2" in http.call_args_list[1][0][0]
-      and http.call_args_list[0][0][1] == {"X-Auth-Token": "sk"})
+check("scaleway: reads the zone's products list to its last page",
+      api.call_count == 2 and api.call_args_list[0][0] == ("GET", "/products/servers?per_page=100&page=1")
+      and api.call_args_list[1][0][1].endswith("page=2"))
+check("scaleway: talks to version 1 of the Instance API",
+      backends.ScalewayBackend.API_BASE == "https://api.scaleway.com/instance/v1")
 check("scaleway: the hourly price of the server type, in euros",
       found["compute"] == cp.line(cp.COMPUTE, "DEV1-M", 0.0198, "EUR"))
 check("scaleway: a type listed at zero is unknown, not free", free["compute"]["amount"] is None)
