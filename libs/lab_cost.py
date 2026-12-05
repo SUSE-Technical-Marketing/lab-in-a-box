@@ -14,7 +14,8 @@ The estimate is:
     nodes       one entry per cloud node: {"name", "backend", "account", "lines"}, `lines` being cost lines
                 (libs/cloud_prices.py)
     shared      the same for what the lab needs and its cloud account shares with every other lab: the account's DNS
-                VM, and the overlay hub when a node uses the overlay. Never part of the lab's totals.
+                VM and, when a node uses the overlay, the overlay hub and the gateway VM of every other cloud
+                account the lab has nodes in. Never part of the lab's totals.
     totals      one entry per currency over `nodes`: {"currency", "hour", "day", "month"}. Currencies are never
                 converted, so a lab on two providers can have two totals.
     unknown     how many cost lines of `nodes` carry no price. Above 0 the totals are lower bounds.
@@ -79,6 +80,35 @@ def _cloud_nodes(definition: dict, config: dict) -> Dict[str, str]:
     return found
 
 
+def _on_overlay(env: dict) -> bool:
+    """True when a node with these variables joins the cross-cloud overlay, as setup_vm.py decides it."""
+    return str(env.get("overlay") or env.get("OVERLAY_ENABLED") or "").strip().lower() in ("1", "true", "yes")
+
+
+def _overlay_entries(sites: Dict[str, tuple], config: dict) -> List[dict]:
+    """
+    The overlay's own VMs for a lab whose overlay nodes are in `sites` ({site name: (backend, backend name)}): the
+    hub in OVERLAY_HUB_ACCOUNT, then one gateway VM per site that is not the hub's own. [] without overlay nodes or
+    without a hub account.
+    """
+    hub_account = config.get("OVERLAY_HUB_ACCOUNT")
+    if not sites or not hub_account:
+        return []
+    try:
+        hub, hub_backend_name = backends.get_backend_for_account(hub_account, config)
+        hub_site = overlay.site_name_for(hub_backend_name, hub.account)
+        found = [_entry(overlay.hub_vm_name(hub_backend_name, hub.account), hub_backend_name, hub.account,
+                        lambda: _infra_cost(hub))]
+    except _PRICING_ERRORS as e:
+        hub_site = next((site for site, (backend, _name) in sites.items() if backend.account == hub_account), "")
+        found = [_unknown("overlay hub", "", hub_account, str(e))]
+    for site, (backend, backend_name) in sites.items():
+        if site != hub_site:
+            found.append(_entry(overlay.hub_vm_name(backend_name, backend.account), backend_name, backend.account,
+                                lambda: _infra_cost(backend)))
+    return found
+
+
 def _infra_cost(backend) -> List[dict]:
     """The cost lines of one VM of the size the DNS VM and the overlay hub are created with."""
     return backend.hourly_cost(CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB)
@@ -97,7 +127,7 @@ def _totals(entries: List[dict]) -> List[dict]:
 
 def estimate(definition: dict, config: dict, defaults: dict) -> dict:
     """The cost estimate of `definition`, described in this module's docstring. Empty `nodes` for a lab off-cloud."""
-    nodes, shared, dns_seen, wants_overlay = [], [], set(), False
+    nodes, shared, dns_seen, overlay_sites = [], [], set(), {}
     for vm_name, backend_name in _cloud_nodes(definition, config).items():
         try:
             backend = backends.get_backend(definition, config, vm_name, for_existing=True)
@@ -105,7 +135,8 @@ def estimate(definition: dict, config: dict, defaults: dict) -> dict:
             nodes.append(_unknown(vm_name, backend_name, "", str(e)))
             continue
         env = _node_env(definition, config, defaults, vm_name)
-        wants_overlay = wants_overlay or bool(env.get("overlay"))
+        if _on_overlay(env):
+            overlay_sites.setdefault(overlay.site_name_for(backend_name, backend.account), (backend, backend_name))
         nodes.append(_entry(vm_name, backend_name, backend.account, lambda: backend.hourly_cost(
             env.get("VM_CPU", ""), env.get("VM_MEM", ""), env.get("VM_DSK", ""),
             cloud_instance_type=env.get("cloud_instance_type", ""))))
@@ -114,14 +145,7 @@ def estimate(definition: dict, config: dict, defaults: dict) -> dict:
             shared.append(_entry(backends.cloud_dns_vm_name(backend, backend_name), backend_name, backend.account,
                                  lambda: _infra_cost(backend)))
 
-    hub_account = config.get("OVERLAY_HUB_ACCOUNT")
-    if wants_overlay and hub_account:
-        try:
-            hub, hub_backend_name = backends.get_backend_for_account(hub_account, config)
-            shared.append(_entry(overlay.hub_vm_name(hub_backend_name, hub_account), hub_backend_name, hub_account,
-                                 lambda: _infra_cost(hub)))
-        except _PRICING_ERRORS as e:
-            shared.append(_unknown("overlay hub", "", hub_account, str(e)))
+    shared += _overlay_entries(overlay_sites, config)
 
     return {
         "nodes": nodes,

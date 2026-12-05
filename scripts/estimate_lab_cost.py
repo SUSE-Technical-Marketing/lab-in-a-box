@@ -13,7 +13,7 @@ This is `check_lab.py --cost` under a name of its own, and takes the same option
 compute, the disk and the public address per hour, from the provider's own price data, then the lab's total per
 hour, per day and per month of 730 hours. Currencies are never converted: a lab on two providers that price in
 different currencies gets one total per currency. What the lab's cloud account shares with every other lab (its
-DNS VM, the overlay hub) is listed apart and is not in the lab's total.
+DNS VM, the overlay hub and each account's overlay gateway VM) is listed apart and is not in the lab's total.
 
 The lab does not have to exist yet. The lab's cloud credentials are read, and some providers need a permission of
 their own for prices (pricing:GetProducts on AWS). A price a provider does not give is listed as unknown and the
