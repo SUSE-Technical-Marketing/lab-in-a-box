@@ -3217,8 +3217,8 @@ window.addEventListener("DOMContentLoaded", () => {
   }
   if ($("#wizardSave")) $("#wizardSave").addEventListener("click", () => saveLab(wiz.config, wizardLabName()));
   $("#validateBtn").addEventListener("click", validateLab);
-  $("#downloadBtn").addEventListener("click", downloadLab);
-  $("#saveBtn").addEventListener("click", saveLab);
+  $("#downloadBtn").addEventListener("click", () => downloadLab());
+  $("#saveBtn").addEventListener("click", () => saveLab());
   $("#examplesBtn").addEventListener("click", openExamplesDialog);
   $("#examplesClose").addEventListener("click", () => closeDialog("#examplesDialog"));
   $("#savedBtn").addEventListener("click", openSavedDialog);
