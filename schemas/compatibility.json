@@ -147,6 +147,9 @@
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "1.1", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."}
   ],
+  "addon:forgejo": [
+   {"version": "1.0", "breaking": false, "changes": "First version: Forgejo on a kcluster (Helm chart) or as a podman container on a node, on SQLite or an external PostgreSQL, with an optional Actions runner in podman mode"}
+  ],
   "addon:gemini": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
    {"version": "2.0", "breaking": true, "changes": "The LiteLLM proxy installs from the OCI chart gemini_chart (default oci://ghcr.io/berriai/litellm-helm); gemini_rel and gemini_repo_url removed. No database; clients use the master key in the gemini-proxy-master-key secret; the API key is kept in a secret; the ingress uses the chart's ingress.hosts. The default model is gemini/gemini-2.5-flash (gemini-1.5-flash is retired).", "migration": "gemini_2_0"},

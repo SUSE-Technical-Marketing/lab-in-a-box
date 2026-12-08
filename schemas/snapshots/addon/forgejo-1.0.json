@@ -1,0 +1,138 @@
+{
+ "fields": {
+  "forgejo_admin_email": {
+   "default": "forgejo_admin@example.com",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_admin_password": {
+   "default": "",
+   "required": false,
+   "type": "password"
+  },
+  "forgejo_admin_user": {
+   "default": "forgejo_admin",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_chart": {
+   "default": "oci://code.forgejo.org/forgejo-helm/forgejo",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_data_dir": {
+   "default": "/var/lib/forgejo",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_db": {
+   "default": "sqlite",
+   "enum": [
+    "sqlite",
+    "postgresql"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_db_host": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_db_name": {
+   "default": "forgejo",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_db_password": {
+   "default": "",
+   "required": false,
+   "type": "password"
+  },
+  "forgejo_db_user": {
+   "default": "forgejo",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_deployment": {
+   "default": "",
+   "enum": [
+    "podman",
+    "kubernetes"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_image": {
+   "default": "codeberg.org/forgejo/forgejo",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_image_tag": {
+   "default": "17",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_ingress_class": {
+   "default": "",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_ns": {
+   "default": "forgejo",
+   "required": false,
+   "type": "namespace"
+  },
+  "forgejo_port": {
+   "default": "3000",
+   "required": false,
+   "type": "port"
+  },
+  "forgejo_runner": {
+   "default": "false",
+   "enum": [
+    "true",
+    "false"
+   ],
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_runner_image": {
+   "default": "data.forgejo.org/forgejo/runner",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_runner_image_tag": {
+   "default": "13",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_runner_labels": {
+   "default": "docker:docker://docker.io/library/node:lts",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_shorthn": {
+   "default": "forgejo",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_ssh_port": {
+   "default": "2222",
+   "required": false,
+   "type": "port"
+  },
+  "forgejo_storage_size": {
+   "default": "10Gi",
+   "required": false,
+   "type": "string"
+  },
+  "forgejo_version": {
+   "default": "",
+   "required": false,
+   "type": "version"
+  }
+ },
+ "schema": "addon:forgejo",
+ "version": "1.0"
+}
