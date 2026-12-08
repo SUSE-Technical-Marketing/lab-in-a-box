@@ -70,7 +70,6 @@
     "anthropic_shorthn": "claude"
   },
   "hermes": {
-    "hermes_registry": "registry.mydemo.lab",
     "openrouter_api_key": "??openrouter_api_key"
   },
   "ollama": {

@@ -5,25 +5,29 @@
 #
 # Project: https://github.com/NousResearch/hermes-agent (MIT)
 #
-# The project publishes no container image, so this addon builds one. The build runs on the automation VM with podman, and the image is
-# pushed to hermes_registry. The Dockerfile is the project's own. The build is multi-stage: a pinned SQLite, Node 26, Python 3.13 and
-# Playwright.
+# The image is the one the project publishes, hermes_image at hermes_image_tag. With hermes_registry set, the image is built instead from
+# the project's own Dockerfile at hermes_git_ref: the build runs on the automation node with podman, and the image is pushed to that
+# registry. The build is multi-stage: a pinned SQLite, Node 26, Python 3.13 and Playwright.
 #
 # Deployment: one pod with two containers. gateway is the bot. It connects outbound to the messaging platform, so it needs no Service or
 # Ingress. dashboard is a local web UI for credentials and configuration. Both share one PersistentVolumeClaim at /opt/data, which holds
 # the conversation history, memory, skills and session database. The dashboard uses basic authentication by default, because the project
 # warns against an unauthenticated bind on a non-loopback address.
 #
-# Schema version: 2.1
+# Schema version: 2.2
 #
 # JSON section: "hermes" — Hermes Agent, on a kcluster or as podman containers on a node
 #   hermes_deployment             : how it is installed. Unset follows where the lab places it: "kubernetes" when a kcluster
 #                                   lists "hermes" in its addons[], "podman" when only a node does (options: podman, kubernetes)
-#   hermes_registry               : [MANDATORY] registry to push the built image to, for example registry.mydemo.lab or the registry of the
-#                                   harbor addon. The automation VM must reach it to push, and the cluster must reach it to pull.
-#   hermes_git_ref                : git ref of NousResearch/hermes-agent to build (default: main). The project has no tagged releases, so
-#                                   pin a commit SHA for reproducible builds.
-#   hermes_image_tag              : tag of the built image; when unset, hermes_git_ref
+#   hermes_image                  : [OPTIONAL] the image the project publishes, used when hermes_registry is unset
+#                                   (default: docker.io/nousresearch/hermes-agent)
+#   hermes_image_tag              : [OPTIONAL] tag of the image. Unset, it is "latest" for the published image and hermes_git_ref for
+#                                   one built from source
+#   hermes_registry               : [OPTIONAL] set it to build the image from source instead of using the published one: the registry
+#                                   the built image is pushed to, for example the one of the harbor add-on. The automation node must
+#                                   reach it to push, and the nodes that run Hermes must reach it to pull.
+#   hermes_git_ref                : [OPTIONAL] git ref of NousResearch/hermes-agent to build, when hermes_registry is set (default: main).
+#                                   Pin a commit SHA for reproducible builds.
 #   hermes_ns                     : namespace (default: hermes)
 #   hermes_shorthn                : dashboard ingress hostname prefix (default: hermes)
 #   hermes_llm_provider           : "openrouter", "openai" or "anthropic". Its API key is set as OPENROUTER_API_KEY,
@@ -48,7 +52,7 @@
 #   hermes_dashboard_port         : host port of the dashboard, in podman mode (default: 9119)
 #   hermes_data_dir               : host directory both containers keep /opt/data in, in podman mode (default: /var/lib/hermes)
 #
-# In podman mode the same image is pulled from hermes_registry by every node that lists "hermes" in its own addons[], and runs there as
+# In podman mode the same image is pulled by every node that lists "hermes" in its own addons[], and runs there as
 # two containers, hermes-gateway and hermes-dashboard, sharing hermes_data_dir. Their environment is the root-only /etc/hermes/env, and a
 # dashboard password the lab does not set is generated once and kept there. hermes_ns, hermes_shorthn, hermes_storage_size and
 # hermes_storage_class apply in kubernetes mode.
@@ -90,6 +94,8 @@ _DEFAULT_DATA_DIR = "/var/lib/hermes"
 _DASHBOARD_PORT = 9119
 
 _REPO_URL = "https://github.com/NousResearch/hermes-agent.git"
+_DEFAULT_IMAGE = "docker.io/nousresearch/hermes-agent"
+_DEFAULT_IMAGE_TAG = "latest"
 
 # Ground-truthed against website/docs/reference/environment-variables.md
 # ("## LLM Providers" section) — real, confirmed env var names, not guessed.
@@ -314,12 +320,14 @@ def settings(cfg, kept_password=""):
 
 
 def image(cfg):
-    """Build the image from hermes_git_ref and push it to hermes_registry; returns its reference."""
+    """
+    The reference of the image Hermes runs from: the published hermes_image at hermes_image_tag, or, with
+    hermes_registry set, the one built from hermes_git_ref and pushed there by this call.
+    """
     registry = cfg.get("hermes_registry")
     if not registry:
-        die("hermes_registry is required — no published image exists for Hermes Agent, this addon "
-            "builds and pushes its own, and needs somewhere reachable from both the automation VM "
-            "and the target cluster to push it to")
+        return "{}:{}".format(cfg.get("hermes_image") or _DEFAULT_IMAGE,
+                              cfg.get("hermes_image_tag") or _DEFAULT_IMAGE_TAG)
     git_ref = cfg.get("hermes_git_ref") or "main"
     return build_and_push_image(registry, git_ref, cfg.get("hermes_image_tag") or git_ref)
 
@@ -347,8 +355,8 @@ def setup_hermes(hostname, clu_name, mydomain, cfg):
 
 def setup_hermes_podman(hostname, cfg):
     """
-    Run Hermes as two podman containers on `hostname`, gateway and dashboard, sharing hermes_data_dir, with the
-    image built and pushed as in kubernetes mode. Returns the dashboard's URL.
+    Run Hermes as two podman containers on `hostname`, gateway and dashboard, sharing hermes_data_dir, from the
+    same image as in kubernetes mode. Returns the dashboard's URL.
     """
     run = settings(cfg, kept_password=ps.env_value(hostname, _ENV_FILE, "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD"))
     ref = image(cfg)

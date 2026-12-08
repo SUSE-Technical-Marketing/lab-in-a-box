@@ -197,7 +197,8 @@
    {"version": "1.3", "breaking": false, "changes": "podman mode: hermes_deployment, and hermes_dashboard_port and hermes_data_dir for the two containers a node runs, from the image in hermes_registry, when it lists hermes in its own addons[]"},
    {"version": "1.4", "breaking": false, "changes": "hermes_account supplies hermes_llm_api_key and hermes_telegram_token only; hermes_dashboard_password, the lab's own, is set in the lab or generated."},
    {"version": "2.0", "breaking": true, "changes": "The LLM key and the Telegram token are credentials of their own services: <provider>_api_key and <provider>_account for hermes_llm_provider, telegram_token and telegram_account; hermes_llm_api_key, hermes_telegram_token and hermes_account are removed.", "migration": "hermes_2_0"},
-   {"version": "2.1", "breaking": false, "changes": "Its external credential's fields are marked (credential: <kind>), so the credential tools offer that kind with these fields."}
+   {"version": "2.1", "breaking": false, "changes": "Its external credential's fields are marked (credential: <kind>), so the credential tools offer that kind with these fields."},
+   {"version": "2.2", "breaking": false, "changes": "hermes_registry is optional: unset, Hermes runs the image the project publishes (hermes_image, default docker.io/nousresearch/hermes-agent, at hermes_image_tag, default latest); set, the image is built from source and pushed there as before"}
   ],
   "addon:home_assistant": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
