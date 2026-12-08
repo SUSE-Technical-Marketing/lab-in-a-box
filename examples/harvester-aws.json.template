@@ -1,5 +1,7 @@
 {
   "common": {
+    "lab_name": "SUSE Virtualization (Harvester) on AWS",
+    "lab_description": "A three-node SUSE Virtualization (Harvester) cluster on AWS instances with nested virtualization. The values here are placeholders to change for your target: SOURCE_IMAGE (an image ID valid in your account and region), cloud_instance_type, harvester_token, and the node names and mydomain.",
     "backend": "aws",
     "config_method": "cloud-init",
     "SOURCE_IMAGE": "ami-0123456789abcdef0",
