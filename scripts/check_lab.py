@@ -13,16 +13,24 @@ reports per add-on.
     check_lab.py <lab-file>              every add-on of the lab
     check_lab.py <lab-file> <addon>...   only these
     check_lab.py --quiet <lab-file>      one line per add-on, no [OK] detail
+    check_lab.py --cost <lab-file>       what the lab is estimated to cost on its clouds, instead of the checks
 
 An add-on that implements no check is listed as exactly that, and the summary repeats how many there were, because a
 report that calls a lab healthy while half of it was never looked at is worse than no report. The exit code is 0
 only when every add-on that has a check matched; add-ons without one never make it non-zero on their own.
 
 Each check runs against the live lab over SSH, so this needs the same access setup_lab.py has.
+
+--cost prints the estimate of libs/lab_cost.py and runs no check: per cloud node its compute, disk and public
+address per hour, from the provider's own price data, then the lab's total per hour, per day and per month of 730
+hours, one total per currency. The lab does not have to exist yet. It reads the lab's cloud credentials, and a price
+a provider does not give is listed as unknown. --json prints the same estimate as JSON, and --cloud-account <name>
+names the cloud account as it does for setup_lab.py. estimate_lab_cost.py <lab-file> is the same command.
 """
 
 __version__ = "__LABVERSION__"
 
+import json
 import os
 import subprocess
 import sys
@@ -33,12 +41,15 @@ for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().p
         sys.path.insert(0, _candidate)
 
 import apps  # noqa: E402
+import backends  # noqa: E402
+import lab_cost  # noqa: E402
 import primary  # noqa: E402
 import reconcile  # noqa: E402
 from addon_common import CHECK_OK, CHECK_UNSUPPORTED  # noqa: E402
 from lab_creation import _GREEN, _RED, _YELLOW, _RESET, die  # noqa: E402
 
-USAGE = "Usage: check_lab.py [--quiet] <lab-file> [<addon>...]\n"
+USAGE = ("Usage: check_lab.py [--quiet] <lab-file> [<addon>...]\n"
+         "       check_lab.py --cost [--json] [--cloud-account <name>] <lab-file>\n")
 
 
 def placements(definition):
@@ -99,6 +110,27 @@ def reconcile_addresses(definition) -> None:
         print("  {}[ADDR]{} {:<22} {}".format(_YELLOW, _RESET, vm_name, moved[vm_name]))
 
 
+def cost_report(args: list) -> int:
+    """
+    Print the estimated cloud cost of the lab named in `args`, the command line after --cost: as text, or as JSON
+    with --json. Returns the exit code, 0 whether or not every price was known.
+    """
+    args = backends.take_cloud_account_option(args)
+    as_json = "--json" in args
+    positional = [a for a in args if not a.startswith("-")]
+    if len(positional) != 1:
+        print(USAGE, file=sys.stderr)
+        die("--cost takes exactly one lab definition")
+    found = lab_cost.estimate(primary.load_definition(positional[0]), primary.load_config(),
+                              primary.load_defaults())
+    if as_json:
+        print(json.dumps(found, indent=2))
+        return 0
+    lines = lab_cost.render(found, positional[0])
+    print("\n".join(lines) if lines else "This lab has no cloud node: nothing to estimate.")
+    return 0
+
+
 def main():
     args = sys.argv[1:]
     if primary.wants_help(args) or not args:
@@ -107,6 +139,9 @@ def main():
     if "--version" in args:
         print(__version__)
         return 0
+    if "--cost" in args:
+        args.remove("--cost")
+        return cost_report(args)
     quiet = False
     for flag in ("--quiet", "-q"):
         if flag in args:

@@ -3,7 +3,7 @@
 <ul>
 <li><strong>Un archivo, un comando.</strong> Describa VMs, clústeres de Kubernetes (RKE2 o K3s) y complementos de forma declarativa. <code>setup_lab.py</code> los crea en orden de dependencias, sin que tenga que ejecutar <code>virt-install</code> o Ansible a mano.</li>
 <li><strong>Laboratorio en casa o en la nube, la misma definición.</strong> Las VMs del laboratorio se ejecutan en hosts KVM propios, en Harvester HCI o en AWS, Google Cloud, Alibaba Cloud, Hetzner, Scaleway, UpCloud, OVHcloud o Exoscale. Un laboratorio puede abarcar varios hosts KVM y combinar nubes y ubicaciones mediante una <a href="#cross-cloud-wireguard-overlay">red superpuesta WireGuard entre nubes</a>.</li>
-<li><strong><span data-addon-count>113</span> complementos listos para usar.</strong> Rancher, Longhorn, NeuVector, Harbor, Keycloak, Jenkins, Argo CD, Fleet, SUSE Multi-Linux Manager/Uyuni, Nextcloud y más, además de aplicaciones de demostración intencionadamente vulnerables para formación en seguridad.</li>
+<li><strong><span data-addon-count>114</span> complementos listos para usar.</strong> Rancher, Longhorn, NeuVector, Harbor, Keycloak, Jenkins, Argo CD, Fleet, SUSE Multi-Linux Manager/Uyuni, Nextcloud y más, además de aplicaciones de demostración intencionadamente vulnerables para formación en seguridad.</li>
 <li><strong>Una interfaz web que sigue al código.</strong> <a href="#web-ui-lab-builder">lab-builder</a> genera cada formulario a partir del esquema del propio complemento, de modo que un campo nuevo en un script aparece en la interfaz sin cambios en el frontend.</li>
 <li><strong>Aprovisionamiento intercambiable.</strong> Ignition y Combustion para SLE Micro, cloud-init para openSUSE y Ubuntu, <code>virt-customize</code> para imágenes antiguas, o una instalación desatendida desde una ISO de instalación (AutoYaST, Kickstart, Preseed o AutoInstall).</li>
 <li><strong>Credenciales fuera del archivo del laboratorio.</strong> Las credenciales de nubes y servicios pueden guardarse en archivos cifrados por cuenta (derivación de claves Argon2id y después AES-256-GCM y ChaCha20-Poly1305 en cascada).</li>
@@ -172,6 +172,60 @@
     HB --&gt; KV[&quot;KubeVirt VirtualMachine&lt;br/&gt;on a Harvester cluster&quot;]
     CB --&gt; CL[&quot;cloud instances&lt;br/&gt;in the account's own network&quot;]
 </pre>
+<h3 id="what-a-lab-costs">Lo que cuesta un laboratorio en una nube</h3>
+<p><code>estimate_lab_cost.py &lt;lab-file&gt;</code>, que es <code>check_lab.py --cost &lt;lab-file&gt;</code> con nombre propio, muestra lo que se estima que cuestan los nodos en la nube del laboratorio mientras están en marcha: por nodo su cómputo, su disco y su dirección pública por hora, y después el total del laboratorio por hora, por día y por mes de 730 horas. El laboratorio no tiene que existir todavía. <code>setup_lab.py</code> muestra la misma estimación antes de crear nada y de nuevo en su resumen, y en el lab builder un Validate con sesión iniciada la muestra debajo del informe de validación. <code>--json</code> imprime la estimación como JSON.</p>
+<p>Cada precio se lee de los datos de precios del propio proveedor, con las credenciales de nube del laboratorio, para el tipo de instancia que el backend crearía: no hay ningún precio incorporado. Las monedas nunca se convierten, así que un laboratorio en dos proveedores puede tener un total por moneda. Un precio que el proveedor no da aparece como <em>unknown</em>, y el total es entonces un mínimo. La VM de DNS de la cuenta de nube, el hub del overlay y la VM de gateway del overlay de cada cuenta los comparten todos los laboratorios de esa cuenta, por lo que se listan aparte y no entran en el total del laboratorio. El tráfico, las instantáneas y los cargos de licencia de las imágenes nunca se incluyen, y los nodos en un hipervisor propio se omiten.</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>De dónde salen los precios</th>
+<th>Aparece como unknown</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>aws</code></td>
+<td>Price List API, que necesita el permiso <code>pricing:GetProducts</code>: instancia Linux bajo demanda, volumen raíz <code>gp3</code>, una dirección IPv4 pública</td>
+<td>nada</td>
+</tr>
+<tr>
+<td><code>hetzner</code></td>
+<td><code>/server_types</code> y <code>/pricing</code>, precios netos; sin <code>HETZNER_LOCATION</code>, el precio más alto de cualquier ubicación</td>
+<td>nada</td>
+</tr>
+<tr>
+<td><code>gcp</code></td>
+<td>Cloud Billing Catalog: vCPU y memoria E2, disco persistente equilibrado, dirección IPv4 externa</td>
+<td>el cómputo de un nodo con <code>cloud_instance_type</code> explícito</td>
+</tr>
+<tr>
+<td><code>alibaba</code></td>
+<td><code>DescribePrice</code>: tipo de instancia y disco de sistema</td>
+<td>nada</td>
+</tr>
+<tr>
+<td><code>scaleway</code></td>
+<td>la lista de productos de la zona</td>
+<td>la dirección pública</td>
+</tr>
+<tr>
+<td><code>upcloud</code></td>
+<td>la lista de precios de la zona; almacenamiento solo por encima de lo que incluye el plan</td>
+<td>la dirección pública</td>
+</tr>
+<tr>
+<td><code>ovhcloud</code></td>
+<td>el catálogo de nube pública de la filial de la cuenta</td>
+<td>todo, cuando la consumer key no puede leer <code>/me</code></td>
+</tr>
+<tr>
+<td><code>exoscale</code></td>
+<td>Exoscale no documenta ninguna API de precios</td>
+<td>todo</td>
+</tr>
+</tbody>
+</table>
 <h3 id="the-automation-node-in-a-cloud">El nodo de automatización en una nube</h3>
 <p>El nodo de automatización es la máquina en la que se ejecutan los comandos. Puede ser la VM en un host KVM que construye <code>setup_kvm_node.py</code>, un contenedor o un pod (<code>_automation_node</code> en <code>lab.cfg</code>), o una instancia en la nube. En una nube se construye con <code>setup_automation_node.py &lt;lab.json&gt; &lt;nodo&gt;</code>, donde el nodo es un nodo corriente de una definición de laboratorio en un backend de nube: se crea por la misma vía que cualquier otro nodo, y después se ejecuta sobre él por SSH el mismo <code>automation-node-lib.sh configure</code> que recibe una VM de automatización. Una instancia que ya existe con ese nombre solo se configura, no se vuelve a crear, así que ejecutarlo de nuevo es seguro. Un contenedor en un host sin bridge y no configurado como host KVM comparte la red y la dirección del host: no ejecuta un servidor SSH propio, el host recibe envoltorios para los comandos del laboratorio (<code>setup_lab.py</code>, <code>setup_vm.py</code>, …) que los ejecutan dentro de él, y los archivos de laboratorio que se les pasan deben estar bajo <code>/var/lib/lab-in-a-box/labs</code>, que el contenedor comparte.</p>
 <p>La razón para querer uno es la resolución de nombres. Un laboratorio en una cuenta de nube resuelve sus propios nodos a través del servidor DNS de esa misma cuenta, y un nodo de automatización allí sirve la zona del laboratorio por sí mismo, así que nada del laboratorio depende de que una máquina en casa sea alcanzable. Su BIND responde de forma autoritativa para el dominio del laboratorio desde cualquier sitio y solo resuelve de forma recursiva para los rangos privados, de modo que una instancia con el puerto 53 alcanzable desde internet no es un resolver abierto: resolver una VM del laboratorio por nombre necesita una respuesta autoritativa, nunca recursión. El puerto 53 solo es alcanzable si la lista de puertos del nodo lo dice, por ejemplo <code>"aws_open_ports": ["53", "53/udp", "80", "443"]</code>.</p>
@@ -1370,6 +1424,10 @@ build_man_pages.py --installed      # write them again after an upgrade
 <tr>
 <td><a href="https://about.gitlab.com/"><code>gitlab</code></a></td>
 <td>GitLab: un contenedor podman Omnibus independiente (sin Kubernetes) por defecto, o el chart de Helm oficial en un clúster Kubernetes</td>
+</tr>
+<tr>
+<td><a href="https://forgejo.org/"><code>forgejo</code></a></td>
+<td>Forgejo, forja Git autoalojada (repositorios, incidencias, pull requests), con SQLite o un PostgreSQL externo, y un runner de Forgejo Actions opcional en modo podman. En un kcluster o, incluido en un nodo, como contenedor podman</td>
 </tr>
 <tr>
 <td><a href="https://apps.rancher.io/"><code>appcollection</code></a></td>

@@ -225,6 +225,24 @@ the JSON shape add-ons plug into. In short:
 `install_automation_node_scripts.sh`'s deploy loop and the web UI both
 discover a new add-on automatically — no separate registration step.
 
+## Adding a new compute backend
+
+A backend is a `VMBackend` subclass in `libs/backends.py`, listed in `BACKENDS`. Open an issue first (see
+[Before you start](#before-you-start)). One rule is mandatory and enforced by check 171:
+
+**Every cloud backend prices its own nodes.** It overrides `VMBackend.hourly_cost()` in the same change that adds
+it, so the lab cost estimate (`estimate_lab_cost.py`, `libs/lab_cost.py`) covers it from its first release.
+
+1. Return cost lines built with `libs/cloud_prices.py` (`line()`, `priced()`): the compute, the disk where the
+   provider bills it apart from the instance, and the public address where that has a price of its own.
+2. Read every price from the provider's own price mechanism, for the instance type `create_vm()` would create,
+   honouring `cloud_instance_type`. Do not ship a price table.
+3. A price the provider does not give is an unknown line with a note saying why. Never leave the line out and
+   never assume a value. A provider with no price mechanism at all returns one unknown compute line.
+4. State in the method's docstring where the prices come from and which permission reading them needs.
+5. Add the backend to the table in the docs' "What a lab costs on a cloud" section, in every language, and cover
+   the method in `tests/checks/169_cloud_prices_test.py` against a faked provider.
+
 ## Reporting bugs / requesting features
 
 Use the issue templates. For anything that looks like a **security**

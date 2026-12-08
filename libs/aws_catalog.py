@@ -16,13 +16,15 @@ a candidate.
     region_instance_types(run_aws, arch)        -> {type name: (vcpus, memory GiB)}
     region_prices(run_aws, region)              -> {type name: USD per hour}, empty when pricing is unavailable
     cheapest_sufficient(cpu, mem_mb, specs, prices) -> type name, or "" when nothing qualifies
+    ebs_gb_month_price(run_aws, region, type)   -> USD per GiB and month of an EBS volume type
+    public_ipv4_hour_price(run_aws, region)     -> USD per hour of a public IPv4 address in use
 """
 # Part of lab-in-a-box
 # Author/s: Raul Mahiques
 # License: GPLv3
 
 import json
-from typing import Dict, Tuple
+from typing import Dict, Iterator, Tuple
 
 __version__ = "__LABVERSION__"
 
@@ -38,6 +40,27 @@ _PRICE_FILTERS = (
     "Type=TERM_MATCH,Field=preInstalledSw,Value=NA",
     "Type=TERM_MATCH,Field=capacitystatus,Value=Used",
 )
+
+
+def _on_demand_usd(result) -> Iterator[Tuple[dict, float]]:
+    """
+    Every (product attributes, on-demand USD price) in a `pricing get-products` answer. A product with several price
+    dimensions yields its lowest real one: a zero price is a placeholder, not a free product.
+    """
+    for item in (result or {}).get("PriceList") or []:
+        try:
+            entry = json.loads(item) if isinstance(item, str) else item
+            attributes = (entry.get("product") or {}).get("attributes") or {}
+            found = [
+                float(((dimension.get("pricePerUnit") or {}).get("USD")) or 0.0)
+                for term in ((entry.get("terms") or {}).get("OnDemand") or {}).values()
+                for dimension in (term.get("priceDimensions") or {}).values()
+            ]
+        except (ValueError, AttributeError):
+            continue
+        real = [price for price in found if price > 0]
+        if real:
+            yield attributes, min(real)
 
 
 def region_instance_types(run_aws, arch: str = "x86_64") -> Dict[str, Tuple[int, float]]:
@@ -85,21 +108,10 @@ def region_prices(run_aws, region: str, endpoint_region: str = PRICING_ENDPOINT_
     except (RuntimeError, OSError, ValueError):
         return {}
     prices = {}
-    for item in (result or {}).get("PriceList") or []:
-        try:
-            entry = json.loads(item) if isinstance(item, str) else item
-            name = ((entry.get("product") or {}).get("attributes") or {}).get("instanceType")
-            if not name:
-                continue
-            for term in ((entry.get("terms") or {}).get("OnDemand") or {}).values():
-                for dimension in (term.get("priceDimensions") or {}).values():
-                    price = float(((dimension.get("pricePerUnit") or {}).get("USD")) or 0.0)
-                    # A zero price is a placeholder rather than a free instance, and some types carry several
-                    # dimensions, so the lowest real one is the comparable figure.
-                    if price > 0 and (name not in prices or price < prices[name]):
-                        prices[name] = price
-        except (ValueError, AttributeError):
-            continue
+    for attributes, price in _on_demand_usd(result):
+        name = attributes.get("instanceType")
+        if name and (name not in prices or price < prices[name]):
+            prices[name] = price
     return prices
 
 
@@ -118,3 +130,47 @@ def cheapest_sufficient(vm_cpu: int, vm_mem_mb: int, specs: Dict[str, Tuple[int,
         if name in specs and specs[name][0] >= int(vm_cpu) and specs[name][1] >= needed_mem_gib
     ]
     return min(candidates)[1] if candidates else ""
+
+
+def ebs_gb_month_price(run_aws, region: str, volume_type: str,
+                       endpoint_region: str = PRICING_ENDPOINT_REGION) -> float:
+    """
+    The USD price of one GiB of `volume_type` EBS storage (such as "gp3") for one month in `region`.
+
+    Raises RuntimeError, from `run_aws`, when the Price List API cannot be asked, and LookupError when it lists no
+    such volume type for the region.
+    """
+    result = run_aws(
+        "pricing", "get-products",
+        "--service-code", "AmazonEC2",
+        "--filters",
+        "Type=TERM_MATCH,Field=regionCode,Value={}".format(region),
+        "Type=TERM_MATCH,Field=productFamily,Value=Storage",
+        "Type=TERM_MATCH,Field=volumeApiName,Value={}".format(volume_type),
+        region=endpoint_region,
+    )
+    found = [price for _attributes, price in _on_demand_usd(result)]
+    if not found:
+        raise LookupError("AWS lists no {} storage price for {}".format(volume_type, region))
+    return min(found)
+
+
+def public_ipv4_hour_price(run_aws, region: str, endpoint_region: str = PRICING_ENDPOINT_REGION) -> float:
+    """
+    The USD price of one hour of a public IPv4 address attached to a running instance in `region`.
+
+    Raises RuntimeError, from `run_aws`, when the Price List API cannot be asked, and LookupError when it lists no
+    such price for the region.
+    """
+    result = run_aws(
+        "pricing", "get-products",
+        "--service-code", "AmazonVPC",
+        "--filters",
+        "Type=TERM_MATCH,Field=regionCode,Value={}".format(region),
+        "Type=TERM_MATCH,Field=group,Value=VPCPublicIPv4Address",
+        region=endpoint_region,
+    )
+    for attributes, price in _on_demand_usd(result):
+        if str(attributes.get("usagetype", "")).endswith("InUseAddress"):
+            return price
+    raise LookupError("AWS lists no public IPv4 address price for {}".format(region))

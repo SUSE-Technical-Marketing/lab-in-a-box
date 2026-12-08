@@ -46,6 +46,7 @@ import k8s  # noqa: E402
 import targets  # noqa: E402
 import addon_common as ac  # noqa: E402
 import apps  # noqa: E402
+import lab_cost  # noqa: E402
 import lab_examples  # noqa: E402
 import lab_registry  # noqa: E402
 import lab_secrets  # noqa: E402
@@ -152,6 +153,7 @@ class _RunReport:
         self.warnings = []   # list of str
         self.errors = []     # list of str
         self.resources = None  # (cpu, mem_mib, disk_gib, node_count) or None
+        self.cost = []         # lab_cost.render() lines; empty for a lab with no cloud node
         self.secrets = {}      # {label: value}
         self.secrets_file = ""
 
@@ -239,6 +241,9 @@ def print_summary(definition=None):
         cpu, mem, disk, ncount = r.resources
         print("Resources: {} vCPU, {} MiB RAM, {} GiB disk across {} node(s)".format(
             cpu, mem, disk, ncount))
+
+    for line in r.cost:
+        print(line)
 
     if not (r.nodes or r.clusters or r.addons):
         print("  (nothing was provisioned)")
@@ -1283,6 +1288,11 @@ def main():
         _fold_issues_into_report(addon_issues)
         print_summary(definition)
         sys.exit(1)
+
+    # Shown before anything is created, and again in the summary: what the cloud nodes cost while they run.
+    _report.cost = lab_cost.render(lab_cost.estimate(definition, config, defaults), lab_file)
+    for line in _report.cost:
+        lc.log(line)
 
     # Recorded before anything is built, not after: a run that fails halfway has still created VMs, and a lab
     # nothing knows about is one no scheduled reconcile walks and no operator finds again.

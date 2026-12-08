@@ -1078,6 +1078,52 @@ const domChecks = (async () => {
         sandbox.wizardTotalsText(null) === "" && sandbox.wizardTotalsText({ vms: 0 }) === "");
 })();
 
+// -- a handler wired by name is called with the event ------------------------
+// addEventListener("click", fn) calls fn(event). A function whose first parameter means something else then takes
+// the event for it: Download and Save would write the event as the lab. So a function wired by name either takes no
+// parameter, or is one of these, which check the type of what they are given.
+(() => {
+  const CHECK_THEIR_ARGUMENT = ["validateLab", "openCredentials"];
+  const wired = new Set();
+  const byName = /addEventListener\("[a-z]+", ([A-Za-z_$][\w$]*)\)/g;
+  for (let m = byName.exec(src); m; m = byName.exec(src)) wired.add(m[1]);
+  const unsafe = [...wired].filter((name) => typeof sandbox[name] === "function" && sandbox[name].length > 0
+                                             && CHECK_THEIR_ARGUMENT.indexOf(name) < 0);
+  check("no function with parameters of its own is wired by name to an event: " + unsafe.join(", "),
+        unsafe.length === 0);
+  check("the handlers wired by name were found at all", wired.has("createLab") && wired.has("validateLab"));
+
+  const written = [];
+  const querySelector = sandbox.document.querySelector;
+  const labName = makeElement("input");
+  labName.value = "mylab";
+  sandbox.document.querySelector = (sel) => (sel === "#labName" ? labName : makeElement("button"));
+  const state = vm.runInContext("state", sandbox);
+  const saved = { lab: state.lab, Blob: sandbox.Blob, createObjectURL: sandbox.URL.createObjectURL,
+                  revokeObjectURL: sandbox.URL.revokeObjectURL };
+  sandbox.Blob = function (parts) { written.push(parts.join("")); };
+  sandbox.URL.createObjectURL = () => "blob:lab";
+  sandbox.URL.revokeObjectURL = () => {};
+  const anchors = [];
+  const createElement = sandbox.document.createElement;
+  sandbox.document.createElement = (tag) => {
+    const node = createElement(tag);
+    if (tag === "a") { node.click = () => {}; anchors.push(node); }
+    return node;
+  };
+  state.lab = { common: { mydomain: "mydemo.lab" }, nodes: { "n1.mydemo.lab": {} } };
+  sandbox.downloadLab();
+  check("Download writes the canvas's lab, as JSON",
+        written.length === 1 && JSON.stringify(JSON.parse(written[0])) === JSON.stringify(state.lab));
+  check("...into a file named after the lab", anchors.length === 1 && anchors[0].download === "mylab.json");
+  state.lab = saved.lab;
+  sandbox.Blob = saved.Blob;
+  sandbox.URL.createObjectURL = saved.createObjectURL;
+  sandbox.URL.revokeObjectURL = saved.revokeObjectURL;
+  sandbox.document.createElement = createElement;
+  sandbox.document.querySelector = querySelector;
+})();
+
 Promise.all([urlParamChecks(), credentialChecks, domChecks]).then(() => {
   if (failures) {
     console.error(failures + " check(s) failed");
