@@ -1,0 +1,447 @@
+#!/usr/bin/env python3.11
+# Part of lab-in-a-box, it will install Forgejo (a self-hosted Git forge: repositories, issues, pull requests, Actions)
+# Author/s: Raul Mahiques
+# License: GPLv3
+#
+# Schema version: 1.0
+#
+# JSON section: "forgejo" — Forgejo Git forge, on a kcluster or as a podman container on a node
+#   forgejo_deployment       : [OPTIONAL] how it is installed. Unset follows where the lab places it: "kubernetes"
+#                              when a kcluster lists "forgejo" in its addons[], "podman" when only a node does
+#                              (options: podman, kubernetes)
+#   forgejo_admin_user       : [OPTIONAL] name of the administrator account. Forgejo reserves "admin"
+#                              (default: forgejo_admin)
+#   forgejo_admin_password   : [OPTIONAL] password of that account. Unset, one is generated and kept with the lab's
+#                              secrets. In podman mode it is applied when the account is created
+#   forgejo_admin_email      : [OPTIONAL] e-mail address of that account (default: forgejo_admin@example.com)
+#   forgejo_db               : [OPTIONAL] where Forgejo keeps its data: "sqlite" is a file in its own data volume,
+#                              "postgresql" an external PostgreSQL server reached at forgejo_db_host (default: sqlite)
+#                              (options: sqlite, postgresql)
+#   forgejo_db_host          : [OPTIONAL] host[:port] of the PostgreSQL server. Required when forgejo_db is postgresql
+#   forgejo_db_name          : [OPTIONAL] database on that server, which must exist (default: forgejo)
+#   forgejo_db_user          : [OPTIONAL] role Forgejo connects as, which must own that database (default: forgejo)
+#   forgejo_db_password      : [OPTIONAL] password of that role. Required when forgejo_db is postgresql
+#   forgejo_image            : [OPTIONAL] container image, in podman mode (default: codeberg.org/forgejo/forgejo)
+#   forgejo_image_tag        : [OPTIONAL] tag of that image, in podman mode (default: 17)
+#   forgejo_port             : [OPTIONAL] host port the web interface answers on, in podman mode (default: 3000)
+#   forgejo_ssh_port         : [OPTIONAL] host port Git over SSH answers on, in podman mode (default: 2222)
+#   forgejo_data_dir         : [OPTIONAL] host directory holding repositories and settings, in podman mode, so a new
+#                              container keeps them (default: /var/lib/forgejo)
+#   forgejo_chart            : [OPTIONAL] Helm chart, in kubernetes mode
+#                              (default: oci://code.forgejo.org/forgejo-helm/forgejo)
+#   forgejo_version          : [OPTIONAL] version of that chart (empty = latest)
+#   forgejo_ns               : [OPTIONAL] namespace (default: forgejo)
+#   forgejo_shorthn          : [OPTIONAL] hostname prefix of the ingress (default: forgejo)
+#   forgejo_storage_size     : [OPTIONAL] size of the PersistentVolumeClaim holding repositories and settings
+#                              (default: 10Gi)
+#   forgejo_ingress_class    : [OPTIONAL] ingressClassName of the ingress. Unset takes the kcluster's own ingress
+#                              controller; "none" leaves the class off the ingress entirely
+#   forgejo_runner           : [OPTIONAL] "true" also runs a Forgejo Actions runner beside Forgejo, registered to it
+#                              for the whole instance. podman mode only (options: true, false) (default: false)
+#   forgejo_runner_image     : [OPTIONAL] runner container image (default: data.forgejo.org/forgejo/runner)
+#   forgejo_runner_image_tag : [OPTIONAL] tag of that image (default: 13)
+#   forgejo_runner_labels    : [OPTIONAL] comma-separated labels the runner offers, each
+#                              <name>:docker://<image a job runs in>
+#                              (default: docker:docker://docker.io/library/node:lts)
+#
+# Kubernetes mode is Forgejo's own Helm chart on the first server node's kcluster, at
+# http://<forgejo_shorthn>.<kcluster>.<domain>, whose hostname is registered in DNS. Git is reached over HTTP there:
+# the chart's SSH Service stays inside the cluster. In podman mode Forgejo runs as one container on every node that
+# lists "forgejo" in its own addons[], at http://<node>:<forgejo_port>, with Git over SSH on forgejo_ssh_port.
+#
+# With forgejo_db "postgresql" this add-on creates nothing on the server: the database and its role are there
+# before it runs. The lab's own postgresql add-on provides both when its postgresql_db and postgresql_user name
+# them.
+#
+# The runner executes each job in a container of the node's own podman, which it reaches through the podman
+# socket. A job can therefore do on that node whatever podman can, so enable it on a node meant for builds.
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "forgejo",
+    # kubernetes mode is the forgejo Helm chart behind an ingress, podman mode one container on a node.
+    "targets": ["container", "vm", "baremetal"],
+    "layers": ["kubernetes", "standalone-container"],
+    "requires_kubernetes": None,
+    # Repositories live on a PersistentVolumeClaim, and browsers and Git reach Forgejo through an ingress.
+    "requires_cluster": ["storageclass", "ingress"],
+    "aux_services": [],
+    "check": True,
+}
+
+import json
+import secrets
+import shlex
+import sys
+from pathlib import Path
+
+for _candidate in ("/usr/local/lib/lab_creation", str(Path(__file__).resolve().parent.parent / "libs")):
+    if Path(_candidate).is_dir() and _candidate not in sys.path:
+        sys.path.insert(0, _candidate)
+
+import addon_common as ac  # noqa: E402
+import apps  # noqa: E402
+import k8s  # noqa: E402
+import lab_secrets  # noqa: E402
+import placement  # noqa: E402
+import podman_service as ps  # noqa: E402
+import primary  # noqa: E402
+from lab_creation import die, setup_helm, ssh_output, ssh_run  # noqa: E402
+
+DEFAULT_IMAGE = "codeberg.org/forgejo/forgejo"
+DEFAULT_IMAGE_TAG = "17"
+DEFAULT_PORT = 3000
+DEFAULT_SSH_PORT = 2222
+DEFAULT_DATA_DIR = "/var/lib/forgejo"
+DEFAULT_CHART = "oci://code.forgejo.org/forgejo-helm/forgejo"
+DEFAULT_NS = "forgejo"
+DEFAULT_SHORTHN = "forgejo"
+DEFAULT_STORAGE_SIZE = "10Gi"
+DEFAULT_ADMIN_USER = "forgejo_admin"
+DEFAULT_ADMIN_EMAIL = "forgejo_admin@example.com"
+DEFAULT_DB_NAME = "forgejo"
+DEFAULT_DB_USER = "forgejo"
+DEFAULT_RUNNER_IMAGE = "data.forgejo.org/forgejo/runner"
+DEFAULT_RUNNER_IMAGE_TAG = "13"
+DEFAULT_RUNNER_LABELS = "docker:docker://docker.io/library/node:lts"
+
+SQLITE = "sqlite"
+POSTGRESQL = "postgresql"
+DATABASES = (SQLITE, POSTGRESQL)
+
+CONTAINER = "forgejo"
+RUNNER_CONTAINER = "forgejo-runner"
+RELEASE = "forgejo"
+# What the image listens on, where it keeps its data, the account its commands run as, and its health route.
+CONTAINER_PORT = 3000
+CONTAINER_SSH_PORT = 22
+CONTAINER_DATA = "/data"
+CONTAINER_USER = "git"
+HEALTH = "/api/healthz"
+# Root-only on the node: the secrets podman hands to the container, and the runner's own directory.
+ENV_FILE = "/etc/forgejo/env"
+RUNNER_DIR = "/var/lib/forgejo-runner"
+RUNNER_CONFIG = "config.yml"
+PODMAN_SOCKET = "/run/podman/podman.sock"
+# Where the runner image expects a container engine.
+RUNNER_ENGINE_SOCKET = "/var/run/docker.sock"
+ADMIN_PASSWORD_ENV = "FORGEJO_ADMIN_PASSWORD"
+DB_PASSWORD_ENV = "FORGEJO__database__PASSWD"
+RUNNER_SECRET_ENV = "FORGEJO_RUNNER_SECRET"
+# Forgejo takes a runner's secret as 40 hexadecimal characters.
+RUNNER_SECRET_BYTES = 20
+# How long a fresh container gets to answer.
+START_WAIT = 300
+
+
+def image(cfg: dict) -> str:
+    """The Forgejo image and tag a podman-mode lab runs."""
+    return "{}:{}".format(cfg.get("forgejo_image") or DEFAULT_IMAGE, cfg.get("forgejo_image_tag") or DEFAULT_IMAGE_TAG)
+
+
+def runner_image(cfg: dict) -> str:
+    """The runner image and tag the lab runs."""
+    return "{}:{}".format(cfg.get("forgejo_runner_image") or DEFAULT_RUNNER_IMAGE,
+                          cfg.get("forgejo_runner_image_tag") or DEFAULT_RUNNER_IMAGE_TAG)
+
+
+def fqdn(cfg: dict, clu_name: str, mydomain: str) -> str:
+    """The hostname the ingress answers for."""
+    return ".".join(p for p in (str(cfg.get("forgejo_shorthn") or DEFAULT_SHORTHN), clu_name, mydomain) if p)
+
+
+def admin_user(cfg: dict) -> str:
+    """The administrator account's name."""
+    return str(cfg.get("forgejo_admin_user") or DEFAULT_ADMIN_USER)
+
+
+def admin_email(cfg: dict) -> str:
+    """The administrator account's e-mail address."""
+    return str(cfg.get("forgejo_admin_email") or DEFAULT_ADMIN_EMAIL)
+
+
+def database(cfg: dict) -> str:
+    """forgejo_db as the lab wrote it, lower-cased; "sqlite" when unset."""
+    return str(cfg.get("forgejo_db") or SQLITE).strip().lower()
+
+
+def runner_enabled(cfg: dict) -> bool:
+    """Whether the lab asks for an Actions runner."""
+    return str(cfg.get("forgejo_runner") or "false").strip().lower() == "true"
+
+
+def runner_labels(cfg: dict) -> list:
+    """The labels the runner offers, one per entry."""
+    return [label.strip() for label in str(cfg.get("forgejo_runner_labels") or DEFAULT_RUNNER_LABELS).split(",")
+            if label.strip()]
+
+
+def database_settings(cfg: dict) -> dict:
+    """
+    Forgejo's [database] settings without the password, keyed as app.ini names them: SQLite's type alone, or the
+    PostgreSQL server, database and role the lab names.
+    """
+    if database(cfg) == SQLITE:
+        return {"DB_TYPE": "sqlite3"}
+    return {"DB_TYPE": "postgres", "HOST": str(cfg.get("forgejo_db_host") or ""),
+            "NAME": str(cfg.get("forgejo_db_name") or DEFAULT_DB_NAME),
+            "USER": str(cfg.get("forgejo_db_user") or DEFAULT_DB_USER)}
+
+
+def require_database(cfg: dict) -> None:
+    """Stop the run when forgejo_db is unknown, or is postgresql without the server or the password to reach it."""
+    if database(cfg) not in DATABASES:
+        die("forgejo: forgejo_db '{}' is invalid: use one of: {}".format(database(cfg), ", ".join(DATABASES)))
+    if database(cfg) == POSTGRESQL and not (cfg.get("forgejo_db_host") and cfg.get("forgejo_db_password")):
+        die("forgejo: forgejo_db is postgresql, which needs forgejo_db_host and forgejo_db_password")
+
+
+# ── kubernetes mode ──────────────────────────────────────────────────────────
+
+def chart_values(cfg: dict, host: str, admin_password: str, ingress_class: str = "") -> dict:
+    """The values the chart is installed with: the administrator, the database, the ingress and the volume size."""
+    db = database_settings(cfg)
+    if database(cfg) == POSTGRESQL:
+        db["PASSWD"] = str(cfg.get("forgejo_db_password") or "")
+    ingress = {"enabled": True, "hosts": [{"host": host, "paths": [{"path": "/", "pathType": "Prefix",
+                                                                     "port": "http"}]}]}
+    if ingress_class:
+        ingress["className"] = ingress_class
+    return {
+        "gitea": {
+            "admin": {"username": admin_user(cfg), "password": admin_password, "email": admin_email(cfg)},
+            "config": {"database": db},
+        },
+        "ingress": ingress,
+        "persistence": {"size": str(cfg.get("forgejo_storage_size") or DEFAULT_STORAGE_SIZE)},
+    }
+
+
+def helm_command(cfg: dict, ns: str) -> str:
+    """The idempotent Helm command; it reads its values on stdin, so no password is on a command line."""
+    version = " --version {}".format(shlex.quote(str(cfg["forgejo_version"]))) if cfg.get("forgejo_version") else ""
+    return "helm upgrade --install {} {} --namespace {}{} --wait --timeout 10m -f -".format(
+        RELEASE, shlex.quote(str(cfg.get("forgejo_chart") or DEFAULT_CHART)), shlex.quote(ns), version)
+
+
+def deployed_admin_password(hostname: str, ns: str) -> str:
+    """The administrator password the release on the kcluster was installed with, "" when there is no release."""
+    values = ssh_run(hostname, "helm get values {} --namespace {} -o json 2>/dev/null".format(RELEASE, shlex.quote(ns)),
+                     check=False, capture=True).stdout or ""
+    try:
+        return str(json.loads(values)["gitea"]["admin"]["password"])
+    except (ValueError, KeyError, TypeError):
+        return ""
+
+
+def setup_forgejo(hostname: str, clu_name: str, mydomain: str, cfg: dict, ingress_class: str = "") -> str:
+    """Install Forgejo on the kcluster `hostname` belongs to, and return the hostname its ingress answers for."""
+    require_database(cfg)
+    if runner_enabled(cfg):
+        die("forgejo: forgejo_runner needs podman mode: list forgejo on a node, or leave forgejo_runner unset")
+    ns = ac.require_k8s_name(cfg, "forgejo_ns", DEFAULT_NS)
+    host = fqdn(cfg, clu_name, mydomain)
+    given_password = str(cfg.get("forgejo_admin_password") or "")
+    password = given_password or deployed_admin_password(hostname, ns) or secrets.token_urlsafe(18)
+    ssh_run(hostname, ac.namespace_command(ns))
+    print("- Installing the Forgejo chart in namespace {}, behind {}".format(ns, host))
+    ssh_run(hostname, helm_command(cfg, ns),
+            input_text=json.dumps(chart_values(cfg, host, password, ingress_class)))
+    url = "http://{}".format(host)
+    print("Forgejo installed at {}: log in as {}".format(url, admin_user(cfg)))
+    if not given_password:
+        lab_secrets.report("forgejo {} password ({})".format(admin_user(cfg), url), password)
+    return host
+
+
+# ── podman mode ──────────────────────────────────────────────────────────────
+
+def container_env(cfg: dict, hostname: str) -> dict:
+    """The settings the container is started with, none of them secret: its own address and its database."""
+    port = int(cfg.get("forgejo_port") or DEFAULT_PORT)
+    env = {
+        "USER_UID": "1000",
+        "USER_GID": "1000",
+        "FORGEJO__security__INSTALL_LOCK": "true",
+        "FORGEJO__server__DOMAIN": hostname,
+        "FORGEJO__server__ROOT_URL": placement.node_url(hostname, port, "/"),
+        "FORGEJO__server__SSH_DOMAIN": hostname,
+        "FORGEJO__server__SSH_PORT": str(cfg.get("forgejo_ssh_port") or DEFAULT_SSH_PORT),
+    }
+    env.update({"FORGEJO__database__{}".format(key): value for key, value in database_settings(cfg).items()})
+    return env
+
+
+def node_secrets(hostname: str, cfg: dict) -> dict:
+    """
+    The secrets of the Forgejo on `hostname`, by the name the container reads each under: the lab's own value, else
+    the one a previous run left in the node's env file, else a new one. The runner's is there only when the lab
+    asks for a runner, the database's only with PostgreSQL.
+    """
+    values = {ADMIN_PASSWORD_ENV: str(cfg.get("forgejo_admin_password") or "")
+              or ps.env_value(hostname, ENV_FILE, ADMIN_PASSWORD_ENV) or secrets.token_urlsafe(18)}
+    if database(cfg) == POSTGRESQL:
+        values[DB_PASSWORD_ENV] = str(cfg.get("forgejo_db_password") or "")
+    if runner_enabled(cfg):
+        values[RUNNER_SECRET_ENV] = (ps.env_value(hostname, ENV_FILE, RUNNER_SECRET_ENV)
+                                     or secrets.token_hex(RUNNER_SECRET_BYTES))
+    return values
+
+
+def forgejo_exec(command: str, stdin: bool = False) -> str:
+    """The podman command that runs `command`, a Forgejo command line, inside the container as Forgejo's own user."""
+    return "podman exec {}--user {} {} {}".format("-i " if stdin else "", CONTAINER_USER, CONTAINER, command)
+
+
+def ensure_admin(hostname: str, cfg: dict) -> bool:
+    """
+    Create the administrator account on `hostname` unless it is there. The password is read inside the container
+    from its own environment. True when the account was created by this call.
+    """
+    user = admin_user(cfg)
+    listed = ssh_output(hostname, forgejo_exec("forgejo admin user list --admin"))
+    if any(user in line.split() for line in listed.splitlines()):
+        return False
+    create = 'forgejo admin user create --admin --username {} --email {} --password "${}"'.format(
+        shlex.quote(user), shlex.quote(admin_email(cfg)), ADMIN_PASSWORD_ENV)
+    ssh_run(hostname, forgejo_exec("sh -c {}".format(shlex.quote(create))))
+    return True
+
+
+def runner_config(url: str, uuid: str, secret: str, labels: list) -> str:
+    """The runner's configuration file: the labels it offers and its registration with the Forgejo at `url`."""
+    return json.dumps({
+        "runner": {"labels": list(labels)},
+        "server": {"connections": {CONTAINER: {"url": url, "uuid": uuid, "token": secret}}},
+    }, indent=2) + "\n"
+
+
+def setup_runner_podman(hostname: str, cfg: dict, url: str, secret: str) -> None:
+    """
+    Register a runner named after `hostname` with the Forgejo at `url`, for the whole instance, and run it as a
+    container whose jobs are containers of the node's own podman.
+    """
+    uuid = ssh_run(hostname, forgejo_exec("forgejo forgejo-cli actions register --name {} --secret-stdin".format(
+        shlex.quote(hostname)), stdin=True), input_text=secret, capture=True).stdout.strip()
+    ssh_run(hostname, "systemctl enable --now podman.socket")
+    ssh_run(hostname, "mkdir -p {d} && chmod 0700 {d}".format(d=shlex.quote(RUNNER_DIR)))
+    ssh_run(hostname, "umask 077 && cat > {}/{}".format(shlex.quote(RUNNER_DIR), RUNNER_CONFIG),
+            input_text=runner_config(url, uuid, secret, runner_labels(cfg)))
+    ps.deploy(hostname, RUNNER_CONTAINER, runner_image(cfg), description="Forgejo Actions runner (lab-in-a-box)",
+              env={"DOCKER_HOST": "unix://{}".format(RUNNER_ENGINE_SOCKET)},
+              volumes=["{}:{}:Z".format(RUNNER_DIR, CONTAINER_DATA),
+                       "{}:{}".format(PODMAN_SOCKET, RUNNER_ENGINE_SOCKET)],
+              # The podman socket is root's, and SELinux keeps a confined container away from it.
+              options=["--user 0:0", "--security-opt label=disable"],
+              args=["forgejo-runner", "daemon", "--config", "{}/{}".format(CONTAINER_DATA, RUNNER_CONFIG)])
+    print("Forgejo Actions runner {} registered with {}, offering: {}".format(
+        hostname, url, ", ".join(runner_labels(cfg))))
+
+
+def setup_forgejo_podman(hostname: str, cfg: dict) -> str:
+    """Run Forgejo as a podman container on `hostname` from the section `cfg`; returns its URL."""
+    require_database(cfg)
+    port = int(cfg.get("forgejo_port") or DEFAULT_PORT)
+    ssh_port = int(cfg.get("forgejo_ssh_port") or DEFAULT_SSH_PORT)
+    data_dir = str(cfg.get("forgejo_data_dir") or DEFAULT_DATA_DIR)
+    url = placement.node_url(hostname, port)
+    node_values = node_secrets(hostname, cfg)
+    ps.write_env_file(hostname, ENV_FILE, node_values)
+    ssh_run(hostname, "mkdir -p {}".format(shlex.quote(data_dir)))
+    ps.deploy(hostname, CONTAINER, image(cfg), description="Forgejo Git forge (lab-in-a-box)",
+              ports=["{}:{}".format(port, CONTAINER_PORT), "{}:{}".format(ssh_port, CONTAINER_SSH_PORT)],
+              env=container_env(cfg, hostname), env_file=ENV_FILE,
+              volumes=["{}:{}:Z".format(data_dir, CONTAINER_DATA)])
+    if not ps.wait_for_http(hostname, "http://127.0.0.1:{}{}".format(port, HEALTH), timeout=START_WAIT,
+                            what="Forgejo"):
+        die("forgejo: Forgejo on {} did not answer within {} seconds: see podman logs {}".format(
+            hostname, START_WAIT, CONTAINER))
+    created = ensure_admin(hostname, cfg)
+    print("Forgejo on {}: {}: log in as {}".format(hostname, url, admin_user(cfg)))
+    print("Git over SSH: ssh://git@{}:{}/<owner>/<repository>.git".format(hostname, ssh_port))
+    if created and not cfg.get("forgejo_admin_password"):
+        lab_secrets.report("forgejo {} password ({})".format(admin_user(cfg), url), node_values[ADMIN_PASSWORD_ENV])
+    if runner_enabled(cfg):
+        setup_runner_podman(hostname, cfg, url, node_values[RUNNER_SECRET_ENV])
+    print("The node itself must allow traffic on ports {} and {}: this add-on manages no firewall or security "
+          "group".format(port, ssh_port))
+    return url
+
+
+# ── --check ──────────────────────────────────────────────────────────────────
+
+def _check(c):
+    """Compare the deployed Forgejo with the lab's own "forgejo" section."""
+    cfg = c.definition.get("forgejo", {}) or {}
+    host = c.vm_name
+    if not host:
+        c.fail("no target node to check: $_vm_name names none")
+        return
+    if placement.deployment(c.definition, "forgejo", cfg) == placement.KUBERNETES:
+        c.helm_release(host, RELEASE, c.get("forgejo", "forgejo_ns", DEFAULT_NS),
+                       version=cfg.get("forgejo_version") or "")
+        return
+    node_cfg = k8s.addon_node_config(c.definition, "forgejo", host)
+    containers = [(CONTAINER, image(node_cfg))]
+    if runner_enabled(node_cfg):
+        containers.append((RUNNER_CONTAINER, runner_image(node_cfg)))
+    for name, expected_image in containers:
+        c.expect("the {} container on {}".format(name, host), "running",
+                 "running" if ps.is_running(host, name) else "absent")
+        c.expect("the image of the {} container".format(name), expected_image, ps.container_image(host, name))
+
+
+# ── validation ───────────────────────────────────────────────────────────────
+
+def _validate(v):
+    cfg = v.definition.get("forgejo", {}) or {}
+    v.vns("forgejo")
+    v.vver("forgejo")
+    v.vport("forgejo", "forgejo_port")
+    v.vport("forgejo", "forgejo_ssh_port")
+    v.vsize("forgejo", "forgejo_storage_size")
+    v.vbool("forgejo", "forgejo_runner")
+    placement.validate(v, "forgejo")
+    if admin_user(cfg) == "admin":
+        v.errors.append("[ERROR] forgejo.forgejo_admin_user 'admin' is reserved by Forgejo: use another name")
+    if database(cfg) not in DATABASES:
+        v.errors.append("[ERROR] forgejo.forgejo_db '{}' is invalid: use one of: {}".format(
+            database(cfg), ", ".join(DATABASES)))
+    if database(cfg) == POSTGRESQL:
+        v.vreq("forgejo", "forgejo_db_host")
+        v.vreq("forgejo", "forgejo_db_password")
+    if runner_enabled(cfg) and placement.deployment(v.definition, "forgejo", cfg) == placement.KUBERNETES:
+        v.errors.append("[ERROR] forgejo.forgejo_runner needs podman mode: list forgejo on a node, or leave "
+                        "forgejo_runner unset")
+
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN, check_fn=_check)
+
+    if len(sys.argv) < 2:
+        print("Usage: {} <lab-file>".format(Path(sys.argv[0]).name))
+        sys.exit(1)
+    definition = primary.load_definition(sys.argv[1])
+    cfg = definition.get("forgejo", {}) or {}
+    if placement.deployment(definition, "forgejo", cfg) != placement.KUBERNETES:
+        for vm_name in placement.podman_nodes(definition, "forgejo"):
+            setup_forgejo_podman(vm_name, k8s.addon_node_config(definition, "forgejo", vm_name))
+        return
+
+    target = k8s.first_server_node(definition)
+    if not target:
+        sys.exit(1)
+    vm_name, _ssh_cmd = target
+    clu_name = k8s.get_vm_kcluster(definition, vm_name)
+    clu_cfg = k8s.load_kclu_vars(definition, clu_name) if clu_name else {}
+    ingress_class = cfg.get("forgejo_ingress_class") or (
+        k8s.cluster_choice(definition, clu_name, apps.CLUSTER_INGRESS) if clu_name else "")
+    setup_helm(vm_name, clu_name, online=definition.get("common", {}).get("online") == "1")
+    host = setup_forgejo(vm_name, clu_name, clu_cfg.get("mydomain", ""), cfg,
+                         ingress_class="" if ingress_class == "none" else ingress_class)
+    ac.register_service_dns(definition, clu_name, host)
+
+
+if __name__ == "__main__":
+    main()

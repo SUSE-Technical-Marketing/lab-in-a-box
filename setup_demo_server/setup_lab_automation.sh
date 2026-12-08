@@ -409,7 +409,7 @@ etc-ssh:/etc/ssh named:/var/lib/named root:/root provisioning:/srv/www/htdocs/la
 # lab files given to the host's wrappers (install_host_wrappers) must be under it.
 _LABS_DIR=/var/lib/lab-in-a-box/labs
 # The lab commands the host gets a wrapper for in that mode, and the line that marks a file as one of those wrappers.
-_HOST_WRAPPED="setup_lab.py setup_vm.py destroy_vm.py destroy_lab.py check_lab.py check_addon.py vm_power.py
+_HOST_WRAPPED="setup_lab.py setup_vm.py destroy_vm.py destroy_lab.py check_lab.py estimate_lab_cost.py check_addon.py vm_power.py
 migrate_config.py setup_credentials.py overlay_ctl.py build_lab_usb.py upgrade_lab_in_a_box lab-builder-passwd"
 _WRAPPER_MARK="# lab-in-a-box host wrapper"
 

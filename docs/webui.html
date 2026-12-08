@@ -744,7 +744,7 @@ on the static GitHub Pages build they are hidden, and Credentials is greyed out.
 <tr>
 <td>POST</td>
 <td><code>admin?action=validate-credentials</code></td>
-<td><code>{ "config": {…}, "passphrase": "…" }</code> → validate with the lab's cloud account credentials, through <code>lab-builder-helper</code></td>
+<td><code>{ "config": {…}, "passphrase": "…" }</code> → validate with the lab's cloud account credentials, through <code>lab-builder-helper</code>. A valid lab with cloud nodes is answered with its cost estimate as well: the report's lines at the end of <code>"output"</code>, shown under the validation result, and the estimate itself in <code>"cost"</code> (see <a href="index.html#what-a-lab-costs">What a lab costs on a cloud</a>). The public <code>api?action=validate</code> never estimates a cost, since it reads no credential</td>
 </tr>
 <tr>
 <td>GET</td>
