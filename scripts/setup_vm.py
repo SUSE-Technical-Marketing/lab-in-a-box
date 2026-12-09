@@ -340,6 +340,8 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
         open_ports=open_ports,
         # nested_virtualization: "true" lets the VM run virtual machines of its own. A Harvester node always gets it.
         nested_virtualization=harvester.NESTED_VIRTUALIZATION if harv_clu else env.get("nested_virtualization") or "",
+        # extra_disks: the additional empty disks of the node, created with it and removed with it.
+        data_disks=backends.data_disks_of(definition, vm_name),
         # Where installers fetch their answer files from the automation node, and whether its certificate is verified. See
         # libs/provisioning.py.
         provisioning_base_url=env.get("PROVISIONING_BASE_URL", ""),

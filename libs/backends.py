@@ -472,6 +472,10 @@ class VMBackend(object):
     gpu_model = ""
     SIZES_GPUS = False
 
+    # Whether create_vm() creates the additional empty disks a lab asks for (extra_disks, its data_disks argument)
+    # and they are removed with the VM. A backend that leaves this False is refused such a node.
+    DATA_DISKS = False
+
     # The account setting that names where this backend creates its VMs (a region, a zone), "" when it has none, and
     # whether a node's location may name another place than the account's. It may not where the account's network
     # belongs to its place. See placed_config().
@@ -801,6 +805,7 @@ class LibvirtBackend(VMBackend):
     """
 
     NESTED_VIRTUALIZATION = True
+    DATA_DISKS = True
 
     def __init__(self, virt_srv, remote_host=None, iso_loc=None, vm_img_loc=None, lab_setup_path=None):
         self.virt_srv = virt_srv
@@ -1209,6 +1214,7 @@ class LibvirtBackend(VMBackend):
                            # without a trailing **kwargs, so it needs every cloud-only kwarg
                            # listed explicitly or setup_vm.py's unconditional call breaks it.
         nested_virtualization="",  # "true" gives the VM the host's own CPU, see below
+        data_disks=None,  # the lab's extra_disks: [{"size": GiB, ...}], an image file each, see below
         provisioning_base_url="",  # lab_creation.cfg's PROVISIONING_BASE_URL, see libs/provisioning.py
         provisioning_tls_verify="",  # lab_creation.cfg's PROVISIONING_TLS_VERIFY, see libs/provisioning.py
         boot_kernel="", boot_initrd="", boot_cmdline="", boot_media="",  # config_method "kernel_iso" only
@@ -1232,6 +1238,10 @@ class LibvirtBackend(VMBackend):
 
         extra_disks entries look like "/dev/sdb,bus=scsi" or "UUID=xxx,bus=sata": a path or UUID= reference, with an
         optional per-disk bus override.
+
+        data_disks entries (see data_disks_of()) each become an empty image file of that size next to the VM's own,
+        "<vm>-data<N>.qcow2", allocated in full like the system disk and removed with the VM. Their "type" and
+        "iops" say nothing on a hypervisor and are not read.
 
         nested_virtualization "true" adds --cpu host-passthrough, so the guest sees the host CPU's virtualization
         extensions and can run virtual machines of its own. The hypervisor's KVM module must itself allow nesting.
@@ -1266,6 +1276,12 @@ class LibvirtBackend(VMBackend):
                 dsk_path = lookup.stdout.strip()
             extra_bus = dsk_bus_override or vm_dsk_bus or "virtio"
             extra_disk_args += ["--disk", "path={},bus={}".format(dsk_path, extra_bus)]
+
+        data_disk_args = []
+        for number, disk in enumerate(data_disks or [], 1):
+            data_disk_args += ["--disk", "size={},path={}/{}-data{}.qcow2,sparse=no,bus={}".format(
+                disk["size"], vm_img_loc, vm_name, number, vm_dsk_bus or "virtio")]
+        extra_disk_args += data_disk_args
 
         extra_fs_args = []
         for fs in (extra_filesystems or []):
@@ -1426,14 +1442,15 @@ class LibvirtBackend(VMBackend):
 
         elif config_method == "netboot":
             r = self._virt_install(*netinstall.netboot_vm_args(
-                vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics()), *cpu_args)
+                vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics()),
+                *(cpu_args + data_disk_args))
             if r.returncode != 0:
                 die("virt-install (netboot) failed for '{}'".format(vm_name))
 
         elif config_method == "kernel_iso":
             r = self._virt_install(*netinstall.kernel_iso_vm_args(
                 vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics(),
-                boot_kernel, boot_initrd, boot_cmdline, boot_media), *cpu_args)
+                boot_kernel, boot_initrd, boot_cmdline, boot_media), *(cpu_args + data_disk_args))
             if r.returncode != 0:
                 die("virt-install (kernel_iso) failed for '{}'".format(vm_name))
             if not _lc.reset_to_disk_boot(remote_host, self.virt_srv, vm_name):
@@ -6656,6 +6673,36 @@ def gpu_problems(definition: dict, config: dict, vm_names) -> tuple:
     return errors, warnings
 
 
+def data_disks_of(definition: dict, vm_name: str) -> list:
+    """
+    The additional disks the lab asks for node `vm_name`: its extra_disks, else common's, as
+    [{"size": GiB, "type": "standard" | "ssd" | "fast" | "", "iops": int or 0}]. An entry without a whole,
+    positive size is left out; the schema validation reports it.
+    """
+    node = (definition.get("nodes") or {}).get(vm_name) or {}
+    listed = node.get("extra_disks") if "extra_disks" in node else (definition.get("common") or {}).get("extra_disks")
+    disks = []
+    for entry in listed if isinstance(listed, list) else []:
+        size = str(entry.get("size") or "") if isinstance(entry, dict) else ""
+        if size.isdigit() and int(size):
+            iops = str(entry.get("iops") or "")
+            disks.append({"size": int(size), "type": str(entry.get("type") or ""),
+                          "iops": int(iops) if iops.isdigit() else 0})
+    return disks
+
+
+def data_disk_problems(definition: dict, config: dict, vm_names) -> list:
+    """The nodes among `vm_names` that ask for extra_disks on a backend that creates none, as sentences."""
+    out = []
+    for vm_name in vm_names:
+        if not data_disks_of(definition, vm_name):
+            continue
+        name = effective_backend_name(definition, config, vm_name)
+        if name in BACKENDS and not BACKENDS[name].DATA_DISKS:
+            out.append("node '{}': backend '{}' does not create extra_disks".format(vm_name, name))
+    return out
+
+
 def place_problem(backend, backend_name: str, label: str, refresh: bool = False) -> str:
     """
     Why location `label` cannot be used on `backend` (an instance of backend `backend_name`): "" when the label has
@@ -6776,7 +6823,8 @@ def get_backend(definition, config, vm_name, for_existing=False, vm_img_loc=None
     inst.gpus, inst.gpu_model = gpus_of(definition, vm_name)
     if not for_existing:
         gpu_errors, gpu_warnings = gpu_problems(definition, config, [vm_name])
-        for problem in arch_problems(definition, config, [vm_name]) + gpu_errors:
+        for problem in (arch_problems(definition, config, [vm_name]) + gpu_errors
+                        + data_disk_problems(definition, config, [vm_name])):
             die(problem)
         for warning in gpu_warnings:
             _lc.warn(warning)

@@ -15,10 +15,29 @@ LAB_SCHEMA_VERSION is its own schema version, recorded in schemas/compatibility.
 __version__ = "__LABVERSION__"
 
 
-LAB_SCHEMA_VERSION = "7.2"
+LAB_SCHEMA_VERSION = "7.3"
 
 # A user name an ssh_authorized_keys entry may name (libs/ssh_keys.py).
 SSH_KEY_USER_PATTERN = r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$"
+
+
+DISK_TYPES = ["standard", "ssd", "fast"]
+
+
+def _extra_disks_field(description: str) -> dict:
+    """The extra_disks field: a list of additional empty disks, each {"size", "type", "iops"}."""
+    return {
+        "name": "extra_disks", "required": False, "type": "array", "description": description,
+        "item_fields": [
+            {"name": "size", "required": True, "type": "integer", "min": 1, "description": "Size of the disk in GiB"},
+            {"name": "type", "required": False, "type": "string", "enum": DISK_TYPES,
+             "description": "Class of storage: standard (cheapest), ssd or fast (highest performance); each target "
+                            "uses its own storage of that class, and libvirt ignores it"},
+            {"name": "iops", "required": False, "type": "integer", "min": 1,
+             "description": "Provisioned IOPS, where the target's storage of that class lets them be chosen; ignored "
+                            "elsewhere"},
+        ],
+    }
 
 
 def _ssh_authorized_keys_field(description: str) -> dict:
@@ -65,6 +84,7 @@ def base_lab_schema():
                     {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Processor architecture of the VMs, x86_64 when omitted. A product name in SOURCE_IMAGE gives that architecture's image on every target. libvirt: the KVM host must have that architecture; aws: an instance type of that architecture is chosen; any other cloud backend: arm64 needs the type named in cloud_instance_type"},
                     {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "How many GPUs each VM has, none when omitted. aws: the cheapest instance type with at least that many is chosen; any other cloud backend: needs the GPU type named in cloud_instance_type; libvirt and harvester: ignored with a warning, a GPU of the host is not passed to a VM"},
                     {"name": "VM_GPU_MODEL", "required": False, "type": "string", "description": "With VM_GPU: the kind of GPU, as a part of its maker and model, whatever the case (\"nvidia\", \"T4\", \"L4\"); any kind when omitted"},
+                    _extra_disks_field("Additional empty disks each VM gets besides its system disk (VM_DSK), one entry per disk: [{\"size\": 200, \"type\": \"fast\"}]. libvirt: an image file per disk next to the VM's own; removed with the VM. A backend that does not create extra disks refuses the node"),
                     {"name": "mymask", "required": False, "type": "integer", "description": "Network prefix length (default: auto-detected from host)"},
                     {"name": "mygw", "required": False, "type": "string", "pattern": r"^(\d{1,3}\.){3}\d{1,3}$", "description": "Default gateway IP (default: auto-detected)"},
                     {"name": "mydns", "required": False, "type": "string", "pattern": r"^(\d{1,3}\.){3}\d{1,3}$", "description": "DNS server IP (default: auto-detected)"},
@@ -139,6 +159,7 @@ def base_lab_schema():
                     {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Overrides common.VM_ARCH for this node only"},
                     {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "Overrides common.VM_GPU for this node only"},
                     {"name": "VM_GPU_MODEL", "required": False, "type": "string", "description": "Overrides common.VM_GPU_MODEL for this node only"},
+                    _extra_disks_field("Replaces common.extra_disks for this node only"),
                     {"name": "VM_BOOT", "required": False, "type": "string", "enum": ["uefi", "firmware=bios", "bios", "uefi=off", "hd"], "description": "Overrides common.VM_BOOT for this node only"},
                     {"name": "VM_DSK_BUS", "required": False, "type": "string", "enum": ["virtio", "scsi", "sata", "usb", "ide"], "description": "Overrides common.VM_DSK_BUS for this node only"},
                     {"name": "VM_NET_MODEL", "required": False, "type": "string", "enum": ["virtio", "e1000", "e1000e", "rtl8139", "vmxnet3", "ne2k_pci"], "description": "Overrides common.VM_NET_MODEL for this node only"},

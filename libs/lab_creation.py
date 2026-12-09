@@ -761,11 +761,13 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
         err(problem)
-    from backends import arch_problems, gpu_problems, location_problems, nested_virtualization_problems
+    from backends import (arch_problems, data_disk_problems, gpu_problems, location_problems,
+                          nested_virtualization_problems)
     gpu_errors, gpu_warnings = gpu_problems(definition, config, nodes_to_check)
     for problem in (nested_virtualization_problems(definition, config, nodes_to_check)
                     + location_problems(definition, config, nodes_to_check)
-                    + arch_problems(definition, config, nodes_to_check) + gpu_errors):
+                    + arch_problems(definition, config, nodes_to_check) + gpu_errors
+                    + data_disk_problems(definition, config, nodes_to_check)):
         err(problem)
     for warning in gpu_warnings:
         warn(warning)
@@ -2032,7 +2034,7 @@ def kvm_host_space(host, iso_loc, vm_img_loc, vm_names, downloads):
 def kvm_space_shortfall(spaces, vm_disks_gib, keep=False):
     """
     Why the KVM hosts cannot hold a lab, as one sentence, or "" when they can. `spaces` maps each host to its
-    kvm_host_space(); `vm_disks_gib` maps each VM the lab creates there to its VM_DSK in GiB.
+    kvm_host_space(); `vm_disks_gib` maps each VM the lab creates there to its disks in GiB, VM_DSK plus extra_disks.
 
     Needed: every VM's full disk, plus on each host the images it still has to download. Available: the free space
     of every host, plus what the lab's own existing disk files occupy, since those VMs are destroyed and recreated.

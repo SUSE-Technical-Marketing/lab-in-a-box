@@ -507,8 +507,8 @@ def validate_addon_configs(definition, lab_file, issues_out=None):
 def phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep):
     """
     Stop before anything is created when the KVM hosts cannot hold the lab: the disks of every VM it creates there
-    plus the base images still to download, against the hosts' free space (lc.kvm_space_shortfall()). A host that
-    does not answer is skipped with a warning; the preflight reports it.
+    (VM_DSK and extra_disks) plus the base images still to download, against the hosts' free space
+    (lc.kvm_space_shortfall()). A host that does not answer is skipped with a warning; the preflight reports it.
     """
     common = definition.get("common") or {}
     vm_disks, hosts = {}, set()
@@ -521,7 +521,8 @@ def phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep):
         if not on_kvm or targets.is_existing_node(node):
             continue
         size = str(node.get("VM_DSK") or common.get("VM_DSK") or "").strip()
-        vm_disks[vm_name] = int(size) if size.isdigit() else 0
+        vm_disks[vm_name] = (int(size) if size.isdigit() else 0) + sum(
+            disk["size"] for disk in backends.data_disks_of(definition, vm_name))
         hosts.update(lc.image_source_hosts(definition, vm_name, config))
     if not vm_disks or not hosts:
         return
