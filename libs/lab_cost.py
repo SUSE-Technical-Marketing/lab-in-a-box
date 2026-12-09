@@ -5,8 +5,8 @@ libs/lab_cost.py: what a lab is estimated to cost on the clouds it runs on.
     estimate(definition, config, defaults)   the estimate, as a plain dict
     render(found, lab_name)                  that estimate as the lines of a text report
 
-Each cloud node is priced by its own backend (VMBackend.hourly_cost()), for the size and instance type the lab
-definition gives it, from the provider's own price data. Nodes on a hypervisor of the operator's own, and nodes
+Each cloud node is priced by its own backend (VMBackend.hourly_cost(), and VMBackend.data_disks_cost() for its
+extra_disks), for the size and instance type the lab definition gives it, from the provider's own price data. Nodes on a hypervisor of the operator's own, and nodes
 marked "existing", cost nothing here and are left out.
 
 The estimate is:
@@ -140,7 +140,9 @@ def estimate(definition: dict, config: dict, defaults: dict) -> dict:
             overlay_sites.setdefault(overlay.site_name_for(backend_name, backend.account), (backend, backend_name))
         nodes.append(_entry(vm_name, backend_name, backend.account, lambda: backend.hourly_cost(
             env.get("VM_CPU", ""), env.get("VM_MEM", ""), env.get("VM_DSK", ""),
-            cloud_instance_type=env.get("cloud_instance_type", ""))))
+            cloud_instance_type=env.get("cloud_instance_type", ""))
+            + backend.data_disks_cost(backends.data_disks_of(definition, vm_name), env.get("VM_CPU", ""),
+                                      env.get("VM_MEM", ""), env.get("cloud_instance_type", ""))))
         if (backend_name, backend.account) not in dns_seen:
             dns_seen.add((backend_name, backend.account))
             shared.append(_entry(backends.cloud_dns_vm_name(backend, backend_name), backend_name, backend.account,

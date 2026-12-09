@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Unit tests for extra_disks: the schema field, backends.data_disks_of()/data_disk_problems(), the virt-install
-# arguments LibvirtBackend builds for them and setup_lab's disk space check. Nothing here reaches a hypervisor. Run
+# arguments LibvirtBackend builds for them, the EBS volumes AWSBackend creates and prices, setup_lab's disk space
+# check and the cost estimate. Nothing here reaches a hypervisor. Run
 # from 177_extra_disks.sh, in its own container — see tests/run_tests.sh.
 import sys
 from pathlib import Path
@@ -11,6 +12,8 @@ sys.path.insert(0, str(_REPO / "libs"))
 sys.path.insert(0, str(_REPO / "scripts"))
 
 import backends            # noqa: E402
+import cloud_prices        # noqa: E402
+import lab_cost            # noqa: E402
 import lab_schema_base     # noqa: E402
 import schema_validate     # noqa: E402
 import setup_lab           # noqa: E402
@@ -44,7 +47,7 @@ check("validation: a disk without a size, and an unknown class, are refused",
 lab = {"common": {"extra_disks": [{"size": 100, "type": "standard"}]},
        "nodes": {"a": {}, "own": {"extra_disks": [{"size": "200", "type": "fast", "iops": 4000}, {"size": 50}]},
                  "none": {"extra_disks": []}, "bad": {"extra_disks": [{"size": 0}, {"type": "ssd"}, "x"]},
-                 "c": {"backend": "aws"}}}
+                 "c": {"backend": "hetzner"}, "w": {"backend": "aws"}}}
 check("data_disks_of: common's list for a node that names none",
       backends.data_disks_of(lab, "a") == [{"size": 100, "type": "standard", "iops": 0}])
 check("data_disks_of: a node's own list replaces common's, an empty one included",
@@ -55,8 +58,65 @@ check("data_disks_of: entries without a positive size are left out",
       backends.data_disks_of(lab, "bad") == [] and backends.data_disks_of({"nodes": {"n": {}}}, "n") == [])
 check("data_disk_problems: a backend that creates none refuses the node",
       backends.data_disk_problems(lab, {}, list(lab["nodes"]))
-      == ["node 'c': backend 'aws' does not create extra_disks"])
-check("libvirt creates extra disks", backends.LibvirtBackend.DATA_DISKS and not backends.VMBackend.DATA_DISKS)
+      == ["node 'c': backend 'hetzner' does not create extra_disks"])
+check("libvirt and aws create extra disks, a backend that says nothing does not",
+      backends.LibvirtBackend.DATA_DISKS and backends.AWSBackend.DATA_DISKS and not backends.VMBackend.DATA_DISKS)
+check("a backend that creates no extra disks prices none", backends.VMBackend.data_disks_cost(object(), [{}], 2, 4096) == [])
+
+# ── AWS: a volume per disk ─────────────────────────────────────────────────────────────────────────────────────────
+aws = backends.AWSBackend.__new__(backends.AWSBackend)
+aws.region, aws.disk_type, aws.disk_iops = "eu-central-1", "ssd", 0
+asked = [{"size": 200, "type": "fast", "iops": 0}, {"size": 1000, "type": "standard", "iops": 4000},
+         {"size": 50, "type": "", "iops": 0}]
+check("AWS: the root volume, then one volume per extra disk, each removed with the instance",
+      aws._block_device_mappings("/dev/sda1", 40, asked) == [
+          {"DeviceName": "/dev/sda1", "Ebs": {"VolumeSize": 40, "VolumeType": "gp3"}},
+          {"DeviceName": "/dev/sdf", "Ebs": {"VolumeSize": 200, "VolumeType": "io2", "Iops": 3000,
+                                             "DeleteOnTermination": True}},
+          {"DeviceName": "/dev/sdg", "Ebs": {"VolumeSize": 1000, "VolumeType": "gp3", "Iops": 4000,
+                                             "DeleteOnTermination": True}},
+          {"DeviceName": "/dev/sdh", "Ebs": {"VolumeSize": 50, "VolumeType": "gp3", "DeleteOnTermination": True}}])
+check("AWS: a node without extra disks has its root volume only",
+      [m["DeviceName"] for m in aws._block_device_mappings("/dev/xvda", 40, None)] == ["/dev/xvda"])
+with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
+    try:
+        aws.create_vm("vm", 2, 4096, 40, None, config_method="cloud-init", data_disks=[{"size": 1}] * 12)
+    except SystemExit:
+        pass
+    check("AWS: more disks than one instance can be given are refused before anything is created",
+          died.call_count == 1 and "at most 11" in died.call_args[0][0])
+cloud_prices._CACHE.clear()
+with mock.patch.object(backends.aws_catalog, "ebs_gb_month_price", side_effect=lambda r, g, t: {"gp3": 0.08,
+                                                                                               "io2": 0.125}[t]), \
+        mock.patch.object(aws, "_aws", create=True):
+    priced = aws.data_disks_cost(asked, 2, 4096)
+check("AWS price: each extra disk as the volume it becomes, provisioned IOPS as an unknown line",
+      [l["sku"] for l in priced] == ["EBS io2, 200 GiB", "EBS io2, 3000 provisioned IOPS", "EBS gp3, 1000 GiB",
+                                     "EBS gp3, 1000 provisioned IOPS", "EBS gp3, 50 GiB"]
+      and abs(priced[2]["amount"] - 0.08 * 1000 / cloud_prices.HOURS_PER_MONTH) < 1e-9
+      and priced[1]["amount"] is None)
+
+# ── the cost estimate counts them ──────────────────────────────────────────────────────────────────────────────────
+class Priced(backends.VMBackend):
+    account = "acct"
+
+    def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
+        return [cloud_prices.line(cloud_prices.COMPUTE, "type", 1.0, "USD")]
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type=""):
+        return [cloud_prices.line(cloud_prices.DISK, "{} GiB".format(d["size"]), 0.5, "USD") for d in data_disks]
+
+
+cost_lab = {"common": {"VM_CPU": 2, "VM_MEM": 4096, "VM_DSK": 40, "backend": "aws"},
+            "nodes": {"a": {"extra_disks": [{"size": 200}, {"size": 60}]}, "b": {}}}
+with mock.patch.object(lab_cost.backends, "get_backend", return_value=Priced.__new__(Priced)), \
+        mock.patch.object(lab_cost, "_node_env", return_value={}), \
+        mock.patch.object(lab_cost.backends, "cloud_dns_vm_name", return_value="dns"):
+    found = lab_cost.estimate(cost_lab, {}, {})
+by_node = {entry["name"]: [l["sku"] for l in entry["lines"]] for entry in found["nodes"]}
+check("cost estimate: a node's lines are its VM's plus its extra disks'",
+      by_node == {"a": ["type", "200 GiB", "60 GiB"], "b": ["type"]})
+check("cost estimate: and its totals include them", found["totals"][0]["hour"] == 3.0)
 
 # ── KVM: an image file per disk ────────────────────────────────────────────────────────────────────────────────────
 kvm = backends.LibvirtBackend.__new__(backends.LibvirtBackend)

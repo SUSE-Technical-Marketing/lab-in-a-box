@@ -585,6 +585,16 @@ class VMBackend(object):
         """
         return []
 
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """
+        What the additional disks (`data_disks`, see data_disks_of()) of one VM cost per hour on this backend, as
+        cost lines like hourly_cost()'s, whose other arguments say which VM for a provider that prices a disk with
+        its instance. A price the provider does not give is an unknown line.
+
+        The default is [], for a backend that creates no such disks. Every backend with DATA_DISKS overrides it.
+        """
+        return []
+
     def open_vm_ports(self, vm_name, ports):
         """
         Make `ports` (a lab-JSON open_ports list such as "443" or "69/udp"; tcp by default) reachable from anywhere
@@ -2652,6 +2662,31 @@ class AWSBackend(VMBackend):
     DEFAULT_IOPS = {"io2": 3000}
     INCLUDED_IOPS = {"gp3": 3000}
 
+    # extra_disks: the class of a disk that names none, and the device names they are attached as, in order, which
+    # is also how many one instance can be given.
+    DATA_DISKS = True
+    DATA_DISK_CLASS = "ssd"
+    DATA_DISK_DEVICES = tuple("/dev/sd" + letter for letter in "fghijklmnop")
+
+    def _block_device_mappings(self, root_device, vm_dsk_gb, data_disks) -> list:
+        """
+        The run-instances block device mappings of one VM: its root volume on `root_device`, of the class of storage
+        the lab asks for it, then one empty volume per entry of `data_disks` (see data_disks_of()), each deleted
+        when the instance is terminated.
+        """
+        mappings = [{"DeviceName": root_device, "Ebs": self._ebs(vm_dsk_gb, self.disk_type, self.disk_iops)}]
+        for device, disk in zip(self.DATA_DISK_DEVICES, data_disks or []):
+            ebs = self._ebs(disk["size"], disk["type"] or self.DATA_DISK_CLASS, disk["iops"])
+            ebs["DeleteOnTermination"] = True
+            mappings.append({"DeviceName": device, "Ebs": ebs})
+        return mappings
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """VMBackend.data_disks_cost() override: each disk priced as the EBS volume _block_device_mappings() makes
+        it."""
+        return [cost for disk in data_disks or []
+                for cost in self._ebs_cost_lines(disk["size"], disk["type"] or self.DATA_DISK_CLASS, disk["iops"])]
+
     def _ebs(self, size_gb, disk_class="", iops=0) -> dict:
         """
         The Ebs block of a run-instances block device mapping for a volume of `size_gb` GiB of `disk_class`
@@ -3377,9 +3412,12 @@ class AWSBackend(VMBackend):
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
         config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None,
-        nested_virtualization="", **kwargs
+        nested_virtualization="", data_disks=None, **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
+        if len(data_disks or []) > len(self.DATA_DISK_DEVICES):
+            die("VM '{}': extra_disks lists {} disks, and backend 'aws' attaches at most {} to one instance".format(
+                vm_name, len(data_disks), len(self.DATA_DISK_DEVICES)))
         self._ensure_internet_gateway()
         self._ensure_security_group_access(open_ports)
         # cloud_instance_type: explicit lab-JSON override. Bypasses _pick_instance_type() and uses
@@ -3433,7 +3471,7 @@ class AWSBackend(VMBackend):
             "--count", "1",
             "--user-data", self._user_data_by_vm.get(vm_name, ""),
             "--block-device-mappings",
-            json.dumps([{"DeviceName": root_device, "Ebs": self._ebs(vm_dsk_gb, self.disk_type, self.disk_iops)}]),
+            json.dumps(self._block_device_mappings(root_device, vm_dsk_gb, data_disks)),
             "--tag-specifications",
             "ResourceType=instance,Tags=[{{Key=Name,Value={}}}]".format(vm_name),
         ]
