@@ -761,7 +761,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
         err(problem)
-    from backends import (arch_problems, data_disk_problems, gpu_problems, location_problems,
+    from backends import (arch_problems, data_disk_problems, disk_class_warnings, gpu_problems, location_problems,
                           nested_virtualization_problems)
     gpu_errors, gpu_warnings = gpu_problems(definition, config, nodes_to_check)
     for problem in (nested_virtualization_problems(definition, config, nodes_to_check)
@@ -769,7 +769,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
                     + arch_problems(definition, config, nodes_to_check) + gpu_errors
                     + data_disk_problems(definition, config, nodes_to_check)):
         err(problem)
-    for warning in gpu_warnings:
+    for warning in gpu_warnings + disk_class_warnings(definition, config, nodes_to_check):
         warn(warning)
 
     # Per-VM addon scripts must also be present

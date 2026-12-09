@@ -15,7 +15,7 @@ LAB_SCHEMA_VERSION is its own schema version, recorded in schemas/compatibility.
 __version__ = "__LABVERSION__"
 
 
-LAB_SCHEMA_VERSION = "7.3"
+LAB_SCHEMA_VERSION = "7.4"
 
 # A user name an ssh_authorized_keys entry may name (libs/ssh_keys.py).
 SSH_KEY_USER_PATTERN = r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$"
@@ -80,6 +80,8 @@ def base_lab_schema():
                     {"name": "SOURCE_SHA256", "required": False, "type": "string", "description": "sha256 of the source image (required when SOURCE_IMAGE is a URL): the 64-character hex digest, a URL publishing it, or a local file holding it"},
                     {"name": "VM_MEM", "required": True, "type": "integer", "min": 256, "description": "RAM in MiB (e.g. 8192)"},
                     {"name": "VM_DSK", "required": True, "type": "integer", "min": 1, "description": "Disk size in GiB (e.g. 80)"},
+                    {"name": "VM_DSK_TYPE", "required": False, "type": "string", "enum": DISK_TYPES, "description": "Class of storage of the system disk: standard (cheapest), ssd or fast (highest performance). Each cloud backend that lets the system disk be chosen uses its own storage of that class; one whose system disk comes with the instance type ignores it with a warning, and libvirt ignores it. The backend's own default when omitted"},
+                    {"name": "VM_DSK_IOPS", "required": False, "type": "integer", "min": 1, "description": "With VM_DSK_TYPE: provisioned IOPS of the system disk, where the backend's storage of that class lets them be chosen; ignored elsewhere"},
                     {"name": "VM_CPU", "required": True, "type": "integer", "min": 1, "description": "vCPU count"},
                     {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Processor architecture of the VMs, x86_64 when omitted. A product name in SOURCE_IMAGE gives that architecture's image on every target. libvirt: the KVM host must have that architecture; aws: an instance type of that architecture is chosen; any other cloud backend: arm64 needs the type named in cloud_instance_type"},
                     {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "How many GPUs each VM has, none when omitted. aws: the cheapest instance type with at least that many is chosen; any other cloud backend: needs the GPU type named in cloud_instance_type; libvirt and harvester: ignored with a warning, a GPU of the host is not passed to a VM"},
@@ -155,6 +157,8 @@ def base_lab_schema():
                     # because the fields to do so didn't exist here at all).
                     {"name": "VM_MEM", "required": False, "type": "integer", "min": 256, "description": "Overrides common.VM_MEM for this node only"},
                     {"name": "VM_DSK", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_DSK for this node only"},
+                    {"name": "VM_DSK_TYPE", "required": False, "type": "string", "enum": DISK_TYPES, "description": "Overrides common.VM_DSK_TYPE for this node only"},
+                    {"name": "VM_DSK_IOPS", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_DSK_IOPS for this node only"},
                     {"name": "VM_CPU", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_CPU for this node only"},
                     {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Overrides common.VM_ARCH for this node only"},
                     {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "Overrides common.VM_GPU for this node only"},

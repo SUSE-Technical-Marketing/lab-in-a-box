@@ -197,7 +197,7 @@ _shared_resource_locks_guard = threading.Lock()
 
 
 # What get_backend() sets on a backend from the node it is made for.
-NODE_SETTINGS = ("arch", "gpus", "gpu_model")
+NODE_SETTINGS = ("arch", "gpus", "gpu_model", "disk_type", "disk_iops")
 
 
 @contextlib.contextmanager
@@ -493,6 +493,14 @@ class VMBackend(object):
     gpus = 0
     gpu_model = ""
     SIZES_GPUS = False
+
+    # The class of storage the lab asks for this backend's VM's system disk and its IOPS (VM_DSK_TYPE, VM_DSK_IOPS),
+    # set by get_backend(); "" and 0 for the backend's own default. SYSTEM_DISK_CLASSES maps each class this
+    # backend can give a system disk to its own name for it; a backend whose system disk comes with the instance
+    # type leaves it empty and ignores the two (see disk_class_warnings()).
+    disk_type = ""
+    disk_iops = 0
+    SYSTEM_DISK_CLASSES = {}
 
     # Whether create_vm() creates the additional empty disks a lab asks for (extra_disks, its data_disks argument)
     # and they are removed with the VM. A backend that leaves this False is refused such a node.
@@ -2633,14 +2641,59 @@ class AWSBackend(VMBackend):
             "nor in its sizing table — raise it with AWS_INSTANCE_TYPES in /etc/lab_creation.cfg, or name a type "
             "outright with cloud_instance_type".format(vm_name, vm_cpu, vm_mem_mb, self.region))
 
-    # The EBS volume type the disk of an instance is priced as.
+    # The EBS volume type the disk of an instance is priced as when the lab names no class of storage.
     COST_VOLUME_TYPE = "gp3"
+
+    # The EBS volume type of each class of storage a lab asks for. The HDD types cannot be a root volume, so
+    # "standard" is the cheapest SSD type.
+    SYSTEM_DISK_CLASSES = {"standard": "gp3", "ssd": "gp3", "fast": "io2"}
+    # The IOPS a volume type that cannot be created without them gets when the lab gives none, and the IOPS each
+    # type includes in its storage price.
+    DEFAULT_IOPS = {"io2": 3000}
+    INCLUDED_IOPS = {"gp3": 3000}
+
+    def _ebs(self, size_gb, disk_class="", iops=0) -> dict:
+        """
+        The Ebs block of a run-instances block device mapping for a volume of `size_gb` GiB of `disk_class`
+        ("standard", "ssd", "fast") with `iops` provisioned IOPS. Without a class the block names no volume type and
+        no IOPS, so the volume is what the AMI or AWS makes it.
+        """
+        ebs = {"VolumeSize": int(size_gb)}
+        volume_type = self.SYSTEM_DISK_CLASSES.get(disk_class)
+        if volume_type:
+            ebs["VolumeType"] = volume_type
+            iops = int(iops) or self.DEFAULT_IOPS.get(volume_type, 0)
+            if iops:
+                ebs["Iops"] = iops
+        return ebs
+
+    def _ebs_cost_lines(self, size_gb, disk_class="", iops=0) -> list:
+        """
+        The cost lines of one EBS volume as _ebs() creates it: its storage, priced as COST_VOLUME_TYPE without a
+        class, and an unknown line for the provisioned IOPS AWS bills on top of the storage.
+        """
+        ebs = self._ebs(size_gb, disk_class, iops)
+        volume_type = ebs.get("VolumeType", self.COST_VOLUME_TYPE)
+
+        def storage():
+            gb_month = cloud_prices.cached(
+                ("aws-ebs", self.region, volume_type),
+                lambda: aws_catalog.ebs_gb_month_price(self._aws, self.region, volume_type))
+            return gb_month * int(size_gb) / cloud_prices.HOURS_PER_MONTH, "USD"
+
+        lines = [cloud_prices.priced(cloud_prices.DISK, "EBS {}, {} GiB".format(volume_type, size_gb), storage)]
+        billed_iops = ebs.get("Iops", 0) - self.INCLUDED_IOPS.get(volume_type, 0)
+        if billed_iops > 0:
+            lines.append(cloud_prices.line(
+                cloud_prices.DISK, "EBS {}, {} provisioned IOPS".format(volume_type, billed_iops),
+                note="provisioned IOPS are billed on top of the storage and are not priced here"))
+        return lines
 
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """
         VMBackend.hourly_cost() override: on-demand Linux prices from the Price List API, which needs the
-        pricing:GetProducts permission. The root volume is priced as COST_VOLUME_TYPE and the address as one public
-        IPv4 address in use.
+        pricing:GetProducts permission. The root volume is priced by _ebs_cost_lines() for the class of storage the
+        lab asks for, and the address as one public IPv4 address in use.
         """
         instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem_mb, "cost estimate")
 
@@ -2650,19 +2703,13 @@ class AWSBackend(VMBackend):
                 raise LookupError("AWS returned no on-demand price for {} in {}".format(instance_type, self.region))
             return prices[instance_type], "USD"
 
-        def disk():
-            gb_month = cloud_prices.cached(
-                ("aws-ebs", self.region, self.COST_VOLUME_TYPE),
-                lambda: aws_catalog.ebs_gb_month_price(self._aws, self.region, self.COST_VOLUME_TYPE))
-            return gb_month * int(vm_dsk_gb) / cloud_prices.HOURS_PER_MONTH, "USD"
-
         def address():
             return cloud_prices.cached(
                 ("aws-ipv4", self.region), lambda: aws_catalog.public_ipv4_hour_price(self._aws, self.region)), "USD"
 
         return [
             cloud_prices.priced(cloud_prices.COMPUTE, instance_type, compute),
-            cloud_prices.priced(cloud_prices.DISK, "EBS {}, {} GiB".format(self.COST_VOLUME_TYPE, vm_dsk_gb), disk),
+            *self._ebs_cost_lines(vm_dsk_gb, self.disk_type, self.disk_iops),
             cloud_prices.priced(cloud_prices.ADDRESS, "public IPv4", address),
         ]
 
@@ -3386,7 +3433,7 @@ class AWSBackend(VMBackend):
             "--count", "1",
             "--user-data", self._user_data_by_vm.get(vm_name, ""),
             "--block-device-mappings",
-            json.dumps([{"DeviceName": root_device, "Ebs": {"VolumeSize": int(vm_dsk_gb)}}]),
+            json.dumps([{"DeviceName": root_device, "Ebs": self._ebs(vm_dsk_gb, self.disk_type, self.disk_iops)}]),
             "--tag-specifications",
             "ResourceType=instance,Tags=[{{Key=Name,Value={}}}]".format(vm_name),
         ]
@@ -6672,6 +6719,30 @@ def gpus_of(definition: dict, vm_name: str) -> tuple:
     return int(count), str(node.get("VM_GPU_MODEL", common.get("VM_GPU_MODEL", "")) or "").strip()
 
 
+def system_disk_of(definition: dict, vm_name: str) -> tuple:
+    """(class, IOPS) the lab asks for the system disk of node `vm_name`: its VM_DSK_TYPE and VM_DSK_IOPS, else
+    common's; ("", 0) when it names no class, since the IOPS belong to a class."""
+    node = (definition.get("nodes") or {}).get(vm_name) or {}
+    common = definition.get("common") or {}
+    disk_class = str(node.get("VM_DSK_TYPE", common.get("VM_DSK_TYPE", "")) or "").strip()
+    iops = str(node.get("VM_DSK_IOPS", common.get("VM_DSK_IOPS", "")) or "").strip()
+    return (disk_class, int(iops) if iops.isdigit() else 0) if disk_class else ("", 0)
+
+
+def disk_class_warnings(definition: dict, config: dict, vm_names) -> list:
+    """The nodes among `vm_names` that ask for a class of system disk (VM_DSK_TYPE) on a cloud backend whose system
+    disk comes with the instance type, as sentences."""
+    out = []
+    for vm_name in vm_names:
+        if not system_disk_of(definition, vm_name)[0]:
+            continue
+        name = effective_backend_name(definition, config, vm_name)
+        if name in CLOUD_BACKEND_NAMES and not BACKENDS[name].SYSTEM_DISK_CLASSES:
+            out.append("node '{}': VM_DSK_TYPE is ignored on backend '{}', whose system disk comes with the "
+                       "instance type".format(vm_name, name))
+    return out
+
+
 def gpu_problems(definition: dict, config: dict, vm_names) -> tuple:
     """
     (errors, warnings) about the GPUs the lab asks for the nodes in `vm_names` (VM_GPU), as sentences: an error for
@@ -6844,12 +6915,13 @@ def get_backend(definition, config, vm_name, for_existing=False, vm_img_loc=None
     inst.account = account
     inst.arch = arch_of(definition, vm_name)
     inst.gpus, inst.gpu_model = gpus_of(definition, vm_name)
+    inst.disk_type, inst.disk_iops = system_disk_of(definition, vm_name)
     if not for_existing:
         gpu_errors, gpu_warnings = gpu_problems(definition, config, [vm_name])
         for problem in (arch_problems(definition, config, [vm_name]) + gpu_errors
                         + data_disk_problems(definition, config, [vm_name])):
             die(problem)
-        for warning in gpu_warnings:
+        for warning in gpu_warnings + disk_class_warnings(definition, config, [vm_name]):
             _lc.warn(warning)
     label = locations.location_of(definition, vm_name)
     if label and not for_existing:
