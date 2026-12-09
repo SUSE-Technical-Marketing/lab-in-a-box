@@ -1,0 +1,30 @@
+{
+  "nodes": {
+    "rancher1.mydemo.lab": {
+      "kcluster": "rancherlab",
+      "KUBERNETES_NODE_TYPE": "server"
+    }
+  },
+  "common": {
+    "lab_name": "K3s with Rancher",
+    "lab_description": "One VM running K3s with SUSE Rancher Prime: the smallest lab that gives you a Rancher to log in to.",
+    "SOURCE_IMAGE": "slmicro6.1",
+    "VM_MEM": "8192",
+    "VM_DSK": "60",
+    "VM_CPU": "4",
+    "mydomain": "mydemo.lab"
+  },
+  "kclusters": {
+    "rancherlab": {
+      "clu_type": "k3s",
+      "clu_rel": "stable",
+      "mydomain": "mydemo.lab",
+      "addons": [
+        "rancher"
+      ]
+    }
+  },
+  "rancher": {
+    "rancher_shorthn": "rancher"
+  }
+}

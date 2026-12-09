@@ -879,8 +879,8 @@ setup_lab.py --list-examples --json   # dieselbe Liste als JSON
 </code></pre>
 <p>Sie kommen aus zwei Verzeichnissen: <code>/usr/share/lab_creation/examples</code>, das lab-in-a-box installiert und bei einem Upgrade ersetzt, und <code>/etc/lab_creation/examples</code> (<code>EXAMPLE_LABS_DIR</code> in <code>lab_creation.cfg</code>), das Ihnen gehört. Legen Sie dort eine <code>.json</code>-, <code>.yaml</code>- oder <code>.yml</code>-Lab-Definition ab, und sie wird ebenfalls aufgeführt — hier und im Dialog <em>Examples</em> der <a href="#web-ui-lab-builder">Web-UI</a>, als eigene gekennzeichnet. Eine Datei mit dem Namen eines mitgelieferten Beispiels ersetzt dieses.</p>
 <p>Jedes davon lässt sich direkt bauen, ohne eine eigene Datei zu schreiben. Die Definition wird für den Lauf in eine temporäre Datei geschrieben und danach entfernt, es bleibt also nichts zurück; dieselbe Option baut das Lab wieder ab, denn ein Beispiel ist eine feste Datei, und eine Adresse, die es nicht nennt, ergibt sich aus dem Namen des Knotens. Alles andere verhält sich wie bei einer eigenen Lab-Datei, einschließlich <code>--keep</code>, <code>--debug</code>, <code>--parallel</code> und <code>--cloud-account</code>.</p>
-<pre><code class="language-shell">setup_lab.py --example portable-k3s-rancher.json.template
-destroy_lab.py --example portable-k3s-rancher.json.template
+<pre><code class="language-shell">setup_lab.py --example k3s-rancher.json.template
+destroy_lab.py --example k3s-rancher.json.template
 </code></pre>
 <h3 id="minimal-single-vm-lab">Minimales Lab mit einer einzelnen VM</h3>
 <p>Das kleinstmögliche Lab: eine VM, ohne Kubernetes:</p>
@@ -960,7 +960,7 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
@@ -975,13 +975,13 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.0&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
 <ul>
 <li><strong>Knoten</strong> auf einem Cloud-Backend: auf <code>aws</code> heißt das <code>aws_nested_virtualization: &quot;true&quot;</code> mit einem unterstützten <code>cloud_instance_type</code> (Familien M7i/M8i/C7i/R7i/I7i; siehe <a href="#compute-backends_1">Compute-Backends</a>) und der Harvester-AMI-ID als <code>SOURCE_IMAGE</code>. 250 GiB ist die Mindestplattengröße der AMI.</li>
-<li><strong>Cluster-Felder</strong>: <code>harvester_token</code> (erforderlich, von jedem Knoten geteilt); <code>harvester_password</code> (das Passwort des Benutzers <code>rancher</code> auf jedem Knoten, gehasht, wenn der Knoten installiert wird; Vorgabe: der <code>ROOT_PWD_HASH</code> des Labors); <code>harvester_vip</code> (Vorgabe: auf AWS eine freie Adresse aus <code>AWS_SUBNET_ID</code>, als sekundäre private IP am Erstellungsknoten registriert; auf einem KVM-Hypervisor eine freie Adresse aus dem Netz des Labors); <code>harvester_install_method</code> (<code>pxe</code> oder <code>iso</code>, auf einem KVM-Hypervisor); <code>harvester_image_source</code> (das Verzeichnis der SCC-Dateien, siehe oben); <code>harvester_mtu</code> (Vorgabe 1500, auf jedem Knoten gleich); <code>harvester_replica_count</code> (bei unter 3 Knoten auf 1 setzen); <code>harvester_device</code> (Vorgabe <code>/dev/nvme0n1p6</code>, das Layout der Community-AMI, oder <code>/dev/vda</code> auf einem KVM-Hypervisor); <code>harvester_ntp_servers</code> (Vorgabe auf AWS der AWS-Zeitdienst, 169.254.169.123, sonst der SUSE-NTP-Pool); <code>harvester_config</code> (wird zuletzt in die Harvester-Konfiguration jedes Knotens eingemischt); <code>harvester_settings</code> (Harvester-Einstellungen, angewendet sobald der Cluster läuft). Pro Knoten: <code>harvester_role</code> (default, management, worker, witness).</li>
+<li><strong>Cluster-Felder</strong>: <code>harvester_token</code> (von jedem Knoten geteilt; ohne Angabe wird bei jedem Erstellen des Clusters eines erzeugt, und <code>--keep</code> baut den Cluster dann vollständig neu); <code>harvester_password</code> (das Passwort des Benutzers <code>rancher</code> auf jedem Knoten, gehasht, wenn der Knoten installiert wird; Vorgabe: der <code>ROOT_PWD_HASH</code> des Labors); <code>harvester_vip</code> (Vorgabe: auf AWS eine freie Adresse aus <code>AWS_SUBNET_ID</code>, als sekundäre private IP am Erstellungsknoten registriert; auf einem KVM-Hypervisor eine freie Adresse aus dem Netz des Labors); <code>harvester_install_method</code> (<code>pxe</code> oder <code>iso</code>, auf einem KVM-Hypervisor); <code>harvester_image_source</code> (das Verzeichnis der SCC-Dateien, siehe oben); <code>harvester_mtu</code> (Vorgabe 1500, auf jedem Knoten gleich); <code>harvester_replica_count</code> (bei unter 3 Knoten auf 1 setzen); <code>harvester_device</code> (Vorgabe <code>/dev/nvme0n1p6</code>, das Layout der Community-AMI, oder <code>/dev/vda</code> auf einem KVM-Hypervisor); <code>harvester_ntp_servers</code> (Vorgabe auf AWS der AWS-Zeitdienst, 169.254.169.123, sonst der SUSE-NTP-Pool); <code>harvester_config</code> (wird zuletzt in die Harvester-Konfiguration jedes Knotens eingemischt); <code>harvester_settings</code> (Harvester-Einstellungen, angewendet sobald der Cluster läuft). Pro Knoten: <code>harvester_role</code> (default, management, worker, witness).</li>
 <li><strong>Zugang</strong>: die Knoten akzeptieren den SSH-Schlüssel des Automatisierungsknotens für den Benutzer <code>rancher</code> (Harvester sperrt root-SSH) und den <code>ROOT_PWD_HASH</code> des Labors als Passwort. Auf AWS erhält die Security-Group 80, 443, 6443 und 9345 sowie den gesamten Verkehr zwischen ihren eigenen Instanzen. Steht der Cluster, gibt <code>setup_lab.py</code> die UI-Adresse aus (<code>https://&lt;Erstellungsknoten&gt;/</code>) und legt die kubeconfig in <code>/etc/lab_creation/harvester-&lt;Cluster&gt;.kubeconfig</code> ab.</li>
 <li><strong>Grenzen auf AWS</strong>: die VIP bleibt am Erstellungsknoten (AWS verschiebt keine sekundäre IP, es gibt also kein Failover); EC2 verwirft Frames mit fremden MAC-Adressen, Harvester-VMs können daher keine gebrückten VLAN-Netze nutzen; Add-ons werden auf einem Harvester-Cluster noch nicht installiert; jeder Knoten kostet etwa so viel wie sein Instanztyp pro Stunde plus 250 GiB EBS.</li>
 </ul>

@@ -959,8 +959,8 @@ setup_lab.py --list-examples --json   # the same list, as JSON
 </code></pre>
 <p>They come from two directories: <code>/usr/share/lab_creation/examples</code>, which lab-in-a-box installs and an upgrade replaces, and <code>/etc/lab_creation/examples</code> (<code>EXAMPLE_LABS_DIR</code> in <code>lab_creation.cfg</code>), which is yours. Drop any <code>.json</code>, <code>.yaml</code> or <code>.yml</code> lab definition in it and it is listed too, here and in the <a href="#web-ui-lab-builder">web UI</a>'s <em>Examples</em> dialog, marked as your own. A file whose name matches a shipped one replaces it.</p>
 <p>Any of them can be built directly, without writing a file of your own. The definition is written to a temporary file for the run and removed afterwards, so nothing is left behind; the same option tears the lab down again, since an example is a fixed file and an address it does not name is derived from the node's own name. Everything else reads the same as on a lab file of your own, <code>--keep</code>, <code>--debug</code>, <code>--parallel</code> and <code>--cloud-account</code> included.</p>
-<pre><code class="language-shell">setup_lab.py --example portable-k3s-rancher.json.template
-destroy_lab.py --example portable-k3s-rancher.json.template
+<pre><code class="language-shell">setup_lab.py --example k3s-rancher.json.template
+destroy_lab.py --example k3s-rancher.json.template
 </code></pre>
 <h3 id="minimal-single-vm-lab">Minimal single-VM lab</h3>
 <p>The smallest possible lab — one VM, no Kubernetes:</p>
@@ -1066,7 +1066,7 @@ hypervisor:</p>
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
@@ -1081,7 +1081,7 @@ hypervisor:</p>
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.0&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
@@ -1089,7 +1089,7 @@ hypervisor:</p>
 <li><strong>Nodes</strong> on a cloud backend: on <code>aws</code> that means <code>aws_nested_virtualization: "true"</code> with a supported
   <code>cloud_instance_type</code> (M7i/M8i/C7i/R7i/I7i families; see <a href="#compute-backends_1">Compute backends</a>), and the
   Harvester AMI ID as <code>SOURCE_IMAGE</code>. 250 GiB is the AMI's minimum disk.</li>
-<li><strong>Cluster fields</strong>: <code>harvester_token</code> (required, shared by every node); <code>harvester_password</code>
+<li><strong>Cluster fields</strong>: <code>harvester_token</code> (shared by every node; unset, one is generated each time the cluster is created, and <code>--keep</code> then rebuilds the whole cluster); <code>harvester_password</code>
   (the password of each node's <code>rancher</code> user, hashed when the node is installed; default: the lab's
   <code>ROOT_PWD_HASH</code>); <code>harvester_vip</code>
   (default: on AWS a free address of <code>AWS_SUBNET_ID</code>, registered as a secondary private IP on the create node; on a KVM

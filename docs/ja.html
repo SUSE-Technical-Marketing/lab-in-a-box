@@ -958,8 +958,8 @@ setup_lab.py --list-examples --json   # 同じ一覧を JSON で
 </code></pre>
 <p>一覧は 2 つのディレクトリから集められます。lab-in-a-box がインストールし、アップグレードで置き換わる <code>/usr/share/lab_creation/examples</code> と、利用者自身のものである <code>/etc/lab_creation/examples</code>（<code>lab_creation.cfg</code> の <code>EXAMPLE_LABS_DIR</code>）です。後者に <code>.json</code>、<code>.yaml</code>、<code>.yml</code> のラボ定義を置けば、ここでも <a href="#web-ui-lab-builder">Web UI</a> の <em>Examples</em> ダイアログでも、自分のものとして一覧に現れます。同梱の例と同じ名前のファイルはそれを置き換えます。</p>
 <p>いずれも自分でファイルを書かずに直接構築できます。定義は実行のあいだだけ一時ファイルに書き出され、終了後に削除されるため、何も残りません。同じオプションでラボを削除できます。サンプルは固定されたファイルであり、そこに書かれていないアドレスはノード名から決まるためです。それ以外の挙動は自分のラボファイルと同じで、<code>--keep</code>、<code>--debug</code>、<code>--parallel</code>、<code>--cloud-account</code> もそのまま使えます。</p>
-<pre><code class="language-shell">setup_lab.py --example portable-k3s-rancher.json.template
-destroy_lab.py --example portable-k3s-rancher.json.template
+<pre><code class="language-shell">setup_lab.py --example k3s-rancher.json.template
+destroy_lab.py --example k3s-rancher.json.template
 </code></pre>
 <h3 id="minimal-single-vm-lab">最小構成の単一 VM ラボ</h3>
 <p>考えられる最小のラボです。VM 1 台、Kubernetes なし：</p>
@@ -1039,7 +1039,7 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
@@ -1054,13 +1054,13 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.0&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
 <ul>
 <li><strong>ノード</strong>（クラウドバックエンド上）: <code>aws</code> では <code>aws_nested_virtualization: &quot;true&quot;</code> と対応する <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i ファミリ。<a href="#compute-backends_1">コンピュートバックエンド</a>を参照）、そして <code>SOURCE_IMAGE</code> に Harvester AMI の ID が必要です。AMI の最小ディスクは 250 GiB です。</li>
-<li><strong>クラスタのフィールド</strong>: <code>harvester_token</code>（必須。全ノードで共有）、<code>harvester_password</code>（各ノードの <code>rancher</code> ユーザーのパスワード。ノードのインストール時にハッシュ化。既定はラボの <code>ROOT_PWD_HASH</code>）、<code>harvester_vip</code>（既定は、AWS では <code>AWS_SUBNET_ID</code> の空きアドレスで、作成ノードのセカンダリプライベート IP として登録。KVM ハイパーバイザーではラボのネットワークの空きアドレス）、<code>harvester_install_method</code>（KVM ハイパーバイザーで <code>pxe</code> または <code>iso</code>）、<code>harvester_image_source</code>（SCC のファイルを置いたディレクトリ。上記参照）、<code>harvester_mtu</code>（既定 1500。全ノードで同一）、<code>harvester_replica_count</code>（3 ノード未満では 1）、<code>harvester_device</code>（既定 <code>/dev/nvme0n1p6</code>。コミュニティ AMI の構成。KVM ハイパーバイザーでは <code>/dev/vda</code>）、<code>harvester_ntp_servers</code>（既定は、AWS では AWS の時刻サービス 169.254.169.123、それ以外では SUSE の NTP プール）、<code>harvester_config</code>（各ノードの Harvester 設定に最後にマージ）、<code>harvester_settings</code>（クラスタ起動後に適用する Harvester 設定）。ノード単位では <code>harvester_role</code>（default、management、worker、witness）。</li>
+<li><strong>クラスタのフィールド</strong>: <code>harvester_token</code>（全ノードで共有。未設定の場合はクラスタの作成ごとに生成され、<code>--keep</code> を指定してもクラスタ全体が再構築されます）、<code>harvester_password</code>（各ノードの <code>rancher</code> ユーザーのパスワード。ノードのインストール時にハッシュ化。既定はラボの <code>ROOT_PWD_HASH</code>）、<code>harvester_vip</code>（既定は、AWS では <code>AWS_SUBNET_ID</code> の空きアドレスで、作成ノードのセカンダリプライベート IP として登録。KVM ハイパーバイザーではラボのネットワークの空きアドレス）、<code>harvester_install_method</code>（KVM ハイパーバイザーで <code>pxe</code> または <code>iso</code>）、<code>harvester_image_source</code>（SCC のファイルを置いたディレクトリ。上記参照）、<code>harvester_mtu</code>（既定 1500。全ノードで同一）、<code>harvester_replica_count</code>（3 ノード未満では 1）、<code>harvester_device</code>（既定 <code>/dev/nvme0n1p6</code>。コミュニティ AMI の構成。KVM ハイパーバイザーでは <code>/dev/vda</code>）、<code>harvester_ntp_servers</code>（既定は、AWS では AWS の時刻サービス 169.254.169.123、それ以外では SUSE の NTP プール）、<code>harvester_config</code>（各ノードの Harvester 設定に最後にマージ）、<code>harvester_settings</code>（クラスタ起動後に適用する Harvester 設定）。ノード単位では <code>harvester_role</code>（default、management、worker、witness）。</li>
 <li><strong>アクセス</strong>: ノードは <code>rancher</code> ユーザー向けに自動化ノードの SSH 鍵を受け付け（Harvester は root の SSH を禁止しています）、パスワードはラボの <code>ROOT_PWD_HASH</code> です。AWS ではセキュリティグループに 80、443、6443、9345 と自身のインスタンス間の全通信が許可されます。クラスタが起動すると <code>setup_lab.py</code> が UI のアドレス（<code>https://&lt;作成ノード&gt;/</code>）を表示し、kubeconfig を <code>/etc/lab_creation/harvester-&lt;クラスタ&gt;.kubeconfig</code> に保持します。</li>
 <li><strong>AWS での制限</strong>: VIP は作成ノードに留まります（AWS はセカンダリ IP を移動しないため、フェイルオーバーしません）。EC2 は他の MAC アドレスのフレームを破棄するため、Harvester の VM はブリッジした VLAN ネットワークを使えません。Harvester クラスタにはまだアドオンをインストールしません。各ノードの費用は、そのインスタンスタイプの時間単価に 250 GiB の EBS を加えたおおよその額です。</li>
 </ul>

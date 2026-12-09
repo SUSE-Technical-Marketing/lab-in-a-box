@@ -781,8 +781,8 @@ setup_lab.py --list-examples --json   # la misma lista, en JSON
 </code></pre>
 <p>Vienen de dos directorios: <code>/usr/share/lab_creation/examples</code>, que instala lab-in-a-box y que una actualización reemplaza, y <code>/etc/lab_creation/examples</code> (<code>EXAMPLE_LABS_DIR</code> en <code>lab_creation.cfg</code>), que es suyo. Deje ahí cualquier definición de lab <code>.json</code>, <code>.yaml</code> o <code>.yml</code> y también aparecerá en la lista, aquí y en el diálogo <em>Examples</em> de la <a href="#web-ui-lab-builder">interfaz web</a>, marcada como propia. Un archivo con el mismo nombre que uno incluido lo reemplaza.</p>
 <p>Cualquiera de ellos se puede construir directamente, sin escribir un archivo propio. La definición se escribe en un archivo temporal para la ejecución y se elimina después, así que no queda nada; la misma opción destruye el lab de nuevo, porque un ejemplo es un archivo fijo y una dirección que no indica se deriva del nombre del propio nodo. Todo lo demás funciona igual que con un archivo propio, incluidas <code>--keep</code>, <code>--debug</code>, <code>--parallel</code> y <code>--cloud-account</code>.</p>
-<pre><code class="language-shell">setup_lab.py --example portable-k3s-rancher.json.template
-destroy_lab.py --example portable-k3s-rancher.json.template
+<pre><code class="language-shell">setup_lab.py --example k3s-rancher.json.template
+destroy_lab.py --example k3s-rancher.json.template
 </code></pre>
 <h3 id="minimal-single-vm-lab">Laboratorio mínimo de una sola VM</h3>
 <p>El laboratorio más pequeño posible: una VM, sin Kubernetes:</p>
@@ -862,7 +862,7 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
@@ -877,13 +877,13 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.0&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
 <ul>
 <li><strong>Nodos</strong> en un backend de nube: en <code>aws</code> eso significa <code>aws_nested_virtualization: &quot;true&quot;</code> con un <code>cloud_instance_type</code> compatible (familias M7i/M8i/C7i/R7i/I7i; consulte <a href="#compute-backends_1">Backends de cómputo</a>) y el identificador de la AMI de Harvester en <code>SOURCE_IMAGE</code>. El disco mínimo de la AMI es de 250 GiB.</li>
-<li><strong>Campos del clúster</strong>: <code>harvester_token</code> (obligatorio, compartido por todos los nodos); <code>harvester_password</code> (la contraseña del usuario <code>rancher</code> de cada nodo, convertida en hash al instalar el nodo; por omisión, el <code>ROOT_PWD_HASH</code> del laboratorio); <code>harvester_vip</code> (por omisión: en AWS una dirección libre de <code>AWS_SUBNET_ID</code>, registrada como IP privada secundaria en el nodo creador; en un hipervisor KVM una dirección libre de la red del laboratorio); <code>harvester_install_method</code> (<code>pxe</code> o <code>iso</code>, en un hipervisor KVM); <code>harvester_image_source</code> (el directorio de los archivos de SCC, véase arriba); <code>harvester_mtu</code> (1500 por omisión, igual en todos los nodos); <code>harvester_replica_count</code> (ponga 1 con menos de 3 nodos); <code>harvester_device</code> (<code>/dev/nvme0n1p6</code> por omisión, la distribución de la AMI comunitaria, o <code>/dev/vda</code> en un hipervisor KVM); <code>harvester_ntp_servers</code> (por omisión, en AWS el servicio de hora de AWS, 169.254.169.123, y si no el pool NTP de SUSE); <code>harvester_config</code> (se fusiona al final en la configuración de Harvester de cada nodo); <code>harvester_settings</code> (ajustes de Harvester aplicados cuando el clúster está en marcha). Por nodo: <code>harvester_role</code> (default, management, worker, witness).</li>
+<li><strong>Campos del clúster</strong>: <code>harvester_token</code> (compartido por todos los nodos; si no se indica, se genera uno cada vez que se crea el clúster, y <code>--keep</code> reconstruye entonces el clúster entero); <code>harvester_password</code> (la contraseña del usuario <code>rancher</code> de cada nodo, convertida en hash al instalar el nodo; por omisión, el <code>ROOT_PWD_HASH</code> del laboratorio); <code>harvester_vip</code> (por omisión: en AWS una dirección libre de <code>AWS_SUBNET_ID</code>, registrada como IP privada secundaria en el nodo creador; en un hipervisor KVM una dirección libre de la red del laboratorio); <code>harvester_install_method</code> (<code>pxe</code> o <code>iso</code>, en un hipervisor KVM); <code>harvester_image_source</code> (el directorio de los archivos de SCC, véase arriba); <code>harvester_mtu</code> (1500 por omisión, igual en todos los nodos); <code>harvester_replica_count</code> (ponga 1 con menos de 3 nodos); <code>harvester_device</code> (<code>/dev/nvme0n1p6</code> por omisión, la distribución de la AMI comunitaria, o <code>/dev/vda</code> en un hipervisor KVM); <code>harvester_ntp_servers</code> (por omisión, en AWS el servicio de hora de AWS, 169.254.169.123, y si no el pool NTP de SUSE); <code>harvester_config</code> (se fusiona al final en la configuración de Harvester de cada nodo); <code>harvester_settings</code> (ajustes de Harvester aplicados cuando el clúster está en marcha). Por nodo: <code>harvester_role</code> (default, management, worker, witness).</li>
 <li><strong>Acceso</strong>: los nodos aceptan la clave SSH del nodo de automatización para el usuario <code>rancher</code> (Harvester bloquea el SSH de root) y el <code>ROOT_PWD_HASH</code> del laboratorio como contraseña. En AWS el grupo de seguridad recibe los puertos 80, 443, 6443 y 9345 y todo el tráfico entre sus propias instancias. Cuando el clúster está listo, <code>setup_lab.py</code> muestra la dirección de la interfaz (<code>https://&lt;nodo creador&gt;/</code>) y guarda el kubeconfig en <code>/etc/lab_creation/harvester-&lt;clúster&gt;.kubeconfig</code>.</li>
 <li><strong>Límites en AWS</strong>: la VIP permanece en el nodo creador (AWS no mueve una IP secundaria, así que no hay conmutación); EC2 descarta las tramas con direcciones MAC ajenas, por lo que las VMs de Harvester no pueden usar redes VLAN en puente; todavía no se instalan complementos en un clúster Harvester; cada nodo cuesta aproximadamente lo que cuesta su tipo de instancia por hora más 250 GiB de EBS.</li>
 </ul>

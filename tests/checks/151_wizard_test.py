@@ -501,14 +501,14 @@ check("the static page hides the button, having no server to answer it",
 ex_steps = wizard.steps("example", examples=[
     {"name": "cluster.json.template", "title": "cluster", "description": "", "nodes": 6, "kclusters": 1,
      "addons": ["longhorn", "neuvector"]},
-    {"name": "portable-k3s-rancher.json.template", "title": "portable k3s rancher", "description": "One node.",
+    {"name": "k3s-rancher.json.template", "title": "k3s rancher", "description": "One node.",
      "nodes": 1, "kclusters": 1, "addons": []},
 ])
 check("the example workflow asks which example, and nothing the example already answers",
       [s["name"] for s in ex_steps] == ["example", "name"])
 check("every example this installation has is offered",
       [o["value"] for o in ex_steps[0]["options"]]
-      == ["cluster.json.template", "portable-k3s-rancher.json.template"])
+      == ["cluster.json.template", "k3s-rancher.json.template"])
 check("each one says what it holds, counting add-ons listed by name",
       ex_steps[0]["options"][0]["help"] == "6 VMs, 1 cluster, 2 add-ons")
 check("...and a description is not followed by a stray full stop",

@@ -781,8 +781,8 @@ setup_lab.py --list-examples --json   # la même liste, en JSON
 </code></pre>
 <p>Ils viennent de deux répertoires&nbsp;: <code>/usr/share/lab_creation/examples</code>, que lab-in-a-box installe et qu'une mise à jour remplace, et <code>/etc/lab_creation/examples</code> (<code>EXAMPLE_LABS_DIR</code> dans <code>lab_creation.cfg</code>), qui est le vôtre. Déposez-y n'importe quelle définition de lab <code>.json</code>, <code>.yaml</code> ou <code>.yml</code> et elle est listée aussi, ici et dans la boîte de dialogue <em>Examples</em> de l'<a href="#web-ui-lab-builder">interface web</a>, marquée comme la vôtre. Un fichier portant le nom d'un exemple fourni le remplace.</p>
 <p>Chacun d'eux peut être construit directement, sans écrire de fichier à vous. La définition est écrite dans un fichier temporaire pour l'exécution puis supprimée, donc rien ne reste&nbsp;; la même option détruit le lab ensuite, car un exemple est un fichier fixe et une adresse qu'il ne nomme pas se déduit du nom du nœud lui-même. Tout le reste se comporte comme avec votre propre fichier, y compris <code>--keep</code>, <code>--debug</code>, <code>--parallel</code> et <code>--cloud-account</code>.</p>
-<pre><code class="language-shell">setup_lab.py --example portable-k3s-rancher.json.template
-destroy_lab.py --example portable-k3s-rancher.json.template
+<pre><code class="language-shell">setup_lab.py --example k3s-rancher.json.template
+destroy_lab.py --example k3s-rancher.json.template
 </code></pre>
 <h3 id="minimal-single-vm-lab">Laboratoire minimal à une seule VM</h3>
 <p>Le plus petit laboratoire possible : une VM, sans Kubernetes :</p>
@@ -862,7 +862,7 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
@@ -877,13 +877,13 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.0&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
 <ul>
 <li><strong>Les nœuds</strong> sur un backend cloud : sur <code>aws</code> cela veut dire <code>aws_nested_virtualization: &quot;true&quot;</code> avec un <code>cloud_instance_type</code> pris en charge (familles M7i/M8i/C7i/R7i/I7i ; voir <a href="#compute-backends_1">Backends de calcul</a>) et l'identifiant de l'AMI Harvester comme <code>SOURCE_IMAGE</code>. 250 Gio est le disque minimal de l'AMI.</li>
-<li><strong>Champs du cluster</strong> : <code>harvester_token</code> (obligatoire, partagé par tous les nœuds) ; <code>harvester_password</code> (le mot de passe de l'utilisateur <code>rancher</code> de chaque nœud, haché lors de l'installation du nœud ; par défaut : le <code>ROOT_PWD_HASH</code> du laboratoire) ; <code>harvester_vip</code> (par défaut : sur AWS une adresse libre de <code>AWS_SUBNET_ID</code>, enregistrée comme IP privée secondaire sur le nœud créateur ; sur un hyperviseur KVM une adresse libre du réseau du laboratoire) ; <code>harvester_install_method</code> (<code>pxe</code> ou <code>iso</code>, sur un hyperviseur KVM) ; <code>harvester_image_source</code> (le répertoire des fichiers SCC, voir plus haut) ; <code>harvester_mtu</code> (1500 par défaut, identique sur tous les nœuds) ; <code>harvester_replica_count</code> (mettez 1 en dessous de 3 nœuds) ; <code>harvester_device</code> (<code>/dev/nvme0n1p6</code> par défaut, la disposition de l'AMI communautaire, ou <code>/dev/vda</code> sur un hyperviseur KVM) ; <code>harvester_ntp_servers</code> (par défaut, sur AWS le service de temps AWS, 169.254.169.123, sinon le pool NTP de SUSE) ; <code>harvester_config</code> (fusionné en dernier dans la configuration Harvester de chaque nœud) ; <code>harvester_settings</code> (réglages Harvester appliqués une fois le cluster en route). Par nœud : <code>harvester_role</code> (default, management, worker, witness).</li>
+<li><strong>Champs du cluster</strong> : <code>harvester_token</code> (partagé par tous les nœuds ; s'il n'est pas défini, un jeton est généré à chaque création du cluster, et <code>--keep</code> reconstruit alors le cluster entier) ; <code>harvester_password</code> (le mot de passe de l'utilisateur <code>rancher</code> de chaque nœud, haché lors de l'installation du nœud ; par défaut : le <code>ROOT_PWD_HASH</code> du laboratoire) ; <code>harvester_vip</code> (par défaut : sur AWS une adresse libre de <code>AWS_SUBNET_ID</code>, enregistrée comme IP privée secondaire sur le nœud créateur ; sur un hyperviseur KVM une adresse libre du réseau du laboratoire) ; <code>harvester_install_method</code> (<code>pxe</code> ou <code>iso</code>, sur un hyperviseur KVM) ; <code>harvester_image_source</code> (le répertoire des fichiers SCC, voir plus haut) ; <code>harvester_mtu</code> (1500 par défaut, identique sur tous les nœuds) ; <code>harvester_replica_count</code> (mettez 1 en dessous de 3 nœuds) ; <code>harvester_device</code> (<code>/dev/nvme0n1p6</code> par défaut, la disposition de l'AMI communautaire, ou <code>/dev/vda</code> sur un hyperviseur KVM) ; <code>harvester_ntp_servers</code> (par défaut, sur AWS le service de temps AWS, 169.254.169.123, sinon le pool NTP de SUSE) ; <code>harvester_config</code> (fusionné en dernier dans la configuration Harvester de chaque nœud) ; <code>harvester_settings</code> (réglages Harvester appliqués une fois le cluster en route). Par nœud : <code>harvester_role</code> (default, management, worker, witness).</li>
 <li><strong>Accès</strong> : les nœuds acceptent la clé SSH du nœud d'automatisation pour l'utilisateur <code>rancher</code> (Harvester bloque le SSH root) et le <code>ROOT_PWD_HASH</code> du laboratoire comme mot de passe. Sur AWS, le groupe de sécurité reçoit 80, 443, 6443 et 9345 ainsi que tout le trafic entre ses propres instances. Quand le cluster est en route, <code>setup_lab.py</code> affiche l'adresse de l'interface (<code>https://&lt;nœud créateur&gt;/</code>) et conserve le kubeconfig dans <code>/etc/lab_creation/harvester-&lt;cluster&gt;.kubeconfig</code>.</li>
 <li><strong>Limites sur AWS</strong> : la VIP reste sur le nœud créateur (AWS ne déplace pas une IP secondaire, il n'y a donc pas de bascule) ; EC2 rejette les trames portant des adresses MAC étrangères, les VM Harvester ne peuvent donc pas utiliser de réseaux VLAN pontés ; les modules ne sont pas encore installés sur un cluster Harvester ; chaque nœud coûte à peu près le prix horaire de son type d'instance plus 250 Gio d'EBS.</li>
 </ul>

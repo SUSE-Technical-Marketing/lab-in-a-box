@@ -781,8 +781,8 @@ setup_lab.py --list-examples --json   # القائمة نفسها بصيغة JSO
 </code></pre>
 <p>تأتي من دليلين: <code>/usr/share/lab_creation/examples</code> الذي يثبّته lab-in-a-box ويستبدله أي تحديث، و<code>/etc/lab_creation/examples</code> (<code>EXAMPLE_LABS_DIR</code> في <code>lab_creation.cfg</code>) وهو دليلك الخاص. ضع فيه أي تعريف معمل بصيغة <code>.json</code> أو <code>.yaml</code> أو <code>.yml</code> فيظهر في القائمة أيضًا، هنا وفي مربع الحوار <em>Examples</em> في <a href="#web-ui-lab-builder">واجهة الويب</a>، مع تمييزه كملفك الخاص. والملف الذي يحمل اسم مثال مُرفَق يستبدله.</p>
 <p>يمكن بناء أي منها مباشرة دون كتابة ملف خاص بك. يُكتب التعريف في ملف مؤقت أثناء التشغيل ثم يُحذف بعده، فلا يبقى شيء؛ والخيار نفسه يهدم المعمل لاحقًا، لأن المثال ملف ثابت وأي عنوان لا يذكره يُستنتج من اسم العقدة نفسها. وكل ما عدا ذلك يعمل كما مع ملف معمل خاص بك، بما في ذلك <code>--keep</code> و<code>--debug</code> و<code>--parallel</code> و<code>--cloud-account</code>.</p>
-<pre><code class="language-shell">setup_lab.py --example portable-k3s-rancher.json.template
-destroy_lab.py --example portable-k3s-rancher.json.template
+<pre><code class="language-shell">setup_lab.py --example k3s-rancher.json.template
+destroy_lab.py --example k3s-rancher.json.template
 </code></pre>
 <h3 id="minimal-single-vm-lab">أصغر مختبر بجهاز افتراضي واحد</h3>
 <p>أصغر مختبر ممكن: جهاز افتراضي واحد دون Kubernetes:</p>
@@ -862,7 +862,7 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
@@ -877,13 +877,13 @@ setup_lab.py --keep rancher-cluster.json
   },
   &quot;kclusters&quot;: {
     &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.0&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
-              &quot;harvester_token&quot;: &quot;change-me&quot;, &quot;harvester_replica_count&quot;: 1 }
+              &quot;harvester_replica_count&quot;: 1 }
   }
 }
 </code></pre>
 <ul>
 <li><strong>العقد</strong> على خادمية سحابية: على <code>aws</code> يعني ذلك <code>aws_nested_virtualization: &quot;true&quot;</code> مع <code>cloud_instance_type</code> مدعوم (عائلات M7i/M8i/C7i/R7i/I7i؛ انظر <a href="#compute-backends_1">خادميات الحوسبة</a>)، ومعرّف صورة Harvester AMI في <code>SOURCE_IMAGE</code>. والحد الأدنى لقرص هذه الصورة 250 غيغابايت.</li>
-<li><strong>حقول العنقود</strong>: <code>harvester_token</code> (إلزامي، مشترك بين كل العقد)؛ <code>harvester_password</code> (كلمة مرور المستخدم <code>rancher</code> على كل عقدة، تُجزَّأ عند تثبيت العقدة؛ افتراضيًا <code>ROOT_PWD_HASH</code> الخاص بالمختبر)؛ <code>harvester_vip</code> (افتراضيًا: على AWS عنوان حر من <code>AWS_SUBNET_ID</code>، يُسجَّل عنوانًا خاصًا ثانويًا على عقدة الإنشاء؛ وعلى مضيف افتراضية KVM عنوان حر من شبكة المختبر)؛ <code>harvester_install_method</code> (<code>pxe</code> أو <code>iso</code>، على مضيف افتراضية KVM)؛ <code>harvester_image_source</code> (مجلد ملفات SCC، انظر أعلاه)؛ <code>harvester_mtu</code> (افتراضيًا 1500، نفسه على كل العقد)؛ <code>harvester_replica_count</code> (اجعله 1 دون ثلاث عقد)؛ <code>harvester_device</code> (افتراضيًا <code>/dev/nvme0n1p6</code>، تقسيم صورة المجتمع، أو <code>/dev/vda</code> على مضيف افتراضية KVM)؛ <code>harvester_ntp_servers</code> (افتراضيًا على AWS خدمة الوقت في AWS، 169.254.169.123، وإلا فمجمّع NTP الخاص بـ SUSE)؛ <code>harvester_config</code> (يُدمج أخيرًا في إعداد Harvester لكل عقدة)؛ <code>harvester_settings</code> (إعدادات Harvester تُطبَّق بعد أن يعمل العنقود). ولكل عقدة: <code>harvester_role</code> (default، management، worker، witness).</li>
+<li><strong>حقول العنقود</strong>: <code>harvester_token</code> (مشترك بين كل العقد؛ إن لم يُحدَّد يُولَّد واحد في كل مرة يُنشأ فيها العنقود، وعندها يعيد <code>--keep</code> بناء العنقود كاملًا)؛ <code>harvester_password</code> (كلمة مرور المستخدم <code>rancher</code> على كل عقدة، تُجزَّأ عند تثبيت العقدة؛ افتراضيًا <code>ROOT_PWD_HASH</code> الخاص بالمختبر)؛ <code>harvester_vip</code> (افتراضيًا: على AWS عنوان حر من <code>AWS_SUBNET_ID</code>، يُسجَّل عنوانًا خاصًا ثانويًا على عقدة الإنشاء؛ وعلى مضيف افتراضية KVM عنوان حر من شبكة المختبر)؛ <code>harvester_install_method</code> (<code>pxe</code> أو <code>iso</code>، على مضيف افتراضية KVM)؛ <code>harvester_image_source</code> (مجلد ملفات SCC، انظر أعلاه)؛ <code>harvester_mtu</code> (افتراضيًا 1500، نفسه على كل العقد)؛ <code>harvester_replica_count</code> (اجعله 1 دون ثلاث عقد)؛ <code>harvester_device</code> (افتراضيًا <code>/dev/nvme0n1p6</code>، تقسيم صورة المجتمع، أو <code>/dev/vda</code> على مضيف افتراضية KVM)؛ <code>harvester_ntp_servers</code> (افتراضيًا على AWS خدمة الوقت في AWS، 169.254.169.123، وإلا فمجمّع NTP الخاص بـ SUSE)؛ <code>harvester_config</code> (يُدمج أخيرًا في إعداد Harvester لكل عقدة)؛ <code>harvester_settings</code> (إعدادات Harvester تُطبَّق بعد أن يعمل العنقود). ولكل عقدة: <code>harvester_role</code> (default، management، worker، witness).</li>
 <li><strong>الوصول</strong>: تقبل العقد مفتاح SSH الخاص بعقدة الأتمتة للمستخدم <code>rancher</code> (يمنع Harvester دخول root عبر SSH)، وكلمة المرور هي <code>ROOT_PWD_HASH</code> الخاصة بالمختبر. وعلى AWS تحصل مجموعة الأمان على المنافذ 80 و443 و6443 و9345 وعلى كل حركة البيانات بين نسخها. وعندما يعمل العنقود يطبع <code>setup_lab.py</code> عنوان الواجهة (<code>https://&lt;عقدة الإنشاء&gt;/</code>) ويحفظ kubeconfig في <code>/etc/lab_creation/harvester-&lt;العنقود&gt;.kubeconfig</code>.</li>
 <li><strong>الحدود على AWS</strong>: يبقى عنوان VIP على عقدة الإنشاء (لا تنقل AWS عنوانًا ثانويًا، فلا يوجد تحويل عند الفشل)؛ وتُسقط EC2 الإطارات القادمة من عناوين MAC غريبة، فلا تستطيع آلات Harvester الافتراضية استخدام شبكات VLAN مجسورة؛ ولا تُثبَّت الإضافات على عنقود Harvester بعد؛ وتكلفة كل عقدة تقارب سعر نوع نسختها بالساعة زائد 250 غيغابايت من EBS.</li>
 </ul>
