@@ -23,14 +23,11 @@
   },
   "common": {
     "lab_name": "RKE2 cluster with Rancher, Longhorn and NeuVector",
-    "lab_description": "A highly available RKE2 cluster of three server nodes and two agents, with SUSE Rancher Prime, SUSE Storage (Longhorn) and SUSE Security (NeuVector). Set mygw, mymask, mydns and mydomain to your network; node addresses are assigned automatically.",
-    "SOURCE_IMAGE": "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
+    "lab_description": "A highly available RKE2 cluster of three server nodes and two agents, with SUSE Rancher Prime, SUSE Storage (Longhorn) and SUSE Security (NeuVector).",
+    "SOURCE_IMAGE": "slmicro6.1",
     "VM_MEM": "8192",
     "VM_DSK": "40",
     "VM_CPU": "4",
-    "mymask": "24",
-    "mygw": "192.168.88.1",
-    "mydns": "192.168.88.1",
     "mydomain": "mydemo.lab"
   },
   "kclusters": {
