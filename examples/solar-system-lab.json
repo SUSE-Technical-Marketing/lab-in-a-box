@@ -1258,37 +1258,6 @@
         "xccdf_profile_id": "xccdf_org.ssgproject.content_profile_pci-dss-4"
       }
     ],
-    "smlm_virtual_host_managers": [
-      {
-        "label": "solar-system-aws-vhm",
-        "type": "aws",
-        "region": "eu-central-1",
-        "zone": "eu-central-1a"
-      },
-      {
-        "label": "nuc6-libvirt-vhm",
-        "type": "libvirt",
-        "uri": "qemu+ssh://root@nuc6.mydemo.lab/system"
-      }
-    ],
-    "smlm_virtual_guests": [
-      {
-        "host": "nuc6.mydemo.lab",
-        "name": "callisto-autoinstall-demo",
-        "kickstart_profile": "sles15sp7-example-ks",
-        "memory_mb": 2048,
-        "vcpus": 2,
-        "disk_gb": 20
-      },
-      {
-        "host": "nuc6.mydemo.lab",
-        "name": "io-rke2-ks",
-        "kickstart_profile": "rke2-node-ks",
-        "memory_mb": 4096,
-        "vcpus": 2,
-        "disk_gb": 30
-      }
-    ],
     "smlm_snippets": [
       {
         "name": "solar-system-motd-snippet",
