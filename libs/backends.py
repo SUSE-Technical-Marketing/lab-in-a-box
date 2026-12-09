@@ -465,6 +465,13 @@ class VMBackend(object):
     arch = ""
     SIZED_ARCHITECTURES = (DEFAULT_ARCH,)
 
+    # The GPUs the lab asks for this backend's VM (VM_GPU, VM_GPU_MODEL), set by get_backend(). SIZES_GPUS says
+    # whether this backend can choose an instance type with them by itself: one that cannot needs the type named
+    # in cloud_instance_type (see gpu_problems()).
+    gpus = 0
+    gpu_model = ""
+    SIZES_GPUS = False
+
     # The account setting that names where this backend creates its VMs (a region, a zone), "" when it has none, and
     # whether a node's location may name another place than the account's. It may not where the account's network
     # belongs to its place. See placed_config().
@@ -2371,6 +2378,7 @@ class AWSBackend(VMBackend):
     """
 
     SIZED_ARCHITECTURES = ("x86_64", "arm64")
+    SIZES_GPUS = True
 
     PLACE_SETTING = "AWS_REGION"
 
@@ -2532,6 +2540,28 @@ class AWSBackend(VMBackend):
             self._CATALOG_CACHE[key] = (specs, prices)
         return self._CATALOG_CACHE[key]
 
+    def _pick_gpu_instance_type(self, vm_cpu, vm_mem_mb, vm_name, arch):
+        """
+        The cheapest instance type of `arch` the region offers with at least self.gpus GPUs of self.gpu_model,
+        `vm_cpu` vCPUs and `vm_mem_mb` MiB of memory. Dies when the region's instance types or prices cannot be
+        read, or none qualifies: the sizing tables say nothing about GPUs.
+        """
+        specs, prices = self._region_catalog(arch)
+        try:
+            gpu_types = cloud_prices.cached(("aws-gpu-types", self.region, arch),
+                                            lambda: aws_catalog.region_gpu_types(self._aws, arch))
+        except (RuntimeError, OSError, ValueError):
+            gpu_types = {}
+        fitting = aws_catalog.with_gpus(gpu_types, self.gpus, self.gpu_model)
+        cheapest = aws_catalog.cheapest_sufficient(
+            vm_cpu, vm_mem_mb, {name: spec for name, spec in specs.items() if name in fitting}, prices)
+        if not cheapest:
+            die("AWSBackend found no {} instance type with {} GPU(s){} for VM '{}' ({} vCPU / {} MiB) among the "
+                "priced instance types of region {} — name one with cloud_instance_type".format(
+                    arch, self.gpus, " of '{}'".format(self.gpu_model) if self.gpu_model else "", vm_name,
+                    vm_cpu, vm_mem_mb, self.region))
+        return cheapest
+
     def _pick_instance_type(self, vm_cpu, vm_mem_mb, vm_name):
         """
         The instance type for a VM needing `vm_cpu` vCPUs and `vm_mem_mb` MiB of memory: the cheapest type of the
@@ -2544,6 +2574,8 @@ class AWSBackend(VMBackend):
         without live prices needs the type named in cloud_instance_type.
         """
         arch = self.arch or self.DEFAULT_ARCH
+        if self.gpus:
+            return self._pick_gpu_instance_type(vm_cpu, vm_mem_mb, vm_name, arch)
         if not self.instance_types or arch != self.DEFAULT_ARCH:
             specs, prices = self._region_catalog(arch)
             cheapest = aws_catalog.cheapest_sufficient(vm_cpu, vm_mem_mb, specs, prices)
@@ -6589,6 +6621,41 @@ def arch_problems(definition: dict, config: dict, vm_names) -> list:
     return out
 
 
+def gpus_of(definition: dict, vm_name: str) -> tuple:
+    """(count, model) of the GPUs the lab asks for node `vm_name`: its VM_GPU and VM_GPU_MODEL, else common's;
+    (0, "") when it asks for none or for something that is not a number."""
+    node = (definition.get("nodes") or {}).get(vm_name) or {}
+    common = definition.get("common") or {}
+    count = str(node.get("VM_GPU", common.get("VM_GPU", "")) or "0").strip()
+    if not count.isdigit() or not int(count):
+        return 0, ""
+    return int(count), str(node.get("VM_GPU_MODEL", common.get("VM_GPU_MODEL", "")) or "").strip()
+
+
+def gpu_problems(definition: dict, config: dict, vm_names) -> tuple:
+    """
+    (errors, warnings) about the GPUs the lab asks for the nodes in `vm_names` (VM_GPU), as sentences: an error for
+    a cloud backend that cannot choose a GPU instance type by itself on a node naming none in cloud_instance_type,
+    a warning for a backend that gives a VM no GPU at all.
+    """
+    errors, warnings = [], []
+    common = definition.get("common") or {}
+    for vm_name in vm_names:
+        count, _model = gpus_of(definition, vm_name)
+        if not count:
+            continue
+        node = (definition.get("nodes") or {}).get(vm_name) or {}
+        name = effective_backend_name(definition, config, vm_name)
+        if name not in CLOUD_BACKEND_NAMES:
+            warnings.append("node '{}': VM_GPU is ignored on backend '{}', which gives a VM no GPU".format(
+                vm_name, name))
+        elif not BACKENDS[name].SIZES_GPUS and not (node.get("cloud_instance_type")
+                                                    or common.get("cloud_instance_type")):
+            errors.append("node '{}': backend '{}' cannot choose a GPU instance type by itself — name one in "
+                          "cloud_instance_type".format(vm_name, name))
+    return errors, warnings
+
+
 def place_problem(backend, backend_name: str, label: str, refresh: bool = False) -> str:
     """
     Why location `label` cannot be used on `backend` (an instance of backend `backend_name`): "" when the label has
@@ -6706,9 +6773,13 @@ def get_backend(definition, config, vm_name, for_existing=False, vm_img_loc=None
                                 vm_img_loc=vm_img_loc, iso_loc=iso_loc, lab_setup_path=lab_setup_path)
     inst.account = account
     inst.arch = arch_of(definition, vm_name)
+    inst.gpus, inst.gpu_model = gpus_of(definition, vm_name)
     if not for_existing:
-        for problem in arch_problems(definition, config, [vm_name]):
+        gpu_errors, gpu_warnings = gpu_problems(definition, config, [vm_name])
+        for problem in arch_problems(definition, config, [vm_name]) + gpu_errors:
             die(problem)
+        for warning in gpu_warnings:
+            _lc.warn(warning)
     label = locations.location_of(definition, vm_name)
     if label and not for_existing:
         problem = place_problem(inst, backend_name, label)

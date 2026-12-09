@@ -652,7 +652,8 @@
    {"version": "5.0", "breaking": true, "changes": "aws_open_ports removed from common and nodes: open_ports is the one list of ports a node opens, on every target. Each aws_open_ports is merged into the open_ports of its section.", "migration": "lab_5_0"},
    {"version": "6.0", "breaking": true, "changes": "aws_nested_virtualization renamed to nested_virtualization in common and nodes: every target reads it. libvirt gives the VM the host's CPU, aws as before, and a backend that cannot offer it refuses the node. A Harvester node gets it without asking.", "migration": "lab_6_0"},
    {"version": "7.0", "breaking": true, "changes": "nodes.kvm_host renamed to location, and common.location added: a label of /etc/lab_creation/locations.yaml that says where the VMs are created on each target, or a KVM host's own name.", "migration": "lab_7_0"},
-   {"version": "7.1", "breaking": false, "changes": "VM_ARCH in common and nodes: the processor architecture of the VMs, x86_64 or arm64. It chooses the image and, on aws, the instance type of that architecture."}
+   {"version": "7.1", "breaking": false, "changes": "VM_ARCH in common and nodes: the processor architecture of the VMs, x86_64 or arm64. It chooses the image and, on aws, the instance type of that architecture."},
+   {"version": "7.2", "breaking": false, "changes": "VM_GPU and VM_GPU_MODEL in common and nodes: how many GPUs a VM has and optionally of which kind. aws chooses an instance type that has them; other clouds need it named in cloud_instance_type."}
   ]
  }
 }

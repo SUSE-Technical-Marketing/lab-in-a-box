@@ -15,7 +15,7 @@ LAB_SCHEMA_VERSION is its own schema version, recorded in schemas/compatibility.
 __version__ = "__LABVERSION__"
 
 
-LAB_SCHEMA_VERSION = "7.1"
+LAB_SCHEMA_VERSION = "7.2"
 
 # A user name an ssh_authorized_keys entry may name (libs/ssh_keys.py).
 SSH_KEY_USER_PATTERN = r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$"
@@ -63,6 +63,8 @@ def base_lab_schema():
                     {"name": "VM_DSK", "required": True, "type": "integer", "min": 1, "description": "Disk size in GiB (e.g. 80)"},
                     {"name": "VM_CPU", "required": True, "type": "integer", "min": 1, "description": "vCPU count"},
                     {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Processor architecture of the VMs, x86_64 when omitted. A product name in SOURCE_IMAGE gives that architecture's image on every target. libvirt: the KVM host must have that architecture; aws: an instance type of that architecture is chosen; any other cloud backend: arm64 needs the type named in cloud_instance_type"},
+                    {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "How many GPUs each VM has, none when omitted. aws: the cheapest instance type with at least that many is chosen; any other cloud backend: needs the GPU type named in cloud_instance_type; libvirt and harvester: ignored with a warning, a GPU of the host is not passed to a VM"},
+                    {"name": "VM_GPU_MODEL", "required": False, "type": "string", "description": "With VM_GPU: the kind of GPU, as a part of its maker and model, whatever the case (\"nvidia\", \"T4\", \"L4\"); any kind when omitted"},
                     {"name": "mymask", "required": False, "type": "integer", "description": "Network prefix length (default: auto-detected from host)"},
                     {"name": "mygw", "required": False, "type": "string", "pattern": r"^(\d{1,3}\.){3}\d{1,3}$", "description": "Default gateway IP (default: auto-detected)"},
                     {"name": "mydns", "required": False, "type": "string", "pattern": r"^(\d{1,3}\.){3}\d{1,3}$", "description": "DNS server IP (default: auto-detected)"},
@@ -135,6 +137,8 @@ def base_lab_schema():
                     {"name": "VM_DSK", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_DSK for this node only"},
                     {"name": "VM_CPU", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_CPU for this node only"},
                     {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Overrides common.VM_ARCH for this node only"},
+                    {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "Overrides common.VM_GPU for this node only"},
+                    {"name": "VM_GPU_MODEL", "required": False, "type": "string", "description": "Overrides common.VM_GPU_MODEL for this node only"},
                     {"name": "VM_BOOT", "required": False, "type": "string", "enum": ["uefi", "firmware=bios", "bios", "uefi=off", "hd"], "description": "Overrides common.VM_BOOT for this node only"},
                     {"name": "VM_DSK_BUS", "required": False, "type": "string", "enum": ["virtio", "scsi", "sata", "usb", "ide"], "description": "Overrides common.VM_DSK_BUS for this node only"},
                     {"name": "VM_NET_MODEL", "required": False, "type": "string", "enum": ["virtio", "e1000", "e1000e", "rtl8139", "vmxnet3", "ne2k_pci"], "description": "Overrides common.VM_NET_MODEL for this node only"},

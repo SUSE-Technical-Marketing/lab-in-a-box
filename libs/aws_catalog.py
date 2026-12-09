@@ -14,6 +14,8 @@ Intersecting the two means regional availability needs no separate query: a type
 a candidate.
 
     region_instance_types(run_aws, arch)        -> {type name: (vcpus, memory GiB)}
+    region_gpu_types(run_aws, arch)             -> {type name: (GPU count, "manufacturer model")}
+    with_gpus(gpu_types, count, model)          -> the type names with at least `count` GPUs of `model`
     region_prices(run_aws, region)              -> {type name: USD per hour}, empty when pricing is unavailable
     cheapest_sufficient(cpu, mem_mb, specs, prices) -> type name, or "" when nothing qualifies
     ebs_gb_month_price(run_aws, region, type)   -> USD per GiB and month of an EBS volume type
@@ -88,6 +90,38 @@ def region_instance_types(run_aws, arch: str = "x86_64") -> Dict[str, Tuple[int,
         if name and vcpus and mem_mib:
             specs[name] = (int(vcpus), int(mem_mib) / 1024.0)
     return specs
+
+
+def region_gpu_types(run_aws, arch: str = "x86_64") -> Dict[str, Tuple[int, str]]:
+    """
+    Every current-generation, on-demand instance type of the caller's region for `arch` that has GPUs, mapped to
+    (how many, "<manufacturer> <model>" of the first kind, such as "NVIDIA T4"). A type without a GpuInfo block has
+    none and is left out. `run_aws` and the error raised are those of region_instance_types().
+    """
+    result = run_aws(
+        "ec2", "describe-instance-types",
+        "--filters",
+        "Name=current-generation,Values=true",
+        "Name=supported-usage-class,Values=on-demand",
+        "Name=processor-info.supported-architecture,Values={}".format(arch),
+    )
+    found = {}
+    for entry in (result or {}).get("InstanceTypes") or []:
+        gpus = (entry.get("GpuInfo") or {}).get("Gpus") or []
+        count = sum(int(gpu.get("Count") or 0) for gpu in gpus)
+        if entry.get("InstanceType") and count:
+            found[entry["InstanceType"]] = (count, "{} {}".format(
+                gpus[0].get("Manufacturer") or "", gpus[0].get("Name") or "").strip())
+    return found
+
+
+def with_gpus(gpu_types: Dict[str, Tuple[int, str]], count: int, model: str = "") -> set:
+    """
+    The names in `gpu_types` (see region_gpu_types()) with at least `count` GPUs whose "<manufacturer> <model>"
+    contains `model`, whatever the case; every kind of GPU when `model` is empty.
+    """
+    wanted = model.strip().lower()
+    return {name for name, (have, kind) in gpu_types.items() if have >= int(count) and wanted in kind.lower()}
 
 
 def region_prices(run_aws, region: str, endpoint_region: str = PRICING_ENDPOINT_REGION) -> Dict[str, float]:

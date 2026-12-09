@@ -1976,6 +1976,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 </table>
 <p><code>nested_virtualization: "true"</code> をノードごと、または <code>common</code> に指定すると、ラボのデプロイ先にかかわらず、VM が自身の仮想マシンを実行できるようになります。KVM では VM にホストの CPU がそのまま渡され、ハイパーバイザー自体でネストされた仮想化が有効になっている必要があります。<code>aws</code> では対応するインスタンスタイプが必要です。提供できないバックエンドは、ラボの検証時にそのノードを拒否します。Harvester ノードには、ラボで指定しなくても適用されます。</p>
 <p><code>VM_ARCH</code> はノードごと、または <code>common</code> に指定する VM のプロセッサアーキテクチャで、<code>x86_64</code>（既定）または <code>arm64</code> です。<code>SOURCE_IMAGE</code> のプロダクト名は、どのターゲットでもそのアーキテクチャのイメージになります。KVM では、ホストのアーキテクチャが異なる場合ノードは拒否されます。<code>aws</code> ではそのアーキテクチャで最も安いインスタンスタイプが選ばれます。その他のクラウドバックエンドでは、<code>arm64</code> には <code>cloud_instance_type</code> でタイプを指定する必要があり、指定がなければラボは検証時に拒否されます。タイプのアーキテクチャが分かる場合、<code>VM_ARCH</code> と異なるアーキテクチャの <code>cloud_instance_type</code> は拒否されます。</p>
+<p><code>VM_GPU</code> はノードごと、または <code>common</code> に指定する VM の GPU 数で、<code>VM_GPU_MODEL</code> は任意でその種類をメーカー名やモデル名の一部（<code>nvidia</code>、<code>T4</code>）として指定します。<code>aws</code> では、その種類の GPU を指定数以上持つ最も安いインスタンスタイプが選ばれます。その他のクラウドバックエンドでは GPU 付きのタイプを <code>cloud_instance_type</code> で指定する必要があり、指定がなければラボは検証時に拒否されます。KVM と Harvester では警告を出して無視されます。ホストの GPU は VM に渡されません。</p>
 <h3 id="usrlocalliblab_creation"><code>/usr/local/lib/lab_creation/</code></h3>
 <p>インストール済みの Python ライブラリモジュールです。オートメーション VM 上で、リポジトリから <code>install_automation_node_scripts.sh</code> を実行すると更新されます。</p>
 <table>

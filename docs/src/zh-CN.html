@@ -1973,6 +1973,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 </table>
 <p>在节点或 <code>common</code> 中设置 <code>nested_virtualization: "true"</code>，可让 VM 运行自己的虚拟机，无论实验室部署到哪个目标。在 KVM 上，VM 直接使用宿主机的 CPU，且虚拟化主机本身必须启用嵌套虚拟化；在 <code>aws</code> 上，实例类型必须支持它。无法提供该功能的后端会在验证实验室时拒绝该节点。Harvester 节点无需实验室指定即可获得该功能。</p>
 <p><code>VM_ARCH</code>（在节点或 <code>common</code> 中设置）是 VM 的处理器架构：<code>x86_64</code>（默认）或 <code>arm64</code>。这样 <code>SOURCE_IMAGE</code> 中的产品名在任何目标上都会得到该架构的镜像。在 KVM 上，如果主机架构不同，节点会被拒绝。在 <code>aws</code> 上会选择该架构中最便宜的实例类型。在其他云后端上，<code>arm64</code> 需要在 <code>cloud_instance_type</code> 中指定类型，否则实验室会在验证时被拒绝。在已知类型架构的情况下，与 <code>VM_ARCH</code> 架构不同的 <code>cloud_instance_type</code> 会被拒绝。</p>
+<p><code>VM_GPU</code>（在节点或 <code>common</code> 中设置）是 VM 的 GPU 数量，<code>VM_GPU_MODEL</code> 可选地指定种类，写厂商或型号的一部分即可（<code>nvidia</code>、<code>T4</code>）。在 <code>aws</code> 上会选择至少拥有该数量、该种类 GPU 的最便宜实例类型。在其他云后端上，必须在 <code>cloud_instance_type</code> 中指定带 GPU 的类型，否则实验室会在验证时被拒绝。在 KVM 和 Harvester 上它会被忽略并给出警告：主机的 GPU 不会传给 VM。</p>
 <h3 id="usrlocalliblab_creation"><code>/usr/local/lib/lab_creation/</code></h3>
 <p>已安装的 Python 库模块。在自动化虚拟机上从仓库运行 <code>install_automation_node_scripts.sh</code> 即可更新。</p>
 <table>
