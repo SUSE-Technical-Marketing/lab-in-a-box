@@ -1,27 +1,19 @@
 {
   "common": {
-    "lab_name": "solar-system multi-OS matrix",
+    "lab_name": "Solar system: one manager, many operating systems",
+    "lab_description": "One SUSE Multi-Linux Manager server (sol) managing clients of many operating systems (SLES, SL Micro, openSUSE Leap, RHEL, AlmaLinux, Rocky Linux, CentOS, Ubuntu, Debian and Amazon Linux), each registered with its own activation key, plus three small Kubernetes clusters, with Prometheus and Grafana monitoring the server. Every node names its operating system rather than an image file, and the lab names no backend: where it runs is chosen when it is deployed.",
     "mydomain": "mydemo.lab",
-    "mymask": "24",
-    "mygw": "192.168.88.1",
-    "mydns": "192.168.88.73",
-    "mynet_reverse": "88.168.192",
-    "SOURCE_IMAGE": "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
+    "SOURCE_IMAGE": "slmicro6.1",
     "VM_MEM": "2048",
     "VM_CPU": "1",
     "VM_DSK": "20",
-    "VM_BOOT": "uefi",
-    "VM_DSK_BUS": "virtio",
-    "VM_NET_MODEL": "virtio",
     "config_method": "cloud-init",
     "VM_ROOT_PASS": "supercomplexpassword123."
   },
   "nodes": {
     "sol.mydemo.lab": {
-      "backend": "aws",
-      "SOURCE_IMAGE": "ami-02be3a6891acd6343",
-      "cloud_instance_type": "m6a.2xlarge",
-      "aws_open_ports": [
+      "SOURCE_IMAGE": "sles15.7",
+      "open_ports": [
         "80",
         "443",
         "4505",
@@ -44,9 +36,7 @@
       ]
     },
     "saturn.mydemo.lab": {
-      "backend": "aws",
-      "SOURCE_IMAGE": "ami-0ca33acc17e161507",
-      "cloud_instance_type": "t4g.nano",
+      "SOURCE_IMAGE": "debian13",
       "network_renderer": "networkd",
       "VM_MEM": "512",
       "VM_CPU": "2",
@@ -54,15 +44,13 @@
       "addons": [
         {
           "client_registration": {
-            "client_registration_activation_key": "1-debian13arm64"
+            "client_registration_activation_key": "1-debian13"
           }
         }
       ]
     },
     "neptune.mydemo.lab": {
-      "backend": "aws",
-      "SOURCE_IMAGE": "ami-03b2339b9507d3747",
-      "cloud_instance_type": "t3.micro",
+      "SOURCE_IMAGE": "amazonlinux2023",
       "VM_MEM": "1024",
       "VM_CPU": "2",
       "VM_DSK": "10",
@@ -75,9 +63,7 @@
       ]
     },
     "mercury.mydemo.lab": {
-      "myip": "192.168.88.141",
-      "SOURCE_IMAGE": "SLES15-SP7-Minimal-VM.x86_64-Cloud-GM.qcow2",
-      "config_method": "cloud-init",
+      "SOURCE_IMAGE": "sles15.7",
       "addons": [
         {
           "client_registration": {
@@ -87,9 +73,7 @@
       ]
     },
     "venus.mydemo.lab": {
-      "myip": "192.168.88.142",
-      "SOURCE_IMAGE": "SLES-16.0-Minimal-VM.x86_64-kvm-and-xen-GM.qcow2",
-      "config_method": "virt_customize",
+      "SOURCE_IMAGE": "sles16",
       "addons": [
         {
           "client_registration": {
@@ -99,9 +83,7 @@
       ]
     },
     "earth.mydemo.lab": {
-      "myip": "192.168.88.143",
-      "SOURCE_IMAGE": "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
-      "config_method": "",
+      "SOURCE_IMAGE": "slmicro6.1",
       "VM_DSK": "20",
       "addons": [
         {
@@ -112,8 +94,7 @@
       ]
     },
     "mars.mydemo.lab": {
-      "myip": "192.168.88.144",
-      "SOURCE_IMAGE": "Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2",
+      "SOURCE_IMAGE": "leap16",
       "addons": [
         {
           "client_registration": {
@@ -123,8 +104,7 @@
       ]
     },
     "phobos.mydemo.lab": {
-      "myip": "192.168.88.145",
-      "SOURCE_IMAGE": "rhel-9.2-x86_64-kvm.qcow2",
+      "SOURCE_IMAGE": "rhel9",
       "addons": [
         {
           "client_registration": {
@@ -134,25 +114,17 @@
       ]
     },
     "deimos.mydemo.lab": {
-      "myip": "192.168.88.146",
-      "SOURCE_IMAGE": "rhel-10.2-x86_64-dvd.iso",
+      "SOURCE_IMAGE": "rhel10",
       "addons": [
         {
           "client_registration": {
             "client_registration_activation_key": "1-rhel10"
           }
         }
-      ],
-      "config_method": "install_iso",
-      "install_type": "kickstart",
-      "VM_OSVARIANT": "rhel10.0"
+      ]
     },
     "luna.mydemo.lab": {
-      "myip": "192.168.88.147",
-      "SOURCE_IMAGE": "CentOS-7-x86_64-GenericCloud-20150628_01.qcow2",
-      "config_method": "virt_customize",
-      "VM_BOOT": "bios",
-      "VM_MACHINE": "pc",
+      "SOURCE_IMAGE": "centos7",
       "addons": [
         {
           "client_registration": {
@@ -162,8 +134,7 @@
       ]
     },
     "io.mydemo.lab": {
-      "myip": "192.168.88.148",
-      "SOURCE_IMAGE": "AlmaLinux-10-GenericCloud-latest.x86_64.qcow2",
+      "SOURCE_IMAGE": "alma10",
       "addons": [
         {
           "client_registration": {
@@ -173,8 +144,7 @@
       ]
     },
     "europa.mydemo.lab": {
-      "myip": "192.168.88.149",
-      "SOURCE_IMAGE": "Rocky-10-GenericCloud-Base.latest.x86_64.qcow2",
+      "SOURCE_IMAGE": "rocky10",
       "addons": [
         {
           "client_registration": {
@@ -184,8 +154,7 @@
       ]
     },
     "ganymede.mydemo.lab": {
-      "myip": "192.168.88.150",
-      "SOURCE_IMAGE": "ubuntu-24.04-server-cloudimg-amd64.img",
+      "SOURCE_IMAGE": "ubuntu24.04",
       "network_renderer": "networkd",
       "addons": [
         {
@@ -196,8 +165,7 @@
       ]
     },
     "callisto.mydemo.lab": {
-      "myip": "192.168.88.151",
-      "SOURCE_IMAGE": "debian-13-genericcloud-amd64.qcow2",
+      "SOURCE_IMAGE": "debian13",
       "network_renderer": "networkd",
       "VM_DSK": "3",
       "addons": [
@@ -208,16 +176,8 @@
         }
       ]
     },
-    "titan.mydemo.lab": {
-      "myip": "192.168.88.152",
-      "SOURCE_IMAGE": "aliyun_2_1903_x64_20G_nocloud_alibase_20230103.qcow2",
-      "config_method": "virt_customize",
-      "VM_BOOT": "bios"
-    },
     "pluto.mydemo.lab": {
-      "backend": "aws",
-      "cloud_instance_type": "g4dn.xlarge",
-      "aws_open_ports": [
+      "open_ports": [
         "80",
         "443",
         "8080"
@@ -230,9 +190,7 @@
       "SOURCE_IMAGE": "sles16"
     },
     "charon.mydemo.lab": {
-      "myip": "192.168.88.153",
-      "SOURCE_IMAGE": "SLES-16.0-Minimal-VM.x86_64-kvm-and-xen-GM.qcow2",
-      "config_method": "virt_customize",
+      "SOURCE_IMAGE": "sles16",
       "addons": [
         {
           "client_registration": {
@@ -243,9 +201,7 @@
       ]
     },
     "amalthea.mydemo.lab": {
-      "myip": "192.168.88.154",
-      "SOURCE_IMAGE": "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
-      "config_method": "",
+      "SOURCE_IMAGE": "slmicro6.1",
       "VM_MEM": "4096",
       "VM_CPU": "2",
       "VM_DSK": "40",
@@ -260,9 +216,7 @@
       ]
     },
     "himalia.mydemo.lab": {
-      "myip": "192.168.88.155",
-      "SOURCE_IMAGE": "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
-      "config_method": "",
+      "SOURCE_IMAGE": "slmicro6.1",
       "VM_MEM": "4096",
       "VM_CPU": "2",
       "VM_DSK": "40",
@@ -277,9 +231,7 @@
       ]
     },
     "thebe.mydemo.lab": {
-      "myip": "192.168.88.156",
-      "SOURCE_IMAGE": "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
-      "config_method": "",
+      "SOURCE_IMAGE": "slmicro6.1",
       "VM_MEM": "4096",
       "VM_CPU": "2",
       "VM_DSK": "40",
@@ -294,9 +246,7 @@
       ]
     },
     "miranda.mydemo.lab": {
-      "myip": "192.168.88.157",
-      "SOURCE_IMAGE": "SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2",
-      "config_method": "",
+      "SOURCE_IMAGE": "slmicro6.1",
       "VM_MEM": "2048",
       "VM_CPU": "2",
       "VM_DSK": "40",
@@ -465,28 +415,28 @@
         "smlm_activation_key": "debian13arm64",
         "smlm_activation_key_base_channel": "debian-13-pool-arm64",
         "smlm_activation_key_child_channels": "managertools-debian13-updates-arm64 debian-13-main-security-arm64 debian-13-main-updates-arm64",
-        "smlm_activation_key_desc": "Debian 13 (arm64, AWS)",
+        "smlm_activation_key_desc": "Debian 13 (arm64)",
         "smlm_activation_key_groups": "dev"
       },
       {
         "smlm_activation_key": "oraclelinux9",
         "smlm_activation_key_base_channel": "oraclelinux9-x86_64",
         "smlm_activation_key_child_channels": "managertools-el9-pool-x86_64-ol9 managertools-el9-updates-x86_64-ol9 oraclelinux9-appstream-x86_64",
-        "smlm_activation_key_desc": "Oracle Linux 9 (AWS)",
+        "smlm_activation_key_desc": "Oracle Linux 9",
         "smlm_activation_key_groups": "qa"
       },
       {
         "smlm_activation_key": "amazonlinux2",
         "smlm_activation_key_base_channel": "amazonlinux2-core-x86_64",
         "smlm_activation_key_child_channels": "managertools-el7-pool-x86_64-amazon managertools-el7-updates-x86_64-amazon",
-        "smlm_activation_key_desc": "Amazon Linux 2 (AWS)",
+        "smlm_activation_key_desc": "Amazon Linux 2",
         "smlm_activation_key_groups": "dev"
       },
       {
         "smlm_activation_key": "amazonlinux2023",
         "smlm_activation_key_base_channel": "amazonlinux2023-x86_64",
         "smlm_activation_key_child_channels": "managertools-el9-pool-x86_64-amazon managertools-el9-updates-x86_64-amazon",
-        "smlm_activation_key_desc": "Amazon Linux 2023 (AWS)",
+        "smlm_activation_key_desc": "Amazon Linux 2023",
         "smlm_activation_key_groups": "qa"
       },
       {
@@ -1480,6 +1430,11 @@
       "clu_rel": "stable",
       "mydomain": "mydemo.lab",
       "clu_token": "uranian-93ada8170425a7ada28c32a50935d68c"
+    }
+  },
+  "disabled_nodes": {
+    "titan.mydemo.lab": {
+      "SOURCE_IMAGE": "aliyun_2_1903_x64_20G_nocloud_alibase_20230103.qcow2"
     }
   }
 }
