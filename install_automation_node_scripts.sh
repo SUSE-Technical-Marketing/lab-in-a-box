@@ -117,6 +117,10 @@ cp schemas/compatibility.json /usr/share/lab_creation/schemas/compatibility.json
 cp templates/images.json /usr/share/lab_creation/images.json
 cp templates/images.yaml.example /usr/share/lab_creation/images.yaml.example
 
+# What a lab's "location" is on each target (libs/locations.py): the operator's own file is
+# /etc/lab_creation/locations.yaml, which locations.yaml.example documents.
+cp templates/locations.yaml.example /usr/share/lab_creation/locations.yaml.example
+
 # The example lab definitions, offered as starting points by setup_lab.py --list-examples and the lab-builder
 # (libs/lab_examples.py). Only the definitions: examples/addons/ holds example add-on scripts, which are not
 # installed. /etc/lab_creation/examples is this operator's own set, listed beside the shipped ones and never

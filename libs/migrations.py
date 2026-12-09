@@ -352,6 +352,28 @@ def lab_6_0(definition: dict) -> list:
     return changes
 
 
+def lab_7_0(definition: dict) -> list:
+    """
+    lab 7.0: a node's kvm_host is now its location, which every target reads (libs/locations.py). The value moves
+    unchanged, since a location that is no label of the locations file is a KVM host's own name; a location already
+    set wins.
+    """
+    changes = []
+    for section in ("nodes", "disabled_nodes"):
+        for name, cfg in (definition.get(section) or {}).items():
+            if not isinstance(cfg, dict) or "kvm_host" not in cfg:
+                continue
+            value = cfg.pop("kvm_host")
+            where = "{}.{}".format(section, name)
+            if cfg.get("location") or not value:
+                changes.append("{}: kvm_host dropped{}".format(
+                    where, ", location already set" if cfg.get("location") else ""))
+                continue
+            cfg["location"] = value
+            changes.append("{}: kvm_host renamed to location".format(where))
+    return changes
+
+
 def harvester_cluster_2_0(cluster: dict) -> list:
     """config:harvester-cluster.json 2.0: management_interface is gone; the installer finds the interface by MAC."""
     if "management_interface" not in cluster:
@@ -549,6 +571,7 @@ MIGRATIONS = {
     "lab_4_0": lab_4_0,
     "lab_5_0": lab_5_0,
     "lab_6_0": lab_6_0,
+    "lab_7_0": lab_7_0,
     "linkerd_2_0": linkerd_2_0,
     "longhorn_2_0": _appcollection_default_2_0("longhorn", "lh"),
     "longhorn_3_0": _appcollection_names("longhorn", "3.0", "lh"),

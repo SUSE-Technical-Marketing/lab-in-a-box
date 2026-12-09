@@ -250,6 +250,16 @@ check("lab_6_0: a nested_virtualization already set wins, and the old name is dr
 check("lab_6_0: every section is reported", len(changes) == 4)
 check("lab_6_0: a second run changes nothing", migrations.lab_6_0(d) == [])
 
+d = {"nodes": {"a": {"kvm_host": "hv2"}, "b": {"kvm_host": "hv1", "location": "central-europe"}, "c": {}},
+     "disabled_nodes": {"off": {"kvm_host": "hv3"}}}
+changes = migrations.lab_7_0(d)
+check("lab_7_0: a node's kvm_host becomes its location, in nodes and disabled_nodes",
+      d["nodes"]["a"] == {"location": "hv2"} and d["disabled_nodes"]["off"] == {"location": "hv3"}
+      and d["nodes"]["c"] == {})
+check("lab_7_0: a location already set wins", d["nodes"]["b"] == {"location": "central-europe"})
+check("lab_7_0: every node is reported, and a second run changes nothing",
+      len(changes) == 3 and migrations.lab_7_0(d) == [])
+
 import backends  # noqa: E402
 
 nested_lab = {"common": {"backend": "gcp"},

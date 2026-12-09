@@ -623,6 +623,9 @@
   "config:lab_creation.defaults": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."}
   ],
+  "config:locations.yaml": [
+   {"version": "1.0", "breaking": false, "changes": "First version: what a lab's location label is on each target, as one or more KVM hosts and each cloud provider's own name for the place."}
+  ],
   "config:mcp-clients.json": [
    {"version": "1.0", "breaking": false, "changes": "First version: the MCP client registry. Each entry names a client, the SHA-256 of its bearer token, and its scopes (read, or read and write for the mutating tools)."}
   ],
@@ -647,7 +650,8 @@
    {"version": "4.4", "breaking": false, "changes": "kclusters.harvester_password: the password of a Harvester cluster's nodes, hashed at install, instead of the lab's ROOT_PWD_HASH."},
    {"version": "4.5", "breaking": false, "changes": "kclusters.harvester_image_source: a netbooting Harvester node downloads the release ISO itself from an http(s) location (the community release by default), unverified; from a file:// URL or a path, the automation node verifies the ISO and serves it, as before. No file changes shape."},
    {"version": "5.0", "breaking": true, "changes": "aws_open_ports removed from common and nodes: open_ports is the one list of ports a node opens, on every target. Each aws_open_ports is merged into the open_ports of its section.", "migration": "lab_5_0"},
-   {"version": "6.0", "breaking": true, "changes": "aws_nested_virtualization renamed to nested_virtualization in common and nodes: every target reads it. libvirt gives the VM the host's CPU, aws as before, and a backend that cannot offer it refuses the node. A Harvester node gets it without asking.", "migration": "lab_6_0"}
+   {"version": "6.0", "breaking": true, "changes": "aws_nested_virtualization renamed to nested_virtualization in common and nodes: every target reads it. libvirt gives the VM the host's CPU, aws as before, and a backend that cannot offer it refuses the node. A Harvester node gets it without asking.", "migration": "lab_6_0"},
+   {"version": "7.0", "breaking": true, "changes": "nodes.kvm_host renamed to location, and common.location added: a label of /etc/lab_creation/locations.yaml that says where the VMs are created on each target, or a KVM host's own name.", "migration": "lab_7_0"}
   ]
  }
 }

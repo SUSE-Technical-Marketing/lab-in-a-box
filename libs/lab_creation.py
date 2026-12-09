@@ -761,8 +761,9 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
         err(problem)
-    from backends import nested_virtualization_problems
-    for problem in nested_virtualization_problems(definition, config, nodes_to_check):
+    from backends import location_problems, nested_virtualization_problems
+    for problem in (nested_virtualization_problems(definition, config, nodes_to_check)
+                    + location_problems(definition, config, nodes_to_check)):
         err(problem)
 
     # Per-VM addon scripts must also be present
@@ -2197,15 +2198,35 @@ def image_download_requests(definition):
     return requests
 
 
+def location_hosts(definition: dict, vm_name: str) -> list:
+    """
+    The KVM hypervisors node `vm_name` may be created on by its location (libs/locations.py): [] when the node and
+    common name none. Dies when the location is a label of the locations file without any KVM hypervisor.
+    """
+    import locations
+
+    label = locations.location_of(definition, vm_name)
+    if not label:
+        return []
+    try:
+        hosts = locations.kvm_hosts(label)
+    except RuntimeError as e:
+        die(str(e))
+    if not hosts:
+        die("VM '{}': location '{}' names no KVM hypervisor in {} (add a 'kvm' entry to it)".format(
+            vm_name, label, locations.operator_path()))
+    return hosts
+
+
 def image_source_hosts(definition, vm_name, config):
     """
-    Every KVM host `vm_name` could be created on: its explicit kvm_host, else
+    Every KVM host `vm_name` could be created on: the hypervisors of its location, else
     all configured hosts (select_kvm_host() only picks one at creation time,
     so the image has to be on each candidate).
     """
-    explicit = ((definition.get("nodes") or {}).get(vm_name) or {}).get("kvm_host")
-    if explicit:
-        return [explicit]
+    placed = location_hosts(definition, vm_name)
+    if placed:
+        return placed
     hosts, default_host = _configured_hosts(config)
     return list(hosts) or ([default_host] if default_host else [])
 
@@ -2291,21 +2312,19 @@ def resolve_kvm_host(definition, vm_name, config, vm_img_loc=None):
     locate_kvm_host() instead — see its docstring for why the two must not
     share one implementation.
 
-    Precedence: an explicit nodes[vm_name].kvm_host override wins; otherwise
-    select_kvm_host() picks one from KVM_HOSTS. With zero or one configured
-    host (today's single-hypervisor setups, or KVM_HOSTS unset), no
-    selection logic runs at all — the sole host is used directly.
+    Precedence: the node's location (its own, else common's) limits the choice to that location's
+    hypervisors; otherwise select_kvm_host() picks one from KVM_HOSTS. With one candidate (a location of
+    one hypervisor, today's single-hypervisor setups, or KVM_HOSTS unset), no selection logic runs at
+    all — the sole host is used directly.
 
     Returns (remote_host, virt_srv).
     """
     node_cfg = definition.get("nodes", {}).get(vm_name, {}) or {}
-    explicit_host = node_cfg.get("kvm_host")
 
     hosts, default_host = _configured_hosts(config)
+    hosts = location_hosts(definition, vm_name) or hosts
 
-    if explicit_host:
-        host = explicit_host
-    elif len(hosts) <= 1:
+    if len(hosts) <= 1:
         host = hosts[0] if hosts else default_host
     else:
         common_cfg = definition.get("common", {}) or {}
@@ -2322,25 +2341,20 @@ def locate_kvm_host(definition, vm_name, config):
     Find which KVM host an EXISTING VM currently lives on, for destroy/
     reboot/reusability-check operations. Deliberately NOT the same code
     path as resolve_kvm_host(): a VM's host is never recorded anywhere
-    after creation (kvm_host is optional and intentionally not written
+    after creation (location is optional and the chosen host is not written
     back to the JSON), so re-running resource-based selection here could
     return a different host than the one the VM actually runs on — the
     only reliable way to find it again is to ask each host directly.
 
-    Precedence: an explicit nodes[vm_name].kvm_host override wins; with
-    zero or one configured host, no probing happens (same as
+    Precedence: the node's location (its own, else common's) limits the search to that location's
+    hypervisors; with zero or one candidate, no probing happens (same as
     resolve_kvm_host() in that case). Otherwise queries each host with
     `virsh dominfo <vm_name>` and returns the first one that has it. Dies
-    if no configured host has a domain by this name.
+    if no candidate host has a domain by this name.
     """
-    node_cfg = definition.get("nodes", {}).get(vm_name, {}) or {}
-    explicit_host = node_cfg.get("kvm_host")
-
     hosts, default_host = _configured_hosts(config)
+    hosts = location_hosts(definition, vm_name) or hosts
 
-    if explicit_host:
-        host = explicit_host
-        return host, _virt_srv_for_host(host, default_host, config)
     if len(hosts) <= 1:
         host = hosts[0] if hosts else default_host
         return host, _virt_srv_for_host(host, default_host, config)

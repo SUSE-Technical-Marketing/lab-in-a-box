@@ -286,7 +286,7 @@ footer.site {
 <figure class="diagram"><img class="diagram--light" src="media/diagrams/pipeline.svg" alt="Deploy pipeline: services, DNS, create VMs, reboot and wait, install Kubernetes, VM add-ons" loading="lazy"><img class="diagram--dark" src="media/diagrams/pipeline-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
 <h3 id="vm-provisioning">虚拟机预配</h3>
 <p>每台虚拟机的创建步骤如下：
-1. 确定它所在的 KVM 主机（显式的 <code>kvm_host</code> 字段，或按空闲容量自动选择；请参阅<a href="#multi-host-labs">多主机实验室</a>）
+1. 确定它所在的 KVM 主机（显式的 <code>location</code> 字段，或按空闲容量自动选择；请参阅<a href="#multi-host-labs">多主机实验室</a>）
 2. 在该主机上复制 QCOW2 源镜像并调整大小
 3. 根据其 <code>config_method</code>，用模板生成预配文件
 4. 在 BIND 中注册 DNS 记录
@@ -538,9 +538,10 @@ footer.site {
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
 <p>然后，对实验室 JSON 中的每个节点，可以：
-- <strong>显式固定</strong>：在该节点配置中写入 <code>"kvm_host": "hv2.mydemo.lab"</code>，或
-- <strong>自动选择</strong>：省略 <code>kvm_host</code>，节点会被放到当前有足够空闲 CPU/内存/磁盘的已配置主机上（通过 SSH 实时检测）。</p>
-<p>未指定 <code>kvm_host</code> 的节点以及只配置了一台主机的环境，其行为与此功能出现之前完全相同：单虚拟化主机的实验室没有任何变化。</p>
+- <strong>显式固定</strong>：在该节点配置中写入 <code>"location": "hv2.mydemo.lab"</code>，或
+- <strong>自动选择</strong>：省略 <code>location</code>，节点会被放到当前有足够空闲 CPU/内存/磁盘的已配置主机上（通过 SSH 实时检测）。</p>
+<p>未指定 <code>location</code> 的节点以及只配置了一台主机的环境，其行为与此功能出现之前完全相同：单虚拟化主机的实验室没有任何变化。</p>
+<p>节点的 <code>location</code>（或用于整个实验室的 <code>common</code> 中的 <code>location</code>）也可以是您自定义的标签，例如 <code>central-europe</code>。<code>/etc/lab_creation/locations.yaml</code> 说明每个标签在各个目标上代表什么：一台或多台 KVM 主机（使用空闲资源最多的一台），以及各云厂商对该地点的命名。这样同一个实验室在任何目标上都会部署到同一地点。在 Hetzner、Scaleway、UpCloud 和 Exoscale 上，标签对应的地点会取代云账户的地点；在 AWS、Google Cloud、阿里云和 OVHcloud 上，它必须是账户自身的地点，因为账户的网络属于该地点。如果标签没有对应其厂商的条目，云节点会在验证实验室时被拒绝。<code>/usr/share/lab_creation/locations.yaml.example</code> 是该文件的说明。</p>
 <h3 id="cross-cloud-wireguard-overlay">跨云 WireGuard 覆盖网络</h3>
 <p>云上的实验室节点通常根本无法通过网络访问另一个云账户的私有网络或家里的 libvirt 实验室：它们各自是独立隔离的 VPC 或网络。在实验室 JSON 中设置 <code>common.overlay: true</code>，会通过星型 WireGuard 覆盖网络（<code>libs/overlay.py</code>），按真实子网把此实验室的各个站点彼此路由起来：</p>
 <figure class="diagram"><img class="diagram--light" src="media/diagrams/overlay.svg" alt="Cross-cloud WireGuard overlay: site gateways connect to a hub; nodes route through their own gateway" loading="lazy"><img class="diagram--dark" src="media/diagrams/overlay-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
@@ -869,7 +870,7 @@ rancher:
 <td>覆盖预配方式（<code>cloud-init</code>、<code>virt_customize</code>、<code>install_iso</code>）</td>
 </tr>
 <tr>
-<td><code>kvm_host</code></td>
+<td><code>location</code></td>
 <td>在<a href="#multi-host-labs">多主机实验室</a>中将此虚拟机固定到特定虚拟化主机</td>
 </tr>
 <tr>
@@ -990,7 +991,7 @@ setup_lab.py --keep rancher-cluster.json
 <p>将 server 固定到一台虚拟化主机，让 agent 自动放置到有空间的<a href="#multi-host-labs">已配置主机</a>上：</p>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
-    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;kvm_host&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
+    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;location&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent1.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.11&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent2.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.12&quot;, &quot;kcluster&quot;: &quot;prod&quot; }
   },
@@ -1030,7 +1031,7 @@ setup_lab.py --keep rancher-cluster.json
 <tr><td>已有的 Kubernetes 集群</td><td>Harvester Helm chart</td><td><code>harvester</code> 插件</td></tr>
 </tbody>
 </table>
-<p><strong>在 KVM 虚拟化主机上。</strong> 节点是普通的实验室虚拟机，和其他节点一样带有 <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> 和 <code>kvm_host</code>，Harvester 自己的安装程序用取自节点 <code>myip</code>、<code>mymask</code>、<code>mygw</code> 和 <code>mydns</code> 的静态地址在其上安装设备镜像；管理接口按节点的 MAC 查找，因此虚拟化主机的设备命名无关紧要。<code>harvester_install_method</code> 选择安装方式：<code>pxe</code>（默认）由本自动化节点通过 HTTP 提供安装程序，并在实验室自己的网络上以代理模式配置 PXE 服务，因此在同样由真实 DHCP 服务器服务的网桥上它只回应 PXE 请求，随后每个节点的安装程序下载发布 ISO；<code>iso</code> 把发布的 ISO、内核和 initrd 放到节点所在虚拟化主机的 <code>ISO_LOC</code> 中并据此引导每个节点，不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用其公布的 sha512 校验，已校验的副本不会再次下载。VIP 为 <code>harvester_vip</code>，或一次性选定的实验室网络中的空闲地址。嵌套虚拟化（把 Harvester 节点作为虚拟机运行）不在 SUSE 的支持声明范围内，而这正是测试实验室需要的。<code>setup_harvester_cluster.py</code> 用它自己的独立文件（<code>templates/harvester-cluster.json.example</code>）构建同样的集群，供以前就这样搭建的集群使用。</p>
+<p><strong>在 KVM 虚拟化主机上。</strong> 节点是普通的实验室虚拟机，和其他节点一样带有 <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> 和 <code>location</code>，Harvester 自己的安装程序用取自节点 <code>myip</code>、<code>mymask</code>、<code>mygw</code> 和 <code>mydns</code> 的静态地址在其上安装设备镜像；管理接口按节点的 MAC 查找，因此虚拟化主机的设备命名无关紧要。<code>harvester_install_method</code> 选择安装方式：<code>pxe</code>（默认）由本自动化节点通过 HTTP 提供安装程序，并在实验室自己的网络上以代理模式配置 PXE 服务，因此在同样由真实 DHCP 服务器服务的网桥上它只回应 PXE 请求，随后每个节点的安装程序下载发布 ISO；<code>iso</code> 把发布的 ISO、内核和 initrd 放到节点所在虚拟化主机的 <code>ISO_LOC</code> 中并据此引导每个节点，不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用其公布的 sha512 校验，已校验的副本不会再次下载。VIP 为 <code>harvester_vip</code>，或一次性选定的实验室网络中的空闲地址。嵌套虚拟化（把 Harvester 节点作为虚拟机运行）不在 SUSE 的支持声明范围内，而这正是测试实验室需要的。<code>setup_harvester_cluster.py</code> 用它自己的独立文件（<code>templates/harvester-cluster.json.example</code>）构建同样的集群，供以前就这样搭建的集群使用。</p>
 <p><strong>发布文件的来源。</strong> 默认来自 <code>releases.rancher.com</code> 上 Harvester 的社区版本。对于 SUSE Virtualization，请从 SCC 下载发布文件（SCC 没有固定的下载地址），并把存放它们的目录指定为 <code>harvester_image_source</code>：http(s) 或 <code>file://</code> URL，或自动化节点上的路径。在那里先按 SUSE Virtualization 的文件名（<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> 等）查找文件，找不到再按 Harvester 的文件名查找，并且该目录必须包含该版本的 <code>.sha512</code> 文件。网络引导的节点会自己从 http(s) 位置下载 ISO（超过 8 GB），社区版本也是如此，因此本自动化节点只保存内核、initrd 和根镜像；该 ISO 仅受 HTTPS 保护，并且每个节点各自下载一份。如果是 <code>file://</code> URL 或路径，则由本自动化节点用 <code>.sha512</code> 文件校验 ISO 并提供它，所有节点共用一份。</p>
 <p><strong>在云上。</strong> 每个节点以你在 <code>SOURCE_IMAGE</code> 中提供的预构建 Harvester 镜像启动（SUSE 不发布这类镜像；<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> 说明了如何用 Harvester ISO 构建 AMI），并在首次启动时根据 lab-in-a-box 作为 user-data 传入的 Harvester 配置自行安装。</p>
 <p>无论在哪里，文件中集群的第一个节点创建集群，其余节点通过集群 VIP 加入。集群版本写在 <code>clu_rel</code> 中，这与其他所有发行版取版本的字段相同，形式为 <code>v1.9.1</code> 这样的发布标签；留空则安装最新稳定版，不接受通道名称。KVM 虚拟化主机上的一个集群：</p>
@@ -2052,7 +2053,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <h3 id="compute-backends_1">计算后端</h3>
 <p>实验室虚拟机默认使用 <code>libvirt</code>（上面的 KVM 虚拟化主机）。设置 <code>common.backend</code>（或优先级更高的按节点 <code>backend</code>）即可改用其他后端；当前完整列表请参阅 <code>backend</code> 字段的 <code>enum</code>。每个非默认后端都需要在 <code>/etc/lab_creation.cfg</code> 中配置自己的凭据：</p>
 <p><strong><code>libvirt</code> 上的控制台图形：</strong>实验室虚拟机使用 SPICE 显示（<code>--graphics spice,listen=0.0.0.0</code>），除非虚拟化主机的 QEMU 不支持 SPICE（例如 SLES 16），此时改用 VNC。lab-in-a-box 每次运行时从 <code>virsh domcapabilities</code> 读取一次该信息；查询失败时使用 SPICE。</p>
-<p><strong>多个云账户，与 <code>KVM_HOSTS</code> 提供多台虚拟化主机的方式相同：</strong>把每个云账户放到 <code>/etc/lab_creation/credentials/</code>（路径可通过 <code>lab_creation.cfg</code> 的 <code>CREDENTIALS_PATH</code> 配置）下单独的文件 <code>&lt;name&gt;.yaml</code> 中（也可以是 <code>.json</code>/<code>.cfg</code>：扩展名决定解析器；只有 <code>.yaml</code>/<code>.json</code> 支持下文的加密形式，因为 <code>.cfg</code> 的扁平 <code>KEY=value</code> 格式无法容纳它）。每个文件声明 <code>cloudtype</code>（<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…）以及该提供商的常用连接键，与后端已经从 <code>lab_creation.cfg</code> 读取的键完全相同（<code>AWS_REGION</code>、<code>AWS_PROFILE</code>、<code>AWS_SUBNET_ID</code> 等）。节点（或 <code>common</code>）用 <code>"cloud_account": "&lt;name&gt;"</code> 选择一个账户，与 <code>"kvm_host": "&lt;host&gt;"</code> 完全相同：</p>
+<p><strong>多个云账户，与 <code>KVM_HOSTS</code> 提供多台虚拟化主机的方式相同：</strong>把每个云账户放到 <code>/etc/lab_creation/credentials/</code>（路径可通过 <code>lab_creation.cfg</code> 的 <code>CREDENTIALS_PATH</code> 配置）下单独的文件 <code>&lt;name&gt;.yaml</code> 中（也可以是 <code>.json</code>/<code>.cfg</code>：扩展名决定解析器；只有 <code>.yaml</code>/<code>.json</code> 支持下文的加密形式，因为 <code>.cfg</code> 的扁平 <code>KEY=value</code> 格式无法容纳它）。每个文件声明 <code>cloudtype</code>（<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…）以及该提供商的常用连接键，与后端已经从 <code>lab_creation.cfg</code> 读取的键完全相同（<code>AWS_REGION</code>、<code>AWS_PROFILE</code>、<code>AWS_SUBNET_ID</code> 等）。节点（或 <code>common</code>）用 <code>"cloud_account": "&lt;name&gt;"</code> 选择一个账户，与 <code>"location": "&lt;host&gt;"</code> 完全相同：</p>
 <pre><code class="language-jsonc">// /etc/lab_creation/credentials/aws-sandbox.yaml  (built with setup_credentials.py, below)
 &quot;nodes&quot;: {
   &quot;jupiter.mydemo.lab&quot;: { &quot;cloud_account&quot;: &quot;aws-sandbox&quot; },

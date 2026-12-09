@@ -239,8 +239,8 @@ necessarily present on all of them. The field is one list in three parts: the pr
 `debian13`, from the image catalogue), which work on whatever target the lab is deployed on and say what naming them
 means on KVM (on a hypervisor, downloaded automatically, or needs a file you provide); then the image files the
 hypervisors hold; then free text for a file name, URL or provider image ID. `Refresh images` rebuilds that list from a
-fresh snapshot without reloading the page. The same mechanism gives `kvm_host`
-the configured hosts, led by the empty value that means auto-select by free
+fresh snapshot without reloading the page. The same mechanism gives `location`
+the configured hosts and the labels of `/etc/lab_creation/locations.yaml`, led by the empty value that means auto-select by free
 resources (a host the last refresh could not reach is labelled, but stays
 selectable). Where no host can be read — the published static build — these
 lists are empty and the fields stay free text, which also accepts a URL for the

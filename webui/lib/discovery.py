@@ -231,7 +231,7 @@ def image_choices(snapshot=None):
 def host_choices(snapshot=None):
     """
     The configured KVM hosts, as the renderer's {value, label} enum entries, led by the empty value that means what
-    omitting kvm_host means: let resolve_kvm_host() pick by free resources. A host the last refresh could not reach is
+    omitting location means: let resolve_kvm_host() pick by free resources. A host the last refresh could not reach is
     labelled so, but stays selectable — pinning a node to a host that is temporarily down is still a valid choice.
 
     Empty when the status snapshot knows no host, which leaves the field as free text.
@@ -264,6 +264,24 @@ def _on_kvm(product, files):
     if found.url:
         return "KVM: downloaded automatically"
     return "KVM: needs a file you provide"
+
+
+def location_choices():
+    """
+    The labels of the operator's locations file (libs/locations.py) as the renderer's {value, label} enum entries,
+    each label followed by what it is on every target it has an entry for. Empty when there is no file, or it
+    cannot be read by this process.
+    """
+    try:
+        known = _lib("locations").labels()
+    except (ImportError, RuntimeError, OSError):
+        return []
+    out = []
+    for name in sorted(known):
+        places = ["{}: {}".format(target, ", ".join(entry) if isinstance(entry, list) else entry)
+                  for target, entry in sorted(known[name].items())]
+        out.append({"value": name, "label": "{} ({})".format(name, "; ".join(places)) if places else name})
+    return out
 
 
 def product_choices(snapshot=None):
@@ -357,12 +375,13 @@ def _inject_enum_by(node, choices):
 def dynamic_enums(snapshot=None):
     """
     Live `enum` choices by field name, for the fields whose options are whatever the hypervisors currently have rather
-    than anything the schema can state: the source image and the KVM host. The source image offers the product
-    names first (product_choices()), which work on every target, then the image files the hypervisors hold.
+    than anything the schema can state: the source image and the location. The source image offers the product
+    names first (product_choices()), which work on every target, then the image files the hypervisors hold. The
+    location offers the KVM hosts, then the labels of the locations file.
     """
     snap = status() if snapshot is None else snapshot
     images = product_choices(snap) + image_choices(snap)
-    return {"SOURCE_IMAGE": images, "kvm_host": host_choices(snap)}
+    return {"SOURCE_IMAGE": images, "location": host_choices(snap) + location_choices()}
 
 
 def _inject_dynamic_enums(node, choices):

@@ -73,7 +73,7 @@
 </pre>
 <h3 id="vm-provisioning">VM provisioning</h3>
 <p>Each VM is created by:
-1. Resolving which KVM host it belongs on (the explicit <code>kvm_host</code> field, or auto-selected by free capacity — see <a href="#multi-host-labs">multi-host labs</a>)
+1. Resolving which KVM host it belongs on (the explicit <code>location</code> field, or auto-selected by free capacity — see <a href="#multi-host-labs">multi-host labs</a>)
 2. Copying and resizing a QCOW2 source image on that host
 3. Generating provisioning files from templates, per its <code>config_method</code>
 4. Registering a DNS entry in BIND
@@ -333,9 +333,10 @@
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
 <p>Then, for each node in the lab JSON, either:
-- <strong>pin it explicitly</strong> — <code>"kvm_host": "hv2.mydemo.lab"</code> in that node's config, or
-- <strong>let it auto-select</strong> — omit <code>kvm_host</code>; the node lands on whichever configured host currently has enough free CPU/RAM/disk for it (probed live over SSH).</p>
-<p>Nodes that don't specify <code>kvm_host</code> and boxes with only one configured host behave exactly as before this feature existed — nothing changes for a single-hypervisor lab.</p>
+- <strong>pin it explicitly</strong> — <code>"location": "hv2.mydemo.lab"</code> in that node's config, or
+- <strong>let it auto-select</strong> — omit <code>location</code>; the node lands on whichever configured host currently has enough free CPU/RAM/disk for it (probed live over SSH).</p>
+<p>Nodes that don't specify <code>location</code> and boxes with only one configured host behave exactly as before this feature existed — nothing changes for a single-hypervisor lab.</p>
+<p>A node's <code>location</code>, or <code>common</code>'s for the whole lab, can also be a label of your own, such as <code>central-europe</code>. <code>/etc/lab_creation/locations.yaml</code> says what each label is on every target: one or more KVM hosts (the one with the most free resources is used) and each cloud provider's own name for the place. The same lab is then deployed in the same place on any target. On Hetzner, Scaleway, UpCloud and Exoscale the label's place is used instead of the cloud account's; on AWS, Google Cloud, Alibaba Cloud and OVHcloud it must be the account's own place, since the account's network belongs to it. A cloud node whose label has no entry for its provider is refused when the lab is validated. <code>/usr/share/lab_creation/locations.yaml.example</code> documents the file.</p>
 <h3 id="cross-cloud-wireguard-overlay">Cross-cloud WireGuard overlay</h3>
 <p>A cloud lab node generally cannot reach another cloud account's private network, or the home libvirt lab, over the network at all — each is its own isolated VPC/network. <code>common.overlay: true</code> in the lab JSON routes this lab's SITES to each other, site-to-site, by their real subnets, over a hub-and-spoke WireGuard overlay (<code>libs/overlay.py</code>):</p>
 <pre class="mermaid">graph TD
@@ -689,7 +690,7 @@ rancher:
 <td>Override provisioning method (<code>cloud-init</code>, <code>virt_customize</code>, <code>install_iso</code>)</td>
 </tr>
 <tr>
-<td><code>kvm_host</code></td>
+<td><code>location</code></td>
 <td>Pin this VM to a specific hypervisor in a <a href="#multi-host-labs">multi-host lab</a></td>
 </tr>
 <tr>
@@ -813,7 +814,7 @@ setup_lab.py --keep rancher-cluster.json
 <p>Pin the server to one hypervisor and let the agents auto-place on whichever of the <a href="#multi-host-labs">configured hosts</a> has room:</p>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
-    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;kvm_host&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
+    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;location&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent1.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.11&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent2.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.12&quot;, &quot;kcluster&quot;: &quot;prod&quot; }
   },
@@ -856,7 +857,7 @@ they differ only in how a node reaches the installer, which follows from where t
 </tbody>
 </table>
 <p><strong>On a KVM hypervisor.</strong> The nodes are ordinary lab VMs, with <code>myip</code>, <code>mymac</code>,
-<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> and <code>kvm_host</code> as any other node, and Harvester's own
+<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> and <code>location</code> as any other node, and Harvester's own
 installer puts the appliance on them with a static address from the node's <code>myip</code>, <code>mymask</code>,
 <code>mygw</code> and <code>mydns</code>; the management interface is found by the node's MAC, so the hypervisor's device naming
 does not matter. <code>harvester_install_method</code> chooses how: <code>pxe</code> (the default) serves the installer over HTTP
@@ -1951,7 +1952,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <h3 id="compute-backends_1">Compute backends</h3>
 <p>A lab's VMs default to <code>libvirt</code> (the KVM hypervisor(s) above). Set <code>common.backend</code> (or a per-node <code>backend</code>, which overrides it) to target a different one — see the <code>backend</code> field's own <code>enum</code> for the full current list. Each non-default backend needs its own credentials in <code>/etc/lab_creation.cfg</code>:</p>
 <p><strong>Console graphics on <code>libvirt</code>:</strong> lab VMs get a SPICE display (<code>--graphics spice,listen=0.0.0.0</code>) unless the hypervisor's QEMU has no SPICE support — SLES 16 is one — in which case they get VNC. lab-in-a-box reads this from <code>virsh domcapabilities</code> once per run; if that query fails, it uses SPICE.</p>
-<p><strong>Multiple cloud accounts — the same way <code>KVM_HOSTS</code> gives you multiple hypervisors:</strong> put each cloud account in its own file under <code>/etc/lab_creation/credentials/</code> (path configurable via <code>lab_creation.cfg</code>'s <code>CREDENTIALS_PATH</code>), as <code>&lt;name&gt;.yaml</code> (or <code>.json</code>/<code>.cfg</code> — the extension picks the parser; only <code>.yaml</code>/<code>.json</code> support the encrypted form below, since a plain <code>.cfg</code>'s flat <code>KEY=value</code> format can't hold one). Each file declares <code>cloudtype</code> (<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…) plus that provider's usual connection keys — the exact same keys the backend already reads from <code>lab_creation.cfg</code> (<code>AWS_REGION</code>, <code>AWS_PROFILE</code>, <code>AWS_SUBNET_ID</code>, …). A node (or <code>common</code>) then selects one with <code>"cloud_account": "&lt;name&gt;"</code>, exactly like <code>"kvm_host": "&lt;host&gt;"</code>:</p>
+<p><strong>Multiple cloud accounts — the same way <code>KVM_HOSTS</code> gives you multiple hypervisors:</strong> put each cloud account in its own file under <code>/etc/lab_creation/credentials/</code> (path configurable via <code>lab_creation.cfg</code>'s <code>CREDENTIALS_PATH</code>), as <code>&lt;name&gt;.yaml</code> (or <code>.json</code>/<code>.cfg</code> — the extension picks the parser; only <code>.yaml</code>/<code>.json</code> support the encrypted form below, since a plain <code>.cfg</code>'s flat <code>KEY=value</code> format can't hold one). Each file declares <code>cloudtype</code> (<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…) plus that provider's usual connection keys — the exact same keys the backend already reads from <code>lab_creation.cfg</code> (<code>AWS_REGION</code>, <code>AWS_PROFILE</code>, <code>AWS_SUBNET_ID</code>, …). A node (or <code>common</code>) then selects one with <code>"cloud_account": "&lt;name&gt;"</code>, exactly like <code>"location": "&lt;host&gt;"</code>:</p>
 <pre><code class="language-jsonc">// /etc/lab_creation/credentials/aws-sandbox.yaml  (built with setup_credentials.py, below)
 &quot;nodes&quot;: {
   &quot;jupiter.mydemo.lab&quot;: { &quot;cloud_account&quot;: &quot;aws-sandbox&quot; },

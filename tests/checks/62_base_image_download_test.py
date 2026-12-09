@@ -121,8 +121,8 @@ check("the preflight accepts a SOURCE_IMAGE URL with its sha256", "downloaded im
 # ── image_source_hosts ─────────────────────────────────────────────────────
 lc._configured_hosts = lambda config: (["kvm1", "kvm2"], "kvm1")
 check("all configured hosts are candidates", lc.image_source_hosts(mixed, "a.lab", {}) == ["kvm1", "kvm2"])
-pinned = {"nodes": {"p.lab": {"kvm_host": "kvm9"}}}
-check("an explicit kvm_host is the only candidate", lc.image_source_hosts(pinned, "p.lab", {}) == ["kvm9"])
+pinned = {"nodes": {"p.lab": {"location": "kvm9"}}}
+check("a location that is a hypervisor's name is the only candidate", lc.image_source_hosts(pinned, "p.lab", {}) == ["kvm9"])
 
 
 # ── fetch_source_image: run the real script locally ───────────────────────

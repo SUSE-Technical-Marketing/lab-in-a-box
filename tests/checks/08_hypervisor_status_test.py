@@ -193,10 +193,10 @@ with tempfile.TemporaryDirectory() as td:
     check("image_choices: no snapshot yields nothing, leaving the field free text",
           discovery.image_choices({}) == [])
 
-    # kvm_host: the configured hosts, led by the empty value that means auto-select.
+    # location: the configured hosts, led by the empty value that means auto-select.
     snap = {"hosts": [{"host": "nuc1", "error": None}, {"host": "nuc2", "error": "unreachable: timed out"}]}
     hc = discovery.host_choices(snap)
-    check("host_choices: auto comes first with the empty value a lab stores when kvm_host is omitted",
+    check("host_choices: auto comes first with the empty value a lab stores when location is omitted",
           hc[0]["value"] == "" and hc[0]["label"].startswith("(default) auto"))
     check("host_choices: one entry per configured host, in snapshot order",
           [h["value"] for h in hc[1:]] == ["nuc1", "nuc2"])
@@ -205,13 +205,13 @@ with tempfile.TemporaryDirectory() as td:
     check("host_choices: no known host yields nothing, leaving the field free text",
           discovery.host_choices({"hosts": []}) == [])
 
-    tree = {"nodes": {"fields": [{"name": "kvm_host", "type": "string", "required": False}]}}
+    tree = {"nodes": {"fields": [{"name": "location", "type": "string", "required": False}]}}
     discovery._inject_dynamic_enums(tree, discovery.dynamic_enums(snap))
-    check("dynamic enum: the kvm_host field gets the host list",
+    check("dynamic enum: the location field gets the host list",
           [h["value"] for h in tree["nodes"]["fields"][0]["enum"]] == ["", "nuc1", "nuc2"])
-    tree = {"nodes": {"fields": [{"name": "kvm_host", "type": "string", "required": False}]}}
+    tree = {"nodes": {"fields": [{"name": "location", "type": "string", "required": False}]}}
     discovery._inject_dynamic_enums(tree, discovery.dynamic_enums({"hosts": []}))
-    check("dynamic enum: kvm_host is left as free text when no host is known",
+    check("dynamic enum: location is left as free text when no host is known",
           "enum" not in tree["nodes"]["fields"][0])
 
 del os.environ["LABBUILDER_STATUS_FILE"]

@@ -37,6 +37,7 @@ import aws_catalog
 import cloud_images
 import image_catalogue
 import image_discovery
+import locations
 import cloud_prices
 import dns_zone
 import ipalloc
@@ -456,6 +457,12 @@ class VMBackend(object):
     # Whether a VM of this backend can be given nested virtualization, so it can run virtual machines of its own
     # (create_vm()'s nested_virtualization). A backend that leaves this False is refused such a node.
     NESTED_VIRTUALIZATION = False
+
+    # The account setting that names where this backend creates its VMs (a region, a zone), "" when it has none, and
+    # whether a node's location may name another place than the account's. It may not where the account's network
+    # belongs to its place. See placed_config().
+    PLACE_SETTING = ""
+    PLACE_PER_NODE = False
 
     def create_vm(self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network, **kwargs):
         """
@@ -1921,6 +1928,9 @@ class HetznerBackend(VMBackend):
         list_used_macs() always returns an empty list.
     """
 
+    PLACE_SETTING = "HETZNER_LOCATION"
+    PLACE_PER_NODE = True
+
     API_BASE = "https://api.hetzner.cloud/v1"
 
     # Smallest-to-largest by (cores, memory_gb), covering the shared-vCPU lineup used for
@@ -2326,6 +2336,8 @@ class AWSBackend(VMBackend):
     supports it, and a burstable type is what both the live price lookup and INSTANCE_TYPES settle on for a
     lab-sized node.
     """
+
+    PLACE_SETTING = "AWS_REGION"
 
     NESTED_VIRTUALIZATION = True
 
@@ -3334,6 +3346,8 @@ class GCPBackend(VMBackend):
         every cloud backend.
     """
 
+    PLACE_SETTING = "GCP_ZONE"
+
     def __init__(self, project, zone, service_account_key=None, image_project=None, network=None,
                  subnet=None, vm_img_loc=None, lab_setup_path=None):
         self.project = project
@@ -3887,6 +3901,8 @@ class AlibabaBackend(VMBackend):
         backend.
     """
 
+    PLACE_SETTING = "ALIBABA_REGION"
+
     # Smallest-to-largest by (cores, memory_gb) — enough of Alibaba's own current general-purpose
     # lineup to cover this project's typical lab-sized nodes; extend as needed. Used only when
     # ALIBABA_INSTANCE_TYPES isn't set — see resolve() and README's Compute backends table for
@@ -4351,6 +4367,9 @@ class ScalewayBackend(VMBackend):
       - MAC addresses are not a customer-assignable concept on Scaleway.
     """
 
+    PLACE_SETTING = "SCALEWAY_ZONE"
+    PLACE_PER_NODE = True
+
     API_BASE = "https://api.scaleway.com/instance/v1"
 
     # Used only when SCALEWAY_SERVER_TYPES isn't set — see resolve() and README's Compute
@@ -4798,6 +4817,9 @@ class UpCloudBackend(VMBackend):
         many servers.
     """
 
+    PLACE_SETTING = "UPCLOUD_ZONE"
+    PLACE_PER_NODE = True
+
     API_BASE = "https://api.upcloud.com/1.3"
 
     # Used only when UPCLOUD_PLANS isn't set — see resolve() and README's Compute backends table
@@ -5187,6 +5209,8 @@ class OVHcloudBackend(VMBackend):
     does not break signatures.
     """
 
+    PLACE_SETTING = "OVH_REGION"
+
     def __init__(self, application_key, application_secret, consumer_key, service_name, region,
                  endpoint="https://eu.api.ovh.com/1.0", vm_img_loc=None, lab_setup_path=None):
         self.application_key = application_key
@@ -5546,6 +5570,9 @@ class ExoscaleBackend(VMBackend):
       - vm_dsk_gb maps directly to --disk-size.
       - MAC addresses are not a customer-assignable concept on Exoscale.
     """
+
+    PLACE_SETTING = "EXOSCALE_ZONE"
+    PLACE_PER_NODE = True
 
     # Smallest-to-largest by (cores, memory_gb), following Exoscale's standard family naming.
     # Used only when EXOSCALE_INSTANCE_TYPES is not set. resolve() and the README's Compute
@@ -6365,7 +6392,7 @@ def resolve_cloud_account(definition, config, vm_name):
     a `cloudtype` (aws/gcp/…) plus that provider's usual connection keys
     (AWS_REGION, etc.) — see primary.load_cloud_account(). A node (or common)
     picks one with a "cloud_account": "<name>" field, exactly like
-    "kvm_host": "<host>" — or one is auto-discovered (see
+    "location": "<label>" — or one is auto-discovered (see
     _resolve_account_name()) if none is named explicitly.
 
     Returns (account_name, effective_config, cloudtype):
@@ -6432,6 +6459,59 @@ def apply_image_catalogue(definition: dict, config: dict) -> None:
         definition["nodes"][vm_name] = node
     if refused:
         die("; ".join(refused))
+
+
+def placed_config(backend_name: str, label: str, config: dict, vm_name: str) -> dict:
+    """
+    `config` for a VM whose location is `label`: unchanged when there is no label, when the backend has no place
+    setting, or when the label is the account's own place; otherwise a copy whose place setting (AWS_REGION,
+    HETZNER_LOCATION, ...) is the label's place on that backend (libs/locations.py). Dies when the locations file
+    has no place for the label on that backend, and when the backend's account cannot be used in another place.
+    """
+    backend_cls = BACKENDS[backend_name]
+    setting = backend_cls.PLACE_SETTING
+    if not label or not setting:
+        return config
+    try:
+        place = locations.cloud_place(label, backend_name)
+    except RuntimeError as e:
+        die(str(e))
+    if not place:
+        die("VM '{}': location '{}' has no '{}' entry in {}".format(
+            vm_name, label, backend_name, locations.operator_path()))
+    current = str(config.get(setting) or "")
+    if place == current:
+        return config
+    if not backend_cls.PLACE_PER_NODE:
+        die("VM '{}': location '{}' is '{}' on backend '{}', but its cloud account is set up for '{}' ({}). The "
+            "account's network belongs to that place: use a cloud account of '{}' for this node".format(
+                vm_name, label, place, backend_name, current, setting, place))
+    return dict(config, **{setting: place})
+
+
+def location_problems(definition: dict, config: dict, vm_names) -> list:
+    """
+    The nodes among `vm_names` whose location (their own, else common's) the locations file cannot place on their
+    backend, as sentences: a cloud backend without an entry for the label, a label without a KVM hypervisor.
+    """
+    out = []
+    for vm_name in vm_names:
+        label = locations.location_of(definition, vm_name)
+        if not label:
+            continue
+        name = effective_backend_name(definition, config, vm_name)
+        try:
+            if name == "libvirt":
+                missing = not locations.kvm_hosts(label)
+            else:
+                missing = bool(name in BACKENDS and BACKENDS[name].PLACE_SETTING
+                               and not locations.cloud_place(label, name))
+        except RuntimeError as e:
+            return [str(e)]
+        if missing:
+            out.append("node '{}': location '{}' has no '{}' entry in {}".format(
+                vm_name, label, locations.KVM if name == "libvirt" else name, locations.operator_path()))
+    return out
 
 
 def nested_virtualization_problems(definition: dict, config: dict, vm_names) -> list:
@@ -6503,6 +6583,7 @@ def get_backend(definition, config, vm_name, for_existing=False, vm_img_loc=None
         die("Unknown backend '{}' for VM '{}' — supported backends: {}".format(
             backend_name, vm_name, ", ".join(sorted(BACKENDS))))
 
+    eff_config = placed_config(backend_name, locations.location_of(definition, vm_name), eff_config, vm_name)
     inst = backend_cls.resolve(definition, vm_name, eff_config, for_existing,
                                 vm_img_loc=vm_img_loc, iso_loc=iso_loc, lab_setup_path=lab_setup_path)
     inst.account = account

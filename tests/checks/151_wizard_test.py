@@ -299,7 +299,7 @@ on_kvm = wizard.build("virtualization", {"name": "v", "backend": "kvm:kvm1.mydem
                       network=NETWORK, hosts=HOSTS)
 _clu = on_kvm["kclusters"]["v-harvester"]
 check("on a KVM hypervisor every node is pinned to it and installs by the method and from the source chosen",
-      all(n["kvm_host"] == "kvm1.mydemo.lab" and "nested_virtualization" not in n
+      all(n["location"] == "kvm1.mydemo.lab" and "nested_virtualization" not in n
           for n in on_kvm["nodes"].values()) and len(on_kvm["nodes"]) == 3
       and _clu["harvester_install_method"] == "iso" and _clu["harvester_image_source"] == "https://scc.example/v1.9.1/"
       and "SOURCE_IMAGE" not in on_kvm["common"])

@@ -73,7 +73,7 @@
 </pre>
 <h3 id="vm-provisioning">VM のプロビジョニング</h3>
 <p>各 VM は次の手順で作成されます。
-1. 配置する KVM ホストを決定します（明示的な <code>kvm_host</code> フィールド、または空き容量による自動選択。<a href="#multi-host-labs">マルチホストラボ</a>を参照）
+1. 配置する KVM ホストを決定します（明示的な <code>location</code> フィールド、または空き容量による自動選択。<a href="#multi-host-labs">マルチホストラボ</a>を参照）
 2. そのホストで QCOW2 ソースイメージをコピーしてサイズを変更します
 3. <code>config_method</code> に従い、テンプレートからプロビジョニング用ファイルを生成します
 4. BIND に DNS エントリーを登録します
@@ -333,9 +333,10 @@
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
 <p>そのうえで、ラボ JSON の各ノードについて次のどちらかを選びます。
-- <strong>明示的に固定する</strong>：そのノードの設定に <code>"kvm_host": "hv2.mydemo.lab"</code> を記述する
-- <strong>自動選択に任せる</strong>：<code>kvm_host</code> を省略すると、その時点で CPU、RAM、ディスクの空きが十分な設定済みホストに配置されます（SSH でその場で確認）。</p>
-<p><code>kvm_host</code> を指定しないノードや、ホストが 1 台だけの構成は、この機能が導入される前とまったく同じように動作します。ハイパーバイザーが 1 台のラボでは何も変わりません。</p>
+- <strong>明示的に固定する</strong>：そのノードの設定に <code>"location": "hv2.mydemo.lab"</code> を記述する
+- <strong>自動選択に任せる</strong>：<code>location</code> を省略すると、その時点で CPU、RAM、ディスクの空きが十分な設定済みホストに配置されます（SSH でその場で確認）。</p>
+<p><code>location</code> を指定しないノードや、ホストが 1 台だけの構成は、この機能が導入される前とまったく同じように動作します。ハイパーバイザーが 1 台のラボでは何も変わりません。</p>
+<p>ノードの <code>location</code>（ラボ全体には <code>common</code> の <code>location</code>）には、<code>central-europe</code> のような独自のラベルも指定できます。<code>/etc/lab_creation/locations.yaml</code> が、各ラベルがそれぞれのターゲットで何を指すかを定めます。1 台以上の KVM ホスト（空きリソースが最も多いものが使われます）と、各クラウドプロバイダーにおけるその場所の名前です。これにより、同じラボをどのターゲットでも同じ場所にデプロイできます。Hetzner、Scaleway、UpCloud、Exoscale ではクラウドアカウントの場所の代わりにラベルの場所が使われます。AWS、Google Cloud、Alibaba Cloud、OVHcloud ではアカウントのネットワークがその場所に属するため、アカウント自身の場所でなければなりません。ラベルにプロバイダー用のエントリがないクラウドノードは、ラボの検証時に拒否されます。ファイルの書式は <code>/usr/share/lab_creation/locations.yaml.example</code> に記載されています。</p>
 <h3 id="cross-cloud-wireguard-overlay">クラウド間 WireGuard オーバーレイ</h3>
 <p>クラウド上のラボノードは通常、別のクラウドアカウントのプライベートネットワークや自宅の libvirt ラボにネットワーク経由で到達できません。それぞれが独立した VPC やネットワークだからです。ラボ JSON に <code>common.overlay: true</code> を設定すると、このラボの各サイトを実際のサブネット単位でサイト間接続し、ハブアンドスポーク型の WireGuard オーバーレイ（<code>libs/overlay.py</code>）で相互にルーティングします。</p>
 <pre class="mermaid">graph TD
@@ -690,7 +691,7 @@ rancher:
 <td>プロビジョニング方法の上書き（<code>cloud-init</code>、<code>virt_customize</code>、<code>install_iso</code>）</td>
 </tr>
 <tr>
-<td><code>kvm_host</code></td>
+<td><code>location</code></td>
 <td><a href="#multi-host-labs">マルチホストラボ</a>で、この VM を特定のハイパーバイザーに固定</td>
 </tr>
 <tr>
@@ -812,7 +813,7 @@ setup_lab.py --keep rancher-cluster.json
 <p>サーバーを 1 台のハイパーバイザーに固定し、エージェントは<a href="#multi-host-labs">設定済みホスト</a>のうち空きのあるホストに自動配置させます。</p>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
-    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;kvm_host&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
+    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;location&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent1.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.11&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent2.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.12&quot;, &quot;kcluster&quot;: &quot;prod&quot; }
   },
@@ -852,7 +853,7 @@ setup_lab.py --keep rancher-cluster.json
 <tr><td>既存の Kubernetes クラスタ</td><td>Harvester の Helm チャート</td><td><code>harvester</code> アドオン</td></tr>
 </tbody>
 </table>
-<p><strong>KVM ハイパーバイザー上。</strong> ノードは通常のラボ VM で、他のノードと同じく <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code>、<code>kvm_host</code> を持ちます。Harvester 自身のインストーラーが、ノードの <code>myip</code>、<code>mymask</code>、<code>mygw</code>、<code>mydns</code> から取った静的アドレスでアプライアンスをインストールします。管理インターフェースはノードの MAC で特定するため、ハイパーバイザーのデバイス名は関係ありません。<code>harvester_install_method</code> で方法を選びます。<code>pxe</code>（既定）はこの自動化ノードからインストーラーを HTTP で配信し、PXE サービスをラボ自身のネットワーク上でプロキシモードで構成します。そのため本物の DHCP サーバーも応答するブリッジ上でも PXE 要求にだけ応答し、その後各ノードのインストーラーがリリース ISO をダウンロードします。<code>iso</code> はリリースの ISO、カーネル、initrd をノードのハイパーバイザーの <code>ISO_LOC</code> に配置し、各ノードをそこから起動します。PXE も DHCP サービスも不要ですが、リリースごとに 8 GB 超をハイパーバイザーへ転送します。各ファイルは公開されている sha512 で検証され、検証済みのコピーは二度と取得されません。VIP は <code>harvester_vip</code>、または一度だけ選ばれるラボのネットワークの空きアドレスです。ネストした仮想化（Harvester のノードを VM として動かすこと）は SUSE のサポート範囲外ですが、テスト用ラボではまさに必要なものです。<code>setup_harvester_cluster.py</code> は、以前からその方法で構築してきたクラスタ向けに、独自の単独ファイル（<code>templates/harvester-cluster.json.example</code>）から同じクラスタを構築します。</p>
+<p><strong>KVM ハイパーバイザー上。</strong> ノードは通常のラボ VM で、他のノードと同じく <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code>、<code>location</code> を持ちます。Harvester 自身のインストーラーが、ノードの <code>myip</code>、<code>mymask</code>、<code>mygw</code>、<code>mydns</code> から取った静的アドレスでアプライアンスをインストールします。管理インターフェースはノードの MAC で特定するため、ハイパーバイザーのデバイス名は関係ありません。<code>harvester_install_method</code> で方法を選びます。<code>pxe</code>（既定）はこの自動化ノードからインストーラーを HTTP で配信し、PXE サービスをラボ自身のネットワーク上でプロキシモードで構成します。そのため本物の DHCP サーバーも応答するブリッジ上でも PXE 要求にだけ応答し、その後各ノードのインストーラーがリリース ISO をダウンロードします。<code>iso</code> はリリースの ISO、カーネル、initrd をノードのハイパーバイザーの <code>ISO_LOC</code> に配置し、各ノードをそこから起動します。PXE も DHCP サービスも不要ですが、リリースごとに 8 GB 超をハイパーバイザーへ転送します。各ファイルは公開されている sha512 で検証され、検証済みのコピーは二度と取得されません。VIP は <code>harvester_vip</code>、または一度だけ選ばれるラボのネットワークの空きアドレスです。ネストした仮想化（Harvester のノードを VM として動かすこと）は SUSE のサポート範囲外ですが、テスト用ラボではまさに必要なものです。<code>setup_harvester_cluster.py</code> は、以前からその方法で構築してきたクラスタ向けに、独自の単独ファイル（<code>templates/harvester-cluster.json.example</code>）から同じクラスタを構築します。</p>
 <p><strong>リリースファイルの入手元。</strong> 既定では <code>releases.rancher.com</code> にある Harvester のコミュニティリリースです。SUSE Virtualization の場合は、固定アドレスのない SCC からリリースファイルをダウンロードし、それを置いたディレクトリを <code>harvester_image_source</code> に指定します。http(s) または <code>file://</code> の URL、あるいは自動化ノード上のパスです。ファイルはまず SUSE Virtualization の名前（<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> など）で、なければ Harvester の名前で探され、ディレクトリにはリリースの <code>.sha512</code> ファイルが必要です。ネットワークブートするノードは、コミュニティリリースも含め、http(s) の場所から ISO（8 GB 超）を自分でダウンロードするため、この自動化ノードが持つのはカーネル、initrd、ルートイメージだけです。その ISO を守るのは HTTPS だけで、各ノードがそれぞれ自分のコピーをダウンロードします。<code>file://</code> の URL かパスの場合は、この自動化ノードが <code>.sha512</code> ファイルで ISO を検証して配信し、全ノードで 1 つのコピーを使います。</p>
 <p><strong>クラウド上。</strong> 各ノードは <code>SOURCE_IMAGE</code> で指定した、あらかじめ作成された Harvester イメージで起動し（SUSE は公開していません。<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> が Harvester ISO から AMI を作る手順を説明しています）、lab-in-a-box が user-data として渡す Harvester 設定から初回起動時に自分をインストールします。</p>
 <p>どこでも、ファイル内のクラスタの最初のノードがクラスタを作成し、残りはクラスタ VIP 経由で参加します。クラスタのバージョンは <code>clu_rel</code> に入れます。他のすべてのディストリビューションがバージョンを取るのと同じフィールドで、<code>v1.9.1</code> のようなリリースタグを指定します。空なら最新の安定版をインストールし、チャネル名は受け付けません。KVM ハイパーバイザー上のクラスタ:</p>
@@ -1876,7 +1877,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <h3 id="compute-backends_1">コンピュートバックエンド</h3>
 <p>ラボの VM はデフォルトで <code>libvirt</code>（前述の KVM ハイパーバイザー）を使います。別のバックエンドを使うには <code>common.backend</code>（またはそれより優先されるノードごとの <code>backend</code>）を設定します。現在の全一覧は <code>backend</code> フィールドの <code>enum</code> を参照してください。デフォルト以外の各バックエンドには、<code>/etc/lab_creation.cfg</code> に独自の認証情報が必要です。</p>
 <p><strong><code>libvirt</code> でのコンソール表示：</strong>ラボの VM には SPICE ディスプレイ（<code>--graphics spice,listen=0.0.0.0</code>）が割り当てられますが、ハイパーバイザーの QEMU が SPICE に対応していない場合（SLES 16 など）は VNC になります。lab-in-a-box は実行ごとに一度 <code>virsh domcapabilities</code> からこれを読み取り、問い合わせに失敗した場合は SPICE を使います。</p>
-<p><strong>複数のクラウドアカウント（<code>KVM_HOSTS</code> で複数のハイパーバイザーを使うのと同じ方法）：</strong>各クラウドアカウントを <code>/etc/lab_creation/credentials/</code>（パスは <code>lab_creation.cfg</code> の <code>CREDENTIALS_PATH</code> で変更可能）配下の個別ファイル <code>&lt;name&gt;.yaml</code> に置きます（<code>.json</code>/<code>.cfg</code> も可。拡張子でパーサーが決まります。後述の暗号化形式に対応するのは <code>.yaml</code>/<code>.json</code> だけで、<code>.cfg</code> の平坦な <code>KEY=value</code> 形式では表現できません）。各ファイルは <code>cloudtype</code>（<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…）と、そのプロバイダーの通常の接続キーを宣言します。これはバックエンドが既に <code>lab_creation.cfg</code> から読み取っているキーとまったく同じです（<code>AWS_REGION</code>、<code>AWS_PROFILE</code>、<code>AWS_SUBNET_ID</code> など）。ノード（または <code>common</code>）は、<code>"kvm_host": "&lt;host&gt;"</code> とまったく同じように <code>"cloud_account": "&lt;name&gt;"</code> でアカウントを選びます。</p>
+<p><strong>複数のクラウドアカウント（<code>KVM_HOSTS</code> で複数のハイパーバイザーを使うのと同じ方法）：</strong>各クラウドアカウントを <code>/etc/lab_creation/credentials/</code>（パスは <code>lab_creation.cfg</code> の <code>CREDENTIALS_PATH</code> で変更可能）配下の個別ファイル <code>&lt;name&gt;.yaml</code> に置きます（<code>.json</code>/<code>.cfg</code> も可。拡張子でパーサーが決まります。後述の暗号化形式に対応するのは <code>.yaml</code>/<code>.json</code> だけで、<code>.cfg</code> の平坦な <code>KEY=value</code> 形式では表現できません）。各ファイルは <code>cloudtype</code>（<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…）と、そのプロバイダーの通常の接続キーを宣言します。これはバックエンドが既に <code>lab_creation.cfg</code> から読み取っているキーとまったく同じです（<code>AWS_REGION</code>、<code>AWS_PROFILE</code>、<code>AWS_SUBNET_ID</code> など）。ノード（または <code>common</code>）は、<code>"location": "&lt;host&gt;"</code> とまったく同じように <code>"cloud_account": "&lt;name&gt;"</code> でアカウントを選びます。</p>
 <pre><code class="language-jsonc">// /etc/lab_creation/credentials/aws-sandbox.yaml  (built with setup_credentials.py, below)
 &quot;nodes&quot;: {
   &quot;jupiter.mydemo.lab&quot;: { &quot;cloud_account&quot;: &quot;aws-sandbox&quot; },

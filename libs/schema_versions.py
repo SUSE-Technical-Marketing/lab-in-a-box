@@ -47,6 +47,7 @@ CONFIGS = {
     "config:mcp-clients.json": ("json", "templates/mcp-clients.json.example"),
     "config:lab-registry.json": ("json", "templates/lab-registry.json.example"),
     "config:images.yaml": ("image_catalogue", "templates/images.yaml.example"),
+    "config:locations.yaml": ("locations", "templates/locations.yaml.example"),
     "config:credentials": ("credentials", "scripts/setup_credentials.py"),
 }
 
@@ -130,6 +131,14 @@ def image_catalogue_snapshot(name: str, path: Path) -> dict:
     return {"schema": name, "version": vm.group(1) if vm else "", "fields": fields}
 
 
+def locations_snapshot(name: str, path: Path) -> dict:
+    """The snapshot of locations template `path`: locations.<target> for every target a label has an entry for."""
+    text = path.read_text()
+    vm = _VERSION_LINE.search(text)
+    fields = {"locations.{}".format(target): {} for target in re.findall(r"(?m)^ {4}([A-Za-z_][A-Za-z0-9_]*):", text)}
+    return {"schema": name, "version": vm.group(1) if vm else "", "fields": fields}
+
+
 def credentials_snapshot(name: str, path: Path) -> dict:
     """The snapshot of the credentials files setup_credentials.py (`path`) writes: <provider or kind>.<key> fields."""
     code = ("import json, runpy; g = runpy.run_path({!r}); "
@@ -165,7 +174,7 @@ def current_snapshots() -> dict:
         name = "addon:" + schema["addon"]
         snaps[name] = schema_snapshot(name, schema)
     readers = {"shell": shell_snapshot, "json": json_snapshot, "credentials": credentials_snapshot,
-               "image_catalogue": image_catalogue_snapshot}
+               "image_catalogue": image_catalogue_snapshot, "locations": locations_snapshot}
     for name, (kind, rel) in CONFIGS.items():
         snaps[name] = readers[kind](name, REPO / rel)
     return snaps

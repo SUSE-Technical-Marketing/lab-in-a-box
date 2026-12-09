@@ -647,7 +647,7 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
             if source:
                 kclusters[cluster]["harvester_image_source"] = source
             if kvm_host:
-                extra["kvm_host"] = kvm_host
+                extra["location"] = kvm_host
         for index in range(1, _count(answers, "nodes", spec) + 1):
             nodes[fqdn("harvester{}".format(index))] = _node("harvester", answers, extra=dict(extra))
 
