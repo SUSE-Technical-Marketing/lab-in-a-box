@@ -1,7 +1,7 @@
 {
   "common": {
     "lab_name": "Solar system: one manager, many operating systems",
-    "lab_description": "One SUSE Multi-Linux Manager server (sol) managing clients of many operating systems (SLES, SL Micro, openSUSE Leap, RHEL, AlmaLinux, Rocky Linux, CentOS, Ubuntu, Debian and Amazon Linux), each registered with its own activation key, plus three small Kubernetes clusters, with Prometheus and Grafana monitoring the server. Every node names its operating system rather than an image file, and the lab names no backend: where it runs is chosen when it is deployed.",
+    "lab_description": "One SUSE Multi-Linux Manager server (sol) managing clients of many operating systems (SLES, SL Micro, openSUSE Leap, RHEL, AlmaLinux, Rocky Linux, CentOS, Ubuntu, Debian, Amazon Linux and Alibaba Cloud Linux), each registered with its own activation key, plus three small Kubernetes clusters, with Prometheus and Grafana monitoring the server. Every node names its operating system rather than an image file, and the lab names no backend: where it runs is chosen when it is deployed.",
     "mydomain": "mydemo.lab",
     "SOURCE_IMAGE": "slmicro6.1",
     "VM_MEM": "2048",
@@ -175,6 +175,9 @@
           }
         }
       ]
+    },
+    "titan.mydemo.lab": {
+      "SOURCE_IMAGE": "alinux3"
     },
     "pluto.mydemo.lab": {
       "open_ports": [
@@ -1430,11 +1433,6 @@
       "clu_rel": "stable",
       "mydomain": "mydemo.lab",
       "clu_token": "uranian-93ada8170425a7ada28c32a50935d68c"
-    }
-  },
-  "disabled_nodes": {
-    "titan.mydemo.lab": {
-      "SOURCE_IMAGE": "aliyun_2_1903_x64_20G_nocloud_alibase_20230103.qcow2"
     }
   }
 }
