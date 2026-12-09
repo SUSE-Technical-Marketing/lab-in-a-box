@@ -761,9 +761,10 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
         err(problem)
-    from backends import location_problems, nested_virtualization_problems
+    from backends import arch_problems, location_problems, nested_virtualization_problems
     for problem in (nested_virtualization_problems(definition, config, nodes_to_check)
-                    + location_problems(definition, config, nodes_to_check)):
+                    + location_problems(definition, config, nodes_to_check)
+                    + arch_problems(definition, config, nodes_to_check)):
         err(problem)
 
     # Per-VM addon scripts must also be present
@@ -887,11 +888,11 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
                 hv_ssh_ok[host] = ok
             return hv_ssh_ok[host]
 
-        def check_image_on_hv(img, label, host):
+        def check_image_on_hv(img, label, host, arch=""):
             if _empty(img) or _empty(iso_loc) or not host or not hv_reachable(host):
                 return
             product = img
-            img, is_pattern = kvm_image_file(img)
+            img, is_pattern = kvm_image_file(img, arch)
             # A pattern is left unquoted for the host's shell to expand; it holds file-name characters only.
             probe = "ls {}/{} >/dev/null 2>&1".format(shlex.quote(iso_loc), img) if is_pattern \
                 else "test -f '{}/{}'".format(iso_loc, img)
@@ -903,7 +904,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             if test.returncode != 0 and is_pattern:
                 import image_catalogue
                 err("{}: no image of '{}' at {}:{} — put a file named like {} there (from {})".format(
-                    label, product, host, iso_loc, img, image_catalogue.kvm_image(product).obtain or "its vendor"))
+                    label, product, host, iso_loc, img, image_catalogue.kvm_image(product, arch or "x86_64").obtain or "its vendor"))
                 return
             if test.returncode != 0 and img in downloadable:
                 warn("{}: image '{}' not yet at {}:{}/{} — setup_lab.py downloads it".format(
@@ -937,12 +938,13 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             hosts_used = {resolved_host_for(node)[0] for node in libvirt_nodes_to_check} - {None}
             if hosts_used:
                 for host in hosts_used:
-                    check_image_on_hv(iso, "common.SOURCE_IMAGE", host)
+                    check_image_on_hv(iso, "common.SOURCE_IMAGE", host, common.get("VM_ARCH") or "")
             for node in libvirt_nodes_to_check:
                 node_host, _ = resolved_host_for(node)
                 node_iso = _image(nodes.get(node) or {})
                 if not _empty(node_iso):
-                    check_image_on_hv(node_iso, "nodes.{}.SOURCE_IMAGE".format(node), node_host)
+                    check_image_on_hv(node_iso, "nodes.{}.SOURCE_IMAGE".format(node), node_host,
+                                      (nodes.get(node) or {}).get("VM_ARCH") or common.get("VM_ARCH") or "")
 
         # ── 6b. Hypervisor: VM_DSK must not be smaller than the source image ──────
         # `qemu-img resize` (run at copy time by every non-install_iso config_method)
@@ -2135,14 +2137,15 @@ def checksum_algo(digest_url):
     return "sha512" if "sha512" in name else "sha256"
 
 
-def kvm_image_file(image):
+def kvm_image_file(image, arch=""):
     """
     (file, is_pattern) of base image `image` in a KVM host's ISO_LOC: a product name's file or shell pattern from the
-    image catalogue (libs/image_catalogue.py), else `image` itself as a plain file name.
+    image catalogue (libs/image_catalogue.py) for architecture `arch` (x86_64 when empty), else `image` itself as a
+    plain file name.
     """
     import image_catalogue
 
-    found = image_catalogue.kvm_image(image)
+    found = image_catalogue.kvm_image(image, arch or "x86_64")
     return (found.file, found.is_pattern) if found else (image, False)
 
 

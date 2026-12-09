@@ -458,6 +458,13 @@ class VMBackend(object):
     # (create_vm()'s nested_virtualization). A backend that leaves this False is refused such a node.
     NESTED_VIRTUALIZATION = False
 
+    # The processor architecture the lab asks for this backend's VM ("x86_64", "arm64"), "" when it names none;
+    # get_backend() sets it from VM_ARCH. SIZED_ARCHITECTURES are the ones this backend can choose an instance type
+    # for by itself: any other needs the type named in cloud_instance_type (see arch_problems()).
+    DEFAULT_ARCH = "x86_64"
+    arch = ""
+    SIZED_ARCHITECTURES = (DEFAULT_ARCH,)
+
     # The account setting that names where this backend creates its VMs (a region, a zone), "" when it has none, and
     # whether a node's location may name another place than the account's. It may not where the account's network
     # belongs to its place. See placed_config().
@@ -761,7 +768,8 @@ class VMBackend(object):
         separate image per processor architecture and has to pick the one that instance can boot.
         """
         target = next((n for n, cls in BACKENDS.items() if cls is type(self)), "")
-        image = image_catalogue.cloud_image(name, target)
+        arch = self.arch or self.DEFAULT_ARCH
+        image = image_catalogue.cloud_image(name, target, arch)
         if image:
             _lc.log("- SOURCE_IMAGE '{}' is {} on {}".format(name, image, target))
             return image
@@ -772,7 +780,7 @@ class VMBackend(object):
         except RuntimeError as e:
             die("SOURCE_IMAGE '{}': the image catalogue has no '{}' image for it, and the provider's images could "
                 "not be listed: {}".format(name, target, e))
-        die("SOURCE_IMAGE '{}': {}".format(name, image_discovery.no_image_message(name, target, "x86_64", listed)))
+        die("SOURCE_IMAGE '{}': {}".format(name, image_discovery.no_image_message(name, target, arch, listed)))
 
 
 class LibvirtBackend(VMBackend):
@@ -1055,6 +1063,17 @@ class LibvirtBackend(VMBackend):
         self._virsh("undefine", vm_name, "--nvram", "--remove-all-storage",
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
+    def _require_host_arch(self, vm_name: str) -> None:
+        """Die when the lab asks for an architecture (VM_ARCH) this hypervisor does not have. A VM runs on its
+        host's own processor: another architecture would be emulated, far too slowly for a lab node."""
+        if not self.arch:
+            return
+        answer = ssh_run(self.remote_host, "uname -m", check=False, capture=True)
+        host_arch = {"aarch64": "arm64"}.get((answer.stdout or "").strip(), (answer.stdout or "").strip())
+        if host_arch and host_arch != self.arch:
+            die("VM '{}': VM_ARCH is '{}' but KVM host {} is {} — place the node on a host of that architecture "
+                "(location)".format(vm_name, self.arch, self.remote_host, host_arch))
+
     def _product_image_file(self, product: str) -> str:
         """
         The file in ISO_LOC on this hypervisor that holds product `product` (a name of the image catalogue,
@@ -1062,7 +1081,7 @@ class LibvirtBackend(VMBackend):
         the newest file matching the product's pattern. Dies when the hypervisor has no such file, saying which file
         to put there and where it comes from.
         """
-        found = image_catalogue.kvm_image(product)
+        found = image_catalogue.kvm_image(product, self.arch or self.DEFAULT_ARCH)
         if found.url:
             _lc.fetch_source_image(self.remote_host, self.iso_loc, found.file, found.url, "", found.checksum_url)
             return found.file
@@ -1123,7 +1142,7 @@ class LibvirtBackend(VMBackend):
             sha256, sha256_url = _lc.source_checksum(source_sha256)
             _lc.fetch_source_image(self.remote_host, self.iso_loc, image, iso_image, sha256, sha256_url)
             src_q = shlex.quote("{}/{}".format(self.iso_loc, image))
-        elif image_catalogue.kvm_image(iso_image):
+        elif image_catalogue.kvm_image(iso_image, self.arch or self.DEFAULT_ARCH):
             src_q = shlex.quote("{}/{}".format(self.iso_loc, self._product_image_file(iso_image)))
         else:
             # Local file handling (backward compatible)
@@ -1220,6 +1239,7 @@ class LibvirtBackend(VMBackend):
         lab_setup_path = self.lab_setup_path
 
         log("Creating VM '{}'".format(vm_name))
+        self._require_host_arch(vm_name)
 
         # Normalise boot flag: "uefi=off" / "bios" / "legacy" → "firmware=bios"
         _BIOS_ALIASES = {"uefi=off", "bios", "legacy"}
@@ -2350,6 +2370,8 @@ class AWSBackend(VMBackend):
     lab-sized node.
     """
 
+    SIZED_ARCHITECTURES = ("x86_64", "arm64")
+
     PLACE_SETTING = "AWS_REGION"
 
     NESTED_VIRTUALIZATION = True
@@ -2512,18 +2534,25 @@ class AWSBackend(VMBackend):
 
     def _pick_instance_type(self, vm_cpu, vm_mem_mb, vm_name):
         """
-        The instance type for a VM needing `vm_cpu` vCPUs and `vm_mem_mb` MiB of memory: the cheapest x86_64 type the
-        region actually offers, or the smallest sufficient entry of the sizing table when no live prices are
-        available. An AWS_INSTANCE_TYPES table set in the configuration replaces the live lookup outright.
+        The instance type for a VM needing `vm_cpu` vCPUs and `vm_mem_mb` MiB of memory: the cheapest type of the
+        lab's architecture (self.arch, x86_64 when the lab names none) the region actually offers, or the smallest
+        sufficient entry of the sizing table when no live prices are available. An AWS_INSTANCE_TYPES table set in
+        the configuration replaces the live lookup outright.
 
-        arm64 is never picked automatically, although it is consistently cheaper: a lab's add-on container images and
-        guest images are not all published for it. Name an arm64 type in cloud_instance_type to run one.
+        arm64 is picked only when the lab asks for it, although it is consistently cheaper: a lab's add-on container
+        images and guest images are not all published for it. The sizing tables hold x86_64 types only, so arm64
+        without live prices needs the type named in cloud_instance_type.
         """
-        if not self.instance_types:
-            specs, prices = self._region_catalog("x86_64")
+        arch = self.arch or self.DEFAULT_ARCH
+        if not self.instance_types or arch != self.DEFAULT_ARCH:
+            specs, prices = self._region_catalog(arch)
             cheapest = aws_catalog.cheapest_sufficient(vm_cpu, vm_mem_mb, specs, prices)
             if cheapest:
                 return cheapest
+        if arch != self.DEFAULT_ARCH:
+            die("AWSBackend could not choose an {} instance type for VM '{}' ({} vCPU / {} MiB): region {} returned "
+                "no live instance types with prices, and the sizing table holds x86_64 types only — name one with "
+                "cloud_instance_type".format(arch, vm_name, vm_cpu, vm_mem_mb, self.region))
         needed_mem_gb = int(vm_mem_mb) / 1024.0
         table = self.instance_types or self.INSTANCE_TYPES
         for name, cores, mem_gb in table:
@@ -3023,7 +3052,7 @@ class AWSBackend(VMBackend):
         RKE2 to configure, which is how one GPU lab failed). Naming the product keeps the lab readable and current.
         """
         wanted = str(name or "").strip().lower()
-        arch = self.instance_arch(instance_type)
+        arch = self.arch or self.instance_arch(instance_type)
         arch_suffix = "-" + arch
 
         try:
@@ -3238,6 +3267,9 @@ class AWSBackend(VMBackend):
         # cloud_instance_type: explicit lab-JSON override. Bypasses _pick_instance_type() and uses
         # the given EC2 instance type name verbatim.
         instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem, vm_name)
+        if self.arch and self.instance_arch(instance_type) != self.arch:
+            die("VM '{}': VM_ARCH is '{}' but cloud_instance_type '{}' is an {} instance type — make the two "
+                "agree, or remove one".format(vm_name, self.arch, instance_type, self.instance_arch(instance_type)))
 
         # nested_virtualization: opt-in, off by default. Dies here, before run-instances, when the
         # resolved instance type is not in the nested-virtualization family list, rather than letting
@@ -6495,7 +6527,8 @@ def apply_image_catalogue(definition: dict, config: dict) -> None:
             if supported and value not in supported:
                 refused.append("nodes.{}: {} '{}' is not supported by '{}' on {} (supported: {})".format(
                     vm_name, key, value, product, target, ", ".join(repr(v) for v in supported)))
-        found = image_catalogue.kvm_image(product) if backend_name == "libvirt" else None
+        arch = str(node.get("VM_ARCH") or common.get("VM_ARCH") or VMBackend.DEFAULT_ARCH)
+        found = image_catalogue.kvm_image(product, arch) if backend_name == "libvirt" else None
         if found and found.url:
             node.update(SOURCE_IMAGE=found.url, SOURCE_SHA256=found.checksum_url)
         definition["nodes"][vm_name] = node
@@ -6529,6 +6562,31 @@ def placed_config(backend_name: str, label: str, config: dict, vm_name: str) -> 
             "account's network belongs to that place: use a cloud account of '{}' for this node".format(
                 vm_name, label, place, backend_name, current, setting, place))
     return dict(config, **{setting: place})
+
+
+def arch_of(definition: dict, vm_name: str) -> str:
+    """The architecture the lab asks for node `vm_name`: its VM_ARCH, else common's, else "" (none named)."""
+    node = (definition.get("nodes") or {}).get(vm_name) or {}
+    return str(node.get("VM_ARCH") or (definition.get("common") or {}).get("VM_ARCH") or "").strip()
+
+
+def arch_problems(definition: dict, config: dict, vm_names) -> list:
+    """
+    The nodes among `vm_names` whose architecture (VM_ARCH) their cloud backend cannot choose an instance type for
+    by itself and that name none in cloud_instance_type, as sentences.
+    """
+    out = []
+    common = definition.get("common") or {}
+    for vm_name in vm_names:
+        arch = arch_of(definition, vm_name)
+        node = (definition.get("nodes") or {}).get(vm_name) or {}
+        if not arch or node.get("cloud_instance_type") or common.get("cloud_instance_type"):
+            continue
+        name = effective_backend_name(definition, config, vm_name)
+        if name in CLOUD_BACKEND_NAMES and arch not in BACKENDS[name].SIZED_ARCHITECTURES:
+            out.append("node '{}': backend '{}' cannot choose an {} instance type by itself — name one in "
+                       "cloud_instance_type".format(vm_name, name, arch))
+    return out
 
 
 def place_problem(backend, backend_name: str, label: str, refresh: bool = False) -> str:
@@ -6647,6 +6705,10 @@ def get_backend(definition, config, vm_name, for_existing=False, vm_img_loc=None
     inst = backend_cls.resolve(definition, vm_name, eff_config, for_existing,
                                 vm_img_loc=vm_img_loc, iso_loc=iso_loc, lab_setup_path=lab_setup_path)
     inst.account = account
+    inst.arch = arch_of(definition, vm_name)
+    if not for_existing:
+        for problem in arch_problems(definition, config, [vm_name]):
+            die(problem)
     label = locations.location_of(definition, vm_name)
     if label and not for_existing:
         problem = place_problem(inst, backend_name, label)

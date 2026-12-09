@@ -2050,6 +2050,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 </tbody>
 </table>
 <p><code>nested_virtualization: "true"</code>, per node or in <code>common</code>, lets a VM run virtual machines of its own, on whatever target the lab is deployed. On KVM the VM is given the host's own CPU, and the hypervisor itself must have nested virtualization enabled; on <code>aws</code> the instance type must be one that supports it. A backend that cannot offer it refuses the node when the lab is validated. A Harvester node gets it without the lab asking.</p>
+<p><code>VM_ARCH</code>, per node or in <code>common</code>, is the processor architecture of a VM: <code>x86_64</code> (the default) or <code>arm64</code>. A product name in <code>SOURCE_IMAGE</code> then gives that architecture's image on every target. On KVM the node is refused when the host has another architecture. On <code>aws</code> the cheapest instance type of that architecture is chosen. On any other cloud backend <code>arm64</code> needs the type named in <code>cloud_instance_type</code>, and the lab is refused at validation without it. A <code>cloud_instance_type</code> of another architecture than <code>VM_ARCH</code> is refused where the type's architecture is known.</p>
 <h3 id="usrlocalliblab_creation"><code>/usr/local/lib/lab_creation/</code></h3>
 <p>Installed Python library modules. Updated by running <code>install_automation_node_scripts.sh</code> from the repo on the automation VM.</p>
 <table>
