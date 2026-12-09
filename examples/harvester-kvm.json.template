@@ -1,5 +1,7 @@
 {
   "common": {
+    "lab_name": "SUSE Virtualization (Harvester) on KVM",
+    "lab_description": "A three-node SUSE Virtualization (Harvester) cluster on a KVM host, installed over the network (PXE). Each node needs 36 GB of RAM. The values here are placeholders to change for your target: mygw, mymask and mydns, each node's myip, harvester_vip (a free address on the same network), harvester_token, harvester_password, and the node names and mydomain.",
     "mygw": "192.168.88.1",
     "mymask": "24",
     "mydns": "192.168.88.73",
