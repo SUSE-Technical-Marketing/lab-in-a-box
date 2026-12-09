@@ -464,6 +464,14 @@ class VMBackend(object):
     PLACE_SETTING = ""
     PLACE_PER_NODE = False
 
+    def places(self):
+        """
+        The places (regions, zones, locations) this account's provider offers now, as a list of the provider's own
+        names, the form PLACE_SETTING takes. None when the provider has no way to list them. Raises RuntimeError
+        when the provider cannot be asked.
+        """
+        return None
+
     def create_vm(self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network, **kwargs):
         """
         Create the VM. Cloud backends return the real, reachable IP address assigned to it, as a string, once the
@@ -2237,6 +2245,11 @@ class HetznerBackend(VMBackend):
             die("cloud-init user-data not found for '{}' at {}".format(vm_name, userdata_path))
         self._user_data_by_vm[vm_name] = userdata_path.read_text()
 
+    def places(self) -> list:
+        """VMBackend.places() override: Hetzner's locations, by name ("fsn1")."""
+        return [str(loc["name"]) for loc in (self._api("GET", "/locations") or {}).get("locations") or []
+                if loc.get("name")]
+
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
         config_method="", iso_image="", mymac=None, cloud_instance_type="", **kwargs
@@ -3209,6 +3222,11 @@ class AWSBackend(VMBackend):
             self._aws("ec2", "create-route", "--route-table-id", rt_id,
                        "--destination-cidr-block", "0.0.0.0/0", "--gateway-id", igw_id)
 
+    def places(self) -> list:
+        """VMBackend.places() override: the regions enabled for this account, by name ("eu-central-1")."""
+        found = self._aws("ec2", "describe-regions") or {}
+        return [str(region["RegionName"]) for region in found.get("Regions") or [] if region.get("RegionName")]
+
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
         config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None,
@@ -3809,6 +3827,11 @@ class GCPBackend(VMBackend):
         if not userdata_path.is_file():
             die("cloud-init user-data not found for '{}' at {}".format(vm_name, userdata_path))
 
+    def places(self) -> list:
+        """VMBackend.places() override: the zones this project can use that are up, by name ("europe-west3-a")."""
+        return [str(zone["name"]) for zone in self._gcloud("compute", "zones", "list") or []
+                if zone.get("name") and str(zone.get("status") or "UP") == "UP"]
+
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
         config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None,
@@ -4296,6 +4319,12 @@ class AlibabaBackend(VMBackend):
             die("cloud-init user-data not found for '{}' at {}".format(vm_name, userdata_path))
         raw = userdata_path.read_bytes()
         self._user_data_by_vm[vm_name] = base64.b64encode(raw).decode("ascii")
+
+    def places(self) -> list:
+        """VMBackend.places() override: Alibaba Cloud's regions, by RegionId ("eu-central-1")."""
+        found = self._aliyun("DescribeRegions") or {}
+        return [str(region["RegionId"]) for region in (found.get("Regions") or {}).get("Region") or []
+                if region.get("RegionId")]
 
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
@@ -5135,6 +5164,11 @@ class UpCloudBackend(VMBackend):
             die("cloud-init user-data not found for '{}' at {}".format(vm_name, userdata_path))
         self._user_data_by_vm[vm_name] = userdata_path.read_text()
 
+    def places(self) -> list:
+        """VMBackend.places() override: UpCloud's zones, by id ("de-fra1")."""
+        found = self._api("GET", "/zone") or {}
+        return [str(zone["id"]) for zone in (found.get("zones") or {}).get("zone") or [] if zone.get("id")]
+
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
         config_method="", iso_image="", mymac=None, cloud_instance_type="", **kwargs
@@ -5518,6 +5552,10 @@ class OVHcloudBackend(VMBackend):
             die("cloud-init user-data not found for '{}' at {}".format(vm_name, userdata_path))
         self._user_data_by_vm[vm_name] = userdata_path.read_text()
 
+    def places(self) -> list:
+        """VMBackend.places() override: the regions of this Public Cloud project, by name ("DE1")."""
+        return [str(region) for region in self._api("GET", "/cloud/project/{}/region".format(self.service_name)) or []]
+
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
         config_method="", iso_image="", mymac=None, cloud_instance_type="", **kwargs
@@ -5842,6 +5880,10 @@ class ExoscaleBackend(VMBackend):
         if not userdata_path.is_file():
             die("cloud-init user-data not found for '{}' at {}".format(vm_name, userdata_path))
         self._userdata_path_by_vm[vm_name] = str(userdata_path)
+
+    def places(self) -> list:
+        """VMBackend.places() override: Exoscale's zones, by name ("de-fra-1")."""
+        return [str(zone["name"]) for zone in self._exo("zone") or [] if zone.get("name")]
 
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
@@ -6489,6 +6531,24 @@ def placed_config(backend_name: str, label: str, config: dict, vm_name: str) -> 
     return dict(config, **{setting: place})
 
 
+def place_problem(backend, backend_name: str, label: str, refresh: bool = False) -> str:
+    """
+    Why location `label` cannot be used on `backend` (an instance of backend `backend_name`): "" when the label has
+    no place there, when the provider's current places cannot be known, or when they hold the label's place;
+    otherwise a sentence naming the places the provider offers. The provider is asked at most once a day per
+    account (locations.current_places()), or now on `refresh`.
+    """
+    place = locations.cloud_place(label, backend_name)
+    if not place:
+        return ""
+    key = "{}:{}".format(backend_name, getattr(backend, "account", "") or "default")
+    offered = locations.current_places(key, backend.places, refresh)
+    if offered is None or place in offered:
+        return ""
+    return ("location '{}' is '{}' on backend '{}' in {}, a place that provider does not offer; it offers: "
+            "{}".format(label, place, backend_name, locations.operator_path(), ", ".join(offered)))
+
+
 def location_problems(definition: dict, config: dict, vm_names) -> list:
     """
     The nodes among `vm_names` whose location (their own, else common's) the locations file cannot place on their
@@ -6587,6 +6647,11 @@ def get_backend(definition, config, vm_name, for_existing=False, vm_img_loc=None
     inst = backend_cls.resolve(definition, vm_name, eff_config, for_existing,
                                 vm_img_loc=vm_img_loc, iso_loc=iso_loc, lab_setup_path=lab_setup_path)
     inst.account = account
+    label = locations.location_of(definition, vm_name)
+    if label and not for_existing:
+        problem = place_problem(inst, backend_name, label)
+        if problem:
+            die("VM '{}': {}".format(vm_name, problem))
     return inst
 
 

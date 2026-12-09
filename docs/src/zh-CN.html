@@ -337,6 +337,7 @@
 - <strong>自动选择</strong>：省略 <code>location</code>，节点会被放到当前有足够空闲 CPU/内存/磁盘的已配置主机上（通过 SSH 实时检测）。</p>
 <p>未指定 <code>location</code> 的节点以及只配置了一台主机的环境，其行为与此功能出现之前完全相同：单虚拟化主机的实验室没有任何变化。</p>
 <p>节点的 <code>location</code>（或用于整个实验室的 <code>common</code> 中的 <code>location</code>）也可以是您自定义的标签，例如 <code>central-europe</code>。<code>/etc/lab_creation/locations.yaml</code> 说明每个标签在各个目标上代表什么：一台或多台 KVM 主机（使用空闲资源最多的一台），以及各云厂商对该地点的命名。这样同一个实验室在任何目标上都会部署到同一地点。在 Hetzner、Scaleway、UpCloud 和 Exoscale 上，标签对应的地点会取代云账户的地点；在 AWS、Google Cloud、阿里云和 OVHcloud 上，它必须是账户自身的地点，因为账户的网络属于该地点。如果标签没有对应其厂商的条目，云节点会在验证实验室时被拒绝。<code>/usr/share/lab_creation/locations.yaml.example</code> 是该文件的说明。</p>
+<p>云厂商提供的地点会随时间变化，因此直接向厂商查询。创建带有 location 的节点时，会向厂商查询其当前提供的地点（每个云账户每天最多一次）；如果某个标签的条目指向厂商已不再提供的地点，运行会停止并列出厂商提供的地点。<code>lab_locations.py</code> 可按需执行同样的检查：<code>list</code> 列出每个标签在各目标上的含义，<code>places --cloud-account 名称</code> 列出该账户的厂商当前提供的地点，并报告指向其他地点的标签。Scaleway 无法列出其地点，因此不检查它的条目。</p>
 <h3 id="cross-cloud-wireguard-overlay">跨云 WireGuard 覆盖网络</h3>
 <p>云上的实验室节点通常根本无法通过网络访问另一个云账户的私有网络或家里的 libvirt 实验室：它们各自是独立隔离的 VPC 或网络。在实验室 JSON 中设置 <code>common.overlay: true</code>，会通过星型 WireGuard 覆盖网络（<code>libs/overlay.py</code>），按真实子网把此实验室的各个站点彼此路由起来：</p>
 <pre class="mermaid">graph TD

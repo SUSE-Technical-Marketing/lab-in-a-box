@@ -337,6 +337,7 @@
 - <strong>自動選択に任せる</strong>：<code>location</code> を省略すると、その時点で CPU、RAM、ディスクの空きが十分な設定済みホストに配置されます（SSH でその場で確認）。</p>
 <p><code>location</code> を指定しないノードや、ホストが 1 台だけの構成は、この機能が導入される前とまったく同じように動作します。ハイパーバイザーが 1 台のラボでは何も変わりません。</p>
 <p>ノードの <code>location</code>（ラボ全体には <code>common</code> の <code>location</code>）には、<code>central-europe</code> のような独自のラベルも指定できます。<code>/etc/lab_creation/locations.yaml</code> が、各ラベルがそれぞれのターゲットで何を指すかを定めます。1 台以上の KVM ホスト（空きリソースが最も多いものが使われます）と、各クラウドプロバイダーにおけるその場所の名前です。これにより、同じラボをどのターゲットでも同じ場所にデプロイできます。Hetzner、Scaleway、UpCloud、Exoscale ではクラウドアカウントの場所の代わりにラベルの場所が使われます。AWS、Google Cloud、Alibaba Cloud、OVHcloud ではアカウントのネットワークがその場所に属するため、アカウント自身の場所でなければなりません。ラベルにプロバイダー用のエントリがないクラウドノードは、ラボの検証時に拒否されます。ファイルの書式は <code>/usr/share/lab_creation/locations.yaml.example</code> に記載されています。</p>
+<p>プロバイダーの場所は時間とともに変わるため、プロバイダー自身から取得します。location を持つノードを作成するとき、プロバイダーが現在提供している場所を問い合わせます（クラウドアカウントごとに 1 日 1 回まで）。エントリがもう提供されていない場所を指しているラベルは、提供されている場所の一覧を示して実行を停止します。<code>lab_locations.py</code> は同じことを必要なときに行います。<code>list</code> は各ラベルと各ターゲットでの内容を表示し、<code>places --cloud-account 名前</code> はそのアカウントのプロバイダーが現在提供している場所を表示して、別の場所を指すラベルを報告します。Scaleway には場所を一覧する手段がないため、そのエントリは検査されません。</p>
 <h3 id="cross-cloud-wireguard-overlay">クラウド間 WireGuard オーバーレイ</h3>
 <p>クラウド上のラボノードは通常、別のクラウドアカウントのプライベートネットワークや自宅の libvirt ラボにネットワーク経由で到達できません。それぞれが独立した VPC やネットワークだからです。ラボ JSON に <code>common.overlay: true</code> を設定すると、このラボの各サイトを実際のサブネット単位でサイト間接続し、ハブアンドスポーク型の WireGuard オーバーレイ（<code>libs/overlay.py</code>）で相互にルーティングします。</p>
 <pre class="mermaid">graph TD

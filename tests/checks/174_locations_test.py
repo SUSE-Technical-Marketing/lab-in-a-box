@@ -141,6 +141,110 @@ check("location_problems: the nodes whose backend the label has no entry for",
 check("location_problems: none for a lab without a location",
       backends.location_problems({"nodes": {"a": {"backend": "aws"}}}, {}, ["a"]) == [])
 
+# ── the places a provider offers now ───────────────────────────────────────────────────────────────────────────────
+import json   # noqa: E402
+import time   # noqa: E402
+
+cache = Path(tmp.name) / "state" / "cloud_places.json"
+os.environ[locations.PLACES_CACHE_ENV] = str(cache)
+calls = []
+
+
+def fetch():
+    calls.append(1)
+    return ["nbg1", "fsn1"]
+
+
+check("current_places: read through the backend, sorted, and stored",
+      locations.current_places("hetzner:default", fetch) == ["fsn1", "nbg1"] and len(calls) == 1
+      and json.loads(cache.read_text())["hetzner:default"]["places"] == ["fsn1", "nbg1"])
+check("current_places: a list younger than a day is not read again",
+      locations.current_places("hetzner:default", fetch) == ["fsn1", "nbg1"] and len(calls) == 1)
+check("current_places: refresh reads it again", locations.current_places("hetzner:default", fetch, True)
+      and len(calls) == 2)
+aged = json.loads(cache.read_text())
+aged["hetzner:default"]["fetched"] = int(time.time()) - locations.PLACES_MAX_AGE - 5
+cache.write_text(json.dumps(aged))
+check("current_places: a list a day old is read again", locations.current_places("hetzner:default", fetch)
+      and len(calls) == 3)
+cache.write_text(json.dumps(aged))
+
+
+def unreachable():
+    raise RuntimeError("no route")
+
+
+check("current_places: an unreachable provider answers the list read last, whatever its age",
+      locations.current_places("hetzner:default", unreachable) == ["fsn1", "nbg1"])
+check("current_places: an unreachable provider with nothing read before is unknown",
+      locations.current_places("aws:other", unreachable) is None)
+check("current_places: a provider without a listing is unknown, and nothing is stored for it",
+      locations.current_places("scaleway:default", lambda: None) is None
+      and "scaleway:default" not in json.loads(cache.read_text()))
+check("current_places: each account has its own list",
+      locations.current_places("hetzner:second", lambda: ["hel1"]) == ["hel1"]
+      and locations.current_places("hetzner:default", fetch) == ["fsn1", "nbg1"])
+
+hetzner = backends.HetznerBackend.__new__(backends.HetznerBackend)
+hetzner.account = "third"
+with mock.patch.object(hetzner, "_api", return_value={"locations": [{"name": "fsn1"}, {"name": "nbg1"}, {}]}) as api:
+    check("places (Hetzner): the names of GET /locations",
+          hetzner.places() == ["fsn1", "nbg1"] and api.call_args[0] == ("GET", "/locations"))
+    check("place_problem: none when the provider offers the label's place",
+          backends.place_problem(hetzner, "hetzner", "central-europe") == "")
+    problem = backends.place_problem(hetzner, "hetzner", "cloud-only")
+    check("place_problem: a place the provider does not offer is named with the ones it does",
+          "'hel1'" in problem and "fsn1, nbg1" in problem and str(own) in problem)
+    check("place_problem: none for a label without a place on that backend",
+          backends.place_problem(hetzner, "hetzner", "lab-room-1") == "")
+aws = backends.AWSBackend.__new__(backends.AWSBackend)
+with mock.patch.object(aws, "_aws", return_value={"Regions": [{"RegionName": "eu-central-1"}, {"RegionName": "us-east-1"}]}):
+    check("places (AWS): the RegionName of every enabled region", aws.places() == ["eu-central-1", "us-east-1"])
+gcp = backends.GCPBackend.__new__(backends.GCPBackend)
+with mock.patch.object(gcp, "_gcloud", return_value=[{"name": "europe-west3-a", "status": "UP"},
+                                                     {"name": "europe-west3-b", "status": "DOWN"}]):
+    check("places (GCP): the zones that are up", gcp.places() == ["europe-west3-a"])
+alibaba = backends.AlibabaBackend.__new__(backends.AlibabaBackend)
+with mock.patch.object(alibaba, "_aliyun", return_value={"Regions": {"Region": [{"RegionId": "eu-central-1"}]}}):
+    check("places (Alibaba): the RegionId of every region", alibaba.places() == ["eu-central-1"])
+upcloud = backends.UpCloudBackend.__new__(backends.UpCloudBackend)
+with mock.patch.object(upcloud, "_api", return_value={"zones": {"zone": [{"id": "de-fra1"}, {"id": "fi-hel1"}]}}):
+    check("places (UpCloud): the id of every zone", upcloud.places() == ["de-fra1", "fi-hel1"])
+ovh = backends.OVHcloudBackend.__new__(backends.OVHcloudBackend)
+ovh.service_name = "proj"
+with mock.patch.object(ovh, "_api", return_value=["DE1", "GRA11"]) as api:
+    check("places (OVHcloud): the project's region names",
+          ovh.places() == ["DE1", "GRA11"] and api.call_args[0] == ("GET", "/cloud/project/proj/region"))
+exoscale = backends.ExoscaleBackend.__new__(backends.ExoscaleBackend)
+with mock.patch.object(exoscale, "_exo", return_value=[{"name": "de-fra-1"}, {"name": "ch-gva-2"}]):
+    check("places (Exoscale): the name of every zone", exoscale.places() == ["de-fra-1", "ch-gva-2"])
+check("places: Scaleway, libvirt and Harvester have no listing",
+      backends.ScalewayBackend.__new__(backends.ScalewayBackend).places() is None
+      and backends.LibvirtBackend.__new__(backends.LibvirtBackend).places() is None)
+
+# ── the command ────────────────────────────────────────────────────────────────────────────────────────────────────
+import contextlib        # noqa: E402
+import importlib.util    # noqa: E402
+import io                # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("lab_locations", str(_REPO / "scripts" / "lab_locations.py"))
+tool = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tool)
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    check("command: no subcommand prints the help, list prints the labels",
+          tool.main([]) == 0 and tool.main(["list"]) == 0)
+check("command: list says what each label is on each target",
+      "central-europe" in out.getvalue() and "hetzner: fsn1" in out.getvalue())
+out, errors = io.StringIO(), io.StringIO()
+with mock.patch.object(backends, "get_backend_for_account", return_value=hetzner), \
+        mock.patch("primary.load_config", return_value={}), \
+        mock.patch.object(hetzner, "_api", return_value={"locations": [{"name": "fsn1"}]}), \
+        contextlib.redirect_stdout(out), contextlib.redirect_stderr(errors):
+    code = tool.main(["places", "--cloud-account", "fourth"])
+check("command: places prints what the provider offers and fails on a label naming another place",
+      code == 1 and "hetzner offers: fsn1" in out.getvalue() and "'hel1'" in errors.getvalue())
+
 # ── the lab-builder's choices ──────────────────────────────────────────────────────────────────────────────────────
 discovery._libs_cache.pop("locations", None)
 choices = discovery.location_choices()
