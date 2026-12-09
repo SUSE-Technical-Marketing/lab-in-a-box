@@ -1,5 +1,7 @@
 {
   "common": {
+    "lab_name": "SUSE Virtualization (Harvester) on AWS",
+    "lab_description": "A three-node SUSE Virtualization (Harvester) cluster on AWS instances with nested virtualization. SOURCE_IMAGE is a placeholder: set it to the ID of a Harvester image in your own account and region.",
     "backend": "aws",
     "config_method": "cloud-init",
     "SOURCE_IMAGE": "ami-0123456789abcdef0",
@@ -26,7 +28,6 @@
       "clu_type": "harvester",
       "clu_rel": "v1.9.0",
       "mydomain": "mydemo.lab",
-      "harvester_token": "change-me",
       "harvester_mtu": 1500,
       "harvester_replica_count": 3
     }

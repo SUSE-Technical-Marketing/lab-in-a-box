@@ -46,13 +46,24 @@ check("node_config: harvester_role on the node", join["install"]["role"] == "wit
 check("node_config: harvester_config merged in last, recursively",
       create["os"]["dns_nameservers"] == ["1.1.1.1"] and create["os"]["hostname"] == "h1")
 check("user_data: the configuration as JSON", json.loads(harvester.user_data(create)) == create)
+# ── a cluster that names no token generates one ────────────────────────────────────────────────────────────────────
+NO_TOKEN = {"kclusters": {"gen": {"clu_type": "harvester"}},
+            "nodes": {"g1": {"kcluster": "gen"}, "g2": {"kcluster": "gen"}}}
+check("token_is_generated: only for a cluster that names none",
+      harvester.token_is_generated(NO_TOKEN, "gen") and not harvester.token_is_generated(LAB, "hv"))
 with mock.patch.object(harvester, "die", side_effect=SystemExit("no token")):
     try:
-        harvester.node_config({"kclusters": {"hv": {"clu_type": "harvester"}}, "nodes": {"h1": {"kcluster": "hv"}}},
-                              "hv", "h1", "v", [], "")
-        check("node_config: dies without harvester_token", False)
+        harvester.node_config(NO_TOKEN, "gen", "g2", "v", [], "")
+        check("cluster_token: a joining node installed before its create node stops the run", False)
     except SystemExit:
         pass
+with mock.patch.object(harvester.lab_secrets, "report") as reported:
+    first = harvester.node_config(NO_TOKEN, "gen", "g1", "v", [], "")["token"]
+    again = harvester.node_config(NO_TOKEN, "gen", "g1", "v", [], "")["token"]
+    joined = harvester.node_config(NO_TOKEN, "gen", "g2", "v", [], "")["token"]
+check("cluster_token: generated on the create node and shared by every node", len(first) == 32 and first == again == joined)
+check("cluster_token: reported once with the lab's generated secrets, and not written into the definition",
+      reported.call_count == 1 and reported.call_args[0][1] == first and "harvester_token" not in NO_TOKEN["kclusters"]["gen"])
 
 # ── which install method a target gets ─────────────────────────────────────────────────────────────────────────────
 # A backend that netboots is offered netboot first, because the ISO alone is over 8 GB and has to be staged on
@@ -91,8 +102,9 @@ check("problems: none for a valid lab", harvester.problems(LAB, lambda vm: "aws"
 bad = {"kclusters": {"hv": {"clu_type": "harvester", "addons": ["rancher"]}, "e": {"clu_type": "harvester"}},
        "nodes": {"h1": {"kcluster": "hv", "SOURCE_IMAGE": "harvester.qcow2"}}}
 out = harvester.problems(bad, lambda vm: "libvirt")
-for expected in ("'e' has no node", "'hv' has no harvester_token", "lists add-ons"):
+for expected in ("'e' has no node", "lists add-ons"):
     check("problems: reports " + expected, any(expected in p for p in out))
+check("problems: a cluster without harvester_token is not refused", not any("harvester_token" in p for p in out))
 check("problems: a node on a KVM hypervisor is installed there, so it needs no image and is not refused",
       not any("libvirt" in p or "image" in p for p in out))
 check("problems: and is not told it must be on AWS, since any cloud will do",

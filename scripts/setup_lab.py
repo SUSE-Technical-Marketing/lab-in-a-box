@@ -94,6 +94,8 @@ Options:
   --keep    Skip VMs that already exist, are running, match the defined IP and
             MAC address, and are accessible via SSH with default credentials.
             Without this flag (default) every VM is destroyed and recreated.
+            A Harvester cluster that names no harvester_token is rebuilt whole
+            even with this flag: its token is generated when it is created.
   --debug   Stream the full output of every command that is run. Without it
             (default) only lab-in-a-box's own messages are shown; a command's
             output is still shown if it fails or emits a warning/error. Also
@@ -583,7 +585,11 @@ def _create_one_vm(definition, config, defaults, lab_file, keep, vm_name, node_c
         # that could destroy a running VM. The node is skipped, as in the provisioning error handling below.
         keep_reusable = False
         keep_backend_error = None
-        if keep:
+        harv_clu = harvester.cluster_of(definition, vm_name)
+        if keep and harv_clu and harvester.token_is_generated(definition, harv_clu):
+            lc.log("  Recreating \"{}\": Harvester cluster '{}' generates its token, so --keep rebuilds the whole "
+                   "cluster".format(vm_name, harv_clu))
+        elif keep:
             try:
                 keep_backend = backends.get_backend(definition, config, vm_name, for_existing=True)
                 keep_reusable = keep_backend.vm_is_reusable(

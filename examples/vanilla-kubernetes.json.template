@@ -1,0 +1,37 @@
+{
+  "nodes": {
+    "kube1.mydemo.lab": {
+      "kcluster": "kubelab",
+      "KUBERNETES_NODE_TYPE": "server"
+    }
+  },
+  "common": {
+    "lab_name": "Vanilla Kubernetes",
+    "lab_description": "Upstream Kubernetes built with kubeadm on one VM, with flannel networking, CoreDNS and a default storage class (local-path).",
+    "SOURCE_IMAGE": "leap16",
+    "config_method": "cloud-init",
+    "VM_MEM": "4096",
+    "VM_DSK": "40",
+    "VM_CPU": "2",
+    "mydomain": "mydemo.lab"
+  },
+  "kclusters": {
+    "kubelab": {
+      "clu_type": "vanilla",
+      "clu_rel": "1.33",
+      "clu_cni": "flannel",
+      "clu_storage": "local-path",
+      "mydomain": "mydemo.lab",
+      "addons": [
+        "coredns"
+      ]
+    }
+  },
+  "coredns": {
+    "coredns_source": "upstream",
+    "coredns_ns": "coredns"
+  },
+  "local_path": {
+    "local_path_ns": "local-path-storage"
+  }
+}

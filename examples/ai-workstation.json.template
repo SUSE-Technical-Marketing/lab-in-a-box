@@ -1,17 +1,13 @@
 {
   "common": {
     "lab_name": "AI workstation",
-    "lab_description": "One node that is both a desktop and a single-node K3s cluster, with as much of this project's AI tooling on it as fits: Anthropic's own client tooling and a Claude API proxy, a local LLM runtime with a chat UI in front of it, two code models, a vector database, an MCP gateway, a private search engine, two speech services, one of them with its desktop app built on the node, a translation service and a secret scanner. The two Helm charts that would normally come from the SUSE Application Collection are taken from their projects' own upstream charts instead. Sized generously on purpose, because Ollama pulls multi-gigabyte models and a desktop session wants memory of its own: trim VM_MEM and drop the models you do not want before using this on a small host.",
-    "SOURCE_IMAGE": "Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2",
+    "lab_description": "A desktop and a single-node K3s cluster on one VM, with a local AI stack: Ollama with a chat model and two code models, Open WebUI, a vector database (Qdrant), a private search engine (SearXNG), an MCP gateway (mcpo), translation (LibreTranslate), voice cloning (Voicebox, VoiceStudio), video rendering (HyperFrames), a secret scanner (Gitleaks) and the Antseed inference marketplace. Optional connections to Anthropic, OpenRouter (Hermes Agent) and Buffer ask for your own account when the lab is deployed. The desktop is reached over RDP on port 3389.",
+    "SOURCE_IMAGE": "leap16",
     "config_method": "cloud-init",
     "VM_MEM": "24576",
     "VM_DSK": "160",
     "VM_CPU": "10",
-    "mymask": "24",
-    "mygw": "192.168.88.1",
-    "mydns": "192.168.88.1",
-    "mydomain": "mydemo.lab",
-    "mynet_reverse": "88.168.192"
+    "mydomain": "mydemo.lab"
   },
   "nodes": {
     "ai1.mydemo.lab": {
@@ -52,12 +48,23 @@
   "xfce": {
     "xfce_access": "xrdp",
     "xfce_port": 3389,
-    "xfce_extra_packages": ["firefox", "xfce4-terminal"]
+    "xfce_extra_packages": [
+      "firefox",
+      "xfce4-terminal"
+    ]
   },
   "anthropic_tools": {
-    "anthropic_tools_components": ["claude_code", "agent_sdk", "api_sdk", "ant_cli", "settings"],
+    "anthropic_tools_components": [
+      "claude_code",
+      "agent_sdk",
+      "api_sdk",
+      "ant_cli",
+      "settings"
+    ],
     "anthropic_tools_install_method": "package",
-    "anthropic_tools_users": ["root"],
+    "anthropic_tools_users": [
+      "root"
+    ],
     "anthropic_tools_release": "stable",
     "anthropic_tools_path": "true",
     "anthropic_tools_disable_autoupdate": "false",
@@ -70,7 +77,6 @@
     "anthropic_shorthn": "claude"
   },
   "hermes": {
-    "hermes_registry": "registry.mydemo.lab",
     "openrouter_api_key": "??openrouter_api_key"
   },
   "ollama": {
@@ -82,7 +88,9 @@
     "open_webui_source": "upstream"
   },
   "buffer": {
-    "buffer_agents": ["claude-code"],
+    "buffer_agents": [
+      "claude-code"
+    ],
     "buffer_api_key": "??buffer_api_key"
   },
   "libretranslate": {},
