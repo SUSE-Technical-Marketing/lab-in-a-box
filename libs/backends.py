@@ -17,6 +17,7 @@ connection URIs. setup_vm.py and destroy_vm.py call resolve_kvm_host and locate_
 """
 
 import base64
+import contextlib
 import hashlib
 import ipaddress
 import json
@@ -193,6 +194,27 @@ _ip_lock = threading.Lock()
 # is a ThreadPoolExecutor).
 _shared_resource_locks = {}
 _shared_resource_locks_guard = threading.Lock()
+
+
+# What get_backend() sets on a backend from the node it is made for.
+NODE_SETTINGS = ("arch", "gpus", "gpu_model")
+
+
+@contextlib.contextmanager
+def as_shared_vm(backend):
+    """
+    Within the block, `backend` creates or prices a VM its account shares with every lab (the cloud DNS VM, an
+    overlay gateway) instead of the node it was made for: that node's NODE_SETTINGS are put aside, so the shared VM
+    has its backend's defaults, and are back when the block ends. A setting `backend` does not carry is left alone.
+    """
+    kept = {name: getattr(backend, name) for name in NODE_SETTINGS if hasattr(backend, name)}
+    for name in kept:
+        setattr(backend, name, getattr(VMBackend, name))
+    try:
+        yield backend
+    finally:
+        for name, value in kept.items():
+            setattr(backend, name, value)
 
 
 def shared_resource_lock(backend, resource: str):
@@ -6211,10 +6233,11 @@ def ensure_cloud_dns_vm(backend, backend_name, root_ssh_key, mydomain, iso_image
     """
     Ensure the cloud DNS VM exists and return its address, serialised against the other threads of a --parallel run.
 
-    The work is _ensure_cloud_dns_vm(); this wrapper only holds the backend's "dns" shared-resource lock across it,
-    so the VM is looked up and created once however many nodes are being created at the same time.
+    The work is _ensure_cloud_dns_vm(); this wrapper holds the backend's "dns" shared-resource lock across it, so
+    the VM is looked up and created once however many nodes are being created at the same time, and puts aside what
+    the node `backend` was made for asks (as_shared_vm()), so the VM is the same whichever node needs it first.
     """
-    with shared_resource_lock(backend, "dns"):
+    with shared_resource_lock(backend, "dns"), as_shared_vm(backend):
         return _ensure_cloud_dns_vm(backend, backend_name, root_ssh_key, mydomain, iso_image, lab_setup_path,
                                     preferred_image=preferred_image, site=site)
 

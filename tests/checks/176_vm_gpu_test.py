@@ -127,6 +127,24 @@ with mock.patch.object(backends.HetznerBackend, "resolve", return_value=mock.Moc
     message = dies(lambda: backends.get_backend({"nodes": {"n": {"VM_GPU": 1, "backend": "hetzner"}}}, {}, "n"))
     check("get_backend: a new node its cloud cannot size is refused", "cloud_instance_type" in message)
 
+# ── a VM shared by every lab of the account is not the node's ──────────────────────────────────────────────────────
+aws.arch, aws.gpus, aws.gpu_model = "arm64", 2, "T4"
+with backends.as_shared_vm(aws) as shared:
+    check("as_shared_vm: the node's architecture and GPUs are put aside",
+          shared is aws and (aws.arch, aws.gpus, aws.gpu_model) == ("", 0, ""))
+check("as_shared_vm: and are back afterwards", (aws.arch, aws.gpus, aws.gpu_model) == ("arm64", 2, "T4"))
+try:
+    with backends.as_shared_vm(aws):
+        raise RuntimeError("creation failed")
+except RuntimeError:
+    pass
+check("as_shared_vm: also when the block fails", (aws.arch, aws.gpus, aws.gpu_model) == ("arm64", 2, "T4"))
+created = []
+with mock.patch.object(backends, "_ensure_cloud_dns_vm",
+                       side_effect=lambda backend, *a, **k: created.append((backend.arch, backend.gpus)) or "ip"):
+    backends.ensure_cloud_dns_vm(aws, "aws", "key", "lab.example", "image", "/srv")
+check("the cloud DNS VM is created without the GPUs of the node that needs it first", created == [("", 0)])
+
 if failures:
     print("{} VM_GPU check(s) failed".format(len(failures)))
     sys.exit(1)

@@ -111,7 +111,8 @@ def _overlay_entries(sites: Dict[str, tuple], config: dict) -> List[dict]:
 
 def _infra_cost(backend) -> List[dict]:
     """The cost lines of one VM of the size the DNS VM and the overlay hub are created with."""
-    return backend.hourly_cost(CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB)
+    with backends.as_shared_vm(backend):
+        return backend.hourly_cost(CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB)
 
 
 def _totals(entries: List[dict]) -> List[dict]:

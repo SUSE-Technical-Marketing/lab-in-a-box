@@ -160,9 +160,11 @@ def _create_gateway_vm(backend, backend_name, vm_name, iso_image, lab_setup_path
     # can_ip_forward: a gateway forwards for its site's other nodes, which a provider that filters on the
     # instance's own addresses drops. Only the backends with such a filter act on it (GCPBackend); the rest ignore
     # it through **kwargs. The equivalent for an already-created VM is backend.disable_source_dest_check().
-    ip = backend.create_vm(vm_name, CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB,
-                           None, config_method="cloud-init", iso_image=iso_image, mymac=None,
-                           open_ports=open_ports or [], can_ip_forward=True)
+    # as_shared_vm: the gateway is the same whichever node's backend creates it.
+    with backends.as_shared_vm(backend):
+        ip = backend.create_vm(vm_name, CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB,
+                               None, config_method="cloud-init", iso_image=iso_image, mymac=None,
+                               open_ports=open_ports or [], can_ip_forward=True)
     if not ip:
         die("gateway VM '{}' was created on backend '{}' but create_vm() reported "
             "no IP".format(vm_name, backend_name))
