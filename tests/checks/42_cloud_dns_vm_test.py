@@ -468,8 +468,8 @@ with mock.patch.object(suse_catalogue, "active_images", side_effect=OSError("no 
         check("an unreachable catalogue is an error, not a silent wrong image", False)
     except SystemExit:
         pass
-check("every other backend passes a name through unchanged",
-      backends.VMBackend.resolve_image_name(None, "sles16") == "sles16")
+check("every other backend passes anything that is not a product name through unchanged",
+      backends.HetznerBackend.__new__(backends.HetznerBackend).resolve_image_name("my-snapshot") == "my-snapshot")
 check("the resolution happens before the AMI is looked up",
       "iso_image = self.resolve_image_name(iso_image, instance_type=instance_type)"
       in (_REPO / "libs" / "backends.py").read_text())

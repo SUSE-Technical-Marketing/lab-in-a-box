@@ -603,7 +603,8 @@
   ],
   "config:images.yaml": [
    {"version": "1.0", "breaking": false, "changes": "The image catalogue: what a product name in SOURCE_IMAGE is on each target. A product has a label and one block per target: kvm (file, url, checksum, obtain) and aws (ssm, or owner, name and include_deprecated)."},
-   {"version": "1.1", "breaking": false, "changes": "deploy in a target block: how a product is deployed on that target, by lab parameter (config_method, VM_BOOT, VM_MACHINE, network_renderer), as a default or as default plus supported values."}
+   {"version": "1.1", "breaking": false, "changes": "deploy in a target block: how a product is deployed on that target, by lab parameter (config_method, VM_BOOT, VM_MACHINE, network_renderer), as a default or as default plus supported values."},
+   {"version": "1.2", "breaking": false, "changes": "match on a product: the words that recognise a provider's image as it. image in a cloud target block: that provider's own image name, as one string or per architecture."}
   ],
   "config:kvm_host.cfg": [
    {"version": "1.0", "breaking": false, "changes": "First version: split from the old config:lab.cfg. This host becoming a KVM hypervisor (bridge/NAT networking, storage, VM-build specifics) -- needed only when setup_kvm_node.py actually prepares a KVM host."}

@@ -261,6 +261,11 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
             env["SOURCE_SHA256"] = ""
             env["SOURCE_SHA256_URL"] = ""
 
+    # On a cloud, a product name becomes that provider's image of the product (libs/image_catalogue.py).
+    if backends.effective_backend_name(definition, config, vm_name) in backends.CLOUD_BACKEND_NAMES:
+        env["SOURCE_IMAGE"] = backend.resolve_image_name(env.get("SOURCE_IMAGE", ""),
+                                                         instance_type=env.get("cloud_instance_type", ""))
+
     backend.copy_vm_image(env.get("SOURCE_IMAGE", ""), vm_name,
                            env.get("VM_DSK", ""), config_method=config_method,
                            source_sha256=env.get("SOURCE_SHA256", ""))

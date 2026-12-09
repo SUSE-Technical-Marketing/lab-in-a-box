@@ -3,19 +3,26 @@
 The image catalogue: what a product name in SOURCE_IMAGE ("sles16", "debian13") is on each target, so a lab definition
 names an operating system and never a file, a URL or a provider's image ID.
 
-Two files, merged product by product and, inside a product, target by target:
+Three files, merged in this order product by product and, inside a product, target by target:
 
-  * shipped:   /usr/share/lab_creation/images.json (a checkout: <repo>/templates/images.json), replaced by an upgrade
-  * operator:  /etc/lab_creation/images.yaml (IMAGE_CATALOGUE in the environment overrides the path), which adds
-               products and replaces the targets it names; templates/images.yaml.example documents every key
+  * shipped:     /usr/share/lab_creation/images.json (a checkout: <repo>/templates/images.json), replaced by an
+                 upgrade
+  * discovered:  <operator file>.system_modified.yaml, written by `lab_image_catalogue.py discover --write` with the
+                 images it found at a cloud provider (libs/image_discovery.py)
+  * operator:    /etc/lab_creation/images.yaml (IMAGE_CATALOGUE in the environment overrides the path), which adds
+                 products and replaces the targets it names; templates/images.yaml.example documents every key
 
-A product carries a "label" and one block per target, named after the backend ("kvm" for libvirt, "aws", ...):
+A product carries a "label", a "match" (groups of words: a provider's image is this product when its name holds a
+word of every group) and one block per target, named after the backend ("kvm" for libvirt, "aws", "gcp", ...):
 
   kvm   file      the image's file name in the hypervisor's image directory, per architecture. A shell pattern
                   ("rhel-9.*-x86_64-kvm.qcow2") names the newest file that matches.
         url       the directory the file is downloaded from when it is not there (a string, or one per architecture)
         checksum  the checksum file in that directory, or a full URL; "{file}" stands for the file name
         obtain    where an operator gets a file that cannot be downloaded without an account
+  any other cloud
+        image     the provider's own name for the image (a slug, a family, a template name or an ID), as one string
+                  or per architecture
   any   deploy    how a node of this product is deployed on this target, by lab parameter (config_method, VM_BOOT,
                   VM_MACHINE, network_renderer): the value a lab that sets none gets, or {default, supported} to
                   also refuse a lab that sets a value the product does not support there
@@ -26,6 +33,8 @@ A product carries a "label" and one block per target, named after the backend ("
     product_names()             -> product name -> label
     kvm_image(product, arch)    -> KvmImage, or None when the name is no product with a kvm block
     deploy(product, target)     -> lab parameter -> (default, supported values) on that target
+    cloud_image(product, target, arch)  -> the provider's image name, "" when the catalogue has none
+    forget()                    -> read the files again on the next use
     target_products(target)     -> product name -> that target's block (with the product's label)
 """
 # Part of lab-in-a-box
@@ -40,7 +49,7 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 SHIPPED_PATHS = (Path("/usr/share/lab_creation/images.json"),
                  Path(__file__).resolve().parents[1] / "templates" / "images.json")
 OPERATOR_PATH = "/etc/lab_creation/images.yaml"
@@ -71,9 +80,13 @@ def _shipped() -> dict:
         ", ".join(str(p) for p in SHIPPED_PATHS)))
 
 
-def _operator() -> dict:
-    """The products of the operator's catalogue file, {} when there is none; RuntimeError when it cannot be read."""
-    path = operator_path()
+def forget() -> None:
+    """Drop what was read, so the next use reads the catalogue files again."""
+    _cache.clear()
+
+
+def _yaml_products(path: Path) -> dict:
+    """The products of catalogue file `path`, {} when there is none; RuntimeError when it cannot be read."""
     if not path.is_file():
         return {}
     try:
@@ -92,14 +105,16 @@ def _operator() -> dict:
 
 def products() -> dict:
     """
-    Every product, by name: the shipped catalogue with the operator's file merged over it. A product the operator
-    names keeps the shipped targets the operator's entry does not mention. Read once per process and path.
+    Every product, by name: the shipped catalogue with the discovered file and then the operator's file merged
+    over it. A product a later file names keeps the targets that file's entry does not mention. Read once per
+    process and path; forget() reads again.
     """
     key = str(operator_path())
     if key not in _cache:
         merged = {name: dict(entry) for name, entry in _shipped().items()}
-        for name, entry in _operator().items():
-            merged[str(name).lower()] = dict(merged.get(str(name).lower()) or {}, **(entry or {}))
+        for path in (Path(key + ".system_modified.yaml"), operator_path()):
+            for name, entry in _yaml_products(path).items():
+                merged[str(name).lower()] = dict(merged.get(str(name).lower()) or {}, **(entry or {}))
         _cache[key] = merged
     return _cache[key]
 
@@ -134,6 +149,12 @@ def deploy(product: str, target: str) -> dict:
         else:
             out[key] = (str(spec), ())
     return out
+
+
+def cloud_image(product: str, target: str, arch: str = "x86_64") -> str:
+    """The provider's own image name of `product` on cloud `target` for `arch`; "" when the catalogue has none."""
+    block = (products().get(product_key(product)) or {}).get(target)
+    return _for_arch(block.get("image"), arch) if isinstance(block, dict) else ""
 
 
 def _for_arch(value, arch: str) -> str:

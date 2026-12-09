@@ -1,8 +1,14 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "products": {
     "sles": {
       "label": "the newest SUSE Linux Enterprise Server, any version (BYOS)",
+      "match": [
+        [
+          "sles",
+          "suse linux enterprise server"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "SLES*-Minimal-VM.x86_64-Cloud-*.qcow2",
@@ -22,6 +28,16 @@
     },
     "sles16": {
       "label": "the newest SUSE Linux Enterprise Server 16.x (BYOS)",
+      "match": [
+        [
+          "sles",
+          "suse linux enterprise server"
+        ],
+        [
+          "16",
+          "16.0"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "SLES-16.*-Minimal-VM.x86_64-kvm-and-xen-*.qcow2",
@@ -40,6 +56,19 @@
     },
     "sles15.7": {
       "label": "SUSE Linux Enterprise Server 15 SP7 (BYOS)",
+      "match": [
+        [
+          "sles",
+          "suse linux enterprise server"
+        ],
+        [
+          "15"
+        ],
+        [
+          "sp7",
+          "7"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "SLES15-SP7-Minimal-VM.x86_64-Cloud-*.qcow2",
@@ -59,6 +88,16 @@
     },
     "slmicro": {
       "label": "the newest SUSE Linux Micro, any version (BYOS)",
+      "match": [
+        [
+          "micro"
+        ],
+        [
+          "suse",
+          "sle",
+          "sl"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "SL-Micro.x86_64-*.qcow2",
@@ -78,6 +117,19 @@
     },
     "slmicro6.1": {
       "label": "SUSE Linux Micro 6.1 (BYOS)",
+      "match": [
+        [
+          "micro"
+        ],
+        [
+          "suse",
+          "sle",
+          "sl"
+        ],
+        [
+          "6.1"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "SL-Micro.x86_64-6.1-*.qcow2",
@@ -97,6 +149,11 @@
     },
     "leap": {
       "label": "the newest openSUSE Leap",
+      "match": [
+        [
+          "leap"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2",
@@ -117,6 +174,15 @@
     },
     "leap16": {
       "label": "openSUSE Leap 16",
+      "match": [
+        [
+          "leap"
+        ],
+        [
+          "16",
+          "16.0"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2",
@@ -137,6 +203,16 @@
     },
     "ubuntu24.04": {
       "label": "Ubuntu 24.04 LTS Server, published by Canonical",
+      "match": [
+        [
+          "ubuntu"
+        ],
+        [
+          "24.04",
+          "2404",
+          "noble"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "ubuntu-24.04-server-cloudimg-amd64.img",
@@ -164,6 +240,15 @@
     },
     "debian13": {
       "label": "Debian 13, published by the Debian project",
+      "match": [
+        [
+          "debian"
+        ],
+        [
+          "13",
+          "trixie"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "debian-13-genericcloud-amd64.qcow2",
@@ -187,10 +272,25 @@
           "x86_64": "/aws/service/debian/release/13/latest/amd64",
           "arm64": "/aws/service/debian/release/13/latest/arm64"
         }
+      },
+      "gcp": {
+        "image": {
+          "x86_64": "projects/debian-cloud/global/images/family/debian-13",
+          "arm64": "projects/debian-cloud/global/images/family/debian-13-arm64"
+        }
       }
     },
     "alma10": {
       "label": "the newest AlmaLinux OS 10.x, published by the AlmaLinux project",
+      "match": [
+        [
+          "alma",
+          "almalinux"
+        ],
+        [
+          "10"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "AlmaLinux-10-GenericCloud-latest.x86_64.qcow2",
@@ -217,10 +317,25 @@
           "x86_64": "AlmaLinux OS 10*x86_64*",
           "arm64": "AlmaLinux OS 10*aarch64*"
         }
+      },
+      "gcp": {
+        "image": {
+          "x86_64": "projects/almalinux-cloud/global/images/family/almalinux-10",
+          "arm64": "projects/almalinux-cloud/global/images/family/almalinux-10-arm64"
+        }
       }
     },
     "rocky10": {
       "label": "the newest Rocky Linux 10, published by the Rocky project",
+      "match": [
+        [
+          "rocky",
+          "rockylinux"
+        ],
+        [
+          "10"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "Rocky-10-GenericCloud-Base.latest.x86_64.qcow2",
@@ -247,10 +362,24 @@
           "x86_64": "Rocky-10-EC2-Base-*.x86_64",
           "arm64": "Rocky-10-EC2-Base-*.aarch64"
         }
+      },
+      "gcp": {
+        "image": {
+          "x86_64": "projects/rocky-linux-cloud/global/images/family/rocky-linux-10",
+          "arm64": "projects/rocky-linux-cloud/global/images/family/rocky-linux-10-arm64"
+        }
       }
     },
     "centos7": {
       "label": "the last CentOS Linux 7 (end of life since June 2024), published by the CentOS project",
+      "match": [
+        [
+          "centos"
+        ],
+        [
+          "7"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "CentOS-7-x86_64-GenericCloud.qcow2"
@@ -280,10 +409,24 @@
         "name": {
           "x86_64": "CentOS Linux 7 x86_64*"
         }
+      },
+      "gcp": {
+        "image": {
+          "x86_64": "projects/centos-cloud/global/images/family/centos-7"
+        }
       }
     },
     "rhel9": {
       "label": "the newest Red Hat Enterprise Linux 9.x, published by Red Hat",
+      "match": [
+        [
+          "rhel",
+          "red hat enterprise linux"
+        ],
+        [
+          "9"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "rhel-9.*-x86_64-kvm.qcow2",
@@ -306,10 +449,25 @@
           "x86_64": "RHEL-9.*_HVM-*-x86_64-*-Hourly2-GP*",
           "arm64": "RHEL-9.*_HVM-*-arm64-*-Hourly2-GP*"
         }
+      },
+      "gcp": {
+        "image": {
+          "x86_64": "projects/rhel-cloud/global/images/family/rhel-9",
+          "arm64": "projects/rhel-cloud/global/images/family/rhel-9-arm64"
+        }
       }
     },
     "rhel10": {
       "label": "the newest Red Hat Enterprise Linux 10.x, published by Red Hat",
+      "match": [
+        [
+          "rhel",
+          "red hat enterprise linux"
+        ],
+        [
+          "10"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "rhel-10.*-x86_64-kvm.qcow2",
@@ -332,10 +490,27 @@
           "x86_64": "RHEL-10.*_HVM-*-x86_64-*-Hourly2-GP*",
           "arm64": "RHEL-10.*_HVM-*-arm64-*-Hourly2-GP*"
         }
+      },
+      "gcp": {
+        "image": {
+          "x86_64": "projects/rhel-cloud/global/images/family/rhel-10",
+          "arm64": "projects/rhel-cloud/global/images/family/rhel-10-arm64"
+        }
       }
     },
     "amazonlinux2023": {
       "label": "Amazon Linux 2023, published by AWS",
+      "match": [
+        [
+          "amazon linux",
+          "al2023",
+          "amazonlinux"
+        ],
+        [
+          "2023",
+          "al2023"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "al2023-kvm-*-x86_64.xfs.gpt.qcow2",
@@ -361,6 +536,16 @@
     },
     "alinux3": {
       "label": "Alibaba Cloud Linux 3",
+      "match": [
+        [
+          "alibaba cloud linux",
+          "aliyun",
+          "alinux"
+        ],
+        [
+          "3"
+        ]
+      ],
       "kvm": {
         "file": {
           "x86_64": "aliyun_3_x86_64_*.qcow2",

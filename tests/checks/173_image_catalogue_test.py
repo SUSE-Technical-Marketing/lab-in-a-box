@@ -14,6 +14,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import image_catalogue as ic   # noqa: E402
+import image_discovery as disc # noqa: E402
 import cloud_images            # noqa: E402
 import lab_creation as lc      # noqa: E402
 import backends                # noqa: E402
@@ -212,6 +213,115 @@ check("kvm_space_shortfall: several hosts are added up",
 check("kvm_space_shortfall: an image directory on its own filesystem is checked on its own",
       "base images on h" in lc.kvm_space_shortfall({"h": _space(500, images={"i": 5}, shared=False, iso_free=1)}, {"a": 4})
       and lc.kvm_space_shortfall({"h": _space(4, images={"i": 5}, shared=False, iso_free=9)}, {"a": 4}) == "")
+
+# ── a product's image on a cloud ───────────────────────────────────────────────────────────────────────────────────
+check("cloud_image: per architecture, and '' when the catalogue has none",
+      ic.cloud_image("debian13", "gcp") == "projects/debian-cloud/global/images/family/debian-13"
+      and ic.cloud_image("Debian13", "gcp", "arm64").endswith("/debian-13-arm64")
+      and ic.cloud_image("debian13", "hetzner") == "" and ic.cloud_image("mine.qcow2", "gcp") == "")
+for name, entry in shipped["products"].items():
+    check("shipped: '{}' says how a provider's image is recognised".format(name),
+          bool(entry.get("match")) and all(isinstance(g, list) and g for g in entry["match"]))
+
+PROVIDER = [
+    {"id": "ubuntu-24.04", "name": "ubuntu-24.04 Ubuntu 24.04", "arch": "x86_64"},
+    {"id": "ubuntu-24.04", "name": "ubuntu-24.04 Ubuntu 24.04", "arch": "arm64"},
+    {"id": "ubuntu-22.04", "name": "ubuntu-22.04 Ubuntu 22.04", "arch": "x86_64"},
+    {"id": "debian-13", "name": "debian-13 Debian 13", "arch": "x86_64"},
+    {"id": "rhel-9-gpu", "name": "RHEL 9 with GPU drivers", "arch": ""},
+    {"id": "rhel-9", "name": "Red Hat Enterprise Linux 9", "arch": ""},
+    {"id": "rhel-9.6", "name": "rhel 9.6", "arch": ""},
+    {"id": "rocky-10", "name": "Rocky Linux 10", "arch": ""},
+    {"id": "rocky-10-0", "name": "Rocky Linux 100", "arch": ""},
+]
+check("candidates: every match group must be in the name, for the architecture asked",
+      [i["id"] for i in disc.candidates("ubuntu24.04", PROVIDER)] == ["ubuntu-24.04"]
+      and [i["arch"] for i in disc.candidates("ubuntu24.04", PROVIDER, "arm64")] == ["arm64"])
+check("candidates: whole words only, the plain image before its variants",
+      [i["id"] for i in disc.candidates("rhel9", PROVIDER)] == ["rhel-9", "rhel-9-gpu"]
+      and [i["id"] for i in disc.candidates("rocky10", PROVIDER)] == ["rocky-10"])
+check("candidates: none for a product the provider does not have, or a name that is no product",
+      disc.candidates("centos7", PROVIDER) == [] and disc.candidates("mine.qcow2", PROVIDER) == [])
+suggested = disc.suggestions("hetzner", PROVIDER)
+check("suggestions: every product without that target that has a candidate",
+      set(suggested) == {"ubuntu24.04", "debian13", "rhel9", "rocky10"})
+check("suggestions: a product the catalogue already has on that target is left out",
+      "debian13" not in disc.suggestions("gcp", PROVIDER) and "rhel9" not in disc.suggestions("gcp", PROVIDER))
+message = disc.no_image_message("ubuntu24.04", "hetzner", "x86_64", PROVIDER)
+check("no_image_message: names the closest images and where to write the right one",
+      "ubuntu-24.04 (ubuntu-24.04 Ubuntu 24.04)" in message and "products.ubuntu24.04.hetzner.image.x86_64" in message
+      and "discover --write" in message)
+check("no_image_message: says so when nothing the provider lists looks like the product",
+      "none of the 9 image(s)" in disc.no_image_message("centos7", "hetzner", "x86_64", PROVIDER))
+
+with tempfile.TemporaryDirectory() as tmp:
+    own = Path(tmp) / "images.yaml"
+    own.write_text("products:\n  debian13:\n    hetzner:\n      image: my-debian\n")
+    with mock.patch.dict(os.environ, {ic.OPERATOR_PATH_ENV: str(own)}):
+        ic.forget()
+        written = disc.record("hetzner", {"ubuntu24.04": "ubuntu-24.04", "debian13": "debian-13"})
+        disc.record("hetzner", {"ubuntu24.04": "ubuntu-24.04-arm"}, "arm64")
+        check("record: writes the discovered file beside the operator's, never the operator's",
+              written == Path(str(own) + ".system_modified.yaml") and "my-debian" in own.read_text()
+              and "ubuntu" not in own.read_text())
+        check("record: a discovered image is used, per architecture",
+              ic.cloud_image("ubuntu24.04", "hetzner") == "ubuntu-24.04"
+              and ic.cloud_image("ubuntu24.04", "hetzner", "arm64") == "ubuntu-24.04-arm")
+        check("record: the operator's own line wins over a discovered one",
+              ic.cloud_image("debian13", "hetzner") == "my-debian")
+        check("record: the shipped targets of a discovered product are kept", ic.kvm_image("ubuntu24.04") is not None)
+ic.forget()
+
+# ── a cloud backend resolves a product name ────────────────────────────────────────────────────────────────────────
+gcp = backends.GCPBackend.__new__(backends.GCPBackend)
+check("resolve_image_name: the catalogue's image for that backend",
+      gcp.resolve_image_name("debian13") == "projects/debian-cloud/global/images/family/debian-13")
+check("resolve_image_name: anything that is not a product name is unchanged",
+      gcp.resolve_image_name("my-own-image") == "my-own-image")
+hetzner = backends.HetznerBackend.__new__(backends.HetznerBackend)
+with mock.patch.object(hetzner, "public_images", return_value=PROVIDER), \
+        mock.patch.object(backends, "die", side_effect=SystemExit("no image")) as died:
+    try:
+        hetzner.resolve_image_name("ubuntu24.04")
+        check("resolve_image_name: a product with no image on that backend stops the run", False)
+    except SystemExit:
+        check("resolve_image_name: the message carries what the provider lists",
+              "SOURCE_IMAGE 'ubuntu24.04'" in died.call_args[0][0] and "ubuntu-24.04 (" in died.call_args[0][0])
+with mock.patch.object(hetzner, "_api", return_value={"images": [
+        {"name": "debian-13", "description": "Debian 13", "architecture": "x86"},
+        {"name": "debian-13", "description": "Debian 13", "architecture": "arm"}, {"name": None}]}):
+    check("public_images (Hetzner): name as id, architecture in this project's words",
+          hetzner.public_images() == [{"id": "debian-13", "arch": "x86_64", "name": "debian-13 Debian 13"},
+                                      {"id": "debian-13", "arch": "arm64", "name": "debian-13 Debian 13"}])
+with mock.patch.object(gcp, "_gcloud", return_value=[
+        {"family": "debian-13", "architecture": "X86_64", "description": "Debian 13",
+         "selfLink": "https://www.googleapis.com/compute/v1/projects/debian-cloud/global/images/debian-13-v1"},
+        {"family": "debian-13", "architecture": "X86_64",
+         "selfLink": "https://www.googleapis.com/compute/v1/projects/debian-cloud/global/images/debian-13-v2"},
+        {"name": "no-family", "selfLink": "https://x/projects/p/global/images/no-family"}]):
+    check("public_images (GCP): one entry per family, as the family's resource path",
+          [(i["id"], i["arch"]) for i in gcp.public_images()]
+          == [("projects/debian-cloud/global/images/family/debian-13", "x86_64")])
+check("public_images: nothing for a backend without a public catalogue",
+      backends.LibvirtBackend.__new__(backends.LibvirtBackend).public_images() == [])
+
+# ── the command ────────────────────────────────────────────────────────────────────────────────────────────────────
+import importlib.util   # noqa: E402
+_spec = importlib.util.spec_from_file_location("lab_image_catalogue", str(_REPO / "scripts" / "lab_image_catalogue.py"))
+tool = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tool)
+check("deploy_block: Ignition wins, UEFI and NetworkManager are a lab's own defaults and are not named",
+      tool.deploy_block({"ignition": True, "cloud_init": True, "network_manager": True}, "/dev/sda2: vfat\n")
+      == {"config_method": {"default": "", "supported": ["", "virt_customize"]}})
+check("deploy_block: cloud-init, no EFI partition, netplan",
+      tool.deploy_block({"cloud_init": True, "netplan": True}, "/dev/sda1: ext4\n")
+      == {"config_method": {"default": "cloud-init", "supported": ["cloud-init", "virt_customize"]},
+          "VM_BOOT": {"default": "bios", "supported": ["bios", "firmware=bios"]}, "network_renderer": "networkd"})
+check("deploy_block: neither agent means configured from outside; network-scripts alone is sysconfig",
+      tool.deploy_block({"sysconfig": True}, "/dev/sda1: vfat")
+      == {"config_method": {"default": "virt_customize", "supported": ["virt_customize"]},
+          "network_renderer": "sysconfig"})
+check("command: no subcommand prints the help", tool.main([]) == 0 and tool.main(["--help"]) == 0)
 
 if failures:
     print("{} image-catalogue check(s) failed".format(len(failures)))

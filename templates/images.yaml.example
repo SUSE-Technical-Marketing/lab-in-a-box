@@ -1,15 +1,20 @@
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # /etc/lab_creation/images.yaml: this site's own image catalogue. It says what a product name in a lab's SOURCE_IMAGE
 # ("sles16", "debian13") is on each target, so a lab names an operating system and never a file or an image ID.
 #
 # The products lab-in-a-box ships are in /usr/share/lab_creation/images.json. This file adds products and replaces,
 # for a product it names, only the targets it names: a product below that sets "kvm" keeps the shipped "aws".
-schema_version: "1.1"
+schema_version: "1.2"
 products:
   # A product downloaded from its publisher when the hypervisor does not have it yet.
   debian13:
     label: Debian 13
+    # How a provider's image is recognised as this product: its name holds one word of every group. Used by
+    # `lab_image_catalogue.py discover` and by the message of a deploy that finds no image for a product.
+    match:
+      - [debian]
+      - ["13", trixie]
     kvm:
       # The image's file name in the hypervisor's image directory (ISO_LOC), per architecture.
       file:
@@ -49,6 +54,13 @@ products:
       include_deprecated: false
   ubuntu24.04:
     label: Ubuntu 24.04 LTS Server
+    # Any other cloud (gcp, hetzner, scaleway, upcloud, ovhcloud, exoscale, alibaba): the provider's own name for
+    # the image, as one string or per architecture.
+    hetzner:
+      image: ubuntu-24.04
+    gcp:
+      image:
+        x86_64: projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64
     aws:
       # ... or an AWS Systems Manager public parameter per architecture.
       ssm:

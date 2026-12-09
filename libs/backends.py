@@ -36,6 +36,7 @@ from pathlib import Path
 import aws_catalog
 import cloud_images
 import image_catalogue
+import image_discovery
 import cloud_prices
 import dns_zone
 import ipalloc
@@ -719,16 +720,40 @@ class VMBackend(object):
         """
         die("backend {} cannot import a disk as an image".format(type(self).__name__))
 
+    def public_images(self) -> list:
+        """
+        The operating-system images this backend's provider offers to every account, as {"id", "name", "arch"}:
+        `id` is what create_vm() takes as its image, `name` is what the provider calls it, and `arch` is "x86_64",
+        "arm64" or "" when the provider does not say. libs/image_discovery.py matches catalogue products against
+        them. [] by default, for a backend that has no public catalogue; raises RuntimeError when the provider
+        cannot be asked.
+        """
+        return []
+
     def resolve_image_name(self, name: str, instance_type: str = "") -> str:
         """
-        The image `name` as this backend's create_vm() needs it. A provider image ID is returned unchanged; a product
-        name such as "sles16" is looked up, so a lab can ask for an operating system instead of carrying an ID that
-        goes stale and silently becomes a different image. Unchanged by default; AWSBackend overrides it.
+        The image `name` as this backend's create_vm() needs it. A product name such as "sles16" becomes the image
+        the catalogue (libs/image_catalogue.py) names for this backend, so a lab can ask for an operating system
+        instead of carrying an ID that goes stale and silently becomes a different image. A product the catalogue
+        has no image of for this backend stops the run, with the closest images the provider lists
+        (public_images()). Anything that is not a product name is returned unchanged.
 
         `instance_type` is the provider instance or plan type the VM will run on, for a provider that publishes a
         separate image per processor architecture and has to pick the one that instance can boot.
         """
-        return name
+        target = next((n for n, cls in BACKENDS.items() if cls is type(self)), "")
+        image = image_catalogue.cloud_image(name, target)
+        if image:
+            _lc.log("- SOURCE_IMAGE '{}' is {} on {}".format(name, image, target))
+            return image
+        if image_catalogue.product_key(name) not in image_catalogue.products():
+            return name
+        try:
+            listed = self.public_images()
+        except RuntimeError as e:
+            die("SOURCE_IMAGE '{}': the image catalogue has no '{}' image for it, and the provider's images could "
+                "not be listed: {}".format(name, target, e))
+        die("SOURCE_IMAGE '{}': {}".format(name, image_discovery.no_image_message(name, target, "x86_64", listed)))
 
 
 class LibvirtBackend(VMBackend):
@@ -2162,6 +2187,14 @@ class HetznerBackend(VMBackend):
             self._api("DELETE", "/servers/{}".format(server["id"]))
         except RuntimeError as e:
             die(str(e))
+
+    def public_images(self) -> list:
+        """VMBackend.public_images() override: Hetzner's system images, by name."""
+        listed = (self._api("GET", "/images?type=system&status=available&per_page=50") or {}).get("images") or []
+        arch = {"x86": "x86_64", "arm": "arm64"}
+        return [{"id": str(i.get("name") or ""), "arch": arch.get(str(i.get("architecture") or ""), ""),
+                 "name": "{} {}".format(i.get("name") or "", i.get("description") or "")}
+                for i in listed if i.get("name")]
 
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         """No-op beyond validation — SOURCE_IMAGE is a Hetzner image NAME/ID here, not a file to
@@ -3719,6 +3752,20 @@ class GCPBackend(VMBackend):
         except RuntimeError as e:
             die(str(e))
 
+    def public_images(self) -> list:
+        """VMBackend.public_images() override: every public image family, as the family's own resource path."""
+        arch = {"X86_64": "x86_64", "ARM64": "arm64"}
+        families = {}
+        for image in self._gcloud("compute", "images", "list") or []:
+            link = str(image.get("selfLink") or "")
+            if not image.get("family") or "/projects/" not in link:
+                continue
+            project = link.split("/projects/", 1)[1].split("/", 1)[0]
+            path = "projects/{}/global/images/family/{}".format(project, image["family"])
+            families[path] = {"id": path, "name": "{} {}".format(image["family"], image.get("description") or ""),
+                              "arch": arch.get(str(image.get("architecture") or ""), "")}
+        return list(families.values())
+
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         """No-op beyond validation — SOURCE_IMAGE is a real GCE image name here, not a file to copy
         anywhere (see this class's own docstring)."""
@@ -3760,7 +3807,8 @@ class GCPBackend(VMBackend):
             "--boot-disk-size", "{}GB".format(int(vm_dsk_gb)),
             "--metadata-from-file", "user-data={}".format(userdata_path),
         ]
-        if self.image_project:
+        # An image named by its full resource path (projects/<project>/global/images/...) carries its own project.
+        if self.image_project and not iso_image.startswith("projects/"):
             args += ["--image-project", self.image_project]
         if self.network:
             args += ["--network", self.network]
@@ -4189,6 +4237,15 @@ class AlibabaBackend(VMBackend):
             self._aliyun("DeleteInstance", "--InstanceId", instance["InstanceId"], "--Force", "true")
         except RuntimeError as e:
             die(str(e))
+
+    def public_images(self) -> list:
+        """VMBackend.public_images() override: Alibaba Cloud's own (system) images in this region, by ImageId."""
+        found = self._aliyun("DescribeImages", "--ImageOwnerAlias", "system", "--Status", "Available",
+                             "--PageSize", "100")
+        listed = ((found or {}).get("Images") or {}).get("Image") or []
+        return [{"id": str(i.get("ImageId") or ""), "arch": str(i.get("Architecture") or ""),
+                 "name": "{} {}".format(i.get("OSName") or "", i.get("ImageId") or "")}
+                for i in listed if i.get("ImageId")]
 
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         """No-op beyond validation — SOURCE_IMAGE is a real Alibaba Cloud ImageId here, not a file to
@@ -4629,6 +4686,20 @@ class ScalewayBackend(VMBackend):
         except RuntimeError as e:
             die(str(e))
 
+    MARKETPLACE_URL = "https://api.scaleway.com/marketplace/v2/images?per_page=100"
+
+    def public_images(self) -> list:
+        """VMBackend.public_images() override: the Scaleway Marketplace's images, by label."""
+        req = urllib.request.Request(self.MARKETPLACE_URL, headers={"X-Auth-Token": self.secret_key})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                listed = (json.loads(resp.read() or b"{}") or {}).get("images") or []
+        except (urllib.error.URLError, ValueError) as e:
+            raise RuntimeError("Scaleway Marketplace image list failed: {}".format(e))
+        return [{"id": str(i.get("label") or ""), "arch": "",
+                 "name": "{} {}".format(i.get("label") or "", i.get("name") or "")}
+                for i in listed if i.get("label")]
+
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         self._require_cloud_init(config_method, vm_name)
         if not iso_image:
@@ -5009,6 +5080,13 @@ class UpCloudBackend(VMBackend):
         except RuntimeError as e:
             die(str(e))
 
+    def public_images(self) -> list:
+        """VMBackend.public_images() override: UpCloud's public templates, by UUID."""
+        result = self._api("GET", "/storage/template")
+        listed = ((result or {}).get("storages") or {}).get("storage") or []
+        return [{"id": str(st.get("uuid") or ""), "name": str(st.get("title") or ""), "arch": ""}
+                for st in listed if st.get("uuid") and str(st.get("access") or "public") == "public"]
+
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         self._require_cloud_init(config_method, vm_name)
         if not iso_image:
@@ -5383,6 +5461,13 @@ class OVHcloudBackend(VMBackend):
         except RuntimeError as e:
             die(str(e))
 
+    def public_images(self) -> list:
+        """VMBackend.public_images() override: OVHcloud's public Linux images in this region, by image ID."""
+        listed = self._api("GET", "/cloud/project/{}/image?region={}&osType=linux".format(
+            self.service_name, self.region)) or []
+        return [{"id": str(i.get("id") or ""), "name": str(i.get("name") or ""), "arch": ""}
+                for i in listed if i.get("id") and str(i.get("visibility") or "public") == "public"]
+
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         self._require_cloud_init(config_method, vm_name)
         if not iso_image:
@@ -5695,6 +5780,12 @@ class ExoscaleBackend(VMBackend):
             self._exo("compute", "instance", "delete", vm_name, "-f")
         except RuntimeError as e:
             die(str(e))
+
+    def public_images(self) -> list:
+        """VMBackend.public_images() override: Exoscale's public templates in this zone, by template ID."""
+        listed = self._exo("compute", "instance-template", "list", "--visibility", "public") or []
+        return [{"id": str(i.get("id") or ""), "name": str(i.get("name") or ""), "arch": ""}
+                for i in listed if i.get("id")]
 
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         self._require_cloud_init(config_method, vm_name)

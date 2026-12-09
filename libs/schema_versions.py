@@ -117,8 +117,9 @@ def image_catalogue_snapshot(name: str, path: Path) -> dict:
         if not m:
             continue
         indent, key = len(m.group(1)), m.group(2)
-        if indent == 4 and key == "label":
-            fields["products.label"] = {}
+        if indent == 4 and key in ("label", "match"):
+            target = ""
+            fields["products.{}".format(key)] = {}
         elif indent == 4:
             target = key
         elif indent == 6 and target:
