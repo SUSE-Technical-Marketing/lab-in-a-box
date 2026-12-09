@@ -1,34 +1,60 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "products": {
     "sles": {
       "label": "the newest SUSE Linux Enterprise Server, any version (BYOS)",
       "kvm": {
         "file": {
-          "x86_64": "SLES*-Minimal-VM.x86_64-*.qcow2",
-          "arm64": "SLES*-Minimal-VM.aarch64-*.qcow2"
+          "x86_64": "SLES*-Minimal-VM.x86_64-Cloud-*.qcow2",
+          "arm64": "SLES*-Minimal-VM.aarch64-Cloud-*.qcow2"
         },
-        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)"
+        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       }
     },
     "sles16": {
       "label": "the newest SUSE Linux Enterprise Server 16.x (BYOS)",
       "kvm": {
         "file": {
-          "x86_64": "SLES-16.*-Minimal-VM.x86_64-*.qcow2",
-          "arm64": "SLES-16.*-Minimal-VM.aarch64-*.qcow2"
+          "x86_64": "SLES-16.*-Minimal-VM.x86_64-kvm-and-xen-*.qcow2",
+          "arm64": "SLES-16.*-Minimal-VM.aarch64-kvm-and-xen-*.qcow2"
         },
-        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)"
+        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)",
+        "deploy": {
+          "config_method": {
+            "default": "virt_customize",
+            "supported": [
+              "virt_customize"
+            ]
+          }
+        }
       }
     },
     "sles15.7": {
       "label": "SUSE Linux Enterprise Server 15 SP7 (BYOS)",
       "kvm": {
         "file": {
-          "x86_64": "SLES15-SP7-Minimal-VM.x86_64-*.qcow2",
-          "arm64": "SLES15-SP7-Minimal-VM.aarch64-*.qcow2"
+          "x86_64": "SLES15-SP7-Minimal-VM.x86_64-Cloud-*.qcow2",
+          "arm64": "SLES15-SP7-Minimal-VM.aarch64-Cloud-*.qcow2"
         },
-        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)"
+        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       }
     },
     "slmicro": {
@@ -38,7 +64,16 @@
           "x86_64": "SL-Micro.x86_64-*.qcow2",
           "arm64": "SL-Micro.aarch64-*.qcow2"
         },
-        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)"
+        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)",
+        "deploy": {
+          "config_method": {
+            "default": "",
+            "supported": [
+              "",
+              "virt_customize"
+            ]
+          }
+        }
       }
     },
     "slmicro6.1": {
@@ -48,7 +83,16 @@
           "x86_64": "SL-Micro.x86_64-6.1-*.qcow2",
           "arm64": "SL-Micro.aarch64-6.1-*.qcow2"
         },
-        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)"
+        "obtain": "https://scc.suse.com/packages (or https://www.suse.com/download/)",
+        "deploy": {
+          "config_method": {
+            "default": "",
+            "supported": [
+              "",
+              "virt_customize"
+            ]
+          }
+        }
       }
     },
     "leap": {
@@ -59,7 +103,16 @@
           "arm64": "Leap-16.0-Minimal-VM.aarch64-Cloud.qcow2"
         },
         "url": "https://download.opensuse.org/distribution/leap/16.0/appliances/",
-        "checksum": "{file}.sha256"
+        "checksum": "{file}.sha256",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       }
     },
     "leap16": {
@@ -70,7 +123,16 @@
           "arm64": "Leap-16.0-Minimal-VM.aarch64-Cloud.qcow2"
         },
         "url": "https://download.opensuse.org/distribution/leap/16.0/appliances/",
-        "checksum": "{file}.sha256"
+        "checksum": "{file}.sha256",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       }
     },
     "ubuntu24.04": {
@@ -81,7 +143,17 @@
           "arm64": "ubuntu-24.04-server-cloudimg-arm64.img"
         },
         "url": "https://cloud-images.ubuntu.com/releases/24.04/release/",
-        "checksum": "SHA256SUMS"
+        "checksum": "SHA256SUMS",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          },
+          "network_renderer": "networkd"
+        }
       },
       "aws": {
         "ssm": {
@@ -98,7 +170,17 @@
           "arm64": "debian-13-genericcloud-arm64.qcow2"
         },
         "url": "https://cloud.debian.org/images/cloud/trixie/latest/",
-        "checksum": "SHA512SUMS"
+        "checksum": "SHA512SUMS",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          },
+          "network_renderer": "networkd"
+        }
       },
       "aws": {
         "ssm": {
@@ -118,7 +200,16 @@
           "x86_64": "https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/",
           "arm64": "https://repo.almalinux.org/almalinux/10/cloud/aarch64/images/"
         },
-        "checksum": "CHECKSUM"
+        "checksum": "CHECKSUM",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       },
       "aws": {
         "owner": "764336703387",
@@ -139,7 +230,16 @@
           "x86_64": "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/",
           "arm64": "https://dl.rockylinux.org/pub/rocky/10/images/aarch64/"
         },
-        "checksum": "CHECKSUM"
+        "checksum": "CHECKSUM",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       },
       "aws": {
         "owner": "792107900819",
@@ -156,7 +256,23 @@
           "x86_64": "CentOS-7-x86_64-GenericCloud.qcow2"
         },
         "url": "https://cloud.centos.org/centos/7/images/",
-        "checksum": "sha256sum.txt"
+        "checksum": "sha256sum.txt",
+        "deploy": {
+          "config_method": {
+            "default": "virt_customize",
+            "supported": [
+              "virt_customize"
+            ]
+          },
+          "VM_BOOT": {
+            "default": "bios",
+            "supported": [
+              "bios",
+              "firmware=bios"
+            ]
+          },
+          "VM_MACHINE": "pc"
+        }
       },
       "aws": {
         "owner": "125523088429",
@@ -173,7 +289,16 @@
           "x86_64": "rhel-9.*-x86_64-kvm.qcow2",
           "arm64": "rhel-9.*-aarch64-kvm.qcow2"
         },
-        "obtain": "https://access.redhat.com/downloads"
+        "obtain": "https://access.redhat.com/downloads",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       },
       "aws": {
         "owner": "309956199498",
@@ -190,7 +315,16 @@
           "x86_64": "rhel-10.*-x86_64-kvm.qcow2",
           "arm64": "rhel-10.*-aarch64-kvm.qcow2"
         },
-        "obtain": "https://access.redhat.com/downloads"
+        "obtain": "https://access.redhat.com/downloads",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       },
       "aws": {
         "owner": "309956199498",
@@ -207,7 +341,16 @@
           "x86_64": "al2023-kvm-*-x86_64.xfs.gpt.qcow2",
           "arm64": "al2023-kvm-*-arm64.xfs.gpt.qcow2"
         },
-        "obtain": "https://cdn.amazonlinux.com/al2023/os-images/latest/"
+        "obtain": "https://cdn.amazonlinux.com/al2023/os-images/latest/",
+        "deploy": {
+          "config_method": {
+            "default": "cloud-init",
+            "supported": [
+              "cloud-init",
+              "virt_customize"
+            ]
+          }
+        }
       },
       "aws": {
         "ssm": {
@@ -223,7 +366,23 @@
           "x86_64": "aliyun_3_x86_64_*.qcow2",
           "arm64": "aliyun_3_aarch64_*.qcow2"
         },
-        "obtain": "https://mirrors.aliyun.com/alinux/3/image/"
+        "obtain": "https://mirrors.aliyun.com/alinux/3/image/",
+        "deploy": {
+          "config_method": {
+            "default": "virt_customize",
+            "supported": [
+              "virt_customize",
+              "cloud-init"
+            ]
+          },
+          "VM_BOOT": {
+            "default": "bios",
+            "supported": [
+              "bios",
+              "firmware=bios"
+            ]
+          }
+        }
       }
     }
   }

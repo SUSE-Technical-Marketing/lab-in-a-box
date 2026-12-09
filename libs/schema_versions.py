@@ -106,11 +106,12 @@ def json_snapshot(name: str, path: Path) -> dict:
 
 
 def image_catalogue_snapshot(name: str, path: Path) -> dict:
-    """The snapshot of image catalogue template `path`: products.<target>.<key> for every key a target block uses."""
+    """The snapshot of image catalogue template `path`: products.<target>.<key> for every key a target block uses, and
+    products.<target>.deploy.<lab parameter> for every parameter a "deploy" sets."""
     text = path.read_text()
     vm = _VERSION_LINE.search(text)
     fields = {}
-    target = ""
+    target = section = ""
     for line in text.splitlines():
         m = re.match(r"^( *)([A-Za-z_][A-Za-z0-9_]*):", line)
         if not m:
@@ -121,7 +122,10 @@ def image_catalogue_snapshot(name: str, path: Path) -> dict:
         elif indent == 4:
             target = key
         elif indent == 6 and target:
+            section = key
             fields["products.{}.{}".format(target, key)] = {}
+        elif indent == 8 and target and section == "deploy":
+            fields["products.{}.deploy.{}".format(target, key)] = {}
     return {"schema": name, "version": vm.group(1) if vm else "", "fields": fields}
 
 

@@ -602,7 +602,8 @@
    {"version": "2.0", "breaking": true, "changes": "management_interface removed: the installer finds each node's interface by its MAC. image_source added: a directory of SUSE Virtualization files from SCC. The cluster is now installed by the same library as a Harvester kcluster.", "migration": "harvester_cluster_2_0"}
   ],
   "config:images.yaml": [
-   {"version": "1.0", "breaking": false, "changes": "The image catalogue: what a product name in SOURCE_IMAGE is on each target. A product has a label and one block per target: kvm (file, url, checksum, obtain) and aws (ssm, or owner, name and include_deprecated)."}
+   {"version": "1.0", "breaking": false, "changes": "The image catalogue: what a product name in SOURCE_IMAGE is on each target. A product has a label and one block per target: kvm (file, url, checksum, obtain) and aws (ssm, or owner, name and include_deprecated)."},
+   {"version": "1.1", "breaking": false, "changes": "deploy in a target block: how a product is deployed on that target, by lab parameter (config_method, VM_BOOT, VM_MACHINE, network_renderer), as a default or as default plus supported values."}
   ],
   "config:kvm_host.cfg": [
    {"version": "1.0", "breaking": false, "changes": "First version: split from the old config:lab.cfg. This host becoming a KVM hypervisor (bridge/NAT networking, storage, VM-build specifics) -- needed only when setup_kvm_node.py actually prepares a KVM host."}

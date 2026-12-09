@@ -103,22 +103,55 @@ check("checksum_algo: from the checksum file's name",
 for needle in ('$2=="("n")" && $3=="="', "not enough space in"):
     check("fetch script: handles {}".format(needle), needle in lc._FETCH_IMAGE_SCRIPT)
 
-# ── a lab's KVM nodes ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── a lab's nodes get what the catalogue knows ─────────────────────────────────────────────────────────────────────
+check("deploy: a default with its supported values, a plain default, and nothing for an unknown product or target",
+      ic.deploy("centos7", "kvm") == {"config_method": ("virt_customize", ("virt_customize",)),
+                                      "VM_BOOT": ("bios", ("bios", "firmware=bios")), "VM_MACHINE": ("pc", ())}
+      and ic.deploy("SLMicro6.1-byos", "kvm")["config_method"] == ("", ("", "virt_customize"))
+      and ic.deploy("debian13", "aws") == {} and ic.deploy("mine.qcow2", "kvm") == {})
+for name, entry in shipped["products"].items():
+    check("shipped: '{}' says how it is configured on KVM".format(name), "config_method" in entry["kvm"].get("deploy", {}))
+
 LAB = {"common": {"SOURCE_IMAGE": "debian13"},
        "nodes": {"deb": {}, "rhel": {"SOURCE_IMAGE": "rhel9"}, "file": {"SOURCE_IMAGE": "mine.qcow2"},
+                 "micro": {"SOURCE_IMAGE": "slmicro6.1"}, "old": {"SOURCE_IMAGE": "centos7", "VM_BOOT": "firmware=bios"},
                  "cloud": {"backend": "aws"}, "there": {"existing": "true", "myip": "192.0.2.9"}}}
-backends.resolve_kvm_products(LAB, {})
-check("resolve_kvm_products: a downloadable product becomes its URL and checksum URL on the node",
-      LAB["nodes"]["deb"] == {"SOURCE_IMAGE": deb.url, "SOURCE_SHA256": deb.checksum_url})
-check("resolve_kvm_products: common, a pattern product, a file name and a cloud node are left alone",
-      LAB["common"] == {"SOURCE_IMAGE": "debian13"} and LAB["nodes"]["rhel"] == {"SOURCE_IMAGE": "rhel9"}
-      and LAB["nodes"]["file"] == {"SOURCE_IMAGE": "mine.qcow2"} and LAB["nodes"]["cloud"] == {"backend": "aws"})
-check("resolve_kvm_products: the node then downloads like any image URL",
+backends.apply_image_catalogue(LAB, {})
+check("apply_image_catalogue: a downloadable product becomes its URL and checksum URL, with its deployment defaults",
+      LAB["nodes"]["deb"] == {"SOURCE_IMAGE": deb.url, "SOURCE_SHA256": deb.checksum_url,
+                              "config_method": "cloud-init", "network_renderer": "networkd"})
+check("apply_image_catalogue: a pattern product keeps its name and gets its defaults",
+      LAB["nodes"]["rhel"] == {"SOURCE_IMAGE": "rhel9", "config_method": "cloud-init"}
+      and LAB["nodes"]["micro"] == {"SOURCE_IMAGE": "slmicro6.1", "config_method": ""})
+check("apply_image_catalogue: a value the node sets is kept, the rest is filled in",
+      LAB["nodes"]["old"]["VM_BOOT"] == "firmware=bios" and LAB["nodes"]["old"]["VM_MACHINE"] == "pc"
+      and LAB["nodes"]["old"]["config_method"] == "virt_customize")
+check("apply_image_catalogue: common, a file name and an existing node are left alone",
+      LAB["common"] == {"SOURCE_IMAGE": "debian13"} and LAB["nodes"]["file"] == {"SOURCE_IMAGE": "mine.qcow2"}
+      and LAB["nodes"]["there"] == {"existing": "true", "myip": "192.0.2.9"})
+check("apply_image_catalogue: a cloud node keeps its product name and is configured with cloud-init",
+      LAB["nodes"]["cloud"] == {"backend": "aws", "config_method": "cloud-init"})
+check("apply_image_catalogue: the node then downloads like any image URL",
       [r for r in lc.image_download_requests(LAB) if r[0] == "deb"]
       == [("deb", deb.file, deb.url, "", deb.checksum_url)])
-cloud_lab = {"common": {"SOURCE_IMAGE": "debian13"}, "nodes": {"n": {}}}
-backends.resolve_kvm_products(cloud_lab, {"BACKEND": "aws"})
-check("resolve_kvm_products: a lab deployed on a cloud keeps its product names", cloud_lab["nodes"]["n"] == {})
+cloud_lab = {"common": {"SOURCE_IMAGE": "slmicro6.1"}, "nodes": {"n": {}}}
+backends.apply_image_catalogue(cloud_lab, {"BACKEND": "aws"})
+check("apply_image_catalogue: the same lab on a cloud is configured with cloud-init, not the KVM default",
+      cloud_lab["nodes"]["n"] == {"config_method": "cloud-init"})
+set_in_common = {"common": {"SOURCE_IMAGE": "debian13", "config_method": "virt_customize"}, "nodes": {"n": {}}}
+backends.apply_image_catalogue(set_in_common, {})
+check("apply_image_catalogue: a supported value set in common is kept",
+      "config_method" not in set_in_common["nodes"]["n"])
+bad = {"common": {"SOURCE_IMAGE": "centos7", "VM_BOOT": "uefi"}, "nodes": {"a": {}, "b": {"config_method": "cloud-init"}}}
+with mock.patch.object(backends, "die", side_effect=SystemExit("refused")) as died:
+    try:
+        backends.apply_image_catalogue(bad, {})
+        check("apply_image_catalogue: an unsupported value is refused", False)
+    except SystemExit:
+        message = died.call_args[0][0]
+        check("apply_image_catalogue: every unsupported value is named with what is supported",
+              "nodes.a: VM_BOOT 'uefi'" in message and "nodes.b: config_method 'cloud-init'" in message
+              and "'bios'" in message and "on kvm" in message)
 
 # ── the libvirt backend finds a product's file ─────────────────────────────────────────────────────────────────────
 hv = backends.LibvirtBackend.__new__(backends.LibvirtBackend)

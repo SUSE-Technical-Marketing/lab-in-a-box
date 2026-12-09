@@ -1,11 +1,11 @@
-# Schema version: 1.0
+# Schema version: 1.1
 #
 # /etc/lab_creation/images.yaml: this site's own image catalogue. It says what a product name in a lab's SOURCE_IMAGE
 # ("sles16", "debian13") is on each target, so a lab names an operating system and never a file or an image ID.
 #
 # The products lab-in-a-box ships are in /usr/share/lab_creation/images.json. This file adds products and replaces,
 # for a product it names, only the targets it names: a product below that sets "kvm" keeps the shipped "aws".
-schema_version: "1.0"
+schema_version: "1.1"
 products:
   # A product downloaded from its publisher when the hypervisor does not have it yet.
   debian13:
@@ -20,6 +20,11 @@ products:
       # The checksum file in that directory, or a full https:// URL. "{file}" stands for the file name.
       # Its name decides the algorithm: sha512 when the name contains "sha512", sha256 otherwise.
       checksum: SHA512SUMS
+      # How a node of this product is deployed on this target, by lab parameter. A lab that sets none gets the value
+      # here; a plain value is only that default.
+      deploy:
+        config_method: cloud-init
+        network_renderer: networkd
   # A product that needs an account to download: no url. The file name is a pattern, and the newest file that matches
   # is used. "obtain" is shown when no file matches.
   rhel9:
@@ -28,6 +33,13 @@ products:
       file:
         x86_64: "rhel-9.*-x86_64-kvm.qcow2"
       obtain: https://access.redhat.com/downloads
+      # With "supported", a lab that sets another value for this product on this target is refused.
+      deploy:
+        config_method:
+          default: cloud-init
+          supported: [cloud-init, virt_customize]
+        VM_BOOT: uefi
+        VM_MACHINE: ""
     aws:
       # Either the publisher's AWS account ID with an image name pattern per architecture ...
       owner: "309956199498"

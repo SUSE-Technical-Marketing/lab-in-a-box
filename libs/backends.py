@@ -6281,29 +6281,54 @@ def resolve_cloud_account(definition, config, vm_name):
     return account, merged, cloudtype
 
 
-def resolve_kvm_products(definition: dict, config: dict) -> None:
+def apply_image_catalogue(definition: dict, config: dict) -> None:
     """
-    Rewrite, in `definition` and in memory only, the SOURCE_IMAGE of every node a KVM hypervisor creates whose image
-    is a product name the image catalogue (libs/image_catalogue.py) can download: the node gets the image's URL as
-    SOURCE_IMAGE and its checksum URL as SOURCE_SHA256, which is what downloads, verifies and checks a base image
-    everywhere else. A product that is not downloadable keeps its name and is found by its file pattern when the VM
-    is created. Nodes of other backends, existing nodes and nodes whose backend cannot be decided are left alone.
+    Fill in, in `definition` and in memory only, what the image catalogue (libs/image_catalogue.py) knows about each
+    node the lab creates, for the target the node is deployed on:
+
+      * How it is deployed. A lab parameter the product's "deploy" names (config_method, VM_BOOT, VM_MACHINE,
+        network_renderer) and that neither the node nor common sets gets the product's default. A node on a cloud
+        whose config_method is set nowhere gets "cloud-init", which is what every cloud backend provisions with.
+        A value the lab does set is kept, and refused when the product does not support it on that target.
+      * Where its image comes from. On a KVM hypervisor, a product the catalogue can download becomes the image's
+        URL in SOURCE_IMAGE with its checksum URL in SOURCE_SHA256, which is what downloads, verifies and checks a
+        base image everywhere else. A product that is not downloadable keeps its name and is found by its file
+        pattern when the VM is created.
+
+    Existing nodes, Harvester cluster nodes and nodes whose backend cannot be decided are left alone. Dies listing
+    every unsupported value.
     """
+    import harvester
     import targets
     common = definition.get("common") or {}
+    refused = []
     for vm_name, node in (definition.get("nodes") or {}).items():
-        node = node if isinstance(node, dict) else {}
-        if targets.is_existing_node(node):
-            continue
-        found = image_catalogue.kvm_image(node.get("SOURCE_IMAGE") or common.get("SOURCE_IMAGE") or "")
-        if not found or not found.url:
+        node = dict(node) if isinstance(node, dict) else {}
+        if targets.is_existing_node(node) or harvester.cluster_of(definition, vm_name):
             continue
         try:
-            if effective_backend_name(definition, config, vm_name) != "libvirt":
-                continue
+            backend_name = effective_backend_name(definition, config, vm_name)
         except SystemExit:
             continue
-        definition["nodes"][vm_name] = dict(node, SOURCE_IMAGE=found.url, SOURCE_SHA256=found.checksum_url)
+        target = "kvm" if backend_name == "libvirt" else backend_name
+        product = node.get("SOURCE_IMAGE") or common.get("SOURCE_IMAGE") or ""
+        deploy = image_catalogue.deploy(product, target)
+        if backend_name in CLOUD_BACKEND_NAMES:
+            deploy.setdefault("config_method", ("cloud-init", ()))
+        for key, (default, supported) in deploy.items():
+            if key not in node and key not in common:
+                node[key] = default
+                continue
+            value = str(node[key] if key in node else common[key])
+            if supported and value not in supported:
+                refused.append("nodes.{}: {} '{}' is not supported by '{}' on {} (supported: {})".format(
+                    vm_name, key, value, product, target, ", ".join(repr(v) for v in supported)))
+        found = image_catalogue.kvm_image(product) if backend_name == "libvirt" else None
+        if found and found.url:
+            node.update(SOURCE_IMAGE=found.url, SOURCE_SHA256=found.checksum_url)
+        definition["nodes"][vm_name] = node
+    if refused:
+        die("; ".join(refused))
 
 
 def effective_backend_name(definition, config, vm_name):

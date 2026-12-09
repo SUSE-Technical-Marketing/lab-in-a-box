@@ -1303,7 +1303,7 @@ def main():
     lc.log("This lab needs {} vCPU, {} MiB RAM, {} GiB disk in total across {} node(s)".format(
         cpu, mem, disk, ncount))
 
-    backends.resolve_kvm_products(definition, config)
+    backends.apply_image_catalogue(definition, config)
     phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep)
     phase_fetch_images(definition, config, iso_loc)
 
