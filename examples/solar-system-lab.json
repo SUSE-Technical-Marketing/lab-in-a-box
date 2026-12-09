@@ -7,7 +7,6 @@
     "VM_MEM": "2048",
     "VM_CPU": "1",
     "VM_DSK": "20",
-    "config_method": "cloud-init",
     "VM_ROOT_PASS": "supercomplexpassword123."
   },
   "nodes": {
@@ -37,7 +36,6 @@
     },
     "saturn.mydemo.lab": {
       "SOURCE_IMAGE": "debian13",
-      "network_renderer": "networkd",
       "VM_MEM": "512",
       "VM_CPU": "2",
       "VM_DSK": "10",
@@ -155,7 +153,6 @@
     },
     "ganymede.mydemo.lab": {
       "SOURCE_IMAGE": "ubuntu24.04",
-      "network_renderer": "networkd",
       "addons": [
         {
           "client_registration": {
@@ -166,7 +163,6 @@
     },
     "callisto.mydemo.lab": {
       "SOURCE_IMAGE": "debian13",
-      "network_renderer": "networkd",
       "VM_DSK": "3",
       "addons": [
         {
