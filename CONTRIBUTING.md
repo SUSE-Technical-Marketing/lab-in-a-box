@@ -171,7 +171,7 @@ feedback than waiting on the full container run.
 > `setup_lab.py` exits 0. See [tests/examples/README.md](tests/examples/README.md).
 
 > [!TIP]
-> If your change touches a product name in `libs/cloud_images.py`, run
+> If your change touches a product name in `templates/images.json` (the image catalogue), run
 > `scripts/check_cloud_images.py` against a real account
 > (`--region`/`--profile`/`--product`). The container checks fake the AWS
 > calls, so they prove the resolution logic and never the catalogue itself: a

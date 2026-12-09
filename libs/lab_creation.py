@@ -886,12 +886,21 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
         def check_image_on_hv(img, label, host):
             if _empty(img) or _empty(iso_loc) or not host or not hv_reachable(host):
                 return
+            product = img
+            img, is_pattern = kvm_image_file(img)
+            # A pattern is left unquoted for the host's shell to expand; it holds file-name characters only.
+            probe = "ls {}/{} >/dev/null 2>&1".format(shlex.quote(iso_loc), img) if is_pattern \
+                else "test -f '{}/{}'".format(iso_loc, img)
             test = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
-                 "-o", "ConnectTimeout=5", "-q", "root@{}".format(host),
-                 "test -f '{}/{}'".format(iso_loc, img)],
+                 "-o", "ConnectTimeout=5", "-q", "root@{}".format(host), probe],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
+            if test.returncode != 0 and is_pattern:
+                import image_catalogue
+                err("{}: no image of '{}' at {}:{} — put a file named like {} there (from {})".format(
+                    label, product, host, iso_loc, img, image_catalogue.kvm_image(product).obtain or "its vendor"))
+                return
             if test.returncode != 0 and img in downloadable:
                 warn("{}: image '{}' not yet at {}:{}/{} — setup_lab.py downloads it".format(
                     label, img, host, iso_loc, img))
@@ -2037,6 +2046,23 @@ def image_source(cfg):
 DIGESTS = {"sha256": 64, "sha512": 128}
 
 
+def checksum_algo(digest_url):
+    """The checksum a published checksum file holds, from its name: "sha512" when it says so, else "sha256"."""
+    name = (digest_url or "").split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1].lower()
+    return "sha512" if "sha512" in name else "sha256"
+
+
+def kvm_image_file(image):
+    """
+    (file, is_pattern) of base image `image` in a KVM host's ISO_LOC: a product name's file or shell pattern from the
+    image catalogue (libs/image_catalogue.py), else `image` itself as a plain file name.
+    """
+    import image_catalogue
+
+    found = image_catalogue.kvm_image(image)
+    return (found.file, found.is_pattern) if found else (image, False)
+
+
 def image_source_issues(label, image, url, digest, digest_url, algo="sha256"):
     """
     Problems with one base image download — image file name, URL(s), digest, digest URL — (an empty list when it
@@ -2108,7 +2134,7 @@ dest=__ISO_LOC__/__IMAGE__
 marker="${dest}.__ALGO__-verified"
 want=__SHA256__
 if [ -z "${want}" ]; then
-  want=$(curl -4 -fsSL --retry 3 --max-time 60 __SHA256_URL__          | awk -v n=__IMAGE__ 'NF==1 || $2==n || $2=="*"n {print tolower($1); exit}')
+  want=$(curl -4 -fsSL --retry 3 --max-time 60 __SHA256_URL__          | awk -v n=__IMAGE__ '$2=="("n")" && $3=="=" {print tolower($4); exit} NF==1 || $2==n || $2=="*"n {print tolower($1); exit}')
 fi
 if ! printf '%s' "${want}" | grep -Eq '^[0-9a-f]{__HEXLEN__}$'; then
   echo "no __ALGO__ for __IMAGE__ in __SHA256_URL__" >&2; exit 3
@@ -2120,6 +2146,13 @@ mkdir -p __ISO_LOC__
 if [ ! -f "${dest}" ]; then
   fetched=
   for url in __URLS__; do
+    need=$(curl -4 -fsSIL --max-time 60 "${url}" 2>/dev/null | tr -d '\r' \
+           | awk 'tolower($1)=="content-length:" {n=$2} END {print n+0}')
+    free=$(df -B1 --output=avail __ISO_LOC__ | tail -1 | tr -dc '0-9')
+    if [ "${need}" -gt 0 ] && [ "${free:-0}" -lt "${need}" ]; then
+      echo "not enough space in __ISO_LOC__ for __IMAGE__: $((need / 1048576)) MiB needed, $((free / 1048576)) MiB free" >&2
+      exit 6
+    fi
     if curl -4 -fL --retry 5 --retry-delay 10 -C - -o "${dest}.part" "${url}"; then
       fetched=1; break
     fi
@@ -2144,10 +2177,13 @@ def fetch_source_image(host, iso_loc, image, url, digest="", digest_url="", algo
     — one URL, or several whitespace-separated mirrors tried in order — (IPv4,
     resumable) unless an already-verified copy is there, and check it
     against `digest` (or the one published at `digest_url`, in sha*sum's own
-    two-column format). `algo` names the checksum, one of DIGESTS. Idempotent —
+    two-column format or as "SHA256 (file) = digest"). `algo` names the checksum, one of DIGESTS; a `digest_url`
+    whose file name contains "sha512" is a sha512 one whatever `algo` says. The download is refused when the
+    image is larger than the free space in ISO_LOC. Idempotent —
     a verified copy is recorded in <image>.<algo>-verified and never fetched
     again. Returns "cached" or "downloaded"; dies on any failure.
     """
+    algo = checksum_algo(digest_url) if not digest and digest_url else algo
     issues = image_source_issues("image '{}'".format(image), image, url, digest, digest_url, algo)
     if issues:
         die("; ".join(issues))

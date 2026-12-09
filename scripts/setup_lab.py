@@ -1270,6 +1270,7 @@ def main():
     lc.log("This lab needs {} vCPU, {} MiB RAM, {} GiB disk in total across {} node(s)".format(
         cpu, mem, disk, ncount))
 
+    backends.resolve_kvm_products(definition, config)
     phase_fetch_images(definition, config, iso_loc)
 
     # A node with no myip gets one before anything is validated, so the preflight sees the addresses the run will

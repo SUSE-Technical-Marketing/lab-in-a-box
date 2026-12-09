@@ -35,6 +35,7 @@ from pathlib import Path
 
 import aws_catalog
 import cloud_images
+import image_catalogue
 import cloud_prices
 import dns_zone
 import ipalloc
@@ -1008,6 +1009,26 @@ class LibvirtBackend(VMBackend):
         self._virsh("undefine", vm_name, "--nvram", "--remove-all-storage",
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
+    def _product_image_file(self, product: str) -> str:
+        """
+        The file in ISO_LOC on this hypervisor that holds product `product` (a name of the image catalogue,
+        libs/image_catalogue.py): downloaded and verified first when the catalogue names where it is published, else
+        the newest file matching the product's pattern. Dies when the hypervisor has no such file, saying which file
+        to put there and where it comes from.
+        """
+        found = image_catalogue.kvm_image(product)
+        if found.url:
+            _lc.fetch_source_image(self.remote_host, self.iso_loc, found.file, found.url, "", found.checksum_url)
+            return found.file
+        # The pattern is left unquoted for the hypervisor's shell to expand; it holds file-name characters only.
+        listing = ssh_run(self.remote_host, "cd {} && ls -t {} 2>/dev/null | head -1".format(
+            shlex.quote(self.iso_loc), found.file), check=False, capture=True)
+        newest = (listing.stdout or "").strip()
+        if not newest:
+            die("no image of '{}' in {}:{} — put a file named like {} there (from {})".format(
+                product, self.remote_host, self.iso_loc, found.file, found.obtain or "its vendor"))
+        return newest
+
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", disk_format="qcow2", source_sha256=""):
         """
         Copy a QCOW2 source image and resize it on the hypervisor, landing
@@ -1016,6 +1037,7 @@ class LibvirtBackend(VMBackend):
         why "raw" exists at all).
 
         iso_image can be:
+        - A product name of the image catalogue ("sles16", "debian13"; see _product_image_file())
         - A local filename (looked for in ISO_LOC)
         - A URL (http://, https://, ftp://, file://; mirrors separated by spaces) — fetched once
           into ISO_LOC on the hypervisor and checked against source_sha256
@@ -1055,6 +1077,8 @@ class LibvirtBackend(VMBackend):
             sha256, sha256_url = _lc.source_checksum(source_sha256)
             _lc.fetch_source_image(self.remote_host, self.iso_loc, image, iso_image, sha256, sha256_url)
             src_q = shlex.quote("{}/{}".format(self.iso_loc, image))
+        elif image_catalogue.kvm_image(iso_image):
+            src_q = shlex.quote("{}/{}".format(self.iso_loc, self._product_image_file(iso_image)))
         else:
             # Local file handling (backward compatible)
             # Check if it's a local file path or just a filename
@@ -6255,6 +6279,31 @@ def resolve_cloud_account(definition, config, vm_name):
     merged = dict(config)
     merged.update(acct)
     return account, merged, cloudtype
+
+
+def resolve_kvm_products(definition: dict, config: dict) -> None:
+    """
+    Rewrite, in `definition` and in memory only, the SOURCE_IMAGE of every node a KVM hypervisor creates whose image
+    is a product name the image catalogue (libs/image_catalogue.py) can download: the node gets the image's URL as
+    SOURCE_IMAGE and its checksum URL as SOURCE_SHA256, which is what downloads, verifies and checks a base image
+    everywhere else. A product that is not downloadable keeps its name and is found by its file pattern when the VM
+    is created. Nodes of other backends, existing nodes and nodes whose backend cannot be decided are left alone.
+    """
+    import targets
+    common = definition.get("common") or {}
+    for vm_name, node in (definition.get("nodes") or {}).items():
+        node = node if isinstance(node, dict) else {}
+        if targets.is_existing_node(node):
+            continue
+        found = image_catalogue.kvm_image(node.get("SOURCE_IMAGE") or common.get("SOURCE_IMAGE") or "")
+        if not found or not found.url:
+            continue
+        try:
+            if effective_backend_name(definition, config, vm_name) != "libvirt":
+                continue
+        except SystemExit:
+            continue
+        definition["nodes"][vm_name] = dict(node, SOURCE_IMAGE=found.url, SOURCE_SHA256=found.checksum_url)
 
 
 def effective_backend_name(definition, config, vm_name):

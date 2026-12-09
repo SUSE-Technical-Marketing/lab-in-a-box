@@ -554,6 +554,7 @@ def main():
     config = primary.load_config()
     definition = primary.load_definition(lab_file)
     lab_file = migrations.ensure_current(definition, lab_file)
+    backends.resolve_kvm_products(definition, config)
 
     # Destroy-before-recreate: setup_lab.py's own orchestration already does this
     # (destroy_vm() unconditionally before provision_vm(), for every node, unless

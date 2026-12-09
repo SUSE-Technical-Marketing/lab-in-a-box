@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# Unit tests for libs/image_catalogue.py and what reads it: cloud_images' product list and AWS table,
+# lab_creation's checksum and file-name helpers, and backends' resolution of a product name for a KVM node.
+# Nothing here reaches a network or a hypervisor. Run from 173_image_catalogue.sh, in its own container — see
+# tests/run_tests.sh.
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+_REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_REPO / "libs"))
+
+import image_catalogue as ic   # noqa: E402
+import cloud_images            # noqa: E402
+import lab_creation as lc      # noqa: E402
+import backends                # noqa: E402
+
+failures = []
+
+
+def check(desc, cond):
+    if not cond:
+        failures.append(desc)
+        print("FAIL:", desc)
+
+
+# ── the shipped catalogue ──────────────────────────────────────────────────────────────────────────────────────────
+shipped = json.loads((_REPO / "templates" / "images.json").read_text())
+check("shipped: carries the schema version the library declares", shipped["schema_version"] == ic.SCHEMA_VERSION)
+for name, entry in shipped["products"].items():
+    check("shipped: '{}' has a label and a kvm block".format(name), bool(entry.get("label")) and "kvm" in entry)
+    kvm = entry["kvm"]
+    check("shipped: '{}' names an x86_64 file".format(name), bool(kvm["file"].get("x86_64")))
+    check("shipped: '{}' is downloaded with a checksum, or says where it comes from".format(name),
+          bool(kvm.get("url") and kvm.get("checksum")) != bool(kvm.get("obtain")))
+for name in ("sles15.7", "sles16", "slmicro6.1", "leap16", "rhel9", "rhel10", "centos7", "alma10", "rocky10",
+             "ubuntu24.04", "debian13", "amazonlinux2023", "alinux3"):
+    check("shipped: lists '{}'".format(name), name in shipped["products"])
+
+# ── a product's image on a KVM hypervisor ──────────────────────────────────────────────────────────────────────────
+deb = ic.kvm_image("debian13")
+check("kvm_image: a downloadable product has its file, URL and checksum URL",
+      deb.file == "debian-13-genericcloud-amd64.qcow2" and not deb.is_pattern
+      and deb.url == "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2"
+      and deb.checksum_url == "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS")
+check("kvm_image: the architecture picks the file", ic.kvm_image("debian13", "arm64").file.endswith("arm64.qcow2"))
+check("kvm_image: a URL per architecture", "/aarch64/" in ic.kvm_image("alma10", "arm64").url)
+check("kvm_image: {file} in the checksum stands for the file name",
+      ic.kvm_image("leap16").checksum_url.endswith("/Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2.sha256"))
+rhel = ic.kvm_image("rhel9")
+check("kvm_image: a subscription product is a pattern with no download",
+      rhel.is_pattern and rhel.url == "" and rhel.checksum_url == "" and "redhat" in rhel.obtain)
+check("kvm_image: the cloud licensing suffix is ignored, in any case",
+      ic.kvm_image("SLES16-byos").product == "sles16" and ic.kvm_image("slmicro6.1-payg").product == "slmicro6.1")
+check("kvm_image: None for a file name, an image ID and a product without that architecture",
+      ic.kvm_image("my.qcow2") is None and ic.kvm_image("ami-0123") is None and ic.kvm_image("centos7", "arm64") is None)
+
+# ── the operator's file ────────────────────────────────────────────────────────────────────────────────────────────
+with tempfile.TemporaryDirectory() as tmp:
+    own = Path(tmp) / "images.yaml"
+    own.write_text("schema_version: '1.0'\nproducts:\n"
+                   "  RHEL9:\n    kvm:\n      file: {x86_64: site-rhel9.qcow2}\n"
+                   "      url: https://mirror.example/rhel/\n      checksum: SHA256SUMS\n"
+                   "  mylinux:\n    label: My Linux\n    kvm:\n      file: {x86_64: 'mylinux-*.qcow2'}\n")
+    with mock.patch.dict(os.environ, {ic.OPERATOR_PATH_ENV: str(own)}):
+        site = ic.kvm_image("rhel9")
+        check("operator: a target it names replaces the shipped one",
+              site.file == "site-rhel9.qcow2" and site.url == "https://mirror.example/rhel/site-rhel9.qcow2")
+        check("operator: the targets and label it does not name are kept",
+              "owner" in ic.target_products("aws")["rhel9"] and "Red Hat" in ic.product_names()["rhel9"])
+        check("operator: a new product is added", ic.kvm_image("mylinux").is_pattern
+              and ic.product_names()["mylinux"] == "My Linux")
+    for text, expected in (("products: [1]\n", "no 'products' mapping"), ("products: {a: [\n", "not valid YAML")):
+        own.write_text(text)
+        ic._cache.clear()
+        with mock.patch.dict(os.environ, {ic.OPERATOR_PATH_ENV: str(own)}):
+            try:
+                ic.products()
+                check("operator: a broken file is refused ({})".format(expected), False)
+            except RuntimeError as e:
+                check("operator: a broken file is refused, naming it ({})".format(expected),
+                      expected in str(e) and str(own) in str(e))
+ic._cache.clear()
+check("operator: without the file the shipped catalogue stands", ic.kvm_image("rhel9").is_pattern)
+
+# ── what reads the catalogue ───────────────────────────────────────────────────────────────────────────────────────
+names = cloud_images.product_names()
+check("product_names: catalogue products and the SUSE licensing variants",
+      all(n in names for n in ("alinux3", "leap16", "debian13", "sles16-payg", "slmicro6.1-byos")))
+check("AWS table: every product with an aws block, with its label",
+      set(cloud_images.AWS_PRODUCTS) == {n for n, e in shipped["products"].items() if "aws" in e}
+      and cloud_images.AWS_PRODUCTS["rhel9"]["label"] == shipped["products"]["rhel9"]["label"])
+check("kvm_image_file: a product's file, a product's pattern, and a file name as it is",
+      lc.kvm_image_file("debian13") == ("debian-13-genericcloud-amd64.qcow2", False)
+      and lc.kvm_image_file("rhel9") == ("rhel-9.*-x86_64-kvm.qcow2", True)
+      and lc.kvm_image_file("mine.qcow2") == ("mine.qcow2", False))
+check("checksum_algo: from the checksum file's name",
+      lc.checksum_algo("https://x/SHA512SUMS") == "sha512" and lc.checksum_algo("https://x/CHECKSUM") == "sha256"
+      and lc.checksum_algo("https://x/a.qcow2.sha256?x=sha512") == "sha256")
+for needle in ('$2=="("n")" && $3=="="', "not enough space in"):
+    check("fetch script: handles {}".format(needle), needle in lc._FETCH_IMAGE_SCRIPT)
+
+# ── a lab's KVM nodes ──────────────────────────────────────────────────────────────────────────────────────────────
+LAB = {"common": {"SOURCE_IMAGE": "debian13"},
+       "nodes": {"deb": {}, "rhel": {"SOURCE_IMAGE": "rhel9"}, "file": {"SOURCE_IMAGE": "mine.qcow2"},
+                 "cloud": {"backend": "aws"}, "there": {"existing": "true", "myip": "192.0.2.9"}}}
+backends.resolve_kvm_products(LAB, {})
+check("resolve_kvm_products: a downloadable product becomes its URL and checksum URL on the node",
+      LAB["nodes"]["deb"] == {"SOURCE_IMAGE": deb.url, "SOURCE_SHA256": deb.checksum_url})
+check("resolve_kvm_products: common, a pattern product, a file name and a cloud node are left alone",
+      LAB["common"] == {"SOURCE_IMAGE": "debian13"} and LAB["nodes"]["rhel"] == {"SOURCE_IMAGE": "rhel9"}
+      and LAB["nodes"]["file"] == {"SOURCE_IMAGE": "mine.qcow2"} and LAB["nodes"]["cloud"] == {"backend": "aws"})
+check("resolve_kvm_products: the node then downloads like any image URL",
+      [r for r in lc.image_download_requests(LAB) if r[0] == "deb"]
+      == [("deb", deb.file, deb.url, "", deb.checksum_url)])
+cloud_lab = {"common": {"SOURCE_IMAGE": "debian13"}, "nodes": {"n": {}}}
+backends.resolve_kvm_products(cloud_lab, {"BACKEND": "aws"})
+check("resolve_kvm_products: a lab deployed on a cloud keeps its product names", cloud_lab["nodes"]["n"] == {})
+
+# ── the libvirt backend finds a product's file ─────────────────────────────────────────────────────────────────────
+hv = backends.LibvirtBackend.__new__(backends.LibvirtBackend)
+hv.remote_host, hv.iso_loc = "kvm1", "/images"
+with mock.patch.object(backends._lc, "fetch_source_image", return_value="cached") as fetch:
+    check("_product_image_file: a downloadable product is fetched and verified first",
+          hv._product_image_file("debian13") == deb.file
+          and fetch.call_args[0] == ("kvm1", "/images", deb.file, deb.url, "", deb.checksum_url))
+with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="rhel-9.6-x86_64-kvm.qcow2\n")) as ssh:
+    check("_product_image_file: a pattern product is the newest matching file",
+          hv._product_image_file("rhel9") == "rhel-9.6-x86_64-kvm.qcow2"
+          and "ls -t rhel-9.*-x86_64-kvm.qcow2" in ssh.call_args[0][1])
+with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="")), \
+        mock.patch.object(backends, "die", side_effect=SystemExit("none")) as died:
+    try:
+        hv._product_image_file("rhel9")
+        check("_product_image_file: dies when the hypervisor has no such file", False)
+    except SystemExit:
+        check("_product_image_file: the message names the pattern and where the file comes from",
+              "rhel-9.*-x86_64-kvm.qcow2" in died.call_args[0][0] and "redhat" in died.call_args[0][0])
+
+if failures:
+    print("{} image-catalogue check(s) failed".format(len(failures)))
+    sys.exit(1)
+print("all image-catalogue checks passed")

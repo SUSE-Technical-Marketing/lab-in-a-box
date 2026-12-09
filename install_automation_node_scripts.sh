@@ -112,6 +112,11 @@ cp -R templates/addons/* ${_templ_addons_loc}/
 mkdir -p /usr/share/lab_creation/schemas
 cp schemas/compatibility.json /usr/share/lab_creation/schemas/compatibility.json
 
+# The image catalogue: what a product name in SOURCE_IMAGE is on each target (libs/image_catalogue.py). The operator's
+# own additions go in /etc/lab_creation/images.yaml, whose keys images.yaml.example documents.
+cp templates/images.json /usr/share/lab_creation/images.json
+cp templates/images.yaml.example /usr/share/lab_creation/images.yaml.example
+
 # The example lab definitions, offered as starting points by setup_lab.py --list-examples and the lab-builder
 # (libs/lab_examples.py). Only the definitions: examples/addons/ holds example add-on scripts, which are not
 # installed. /etc/lab_creation/examples is this operator's own set, listed beside the shipped ones and never

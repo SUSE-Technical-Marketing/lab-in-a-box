@@ -1,0 +1,43 @@
+# Schema version: 1.0
+#
+# /etc/lab_creation/images.yaml: this site's own image catalogue. It says what a product name in a lab's SOURCE_IMAGE
+# ("sles16", "debian13") is on each target, so a lab names an operating system and never a file or an image ID.
+#
+# The products lab-in-a-box ships are in /usr/share/lab_creation/images.json. This file adds products and replaces,
+# for a product it names, only the targets it names: a product below that sets "kvm" keeps the shipped "aws".
+schema_version: "1.0"
+products:
+  # A product downloaded from its publisher when the hypervisor does not have it yet.
+  debian13:
+    label: Debian 13
+    kvm:
+      # The image's file name in the hypervisor's image directory (ISO_LOC), per architecture.
+      file:
+        x86_64: debian-13-genericcloud-amd64.qcow2
+        arm64: debian-13-genericcloud-arm64.qcow2
+      # The directory it is downloaded from: one string, or one per architecture like "file".
+      url: https://cloud.debian.org/images/cloud/trixie/latest/
+      # The checksum file in that directory, or a full https:// URL. "{file}" stands for the file name.
+      # Its name decides the algorithm: sha512 when the name contains "sha512", sha256 otherwise.
+      checksum: SHA512SUMS
+  # A product that needs an account to download: no url. The file name is a pattern, and the newest file that matches
+  # is used. "obtain" is shown when no file matches.
+  rhel9:
+    label: Red Hat Enterprise Linux 9
+    kvm:
+      file:
+        x86_64: "rhel-9.*-x86_64-kvm.qcow2"
+      obtain: https://access.redhat.com/downloads
+    aws:
+      # Either the publisher's AWS account ID with an image name pattern per architecture ...
+      owner: "309956199498"
+      name:
+        x86_64: "RHEL-9.*_HVM-*-x86_64-*-Hourly2-GP*"
+      # ... (include_deprecated: true also lists images their publisher deprecated) ...
+      include_deprecated: false
+  ubuntu24.04:
+    label: Ubuntu 24.04 LTS Server
+    aws:
+      # ... or an AWS Systems Manager public parameter per architecture.
+      ssm:
+        x86_64: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
