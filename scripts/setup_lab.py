@@ -504,6 +504,39 @@ def validate_addon_configs(definition, lab_file, issues_out=None):
     return True
 
 
+def phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep):
+    """
+    Stop before anything is created when the KVM hosts cannot hold the lab: the disks of every VM it creates there
+    plus the base images still to download, against the hosts' free space (lc.kvm_space_shortfall()). A host that
+    does not answer is skipped with a warning; the preflight reports it.
+    """
+    common = definition.get("common") or {}
+    vm_disks, hosts = {}, set()
+    for vm_name, node in (definition.get("nodes") or {}).items():
+        node = node or {}
+        try:
+            on_kvm = backends.effective_backend_name(definition, config, vm_name) == "libvirt"
+        except SystemExit:
+            on_kvm = False
+        if not on_kvm or targets.is_existing_node(node):
+            continue
+        size = str(node.get("VM_DSK") or common.get("VM_DSK") or "").strip()
+        vm_disks[vm_name] = int(size) if size.isdigit() else 0
+        hosts.update(lc.image_source_hosts(definition, vm_name, config))
+    if not vm_disks or not hosts:
+        return
+    downloads = sorted({(image, url) for _, image, url, _, _ in lc.image_download_requests(definition)})
+    spaces = {}
+    for host in sorted(hosts):
+        try:
+            spaces[host] = lc.kvm_host_space(host, iso_loc, vm_img_loc, sorted(vm_disks), downloads)
+        except RuntimeError as e:
+            lc.warn("{}; the disk space check leaves it out".format(e))
+    shortfall = lc.kvm_space_shortfall(spaces, vm_disks, keep) if spaces else ""
+    if shortfall:
+        lc.die(shortfall)
+
+
 def phase_fetch_images(definition, config, iso_loc):
     """
     Download every base image a node declares as a URL in SOURCE_IMAGE
@@ -1271,6 +1304,7 @@ def main():
         cpu, mem, disk, ncount))
 
     backends.resolve_kvm_products(definition, config)
+    phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep)
     phase_fetch_images(definition, config, iso_loc)
 
     # A node with no myip gets one before anything is validated, so the preflight sees the addresses the run will

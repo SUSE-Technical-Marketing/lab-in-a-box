@@ -140,6 +140,46 @@ with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="")), 
         check("_product_image_file: the message names the pattern and where the file comes from",
               "rhel-9.*-x86_64-kvm.qcow2" in died.call_args[0][0] and "redhat" in died.call_args[0][0])
 
+# ── room on the KVM hosts for a lab ────────────────────────────────────────────────────────────────────────────────
+GIB = 1024 ** 3
+out = "disk a.qcow2 {}\nimage deb.qcow2 {}\nimage unknown.qcow2 0\nfree {} {} 1\n".format(3 * GIB, 2 * GIB, 50 * GIB, 50 * GIB)
+with mock.patch.object(lc, "ssh_run", return_value=mock.Mock(stdout=out, returncode=0)) as ssh:
+    space = lc.kvm_host_space("kvm1", "/images/sources", "/images", ["a", "b"], [("deb.qcow2", "https://x/deb.qcow2 https://y/")])
+script = ssh.call_args[1]["input_text"]
+check("kvm_host_space: free space, existing disks by VM name and images still to download",
+      space == {"vm_free": 50 * GIB, "iso_free": 50 * GIB, "shared": True, "disks": {"a": 3 * GIB},
+                "images": {"deb.qcow2": 2 * GIB, "unknown.qcow2": 0}})
+check("kvm_host_space: asks about each VM's qcow2 and raw disk and each image's first URL",
+      "/images/a.qcow2 /images/a.raw /images/b.qcow2 /images/b.raw" in script and "deb.qcow2 https://x/deb.qcow2\n" in script)
+with mock.patch.object(lc, "ssh_run", return_value=mock.Mock(stdout="", returncode=255)):
+    try:
+        lc.kvm_host_space("kvm1", "/i", "/v", [], [])
+        check("kvm_host_space: a host that does not answer raises", False)
+    except RuntimeError as e:
+        check("kvm_host_space: the error names the host", "kvm1" in str(e))
+
+
+def _space(vm_free, disks=None, images=None, shared=True, iso_free=0):
+    return {"vm_free": vm_free * GIB, "iso_free": iso_free * GIB, "shared": shared,
+            "disks": {k: v * GIB for k, v in (disks or {}).items()},
+            "images": {k: v * GIB for k, v in (images or {}).items()}}
+
+
+check("kvm_space_shortfall: fits", lc.kvm_space_shortfall({"h": _space(100, images={"i": 2})}, {"a": 40, "b": 40}) == "")
+short = lc.kvm_space_shortfall({"h": _space(80, images={"i": 2})}, {"a": 40, "b": 40})
+check("kvm_space_shortfall: images plus VM disks over the free space is refused with the figures",
+      "80 GiB for 2 VM disk(s)" in short and "2.0 GiB of base images" in short and "80.0 GiB are available" in short)
+check("kvm_space_shortfall: space held by the lab's own VMs counts, since they are recreated",
+      lc.kvm_space_shortfall({"h": _space(60, disks={"a": 25})}, {"a": 40, "b": 40}) == "")
+check("kvm_space_shortfall: with keep, a VM that has a disk is on neither side",
+      lc.kvm_space_shortfall({"h": _space(45, disks={"a": 25})}, {"a": 40, "b": 40}, keep=True) == ""
+      and lc.kvm_space_shortfall({"h": _space(35, disks={"a": 25})}, {"a": 40, "b": 40}, keep=True) != "")
+check("kvm_space_shortfall: several hosts are added up",
+      lc.kvm_space_shortfall({"h1": _space(50), "h2": _space(50)}, {"a": 40, "b": 40}) == "")
+check("kvm_space_shortfall: an image directory on its own filesystem is checked on its own",
+      "base images on h" in lc.kvm_space_shortfall({"h": _space(500, images={"i": 5}, shared=False, iso_free=1)}, {"a": 4})
+      and lc.kvm_space_shortfall({"h": _space(4, images={"i": 5}, shared=False, iso_free=9)}, {"a": 4}) == "")
+
 if failures:
     print("{} image-catalogue check(s) failed".format(len(failures)))
     sys.exit(1)

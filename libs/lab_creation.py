@@ -1972,6 +1972,85 @@ def select_kvm_host(hosts, vm_cpu, vm_mem, vm_dsk, vm_img_loc):
     return candidates[0][1]
 
 
+_KVM_SPACE_SCRIPT = r"""
+set -u
+vm_free=$(df -B1 --output=avail __VM_LOC__ | tail -1 | tr -dc '0-9')
+iso_free=$(df -B1 --output=avail __ISO_LOC__ 2>/dev/null | tail -1 | tr -dc '0-9')
+shared=0
+[ "$(df --output=source __VM_LOC__ | tail -1)" = "$(df --output=source __ISO_LOC__ 2>/dev/null | tail -1)" ] && shared=1
+for disk in __DISKS__; do
+  [ -f "${disk}" ] && echo "disk $(basename "${disk}") $(du -sB1 "${disk}" | cut -f1)"
+done
+while read -r file url; do
+  [ -n "${file}" ] || continue
+  [ -f __ISO_LOC__/"${file}" ] && continue
+  size=$(curl -4 -fsSIL --max-time 60 "${url}" 2>/dev/null | tr -d '\r' \
+         | awk 'tolower($1)=="content-length:" {n=$2} END {print n+0}')
+  echo "image ${file} ${size}"
+done <<'DOWNLOADS'
+__DOWNLOADS__
+DOWNLOADS
+echo "free ${vm_free:-0} ${iso_free:-0} ${shared}"
+"""
+
+
+def kvm_host_space(host, iso_loc, vm_img_loc, vm_names, downloads):
+    """
+    What KVM host `host` has room for, read over SSH: {"vm_free", "iso_free"} in bytes for VM_IMG_LOC and ISO_LOC,
+    "shared" (whether both are one filesystem), "disks" (VM name -> bytes its existing disk file occupies, for each
+    of `vm_names` that has one) and "images" (file -> bytes still to download, for each (file, url) of `downloads`
+    that is not in ISO_LOC yet; 0 when the server does not say). Raises RuntimeError when the host does not answer.
+    """
+    disks = " ".join(shlex.quote("{}/{}.{}".format(vm_img_loc.rstrip("/"), vm, ext))
+                     for vm in vm_names for ext in ("qcow2", "raw"))
+    script = _KVM_SPACE_SCRIPT.replace("__DISKS__", disks or "''")
+    script = script.replace("__DOWNLOADS__", "\n".join("{} {}".format(f, u.split()[0]) for f, u in downloads))
+    script = script.replace("__VM_LOC__", shlex.quote(vm_img_loc)).replace("__ISO_LOC__", shlex.quote(iso_loc))
+    r = ssh_run(host, "bash -s", input_text=script, check=False, capture=True)
+    space = {"vm_free": 0, "iso_free": 0, "shared": False, "disks": {}, "images": {}}
+    for line in (r.stdout or "").splitlines():
+        words = line.split()
+        if len(words) == 3 and words[0] in ("disk", "image") and words[2].isdigit():
+            key = words[1].rsplit(".", 1)[0] if words[0] == "disk" else words[1]
+            space[words[0] + "s"][key] = space[words[0] + "s"].get(key, 0) + int(words[2])
+        elif len(words) == 4 and words[0] == "free":
+            space.update(vm_free=int(words[1]), iso_free=int(words[2]), shared=words[3] == "1")
+    if r.returncode != 0 or "free " not in (r.stdout or ""):
+        raise RuntimeError("could not read the free space of KVM host {}".format(host))
+    return space
+
+
+def kvm_space_shortfall(spaces, vm_disks_gib, keep=False):
+    """
+    Why the KVM hosts cannot hold a lab, as one sentence, or "" when they can. `spaces` maps each host to its
+    kvm_host_space(); `vm_disks_gib` maps each VM the lab creates there to its VM_DSK in GiB.
+
+    Needed: every VM's full disk, plus on each host the images it still has to download. Available: the free space
+    of every host, plus what the lab's own existing disk files occupy, since those VMs are destroyed and recreated.
+    With `keep`, a VM that already has a disk file is left out of both sides: it is reused or replaced in place.
+    An image directory on its own filesystem is checked on its own, per host.
+    """
+    gib = 1024 ** 3
+    existing = {vm for space in spaces.values() for vm in space["disks"]}
+    counted = {vm: size for vm, size in vm_disks_gib.items() if not (keep and vm in existing)}
+    needed = sum(counted.values()) * gib
+    free = reclaimed = downloads = 0
+    for host, space in spaces.items():
+        images = sum(space["images"].values())
+        if not space["shared"] and images > space["iso_free"]:
+            return "not enough space for base images on {}: {:.1f} GiB to download, {:.1f} GiB free".format(
+                host, images / gib, space["iso_free"] / gib)
+        free += space["vm_free"]
+        reclaimed += 0 if keep else sum(space["disks"].values())
+        downloads += images if space["shared"] else 0
+    if needed + downloads <= free + reclaimed:
+        return ""
+    return ("not enough disk space on {} for this lab: {} GiB for {} VM disk(s) and {:.1f} GiB of base images to "
+            "download are needed, {:.1f} GiB are available ({:.1f} GiB free, {:.1f} GiB freed by recreating this "
+            "lab's VMs)".format(", ".join(sorted(spaces)), needed // gib, len(counted), downloads / gib,
+                                (free + reclaimed) / gib, free / gib, reclaimed / gib))
+
+
 def _configured_hosts(config):
     """Returns (hosts, default_host): KVM_HOSTS split, or [REMOTE_HOST] when unset."""
     default_host = config.get("REMOTE_HOST", "")
