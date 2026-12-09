@@ -162,13 +162,20 @@ with tempfile.TemporaryDirectory() as td:
     discovery._inject_dynamic_enums(schema_tree, discovery.dynamic_enums())
     mem_field = schema_tree["common"]["fields"][0]
     src_field = schema_tree["common"]["fields"][1]
-    # The hypervisors' own images come first, then the product names a cloud backend resolves at create time
-    # (discovery.product_choices(), from libs/cloud_images.py), which no hypervisor has to publish.
+    # The product names come first, since they work on every target (discovery.product_choices(), from
+    # libs/cloud_images.py), then the hypervisors' own image files.
     products = discovery.product_choices()
-    check("dynamic enum: SOURCE_IMAGE field gets the live image list",
-          src_field.get("enum")[:2] == ["a.qcow2", "b.iso"])
-    check("dynamic enum: SOURCE_IMAGE also offers every product name",
-          src_field.get("enum")[2:] == products and "slmicro6.1" in [p["value"] for p in products])
+    check("dynamic enum: SOURCE_IMAGE field ends with the live image list",
+          src_field.get("enum")[-2:] == ["a.qcow2", "b.iso"])
+    check("dynamic enum: SOURCE_IMAGE offers every product name first, as its own group",
+          src_field.get("enum")[:-2] == products and "slmicro6.1" in [p["value"] for p in products]
+          and all(p["group"] == "products" for p in products))
+    by_name = {p["value"]: p["label"] for p in discovery.product_choices(
+        {"images_by_host": {"kvm1": ["rhel-9.6-x86_64-kvm.qcow2", "debian-13-genericcloud-amd64.qcow2"]}})}
+    check("product_choices: a label says what naming the product means on KVM",
+          by_name["rhel9"].endswith("(KVM: on a hypervisor)") and by_name["debian13"].endswith("(KVM: on a hypervisor)")
+          and by_name["rhel10"].endswith("(KVM: needs a file you provide)")
+          and by_name["ubuntu24.04"].endswith("(KVM: downloaded automatically)"))
     check("dynamic enum: unrelated fields are untouched", "enum" not in mem_field)
 
     # image_choices(): one entry per host and image, labelled "<host> - <file name>", ordered by host then name.
