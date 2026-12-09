@@ -641,7 +641,6 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
             ami = str(_answer(answers, "ami", spec) or "")
             if ami:
                 common["SOURCE_IMAGE"] = ami
-            extra["aws_nested_virtualization"] = "true"
         else:
             kclusters[cluster]["harvester_install_method"] = str(_answer(answers, "install_method", spec) or "pxe")
             source = str(_answer(answers, "image_source", spec) or "").strip()

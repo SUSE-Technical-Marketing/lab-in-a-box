@@ -453,6 +453,10 @@ class VMBackend(object):
         """
         raise NotImplementedError
 
+    # Whether a VM of this backend can be given nested virtualization, so it can run virtual machines of its own
+    # (create_vm()'s nested_virtualization). A backend that leaves this False is refused such a node.
+    NESTED_VIRTUALIZATION = False
+
     def create_vm(self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network, **kwargs):
         """
         Create the VM. Cloud backends return the real, reachable IP address assigned to it, as a string, once the
@@ -765,6 +769,8 @@ class LibvirtBackend(VMBackend):
     remote_host, iso_loc, vm_img_loc and lab_setup_path are optional. Operations that only need virt_srv
     (delete_vm, reboot_vm, vm_is_reusable, check_or_generate_mac, list_used_macs) do not require them.
     """
+
+    NESTED_VIRTUALIZATION = True
 
     def __init__(self, virt_srv, remote_host=None, iso_loc=None, vm_img_loc=None, lab_setup_path=None):
         self.virt_srv = virt_srv
@@ -1161,8 +1167,7 @@ class LibvirtBackend(VMBackend):
                            # reason as cloud_instance_type above — this is the only backend
                            # without a trailing **kwargs, so it needs every cloud-only kwarg
                            # listed explicitly or setup_vm.py's unconditional call breaks it.
-        nested_virtualization="",  # unused here — an AWS-only override, accepted and ignored
-                                   # like cloud_instance_type above.
+        nested_virtualization="",  # "true" gives the VM the host's own CPU, see below
         provisioning_base_url="",  # lab_creation.cfg's PROVISIONING_BASE_URL, see libs/provisioning.py
         provisioning_tls_verify="",  # lab_creation.cfg's PROVISIONING_TLS_VERIFY, see libs/provisioning.py
         boot_kernel="", boot_initrd="", boot_cmdline="", boot_media="",  # config_method "kernel_iso" only
@@ -1186,6 +1191,9 @@ class LibvirtBackend(VMBackend):
 
         extra_disks entries look like "/dev/sdb,bus=scsi" or "UUID=xxx,bus=sata": a path or UUID= reference, with an
         optional per-disk bus override.
+
+        nested_virtualization "true" adds --cpu host-passthrough, so the guest sees the host CPU's virtualization
+        extensions and can run virtual machines of its own. The hypervisor's KVM module must itself allow nesting.
 
         vm_machine overrides the machine type. The default is q35, chosen by virt-install and libosinfo. Some old guests
         do not boot under q35: a 2015-era CentOS 7 GenericCloud image stops in a dracut emergency shell, because its
@@ -1241,6 +1249,8 @@ class LibvirtBackend(VMBackend):
         ]
         if vm_machine:
             base_args += ["--machine", vm_machine]
+        cpu_args = ["--cpu", "host-passthrough"] if str(nested_virtualization).lower() == "true" else []
+        base_args += cpu_args
 
         if config_method == "":
             ign = ign_file or vm_name
@@ -1374,14 +1384,14 @@ class LibvirtBackend(VMBackend):
 
         elif config_method == "netboot":
             r = self._virt_install(*netinstall.netboot_vm_args(
-                vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics()))
+                vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics()), *cpu_args)
             if r.returncode != 0:
                 die("virt-install (netboot) failed for '{}'".format(vm_name))
 
         elif config_method == "kernel_iso":
             r = self._virt_install(*netinstall.kernel_iso_vm_args(
                 vm_name, vm_cpu, vm_mem, vm_dsk_gb, vm_img_loc, network, os_variant, self._graphics(),
-                boot_kernel, boot_initrd, boot_cmdline, boot_media))
+                boot_kernel, boot_initrd, boot_cmdline, boot_media), *cpu_args)
             if r.returncode != 0:
                 die("virt-install (kernel_iso) failed for '{}'".format(vm_name))
             if not _lc.reset_to_disk_boot(remote_host, self.virt_srv, vm_name):
@@ -2305,7 +2315,7 @@ class AWSBackend(VMBackend):
     --associate-public-ip-address, or the instance has no reachable address.
 
     Nested virtualization is opt-in and off by default. The per-node or common lab-JSON field
-    aws_nested_virtualization: "true" adds --cpu-options "NestedVirtualization=enabled" to run-instances.
+    nested_virtualization: "true" adds --cpu-options "NestedVirtualization=enabled" to run-instances.
     AWS documents this for running KVM inside a regular, non-bare-metal EC2 instance
     (docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html). The kickstart and
     combustion lab pipeline, including a Harvester HCI ISO install that needs real /dev/kvm, can then run on
@@ -2316,6 +2326,8 @@ class AWSBackend(VMBackend):
     supports it, and a burstable type is what both the live price lookup and INSTANCE_TYPES settle on for a
     lab-sized node.
     """
+
+    NESTED_VIRTUALIZATION = True
 
     # Smallest-to-largest by (cores, memory_gb), the standard burstable general-purpose family, which every
     # region offers. Used when AWS_INSTANCE_TYPES isn't set and the live lookup in libs/aws_catalog.py
@@ -3205,7 +3217,7 @@ class AWSBackend(VMBackend):
         if nested_virt_enabled:
             family = instance_type.split(".")[0].lower()
             if family not in self._NESTED_VIRT_SUPPORTED_FAMILIES:
-                die("backend 'aws': aws_nested_virtualization is 'true' but instance type '{}' "
+                die("backend 'aws': nested_virtualization is 'true' but instance type '{}' "
                     "(family '{}') doesn't support it — AWS's own current supported-family list "
                     "is: {}. Set cloud_instance_type to one of those (e.g. \"m8id.8xlarge\") "
                     "explicitly; this backend's own default T3 family never supports nested "
@@ -6420,6 +6432,29 @@ def apply_image_catalogue(definition: dict, config: dict) -> None:
         definition["nodes"][vm_name] = node
     if refused:
         die("; ".join(refused))
+
+
+def nested_virtualization_problems(definition: dict, config: dict, vm_names) -> list:
+    """
+    The nodes among `vm_names` that must run virtual machines of their own (their nested_virtualization, the node's
+    or else common's, is "true", or they are Harvester nodes) on a backend that cannot offer it, as sentences.
+    """
+    import harvester
+
+    out = []
+    common = definition.get("common") or {}
+    for vm_name in vm_names:
+        node = (definition.get("nodes") or {}).get(vm_name) or {}
+        asked = str(node.get("nested_virtualization", common.get("nested_virtualization", ""))).lower() == "true"
+        is_harvester = bool(harvester.cluster_of(definition, vm_name))
+        if not asked and not is_harvester:
+            continue
+        name = effective_backend_name(definition, config, vm_name)
+        if name in BACKENDS and not BACKENDS[name].NESTED_VIRTUALIZATION:
+            out.append("node '{}' {}, which backend '{}' cannot give a VM".format(
+                vm_name, "is a Harvester node and needs nested virtualization" if is_harvester and not asked
+                else "asks for nested_virtualization", name))
+    return out
 
 
 def effective_backend_name(definition, config, vm_name):

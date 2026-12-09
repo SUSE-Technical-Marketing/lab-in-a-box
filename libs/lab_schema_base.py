@@ -15,7 +15,7 @@ LAB_SCHEMA_VERSION is its own schema version, recorded in schemas/compatibility.
 __version__ = "__LABVERSION__"
 
 
-LAB_SCHEMA_VERSION = "5.0"
+LAB_SCHEMA_VERSION = "6.0"
 
 # A user name an ssh_authorized_keys entry may name (libs/ssh_keys.py).
 SSH_KEY_USER_PATTERN = r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$"
@@ -89,7 +89,7 @@ def base_lab_schema():
                     {"name": "BRIDGE", "required": False, "type": "string", "default": "br0", "description": "Host bridge every VM's NIC attaches to (virt-install --network bridge=<BRIDGE>,mac.address=<mymac>), e.g. virbr0 for libvirt's default NAT network"},
                     {"name": "ROOT_PWD_HASH", "required": False, "type": "password", "description": "crypt(3) hash of the VMs' root password for cloud-init/Ignition (overrides lab_creation.cfg's own ROOT_PWD_HASH)"},
                     {"name": "open_ports", "required": False, "type": "array", "description": "Cloud backends: ports reachable from anywhere on each VM (list, e.g. [\"443\", \"69/udp\"]; default protocol tcp) — aws: security-group rules (needs AWS_SECURITY_GROUP_ID); gcp: a firewall rule + network tag; alibaba: ALIBABA_SECURITY_GROUP_ID rules; exoscale: a per-VM security group; hetzner/scaleway/upcloud/ovhcloud: open by default"},
-                    {"name": "aws_nested_virtualization", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "backend aws: \"true\" runs the VMs on an instance type that supports nested virtualization (--cpu-options NestedVirtualization=enabled) — needed by a node that is itself a hypervisor, such as a Harvester node"},
+                    {"name": "nested_virtualization", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "\"true\" lets the VMs run virtual machines of their own, which a node that is itself a hypervisor needs. A Harvester node gets it without asking. libvirt: the VM is given the host's own CPU (--cpu host-passthrough), and the hypervisor must have nested virtualization enabled; aws: --cpu-options NestedVirtualization=enabled, on an instance type that supports it. A backend that cannot offer it refuses the node"},
                     {"name": "static_ip", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "Cloud backends: \"true\" reserves each VM's public address with the provider, so stopping and starting it hands back the same address and the lab's DNS records stay right — aws: an Elastic IP; gcp: the assigned address promoted to a reserved one; alibaba: an EIP; scaleway: a flexible IP instead of a dynamic one; hetzner/upcloud/ovhcloud hold an instance's address for its lifetime anyway and reserve nothing; exoscale offers only an additional address the guest must configure itself. A reserved address is billed while the VM is stopped, and is released when the VM is destroyed"},
                     {"name": "ssh_pwauth", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "config_method=cloud-init only: \"true\" enables SSH password login (cloud-init ssh_pwauth) and root login — for labs whose exercises log in or bootstrap clients with the root password"},
                     {"name": "lab_name", "required": False, "type": "string", "description": "Human-readable lab name shown in log output"},
@@ -143,7 +143,7 @@ def base_lab_schema():
                     {"name": "ssh_pwauth", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.ssh_pwauth for this node only"},
                     {"name": "BRIDGE", "required": False, "type": "string", "description": "Overrides common.BRIDGE for this node only"},
                     {"name": "open_ports", "required": False, "type": "array", "description": "Overrides common.open_ports for this node only"},
-                    {"name": "aws_nested_virtualization", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.aws_nested_virtualization for this node only"},
+                    {"name": "nested_virtualization", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.nested_virtualization for this node only"},
                     {"name": "static_ip", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.static_ip for this node only"},
                     {"name": "SOURCE_SHA256", "required": False, "type": "string", "description": "Overrides common.SOURCE_SHA256 for this node — checksum value, URL, or local file path"},
                     {"name": "config_method", "required": False, "type": "string",

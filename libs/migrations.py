@@ -331,6 +331,27 @@ def lab_5_0(definition: dict) -> list:
     return changes
 
 
+def lab_6_0(definition: dict) -> list:
+    """
+    lab 6.0: aws_nested_virtualization is now nested_virtualization, in common and in every node, and every target
+    reads it. The value moves to the new name unless that is already set.
+    """
+    changes = []
+    owners = [("common", definition.get("common"))]
+    for section in ("nodes", "disabled_nodes"):
+        owners += [(section + "." + name, cfg) for name, cfg in (definition.get(section) or {}).items()]
+    for where, cfg in owners:
+        if not isinstance(cfg, dict) or "aws_nested_virtualization" not in cfg:
+            continue
+        value = cfg.pop("aws_nested_virtualization")
+        if "nested_virtualization" in cfg:
+            changes.append("{}: aws_nested_virtualization dropped, nested_virtualization already set".format(where))
+            continue
+        cfg["nested_virtualization"] = value
+        changes.append("{}: aws_nested_virtualization renamed to nested_virtualization".format(where))
+    return changes
+
+
 def harvester_cluster_2_0(cluster: dict) -> list:
     """config:harvester-cluster.json 2.0: management_interface is gone; the installer finds the interface by MAC."""
     if "management_interface" not in cluster:
@@ -527,6 +548,7 @@ MIGRATIONS = {
     "lab_3_0": lab_3_0,
     "lab_4_0": lab_4_0,
     "lab_5_0": lab_5_0,
+    "lab_6_0": lab_6_0,
     "linkerd_2_0": linkerd_2_0,
     "longhorn_2_0": _appcollection_default_2_0("longhorn", "lh"),
     "longhorn_3_0": _appcollection_names("longhorn", "3.0", "lh"),

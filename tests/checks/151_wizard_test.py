@@ -299,7 +299,7 @@ on_kvm = wizard.build("virtualization", {"name": "v", "backend": "kvm:kvm1.mydem
                       network=NETWORK, hosts=HOSTS)
 _clu = on_kvm["kclusters"]["v-harvester"]
 check("on a KVM hypervisor every node is pinned to it and installs by the method and from the source chosen",
-      all(n["kvm_host"] == "kvm1.mydemo.lab" and "aws_nested_virtualization" not in n
+      all(n["kvm_host"] == "kvm1.mydemo.lab" and "nested_virtualization" not in n
           for n in on_kvm["nodes"].values()) and len(on_kvm["nodes"]) == 3
       and _clu["harvester_install_method"] == "iso" and _clu["harvester_image_source"] == "https://scc.example/v1.9.1/"
       and "SOURCE_IMAGE" not in on_kvm["common"])
@@ -309,9 +309,9 @@ check("the nodes' password is generated, one per lab, beside the generated token
       != _clu["harvester_password"])
 on_aws = wizard.build("virtualization", {"name": "v", "backend": "account:aws-tmm", "ami": AMI},
                       accounts=[("aws-tmm", "aws")])
-check("on AWS the nodes boot the AMI with nested virtualization, and no install method is written",
+check("on AWS the nodes boot the AMI, and neither an install method nor nested virtualization is written",
       on_aws["common"]["SOURCE_IMAGE"] == AMI and "harvester_install_method" not in on_aws["kclusters"]["v-harvester"]
-      and all(n["aws_nested_virtualization"] == "true" for n in on_aws["nodes"].values()))
+      and not any("nested_virtualization" in n for n in on_aws["nodes"].values()))
 
 cloud = wizard.build("kubernetes", {"name": "k", "backend": "account:aws-tmm", "nodes": 1},
                      network=NETWORK)

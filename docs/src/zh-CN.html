@@ -871,8 +871,7 @@ setup_lab.py --keep rancher-cluster.json
 <p>同一集群在 AWS 上的写法，那里还必须启用嵌套虚拟化：</p>
 <pre><code class="language-json">{
   &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
-              &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
-              &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
+              &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot; },
   &quot;nodes&quot;: {
     &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot; },
     &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;harvester_role&quot;: &quot;worker&quot; }
@@ -884,7 +883,7 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <ul>
-<li><strong>节点</strong>（云后端）：在 <code>aws</code> 上这意味着 <code>aws_nested_virtualization: &quot;true&quot;</code>、受支持的 <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i 系列，见<a href="#compute-backends_1">计算后端</a>），以及把 Harvester AMI 的 ID 作为 <code>SOURCE_IMAGE</code>。该 AMI 的最小磁盘为 250 GiB。</li>
+<li><strong>节点</strong>（云后端）：在 <code>aws</code> 上这意味着 支持嵌套虚拟化（Harvester 节点会自动启用）的 <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i 系列，见<a href="#compute-backends_1">计算后端</a>），以及把 Harvester AMI 的 ID 作为 <code>SOURCE_IMAGE</code>。该 AMI 的最小磁盘为 250 GiB。</li>
 <li><strong>集群字段</strong>：<code>harvester_token</code>（所有节点共用；未设置时，每次创建集群都会生成一个，此时 <code>--keep</code> 会重建整个集群）；<code>harvester_password</code>（每个节点 <code>rancher</code> 用户的密码，安装节点时进行哈希；默认为实验室的 <code>ROOT_PWD_HASH</code>）；<code>harvester_vip</code>（默认：在 AWS 上取 <code>AWS_SUBNET_ID</code> 中的空闲地址，并注册为创建节点的辅助私有 IP；在 KVM 虚拟化主机上取实验室网络中的空闲地址）；<code>harvester_install_method</code>（在 KVM 虚拟化主机上为 <code>pxe</code> 或 <code>iso</code>）；<code>harvester_image_source</code>（存放 SCC 文件的目录，见上文）；<code>harvester_mtu</code>（默认 1500，所有节点一致）；<code>harvester_replica_count</code>（少于 3 个节点时设为 1）；<code>harvester_device</code>（默认 <code>/dev/nvme0n1p6</code>，即社区 AMI 的布局，在 KVM 虚拟化主机上为 <code>/dev/vda</code>）；<code>harvester_ntp_servers</code>（在 AWS 上默认为 AWS 时间服务 169.254.169.123，其他情况为 SUSE NTP 池）；<code>harvester_config</code>（最后合并进每个节点的 Harvester 配置）；<code>harvester_settings</code>（集群就绪后应用的 Harvester 设置）。每个节点可设 <code>harvester_role</code>（default、management、worker、witness）。</li>
 <li><strong>访问</strong>：节点为 <code>rancher</code> 用户接受自动化节点的 SSH 密钥（Harvester 禁止 root 登录 SSH），密码为实验室的 <code>ROOT_PWD_HASH</code>。在 AWS 上，安全组开放 80、443、6443 和 9345，并允许其自身实例之间的全部流量。集群就绪后，<code>setup_lab.py</code> 会打印界面地址（<code>https://&lt;创建节点&gt;/</code>），并把 kubeconfig 保存在 <code>/etc/lab_creation/harvester-&lt;集群&gt;.kubeconfig</code>。</li>
 <li><strong>AWS 上的限制</strong>：VIP 固定在创建节点上（AWS 不会迁移辅助 IP，因此不会故障转移）；EC2 丢弃来自其他 MAC 地址的帧，所以 Harvester 虚拟机不能使用桥接的 VLAN 网络；目前还不会在 Harvester 集群上安装插件；每个节点的花费大致是其实例类型的小时价格加上 250 GiB EBS。</li>
@@ -1936,7 +1935,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>aws</code></td>
 <td><code>AWS_REGION</code>（必需），以及 <code>AWS_PROFILE</code> 或 <code>AWS_ACCESS_KEY_ID</code>+<code>AWS_SECRET_ACCESS_KEY</code>（必需）；<code>AWS_SESSION_TOKEN</code>（对于 STS 签发的临时密钥，即以 <code>ASIA</code> 而非 <code>AKIA</code> 开头的密钥，例如来自 SSO/IAM Identity Center 或所承担角色的密钥，实际上是必需的；若该类型的密钥缺少它，<code>resolve()</code> 会以明确的消息退出）；<code>AWS_SUBNET_ID</code>/<code>AWS_SECURITY_GROUP_ID</code>/<code>AWS_KEY_NAME</code>（均为可选；未设置时使用账户默认的 VPC 和安全组，而许多真实账户并没有这些；请参阅 TODO 中的实测结果）；<code>AWS_INSTANCE_TYPES</code>（可选，覆盖内置的实例类型表，见上文）</td>
-<td>需要在自动化虚拟机上安装真实的 <code>aws</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 AMI ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到该区域实际提供的、满足要求且最便宜的 x86_64 EC2 实例类型（通过 <code>describe-instance-types</code> 和 Price List API 实时读取并按区域缓存；任一查询不可用时回退到内置表。arm64 虽然更便宜，但绝不会被自动选中，需要时请在 <code>cloud_instance_type</code> 中指定），但 vm_dsk_gb（与 Hetzner 不同）会通过 AMI 真实的根 EBS 卷直接生效。当前实例类型：<a href="https://aws.amazon.com/ec2/instance-types/">aws.amazon.com/ec2/instance-types</a>；按节点或在 common 中设置 <code>aws_nested_virtualization: "true"</code>（可选，默认关闭）会使用 AWS 真实的嵌套 KVM 支持启动实例（<code>--cpu-options "NestedVirtualization=enabled"</code>，文档：<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html">amazon-ec2-nested-virtualization</a>），从而让本项目的 kickstart/combustion 流程（包括真实的 Harvester HCI ISO 安装）能像在真实物理机上一样，在云上预配的“虚拟化主机”节点上运行；需要显式指定来自真实受支持系列（M7i/M8i/M8id/C7i/C8i/C8id/R7i/R8i/R8id/X8i/I7i 及其 <code>-flex</code> 变体）的 <code>cloud_instance_type</code>（如果解析出的实例类型不在其中，会以列出确切清单的明确消息退出，因为任何可突增（burstable）类型都不支持该功能，而对于实验室规模的节点，实时价格查询和内置表最终选出的都是可突增类型）。内置表和完整的限制列表请参阅 <code>libs/backends.py</code> 中 <code>AWSBackend</code> 类的文档字符串</td>
+<td>需要在自动化虚拟机上安装真实的 <code>aws</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 AMI ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到该区域实际提供的、满足要求且最便宜的 x86_64 EC2 实例类型（通过 <code>describe-instance-types</code> 和 Price List API 实时读取并按区域缓存；任一查询不可用时回退到内置表。arm64 虽然更便宜，但绝不会被自动选中，需要时请在 <code>cloud_instance_type</code> 中指定），但 vm_dsk_gb（与 Hetzner 不同）会通过 AMI 真实的根 EBS 卷直接生效。当前实例类型：<a href="https://aws.amazon.com/ec2/instance-types/">aws.amazon.com/ec2/instance-types</a>；按节点或在 common 中设置 <code>nested_virtualization: "true"</code>（可选，默认关闭）会使用 AWS 真实的嵌套 KVM 支持启动实例（<code>--cpu-options "NestedVirtualization=enabled"</code>，文档：<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html">amazon-ec2-nested-virtualization</a>），从而让本项目的 kickstart/combustion 流程（包括真实的 Harvester HCI ISO 安装）能像在真实物理机上一样，在云上预配的“虚拟化主机”节点上运行；需要显式指定来自真实受支持系列（M7i/M8i/M8id/C7i/C8i/C8id/R7i/R8i/R8id/X8i/I7i 及其 <code>-flex</code> 变体）的 <code>cloud_instance_type</code>（如果解析出的实例类型不在其中，会以列出确切清单的明确消息退出，因为任何可突增（burstable）类型都不支持该功能，而对于实验室规模的节点，实时价格查询和内置表最终选出的都是可突增类型）。内置表和完整的限制列表请参阅 <code>libs/backends.py</code> 中 <code>AWSBackend</code> 类的文档字符串</td>
 </tr>
 <tr>
 <td><code>gcp</code></td>
@@ -1970,6 +1969,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 </tr>
 </tbody>
 </table>
+<p>在节点或 <code>common</code> 中设置 <code>nested_virtualization: "true"</code>，可让 VM 运行自己的虚拟机，无论实验室部署到哪个目标。在 KVM 上，VM 直接使用宿主机的 CPU，且虚拟化主机本身必须启用嵌套虚拟化；在 <code>aws</code> 上，实例类型必须支持它。无法提供该功能的后端会在验证实验室时拒绝该节点。Harvester 节点无需实验室指定即可获得该功能。</p>
 <h3 id="usrlocalliblab_creation"><code>/usr/local/lib/lab_creation/</code></h3>
 <p>已安装的 Python 库模块。在自动化虚拟机上从仓库运行 <code>install_automation_node_scripts.sh</code> 即可更新。</p>
 <table>

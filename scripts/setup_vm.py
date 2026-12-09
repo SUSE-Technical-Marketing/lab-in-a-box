@@ -338,9 +338,8 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
         # open_ports: the ports the node opens to anywhere, for example ["443", "4505", "4506"] or "69/udp", with the ports a Harvester
         # node needs added. Each cloud backend opens them in its own terms; libvirt and Harvester ignore the list.
         open_ports=open_ports,
-        # aws_nested_virtualization: opt-in. "true" enables nested KVM on an EC2 node. The default, off, leaves existing labs unchanged.
-        # Other backends ignore it. See AWSBackend's docstring.
-        nested_virtualization=env.get("aws_nested_virtualization") or "",
+        # nested_virtualization: "true" lets the VM run virtual machines of its own. A Harvester node always gets it.
+        nested_virtualization=harvester.NESTED_VIRTUALIZATION if harv_clu else env.get("nested_virtualization") or "",
         # Where installers fetch their answer files from the automation node, and whether its certificate is verified. See
         # libs/provisioning.py.
         provisioning_base_url=env.get("PROVISIONING_BASE_URL", ""),

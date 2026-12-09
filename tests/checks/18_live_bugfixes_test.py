@@ -330,6 +330,16 @@ backend.create_vm(
 argv = subproc_calls[-1]
 check("create_vm: vm_machine='pc' adds --machine pc to the virt-install invocation",
       "--machine" in argv and argv[argv.index("--machine") + 1] == "pc")
+check("create_vm: no nested_virtualization -> no --cpu flag, virt-install picks its own CPU", "--cpu" not in argv)
+
+subproc_calls.clear()
+backend.create_vm(
+    "vm1", "2", "4096", "40", "network=default,model=virtio",
+    config_method="virt_customize", ign_file="vm1.ign", com_file="vm1", nested_virtualization="true",
+)
+argv = subproc_calls[-1]
+check("create_vm: nested_virtualization='true' gives the VM the host's own CPU",
+      "--cpu" in argv and argv[argv.index("--cpu") + 1] == "host-passthrough")
 
 
 # ── config_method="install_iso" (Ubuntu autoinstall) ──────────────────────

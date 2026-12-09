@@ -97,6 +97,8 @@ SSH_USER = "rancher"
 KUBECONFIG_DIR = Path("/etc/lab_creation")
 # Ports the cluster serves beyond SSH: HTTP redirect, UI/API, Kubernetes API, RKE2 supervisor.
 OPEN_PORTS = ["80", "443", "6443", "9345"]
+# A node runs virtual machines, so it is created with nested virtualization whatever the lab says.
+NESTED_VIRTUALIZATION = "true"
 
 
 def asset_url(version: str, suffix: str) -> str:
@@ -483,10 +485,6 @@ def problems(definition: dict, backend_name_of) -> list:
             # A backend that can netboot installs the node with Harvester's own installer and needs no image.
             if choose_method("", backend)[0] != METHOD_IMAGE:
                 continue
-            if backend == "aws":
-                nested = cfg.get("aws_nested_virtualization", common.get("aws_nested_virtualization"))
-                if str(nested).lower() != "true":
-                    out.append("Harvester node '{}' needs aws_nested_virtualization: \"true\"".format(vm))
             image = str(cfg.get("SOURCE_IMAGE") or common.get("SOURCE_IMAGE") or "")
             if not image:
                 out.append("Harvester node '{}' needs a prebuilt Harvester image as SOURCE_IMAGE".format(vm))

@@ -761,6 +761,9 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
         err(problem)
+    from backends import nested_virtualization_problems
+    for problem in nested_virtualization_problems(definition, config, nodes_to_check):
+        err(problem)
 
     # Per-VM addon scripts must also be present
     for node in nodes_to_check:

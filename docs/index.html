@@ -1078,8 +1078,7 @@ hypervisor:</p>
 <p>The same cluster on AWS, where nested virtualization also has to be on:</p>
 <pre><code class="language-json">{
   &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
-              &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
-              &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
+              &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot; },
   &quot;nodes&quot;: {
     &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot; },
     &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;harvester_role&quot;: &quot;worker&quot; }
@@ -1091,8 +1090,8 @@ hypervisor:</p>
 }
 </code></pre>
 <ul>
-<li><strong>Nodes</strong> on a cloud backend: on <code>aws</code> that means <code>aws_nested_virtualization: "true"</code> with a supported
-  <code>cloud_instance_type</code> (M7i/M8i/C7i/R7i/I7i families; see <a href="#compute-backends_1">Compute backends</a>), and the
+<li><strong>Nodes</strong> on a cloud backend: on <code>aws</code> that means a <code>cloud_instance_type</code> that supports nested virtualization, which is switched on for a Harvester node
+  without the lab asking (M7i/M8i/C7i/R7i/I7i families; see <a href="#compute-backends_1">Compute backends</a>), and the
   Harvester AMI ID as <code>SOURCE_IMAGE</code>. 250 GiB is the AMI's minimum disk.</li>
 <li><strong>Cluster fields</strong>: <code>harvester_token</code> (shared by every node; unset, one is generated each time the cluster is created, and <code>--keep</code> then rebuilds the whole cluster); <code>harvester_password</code>
   (the password of each node's <code>rancher</code> user, hashed when the node is installed; default: the lab's
@@ -2193,7 +2192,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>aws</code></td>
 <td><code>AWS_REGION</code> (required), plus either <code>AWS_PROFILE</code> or <code>AWS_ACCESS_KEY_ID</code>+<code>AWS_SECRET_ACCESS_KEY</code> (required); <code>AWS_SESSION_TOKEN</code> (required in practice for a temporary/STS-issued key — one starting <code>ASIA</code> rather than <code>AKIA</code>, e.g. from SSO/IAM Identity Center or an assumed role; <code>resolve()</code> dies with a clear message if it's missing for that key type); <code>AWS_SUBNET_ID</code>/<code>AWS_SECURITY_GROUP_ID</code>/<code>AWS_KEY_NAME</code> (all optional, default to the account's own default VPC/security group when unset — many real accounts have none, see the live-test findings in TODO); <code>AWS_INSTANCE_TYPES</code> (optional, overrides the built-in instance-type table — see above)</td>
-<td>Requires the real <code>aws</code> CLI on the automation VM; <code>config_method: cloud-init</code> only; SOURCE_IMAGE must be a real AMI ID, not a qcow2/ISO filename; VM_CPU/VM_MEM are matched to the cheapest sufficient x86_64 EC2 instance type the region actually offers, read live from <code>describe-instance-types</code> plus the Price List API and cached per region, falling back to the built-in table when either lookup is unavailable (arm64 is never picked automatically, although it is cheaper: name one in <code>cloud_instance_type</code> to use it), but vm_dsk_gb DOES map directly (unlike Hetzner) via the AMI's own real root EBS volume — current instance types: <a href="https://aws.amazon.com/ec2/instance-types/">aws.amazon.com/ec2/instance-types</a>; per-node/common <code>aws_nested_virtualization: "true"</code> (opt-in, off by default) launches the instance with AWS's own real nested-KVM support (<code>--cpu-options "NestedVirtualization=enabled"</code>, docs: <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html">amazon-ec2-nested-virtualization</a>), letting this project's own kickstart/combustion pipeline — including a real Harvester HCI ISO install — run on a cloud-provisioned "hypervisor" node the same way it runs on real bare metal; requires an explicit <code>cloud_instance_type</code> from a real supported family (M7i/M8i/M8id/C7i/C8i/C8id/R7i/R8i/R8id/X8i/I7i and their <code>-flex</code> variants — dies with a clear message naming the exact list if the resolved instance type isn't one of these, since no burstable type supports it, and a burstable type is what both the live price lookup and the built-in table settle on for a lab-sized node) — see <code>libs/backends.py</code>'s <code>AWSBackend</code> class docstring for the built-in table and full list of limitations</td>
+<td>Requires the real <code>aws</code> CLI on the automation VM; <code>config_method: cloud-init</code> only; SOURCE_IMAGE must be a real AMI ID, not a qcow2/ISO filename; VM_CPU/VM_MEM are matched to the cheapest sufficient x86_64 EC2 instance type the region actually offers, read live from <code>describe-instance-types</code> plus the Price List API and cached per region, falling back to the built-in table when either lookup is unavailable (arm64 is never picked automatically, although it is cheaper: name one in <code>cloud_instance_type</code> to use it), but vm_dsk_gb DOES map directly (unlike Hetzner) via the AMI's own real root EBS volume — current instance types: <a href="https://aws.amazon.com/ec2/instance-types/">aws.amazon.com/ec2/instance-types</a>; per-node/common <code>nested_virtualization: "true"</code> (opt-in, off by default) launches the instance with AWS's own real nested-KVM support (<code>--cpu-options "NestedVirtualization=enabled"</code>, docs: <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html">amazon-ec2-nested-virtualization</a>), letting this project's own kickstart/combustion pipeline — including a real Harvester HCI ISO install — run on a cloud-provisioned "hypervisor" node the same way it runs on real bare metal; requires an explicit <code>cloud_instance_type</code> from a real supported family (M7i/M8i/M8id/C7i/C8i/C8id/R7i/R8i/R8id/X8i/I7i and their <code>-flex</code> variants — dies with a clear message naming the exact list if the resolved instance type isn't one of these, since no burstable type supports it, and a burstable type is what both the live price lookup and the built-in table settle on for a lab-sized node) — see <code>libs/backends.py</code>'s <code>AWSBackend</code> class docstring for the built-in table and full list of limitations</td>
 </tr>
 <tr>
 <td><code>gcp</code></td>
@@ -2227,6 +2226,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 </tr>
 </tbody>
 </table>
+<p><code>nested_virtualization: "true"</code>, per node or in <code>common</code>, lets a VM run virtual machines of its own, on whatever target the lab is deployed. On KVM the VM is given the host's own CPU, and the hypervisor itself must have nested virtualization enabled; on <code>aws</code> the instance type must be one that supports it. A backend that cannot offer it refuses the node when the lab is validated. A Harvester node gets it without the lab asking.</p>
 <h3 id="usrlocalliblab_creation"><code>/usr/local/lib/lab_creation/</code></h3>
 <p>Installed Python library modules. Updated by running <code>install_automation_node_scripts.sh</code> from the repo on the automation VM.</p>
 <table>

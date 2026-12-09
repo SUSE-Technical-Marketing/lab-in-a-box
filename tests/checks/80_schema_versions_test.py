@@ -236,6 +236,39 @@ check("lab_5_0: no aws_open_ports is left anywhere", "aws_open_ports" not in jso
 check("lab_5_0: a second run changes nothing", migrations.lab_5_0(d) == [])
 check("lab_5_0: a lab that only uses open_ports is left alone",
       migrations.lab_5_0({"common": {"open_ports": ["443"]}, "nodes": {"n": {"open_ports": ["80"]}}}) == [])
+d = {"common": {"aws_nested_virtualization": "true"},
+     "nodes": {"a": {"aws_nested_virtualization": "false"},
+               "b": {"aws_nested_virtualization": "true", "nested_virtualization": "false"}, "c": {}},
+     "disabled_nodes": {"off": {"aws_nested_virtualization": "true"}}}
+changes = migrations.lab_6_0(d)
+check("lab_6_0: the value moves to nested_virtualization in common, nodes and disabled_nodes",
+      d["common"] == {"nested_virtualization": "true"} and d["nodes"]["a"] == {"nested_virtualization": "false"}
+      and d["disabled_nodes"]["off"] == {"nested_virtualization": "true"} and d["nodes"]["c"] == {})
+check("lab_6_0: a nested_virtualization already set wins, and the old name is dropped",
+      d["nodes"]["b"] == {"nested_virtualization": "false"}
+      and "nodes.b: aws_nested_virtualization dropped, nested_virtualization already set" in changes)
+check("lab_6_0: every section is reported", len(changes) == 4)
+check("lab_6_0: a second run changes nothing", migrations.lab_6_0(d) == [])
+
+import backends  # noqa: E402
+
+nested_lab = {"common": {"backend": "gcp"},
+       "kclusters": {"hv": {"clu_type": "harvester"}},
+       "nodes": {"plain": {}, "asks": {"nested_virtualization": "true"}, "harv": {"kcluster": "hv"},
+                 "on_kvm": {"backend": "libvirt", "nested_virtualization": "true"},
+                 "on_aws": {"backend": "aws", "kcluster": "hv"}}}
+problems = backends.nested_virtualization_problems(nested_lab, {}, list(nested_lab["nodes"]))
+check("nested virtualization: a backend that cannot offer it refuses the node that asks and the Harvester node",
+      problems == ["node 'asks' asks for nested_virtualization, which backend 'gcp' cannot give a VM",
+                   "node 'harv' is a Harvester node and needs nested virtualization, which backend 'gcp' cannot "
+                   "give a VM"])
+check("nested virtualization: common's value applies to every node, and a node can turn it off",
+      len(backends.nested_virtualization_problems(
+          {"common": {"backend": "gcp", "nested_virtualization": "true"},
+           "nodes": {"a": {}, "b": {"nested_virtualization": "false"}}}, {}, ["a", "b"])) == 1)
+check("nested virtualization: exactly libvirt and aws offer it",
+      sorted(n for n, c in backends.BACKENDS.items() if c.NESTED_VIRTUALIZATION) == ["aws", "libvirt"])
+
 check("lab_5_0: the schema no longer declares aws_open_ports",
       "aws_open_ports" not in json.dumps(lab_schema_base.base_lab_schema()))
 
