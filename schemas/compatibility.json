@@ -645,7 +645,8 @@
    {"version": "4.2", "breaking": false, "changes": "nodes.keep_image and nodes.keep_image_version: keep a reusable image of a node under a product name, build the node from that image when it already exists, and capture it once the lab has finished with it"},
    {"version": "4.3", "breaking": false, "changes": "kclusters.harvester_install_method and harvester_image_source: a Harvester kcluster on a KVM hypervisor is installed by netboot or from the release ISO, from the community release or a directory of SCC files; harvester_device's default depends on where the node runs."},
    {"version": "4.4", "breaking": false, "changes": "kclusters.harvester_password: the password of a Harvester cluster's nodes, hashed at install, instead of the lab's ROOT_PWD_HASH."},
-   {"version": "4.5", "breaking": false, "changes": "kclusters.harvester_image_source: a netbooting Harvester node downloads the release ISO itself from an http(s) location (the community release by default), unverified; from a file:// URL or a path, the automation node verifies the ISO and serves it, as before. No file changes shape."}
+   {"version": "4.5", "breaking": false, "changes": "kclusters.harvester_image_source: a netbooting Harvester node downloads the release ISO itself from an http(s) location (the community release by default), unverified; from a file:// URL or a path, the automation node verifies the ISO and serves it, as before. No file changes shape."},
+   {"version": "5.0", "breaking": true, "changes": "aws_open_ports removed from common and nodes: open_ports is the one list of ports a node opens, on every target. Each aws_open_ports is merged into the open_ports of its section.", "migration": "lab_5_0"}
   ]
  }
 }

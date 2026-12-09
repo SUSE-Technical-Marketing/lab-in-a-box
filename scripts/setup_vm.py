@@ -311,10 +311,8 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
 
     # DNS registration happens after create_vm(). A cloud backend's IP is known only after the provider assigns it, so create_vm()'s
     # return value is used for it. libvirt and Harvester return None, and the static myip from the lab JSON is used.
-    # open_ports from any backend, and the older aws_open_ports, are merged.
     open_ports = []
-    for entry in (list(env.get("open_ports") or []) + list(env.get("aws_open_ports") or [])
-                  + (harvester.OPEN_PORTS if harv_clu else [])):
+    for entry in list(env.get("open_ports") or []) + (harvester.OPEN_PORTS if harv_clu else []):
         if str(entry) not in open_ports:
             open_ports.append(str(entry))
     created_ip = backend.create_vm(
@@ -337,8 +335,8 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
         # cloud_instance_type: an explicit per-node or common lab-JSON override of a cloud backend's instance type, server type, plan or
         # flavor. The built-in sizing tables are not used when it is set. Other backends ignore it. See the Compute backends table.
         cloud_instance_type=env.get("cloud_instance_type", ""),
-        # aws_open_ports: an extra list of ports, for example ["443", "4505", "4506"] or "69/udp". AWSBackend opens them on the security
-        # group, as well as SSH from this automation node's IP. Other backends ignore it. The generic open_ports field is merged in.
+        # open_ports: the ports the node opens to anywhere, for example ["443", "4505", "4506"] or "69/udp", with the ports a Harvester
+        # node needs added. Each cloud backend opens them in its own terms; libvirt and Harvester ignore the list.
         open_ports=open_ports,
         # aws_nested_virtualization: opt-in. "true" enables nested KVM on an EC2 node. The default, off, leaves existing labs unchanged.
         # Other backends ignore it. See AWSBackend's docstring.

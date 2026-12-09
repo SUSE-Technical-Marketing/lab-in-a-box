@@ -2682,7 +2682,7 @@ class AWSBackend(VMBackend):
                 vm_name, existing.get("PublicIp") or existing["AllocationId"], e))
 
     def open_vm_ports(self, vm_name, ports):
-        """Same security-group rules create_vm() adds for open_ports (aws_open_ports)."""
+        """Same security-group rules create_vm() adds for open_ports."""
         if ports:
             self.ensure_ports_open(ports)
 
@@ -2733,7 +2733,7 @@ class AWSBackend(VMBackend):
         """
         Ensure self.security_group_id allows: (1) SSH from anywhere, 0.0.0.0/0, always, since every AWS VM needs to be
         reachable and this project's own default policy is not to scope it down; and (2) each port in `open_ports`
-        (the lab-JSON aws_open_ports list, e.g. ["443", "4505", "4506"] or ["69/udp"]; tcp by default) from anywhere,
+        (the lab definition's open_ports list, e.g. ["443", "4505", "4506"] or ["69/udp"]; tcp by default) from anywhere,
         0.0.0.0/0, for public-facing service ports.
 
         Rules are only added, never removed or revoked, so rules configured by hand outside this project are kept. The method

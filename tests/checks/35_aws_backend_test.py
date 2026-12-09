@@ -340,7 +340,7 @@ check("create_vm(): a requested vm_dsk_gb already BIGGER than the AMI's minimum 
 
 # ── create_vm(): security-group access management ───────────────────────────
 # create_vm() always allows SSH from anywhere (0.0.0.0/0 — this project's own default policy,
-# confirmed explicitly 2026-11-10), and any ports listed in aws_open_ports, for example 443, 4505 and 4506.
+# confirmed explicitly 2026-11-10), and any ports listed in open_ports, for example 443, 4505 and 4506.
 def _fake_run_sg(existing_rules, calls_out):
     def _run(args, **kwargs):
         calls_out.append(args)
@@ -368,7 +368,7 @@ with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_sg([], 
 authorize_calls = [c for c in sg_calls if "authorize-security-group-ingress" in c]
 check("create_vm(): opens SSH (22) to 0.0.0.0/0, the project's default policy",
       any("22" in c and "0.0.0.0/0" in c for c in authorize_calls))
-check("create_vm(): opens every extra port from aws_open_ports, to 0.0.0.0/0",
+check("create_vm(): opens every extra port from open_ports, to 0.0.0.0/0",
       all(any(p in c and "0.0.0.0/0" in c for c in authorize_calls) for p in ("443", "4505", "4506")))
 check("create_vm(): authorizes exactly 4 rules (SSH + 3 open_ports), no more",
       len(authorize_calls) == 4)
@@ -401,7 +401,7 @@ with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_sg([], 
     b_sg.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x",
                     open_ports=["69/udp"])
 authorize_calls = [c for c in sg_calls if "authorize-security-group-ingress" in c]
-check("create_vm(): aws_open_ports entries support an explicit '<port>/<protocol>' suffix",
+check("create_vm(): open_ports entries support an explicit '<port>/<protocol>' suffix",
       any("69" in c and "udp" in c and "0.0.0.0/0" in c for c in authorize_calls))
 
 

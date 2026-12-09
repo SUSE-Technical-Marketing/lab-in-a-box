@@ -729,7 +729,7 @@ def ensure_overlay_hub(backend, backend_name, iso_image, lab_setup_path, root_ss
     applied to routing instead of DNS (see TODO).
 
     Opens UDP/wg_port via the existing open_ports create_vm() kwarg (the
-    same mechanism AWSBackend already uses for aws_open_ports — see
+    same mechanism AWSBackend uses for a node's open_ports — see
     AWSBackend._ensure_security_group_access()) — the hub is the only
     gateway that needs an INBOUND port open; every spoke gateway connects
     OUT to it (see ensure_site_gateway_vm(), which does not open a port).

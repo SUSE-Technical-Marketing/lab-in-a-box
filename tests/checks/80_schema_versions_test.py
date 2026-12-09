@@ -11,6 +11,7 @@ from unittest import mock
 _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
+import lab_schema_base  # noqa: E402
 import migrations  # noqa: E402
 import primary  # noqa: E402
 import schema_versions as sv  # noqa: E402
@@ -211,6 +212,32 @@ check("lab_4_0: each rewrite is reported with the section it was in",
 check("lab_4_0: a second run changes nothing", migrations.lab_4_0(d) == [])
 check("lab_4_0: a lab that never used the old value is left alone",
       migrations.lab_4_0({"kclusters": {"c": {"clu_type": "vanilla"}}}) == [])
+
+d = {"common": {"open_ports": ["22", "443"], "aws_open_ports": ["443", "8080"]},
+     "nodes": {"both": {"open_ports": ["53/udp"], "aws_open_ports": ["53/udp", "80"]},
+               "aws_only": {"aws_open_ports": ["9090"]},
+               "generic_only": {"open_ports": ["25"]},
+               "neither": {"myip": "10.0.0.4"}},
+     "disabled_nodes": {"off": {"aws_open_ports": "69/udp 70"}}}
+changes = migrations.lab_5_0(d)
+check("lab_5_0: common's two lists become one, without repeating a port",
+      d["common"] == {"open_ports": ["22", "443", "8080"]})
+check("lab_5_0: a node's two lists become one", d["nodes"]["both"] == {"open_ports": ["53/udp", "80"]})
+check("lab_5_0: a node naming only aws_open_ports keeps the open_ports it took from common",
+      d["nodes"]["aws_only"] == {"open_ports": ["22", "443", "9090"]})
+check("lab_5_0: a node naming only open_ports keeps the aws_open_ports it took from common",
+      d["nodes"]["generic_only"] == {"open_ports": ["25", "443", "8080"]})
+check("lab_5_0: a node naming neither is left to inherit common's list", d["nodes"]["neither"] == {"myip": "10.0.0.4"})
+check("lab_5_0: disabled_nodes are migrated too, a string of ports included",
+      d["disabled_nodes"]["off"] == {"open_ports": ["22", "443", "69/udp", "70"]})
+check("lab_5_0: every rewritten section is reported", len(changes) == 5
+      and 'common: aws_open_ports merged into open_ports ["22", "443", "8080"]' in changes)
+check("lab_5_0: no aws_open_ports is left anywhere", "aws_open_ports" not in json.dumps(d))
+check("lab_5_0: a second run changes nothing", migrations.lab_5_0(d) == [])
+check("lab_5_0: a lab that only uses open_ports is left alone",
+      migrations.lab_5_0({"common": {"open_ports": ["443"]}, "nodes": {"n": {"open_ports": ["80"]}}}) == [])
+check("lab_5_0: the schema no longer declares aws_open_ports",
+      "aws_open_ports" not in json.dumps(lab_schema_base.base_lab_schema()))
 
 
 class _Definition(dict):

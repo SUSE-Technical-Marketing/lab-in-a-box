@@ -22,7 +22,7 @@ the provider's own network, so a lab there needs nothing from the home lab to re
 Its BIND answers authoritatively for the lab domain from anywhere, and recurses only for the private
 ranges (automation-node-lib.sh's _RECURSION_NETWORKS), so a node whose port 53 is reachable from the
 internet is not an open resolver. Opening port 53 at all is the lab definition's business: list it in
-the node's own aws_open_ports (or the equivalent for another backend).
+the node's own open_ports.
 
 A node that already exists on the backend (an instance with that name) is not created again: it is
 only configured, so running this again, or on a node the lab already built, is safe.

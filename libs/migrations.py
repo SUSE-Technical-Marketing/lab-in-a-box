@@ -291,6 +291,46 @@ def lab_4_0(definition: dict) -> list:
         changes.append("{}: clu_type \"kubeadm\" renamed to \"vanilla\"".format(where))
     return changes
 
+def _port_list(value) -> list:
+    """`value` as a list of port strings: a list as it is, a string split on commas and blanks, anything else []."""
+    if isinstance(value, str):
+        return [port for port in re.split(r"[,\s]+", value.strip()) if port]
+    return [str(port) for port in value] if isinstance(value, list) else []
+
+
+def lab_5_0(definition: dict) -> list:
+    """
+    lab 5.0: aws_open_ports is gone, in common and in every node: open_ports is the one list of ports a node opens,
+    on every target. A section's aws_open_ports is appended to its open_ports, without repeating a port. A node that
+    names only one of the two took the other from common, so its open_ports is written out with both, which keeps
+    the ports it opens exactly as they were.
+    """
+    keys = ("open_ports", "aws_open_ports")
+    changes = []
+    common = definition.get("common") if isinstance(definition.get("common"), dict) else {}
+    inherited = {key: _port_list(common.get(key)) for key in keys}
+    owners = [("common", common)]
+    for section in ("nodes", "disabled_nodes"):
+        owners += [(section + "." + name, cfg) for name, cfg in (definition.get(section) or {}).items()]
+    for where, cfg in owners:
+        if not isinstance(cfg, dict) or not any(key in cfg for key in keys):
+            continue
+        ports = []
+        for key in keys:
+            for port in (_port_list(cfg[key]) if key in cfg else inherited[key]):
+                if port not in ports:
+                    ports.append(port)
+        renamed = "aws_open_ports" in cfg
+        if not renamed and ports == _port_list(cfg.get("open_ports")):
+            continue
+        cfg.pop("aws_open_ports", None)
+        if ports or "open_ports" in cfg:
+            cfg["open_ports"] = ports
+        changes.append("{}: {} open_ports {}".format(
+            where, "aws_open_ports merged into" if renamed else "common's aws_open_ports added to", json.dumps(ports)))
+    return changes
+
+
 def harvester_cluster_2_0(cluster: dict) -> list:
     """config:harvester-cluster.json 2.0: management_interface is gone; the installer finds the interface by MAC."""
     if "management_interface" not in cluster:
@@ -486,6 +526,7 @@ MIGRATIONS = {
     "kimi_2_0": _litellm_2_0("kimi"),
     "lab_3_0": lab_3_0,
     "lab_4_0": lab_4_0,
+    "lab_5_0": lab_5_0,
     "linkerd_2_0": linkerd_2_0,
     "longhorn_2_0": _appcollection_default_2_0("longhorn", "lh"),
     "longhorn_3_0": _appcollection_names("longhorn", "3.0", "lh"),
