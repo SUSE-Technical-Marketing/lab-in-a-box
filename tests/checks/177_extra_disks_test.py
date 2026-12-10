@@ -170,6 +170,33 @@ check("GCP price: each extra disk has its own line",
       and priced[0]["amount"] is None and abs(priced[1]["amount"] - 0.005) < 1e-9)
 check("GCP creates extra disks", backends.GCPBackend.DATA_DISKS)
 
+# ── Alibaba Cloud: a data disk per extra disk ──────────────────────────────────────────────────────────────────────
+ali = backends.AlibabaBackend.__new__(backends.AlibabaBackend)
+ali_disks = [{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}]
+check("Alibaba: one DataDisk.N per extra disk, with a category only when it names a class",
+      ali._data_disk_args(ali_disks) == ["--DataDisk.1.Size", "200", "--DataDisk.1.Category", "cloud_essd",
+                                         "--DataDisk.2.Size", "50"] and ali._data_disk_args(None) == [])
+answer = {"PriceInfo": {"Price": {"TradePrice": 1.0, "Currency": "USD", "DetailInfos": {"DetailInfo": [
+    {"Resource": "instanceType", "TradePrice": 0.8}, {"Resource": "dataDisk", "TradePrice": 0.12}]}}}}
+sent = []
+with mock.patch.object(ali, "_aliyun", side_effect=lambda *a: sent.append(a) or answer, create=True):
+    priced = ali.data_disks_cost(ali_disks, 2, 4096, cloud_instance_type="ecs.g7.large")
+check("Alibaba price: the data disks' own line from DescribePrice, asked with the disks",
+      [(l["sku"], l["amount"], l["currency"]) for l in priced] == [("2 data disk(s), 250 GiB", 0.12, "USD")]
+      and "--DataDisk.2.Size" in sent[0] and sent[0][sent[0].index("--InstanceType") + 1] == "ecs.g7.large")
+with mock.patch.object(ali, "_aliyun", return_value={"PriceInfo": {"Price": {"TradePrice": 1.0}}}, create=True):
+    unknown = ali.data_disks_cost(ali_disks, 2, 4096, cloud_instance_type="ecs.g7.large")
+check("Alibaba price: an answer that does not itemise them is unknown, never a guess",
+      unknown[0]["amount"] is None and "itemise" in unknown[0]["note"]
+      and ali.data_disks_cost([], 2, 4096) == [])
+with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
+    try:
+        ali.create_vm("vm", 2, 4096, 40, None, config_method="cloud-init", data_disks=[{"size": 20}] * 17)
+    except SystemExit:
+        pass
+    check("Alibaba: more disks than one instance takes are refused before anything is created",
+          died.call_count == 1 and "at most 16" in died.call_args[0][0])
+
 if failures:
     print("{} extra_disks check(s) failed".format(len(failures)))
     sys.exit(1)

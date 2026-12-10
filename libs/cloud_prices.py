@@ -196,6 +196,18 @@ def alibaba_lines(answer: dict, instance_type: str, disk_gb: int) -> List[dict]:
     return [line(COMPUTE, instance_type, price["TradePrice"], currency, note="includes the " + disk_sku)]
 
 
+def alibaba_data_disks(answer: dict) -> Tuple[float, str]:
+    """
+    The (price per hour, currency) of the data disks in a DescribePrice answer for one pay-as-you-go instance.
+    Raises LookupError when the answer does not itemise them.
+    """
+    price = ((answer or {}).get("PriceInfo") or {}).get("Price") or {}
+    for detail in (price.get("DetailInfos") or {}).get("DetailInfo") or []:
+        if detail.get("Resource") == "dataDisk" and detail.get("TradePrice") is not None:
+            return float(detail["TradePrice"]), price.get("Currency", "")
+    raise LookupError("Alibaba Cloud's price does not itemise the data disks")
+
+
 def scaleway_hourly(products: Dict[str, dict], server_type: str) -> float:
     """The hourly price of `server_type` in the "servers" mapping of GET /products/servers."""
     amount = float((products.get(server_type) or {}).get("hourly_price") or 0.0)

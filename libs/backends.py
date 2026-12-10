@@ -4291,6 +4291,45 @@ class AlibabaBackend(VMBackend):
             "extend AlibabaBackend.INSTANCE_TYPES or set ALIBABA_INSTANCE_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
 
+    # The disk category of each class of storage a lab asks for, and how many data disks one instance takes.
+    SYSTEM_DISK_CLASSES = {"standard": "cloud_efficiency", "ssd": "cloud_ssd", "fast": "cloud_essd"}
+    DATA_DISKS = True
+    MAX_DATA_DISKS = 16
+
+    def _system_disk_args(self, vm_dsk_gb) -> list:
+        """The RunInstances and DescribePrice parameters of the system disk: its size, and its category when the lab
+        asks for a class of storage."""
+        args = ["--SystemDisk.Size", str(int(vm_dsk_gb))]
+        if self.disk_type in self.SYSTEM_DISK_CLASSES:
+            args += ["--SystemDisk.Category", self.SYSTEM_DISK_CLASSES[self.disk_type]]
+        return args
+
+    def _data_disk_args(self, data_disks) -> list:
+        """The RunInstances and DescribePrice parameters of `data_disks` (see data_disks_of()): one DataDisk.N per
+        entry, with its size and, when it names a class, its category. Alibaba Cloud releases them with the
+        instance."""
+        args = []
+        for number, disk in enumerate(data_disks or [], 1):
+            args += ["--DataDisk.{}.Size".format(number), str(disk["size"])]
+            if disk["type"] in self.SYSTEM_DISK_CLASSES:
+                args += ["--DataDisk.{}.Category".format(number), self.SYSTEM_DISK_CLASSES[disk["type"]]]
+        return args
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """VMBackend.data_disks_cost() override: one line for all the disks together, the price DescribePrice
+        itemises for the data disks of the instance type."""
+        if not data_disks:
+            return []
+
+        def disks():
+            instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem_mb, "cost estimate")
+            return cloud_prices.alibaba_data_disks(self._aliyun(
+                "DescribePrice", "--ResourceType", "instance", "--InstanceType", instance_type,
+                *self._data_disk_args(data_disks), "--PriceUnit", "Hour"))
+
+        return [cloud_prices.priced(cloud_prices.DISK, "{} data disk(s), {} GiB".format(
+            len(data_disks), sum(disk["size"] for disk in data_disks)), disks)]
+
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """
         VMBackend.hourly_cost() override: the pay-as-you-go price DescribePrice gives for the instance type with its
@@ -4301,7 +4340,7 @@ class AlibabaBackend(VMBackend):
         try:
             answer = self._aliyun(
                 "DescribePrice", "--ResourceType", "instance", "--InstanceType", instance_type,
-                "--SystemDisk.Size", str(int(vm_dsk_gb)), "--PriceUnit", "Hour")
+                *self._system_disk_args(vm_dsk_gb), "--PriceUnit", "Hour")
             return cloud_prices.alibaba_lines(answer, instance_type, int(vm_dsk_gb))
         except (LookupError, RuntimeError, OSError, ValueError, TypeError) as e:
             return [cloud_prices.line(cloud_prices.COMPUTE, instance_type, note=str(e))]
@@ -4554,9 +4593,13 @@ class AlibabaBackend(VMBackend):
 
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
-        config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None, **kwargs
+        config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None, data_disks=None,
+        **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
+        if len(data_disks or []) > self.MAX_DATA_DISKS:
+            die("VM '{}': extra_disks lists {} disks, and backend 'alibaba' attaches at most {} to one "
+                "instance".format(vm_name, len(data_disks), self.MAX_DATA_DISKS))
         # cloud_instance_type: explicit lab-JSON override. Bypasses _pick_instance_type() and uses
         # the given Alibaba Cloud InstanceType name verbatim.
         instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem, vm_name)
@@ -4571,7 +4614,8 @@ class AlibabaBackend(VMBackend):
                 "--InstanceName", vm_name,
                 "--SecurityGroupId", self.security_group_id,
                 "--VSwitchId", self.vswitch_id,
-                "--SystemDisk.Size", str(int(vm_dsk_gb)),
+                *self._system_disk_args(vm_dsk_gb),
+                *self._data_disk_args(data_disks),
                 "--UserData", user_data,
             )
         except RuntimeError as e:

@@ -120,6 +120,19 @@ check("GCP price: a balanced disk has its price, another type is unknown and say
       balanced["sku"] == "balanced persistent disk, 100 GiB" and abs(balanced["amount"] - 0.01) < 1e-9
       and other["sku"] == "ssd persistent disk, 100 GiB" and other["amount"] is None and "pd-ssd" in other["note"])
 
+# ── Alibaba Cloud ──────────────────────────────────────────────────────────────────────────────────────────────────
+ali = backends.AlibabaBackend.__new__(backends.AlibabaBackend)
+check("Alibaba: no class, only the system disk's size", ali._system_disk_args(40) == ["--SystemDisk.Size", "40"])
+for asked, made in (("standard", "cloud_efficiency"), ("ssd", "cloud_ssd"), ("fast", "cloud_essd")):
+    ali.disk_type = asked
+    check("Alibaba: {} is a {} system disk".format(asked, made),
+          ali._system_disk_args(40) == ["--SystemDisk.Size", "40", "--SystemDisk.Category", made])
+sent = []
+with mock.patch.object(ali, "_aliyun", side_effect=lambda *a: sent.append(a) or {}, create=True):
+    ali.hourly_cost(2, 4096, 40, cloud_instance_type="ecs.g7.large")
+check("Alibaba price: the system disk is priced as the class the lab asks for",
+      sent[0][sent[0].index("--SystemDisk.Category") + 1] == "cloud_essd")
+
 if failures:
     print("{} disk class check(s) failed".format(len(failures)))
     sys.exit(1)
