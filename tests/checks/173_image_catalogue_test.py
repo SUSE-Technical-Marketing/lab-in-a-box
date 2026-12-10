@@ -37,7 +37,11 @@ for name, entry in shipped["products"].items():
     kvm = entry["kvm"]
     check("shipped: '{}' names an x86_64 file".format(name), bool(kvm["file"].get("x86_64")))
     check("shipped: '{}' is downloaded with a checksum, or says where it comes from".format(name),
-          bool(kvm.get("url") and kvm.get("checksum")) != bool(kvm.get("obtain")))
+          bool((kvm.get("url") or kvm.get("index")) and kvm.get("checksum")) or bool(kvm.get("obtain")))
+    check("shipped: '{}' has an index only for a file pattern, over https".format(name),
+          "index" not in kvm or all("*" in f for f in kvm["file"].values())
+          and all(u.startswith("https://") for u in ([kvm["index"]] if isinstance(kvm["index"], str)
+                                                     else kvm["index"].values())))
 for name in ("sles15.7", "sles16", "slmicro6.1", "leap16", "rhel9", "rhel10", "centos7", "alma10", "rocky10",
              "ubuntu24.04", "debian13", "amazonlinux2023", "alinux3"):
     check("shipped: lists '{}'".format(name), name in shipped["products"])
@@ -104,6 +108,103 @@ check("checksum_algo: from the checksum file's name",
       and lc.checksum_algo("https://x/a.qcow2.sha256?x=sha512") == "sha256")
 for needle in ('$2=="("n")" && $3=="="', "not enough space in"):
     check("fetch script: handles {}".format(needle), needle in lc._FETCH_IMAGE_SCRIPT)
+
+# ── a product whose file is found on its publisher's index page ──────────────────────────────────────────────────
+AMAZON_PAGE = """<html><body><table>
+<tr><td><a href="../">../</a></td></tr>
+<tr><td><a href="SHA256SUMS">SHA256SUMS</a></td></tr>
+<tr><td><a href="SHA256SUMS.RSASSA_PKCS1_V1_5_SHA_256">signature</a></td></tr>
+<tr><td><a href="al2023-kvm-2023.9.1-kernel-6.1-x86_64.xfs.gpt.qcow2">old</a></td></tr>
+<tr><td><a href="al2023-kvm-2023.12.2-kernel-6.1-x86_64.xfs.gpt.qcow2">new</a></td></tr>
+<tr><td><a href="http://plain.example/al2023-kvm-2099.1.1-kernel-6.1-x86_64.xfs.gpt.qcow2">not https</a></td></tr>
+<tr><td><a href="al2023-kvm-2099;rm -rf-x86_64.xfs.gpt.qcow2">not a plain name</a></td></tr>
+</table></body></html>"""
+ALIBABA_PAGE = """<a target="_blank" href="https://files.example/aliyun_3_x64_20G_nocloud_alibase_20261119.vhd">vhd</a>
+<a target="_blank" href="https://files.example/aliyun_3_x64_20G_nocloud_alibase_20261119.qcow2">qcow2</a>
+<a target="_blank" href="https://files.example/aliyun_3_arm64_20G_nocloud_alibase_20261119.qcow2">arm</a>
+<a href="https://files.example/ALINUX3-SHA256SUM-20261119">SHA256SUM</a>"""
+read_pages = []
+
+
+def _page(final_url, text):
+    def read(url):
+        read_pages.append(url)
+        return final_url, text
+    return read
+
+
+def _error_of(call):
+    try:
+        call()
+    except RuntimeError as e:
+        return str(e)
+    return ""
+
+
+amazon = ic.kvm_image("amazonlinux2023")
+check("kvm_image: an indexed product is a pattern with its index page and checksum name, and no URL yet",
+      amazon.is_pattern and amazon.url == "" and amazon.checksum_url == "" and amazon.index_checksum == "SHA256SUMS"
+      and amazon.index == "https://cdn.amazonlinux.com/al2023/os-images/latest/kvm/"
+      and ic.kvm_image("amazonlinux2023", "arm64").index.endswith("/latest/kvm-arm64/"))
+check("kvm_image: a product without an index has none",
+      rhel.index == "" and deb.index == "" and deb.index_checksum == "")
+ic.forget()
+with mock.patch.object(ic, "read_page", _page("https://cdn.example/os-images/2023.12.2/kvm/", AMAZON_PAGE)):
+    newest = ic.published(amazon)
+    ic.published(amazon)
+check("published: the newest matching link, relative to where the index redirected, with the checksum file's link",
+      newest.file == "al2023-kvm-2023.12.2-kernel-6.1-x86_64.xfs.gpt.qcow2" and not newest.is_pattern
+      and newest.url == "https://cdn.example/os-images/2023.12.2/kvm/" + newest.file
+      and newest.checksum_url == "https://cdn.example/os-images/2023.12.2/kvm/SHA256SUMS")
+check("published: a link that is not https or not a plain file name is never taken", "2099" not in newest.file)
+check("published: one request per index and process", read_pages == [amazon.index])
+ic.forget()
+with mock.patch.object(ic, "read_page", _page("https://mirror.example/alinux/3/image/", ALIBABA_PAGE)):
+    ali = ic.published(ic.kvm_image("alinux3"))
+    ali_arm = ic.published(ic.kvm_image("alinux3", "arm64"))
+check("published: links to another host and a checksum file found by pattern",
+      ali.url == "https://files.example/aliyun_3_x64_20G_nocloud_alibase_20261119.qcow2"
+      and ali.checksum_url == "https://files.example/ALINUX3-SHA256SUM-20261119"
+      and ali_arm.file == "aliyun_3_arm64_20G_nocloud_alibase_20261119.qcow2")
+check("published: its result passes the checks every image download goes through",
+      lc.image_source_issues("x", ali.file, ali.url, "", ali.checksum_url) == []
+      and lc.image_source_issues("x", newest.file, newest.url, "", newest.checksum_url) == [])
+for label, page, word in (("no image", "<a href='SHA256SUMS'>s</a>", "no image named like"),
+                          ("no checksum file", "<a href='al2023-kvm-1-x86_64.xfs.gpt.qcow2'>i</a>",
+                           "no checksum file named like SHA256SUMS")):
+    ic.forget()
+    with mock.patch.object(ic, "read_page", _page("https://cdn.example/kvm/", page)):
+        message = _error_of(lambda: ic.published(amazon))
+    check("published: a page with {} is an error naming what is missing".format(label), word in message)
+ic.forget()
+check("read_page: refuses an index that is not https",
+      "https://" in _error_of(lambda: ic.read_page("http://cdn.example/kvm/")))
+
+
+def _unreachable(url):
+    raise RuntimeError("could not read the image index {}: timed out".format(url))
+
+
+indexed_lab = {"common": {"SOURCE_IMAGE": "amazonlinux2023"}, "nodes": {"a": {}, "b": {"VM_ARCH": "arm64"}}}
+warnings = []
+with mock.patch.object(ic, "read_page", _page("https://cdn.example/os-images/2023.12.2/kvm/", AMAZON_PAGE)), \
+        mock.patch.object(backends, "warn", warnings.append):
+    backends.apply_image_catalogue(indexed_lab, {})
+check("apply_image_catalogue: an indexed product becomes the published file's URL and checksum URL",
+      indexed_lab["nodes"]["a"]["SOURCE_IMAGE"] == newest.url
+      and indexed_lab["nodes"]["a"]["SOURCE_SHA256"] == newest.checksum_url)
+check("apply_image_catalogue: an architecture the index lists no image for keeps the product name, with a warning",
+      "SOURCE_IMAGE" not in indexed_lab["nodes"]["b"] and len(warnings) == 1
+      and "nodes.b" in warnings[0] and "already on the hypervisor" in warnings[0])
+ic.forget()
+offline_lab = {"common": {"SOURCE_IMAGE": "alinux3"}, "nodes": {"a": {}}}
+warnings = []
+with mock.patch.object(ic, "read_page", _unreachable), mock.patch.object(backends, "warn", warnings.append):
+    backends.apply_image_catalogue(offline_lab, {})
+check("apply_image_catalogue: an index that cannot be read leaves the product to the file on the hypervisor",
+      "SOURCE_IMAGE" not in offline_lab["nodes"]["a"] and "SOURCE_SHA256" not in offline_lab["nodes"]["a"]
+      and len(warnings) == 1 and "timed out" in warnings[0])
+ic.forget()
 
 # ── a lab's nodes get what the catalogue knows ─────────────────────────────────────────────────────────────────────
 check("deploy: a default with its supported values, a plain default, and nothing for an unknown product or target",

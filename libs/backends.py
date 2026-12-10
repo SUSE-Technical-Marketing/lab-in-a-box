@@ -30,7 +30,7 @@ import locations
 import dns_zone
 import primary
 import services
-from lab_creation import _RED, _RESET, log, die
+from lab_creation import _RED, _RESET, log, die, warn
 import lab_creation as _lc
 from backend_base import (
     _read_conflict_confirmation, _parse_sku_table, _poll_for_ip, _cloud_no_mac, _mac_lock, POWER_POLL_SECONDS,
@@ -600,8 +600,10 @@ def apply_image_catalogue(definition: dict, config: dict) -> None:
         A value the lab does set is kept, and refused when the product does not support it on that target.
       * Where its image comes from. On a KVM hypervisor, a product the catalogue can download becomes the image's
         URL in SOURCE_IMAGE with its checksum URL in SOURCE_SHA256, which is what downloads, verifies and checks a
-        base image everywhere else. A product that is not downloadable keeps its name and is found by its file
-        pattern when the VM is created.
+        base image everywhere else. A product whose file name changes with every release is looked up on its
+        publisher's index page first (image_catalogue.published()), from this machine; when that fails, a warning
+        says so and the product is treated as not downloadable. A product that is not downloadable keeps its name
+        and is found by its file pattern when the VM is created.
 
     Existing nodes, Harvester cluster nodes and nodes whose backend cannot be decided are left alone. Dies listing
     every unsupported value.
@@ -633,6 +635,12 @@ def apply_image_catalogue(definition: dict, config: dict) -> None:
                     vm_name, key, value, product, target, ", ".join(repr(v) for v in supported)))
         arch = str(node.get("VM_ARCH") or common.get("VM_ARCH") or VMBackend.DEFAULT_ARCH)
         found = image_catalogue.kvm_image(product, arch) if backend_name in HYPERVISOR_BACKEND_NAMES else None
+        if found and found.index:
+            try:
+                found = image_catalogue.published(found)
+            except RuntimeError as e:
+                warn("nodes.{}: {}; using the newest image of '{}' already on the hypervisor".format(
+                    vm_name, e, product))
         if found and found.url:
             node.update(SOURCE_IMAGE=found.url, SOURCE_SHA256=found.checksum_url)
         definition["nodes"][vm_name] = node

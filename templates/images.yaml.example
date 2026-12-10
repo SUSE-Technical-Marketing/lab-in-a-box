@@ -1,11 +1,11 @@
-# Schema version: 1.2
+# Schema version: 1.3
 #
 # /etc/lab_creation/images.yaml: this site's own image catalogue. It says what a product name in a lab's SOURCE_IMAGE
 # ("sles16", "debian13") is on each target, so a lab names an operating system and never a file or an image ID.
 #
 # The products lab-in-a-box ships are in /usr/share/lab_creation/images.json. This file adds products and replaces,
 # for a product it names, only the targets it names: a product below that sets "kvm" keeps the shipped "aws".
-schema_version: "1.2"
+schema_version: "1.3"
 products:
   # A product downloaded from its publisher when the hypervisor does not have it yet.
   debian13:
@@ -30,6 +30,22 @@ products:
       deploy:
         config_method: cloud-init
         network_renderer: networkd
+  # A product whose file name changes with every release: "index" is the https page of its publisher that links to the
+  # file (one string, or one per architecture). "file" is a pattern, the newest link that matches is downloaded, and
+  # "checksum" is the name or pattern of the checksum file among the same page's links. The page is read from the
+  # automation node when a lab is created. When it cannot be read, the newest matching file already in ISO_LOC is
+  # used, and "obtain" is shown when there is none.
+  amazonlinux2023:
+    label: Amazon Linux 2023
+    kvm:
+      file:
+        x86_64: "al2023-kvm-*-x86_64.xfs.gpt.qcow2"
+      index:
+        x86_64: https://cdn.amazonlinux.com/al2023/os-images/latest/kvm/
+      checksum: SHA256SUMS
+      obtain: https://cdn.amazonlinux.com/al2023/os-images/latest/
+      deploy:
+        config_method: cloud-init
   # A product that needs an account to download: no url. The file name is a pattern, and the newest file that matches
   # is used. "obtain" is shown when no file matches.
   rhel9:

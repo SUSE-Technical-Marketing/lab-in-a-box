@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "products": {
     "sles": {
       "label": "the newest SUSE Linux Enterprise Server, any version (BYOS)",
@@ -516,6 +516,11 @@
           "x86_64": "al2023-kvm-*-x86_64.xfs.gpt.qcow2",
           "arm64": "al2023-kvm-*-arm64.xfs.gpt.qcow2"
         },
+        "index": {
+          "x86_64": "https://cdn.amazonlinux.com/al2023/os-images/latest/kvm/",
+          "arm64": "https://cdn.amazonlinux.com/al2023/os-images/latest/kvm-arm64/"
+        },
+        "checksum": "SHA256SUMS",
         "obtain": "https://cdn.amazonlinux.com/al2023/os-images/latest/",
         "deploy": {
           "config_method": {
@@ -548,9 +553,11 @@
       ],
       "kvm": {
         "file": {
-          "x86_64": "aliyun_3_x86_64_*.qcow2",
-          "arm64": "aliyun_3_aarch64_*.qcow2"
+          "x86_64": "aliyun_3_x64_*.qcow2",
+          "arm64": "aliyun_3_arm64_*.qcow2"
         },
+        "index": "https://mirrors.aliyun.com/alinux/3/image/",
+        "checksum": "ALINUX3-SHA256SUM-*",
         "obtain": "https://mirrors.aliyun.com/alinux/3/image/",
         "deploy": {
           "config_method": {

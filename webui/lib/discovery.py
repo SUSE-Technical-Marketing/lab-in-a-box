@@ -261,7 +261,7 @@ def _on_kvm(product, files):
     present = any(fnmatch.fnmatch(name, found.file) for name in files) if found.is_pattern else found.file in files
     if present:
         return "KVM: on a hypervisor"
-    if found.url:
+    if found.url or found.index:
         return "KVM: downloaded automatically"
     return "KVM: needs a file you provide"
 

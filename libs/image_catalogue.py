@@ -20,6 +20,10 @@ word of every group) and one block per target, named after the backend ("kvm" fo
         url       the directory the file is downloaded from when it is not there (a string, or one per architecture)
         checksum  the checksum file in that directory, or a full URL; "{file}" stands for the file name
         obtain    where an operator gets a file that cannot be downloaded without an account
+        index     for a file whose name changes with every release: the https page of its publisher that links to
+                  it (a string, or one per architecture). "file" is then a shell pattern, the newest link that
+                  matches is downloaded, and "checksum" is the name or pattern of the checksum file among the same
+                  page's links. Read when a lab is created, never when one is validated.
   any other cloud
         image     the provider's own name for the image (a slug, a family, a template name or an ID), as one string
                   or per architecture
@@ -32,6 +36,7 @@ word of every group) and one block per target, named after the backend ("kvm" fo
     products()                  -> every product, merged
     product_names()             -> product name -> label
     kvm_image(product, arch)    -> KvmImage, or None when the name is no product with a kvm block
+    published(found)            -> a KvmImage with an "index", as the file its publisher's page links to now
     deploy(product, target)     -> lab parameter -> (default, supported values) on that target
     cloud_image(product, target, arch)  -> the provider's image name, "" when the catalogue has none
     forget()                    -> read the files again on the next use
@@ -43,13 +48,19 @@ word of every group) and one block per target, named after the backend ("kvm" fo
 
 __version__ = "__LABVERSION__"
 
+import fnmatch
 import json
 import os
+import posixpath
 import re
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import namedtuple
+from html.parser import HTMLParser
 from pathlib import Path
 
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.3"
 SHIPPED_PATHS = (Path("/usr/share/lab_creation/images.json"),
                  Path(__file__).resolve().parents[1] / "templates" / "images.json")
 OPERATOR_PATH = "/etc/lab_creation/images.yaml"
@@ -60,10 +71,18 @@ _LICENSING_SUFFIX = re.compile(r"-(byos|payg)$")
 _PATTERN_CHARS = re.compile(r"[*?\[]")
 
 # One product's image on a KVM hypervisor. `file` is a file name, or a shell pattern when `is_pattern`; `url` and
-# `checksum_url` are "" for an image that is not downloaded; `obtain` says where such a file comes from.
-KvmImage = namedtuple("KvmImage", "product file is_pattern url checksum_url obtain")
+# `checksum_url` are "" for an image that is not downloaded; `obtain` says where such a file comes from. `index` is
+# the page that links to the newest file matching `file` and to the checksum file matching `index_checksum`, both ""
+# for a product without one (published() resolves them).
+KvmImage = namedtuple("KvmImage", "product file is_pattern url checksum_url obtain index index_checksum")
+
+# What a link of an index page may be named to be taken as an image or checksum file.
+_LINKED_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+INDEX_TIMEOUT = 30
+INDEX_MAX_BYTES = 2 * 1024 * 1024
 
 _cache = {}
+_published = {}
 
 
 def operator_path() -> Path:
@@ -81,8 +100,9 @@ def _shipped() -> dict:
 
 
 def forget() -> None:
-    """Drop what was read, so the next use reads the catalogue files again."""
+    """Drop what was read, so the next use reads the catalogue files and the index pages again."""
     _cache.clear()
+    _published.clear()
 
 
 def _yaml_products(path: Path) -> dict:
@@ -184,4 +204,74 @@ def kvm_image(product: str, arch: str = "x86_64"):
         url = base + file_name
         checksum = _for_arch(block.get("checksum"), arch).replace("{file}", file_name)
         checksum_url = checksum if "://" in checksum else (base + checksum if checksum else "")
-    return KvmImage(name, file_name, is_pattern, url, checksum_url, str(block.get("obtain") or ""))
+    index = _for_arch(block.get("index"), arch) if is_pattern else ""
+    return KvmImage(name, file_name, is_pattern, url, checksum_url, str(block.get("obtain") or ""), index,
+                    _for_arch(block.get("checksum"), arch) if index else "")
+
+
+class _Links(HTMLParser):
+    """Collects the href of every <a> of a page in `hrefs`."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hrefs = []
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        if tag == "a":
+            self.hrefs.extend(value for key, value in attrs if key == "href" and value)
+
+
+def read_page(url: str) -> tuple:
+    """(final URL, text) of https page `url`, redirects followed; RuntimeError when it cannot be read."""
+    if not url.startswith("https://"):
+        raise RuntimeError("an image index must be an https:// URL (got '{}')".format(url))
+    try:
+        with urllib.request.urlopen(url, timeout=INDEX_TIMEOUT) as response:
+            return response.geturl(), response.read(INDEX_MAX_BYTES).decode("utf-8", "replace")
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise RuntimeError("could not read the image index {}: {}".format(url, e))
+
+
+def _linked_files(page_url: str, text: str) -> dict:
+    """File name -> https URL for every link of page `text` (read from `page_url`) to a plainly named file."""
+    parser = _Links()
+    parser.feed(text)
+    links = {}
+    for href in parser.hrefs:
+        link = urllib.parse.urljoin(page_url, href)
+        name = posixpath.basename(urllib.parse.urlsplit(link).path)
+        if link.startswith("https://") and _LINKED_FILE.match(name):
+            links[name] = link
+    return links
+
+
+def _release_order(name: str) -> list:
+    """A sort key that orders file names by the numbers in them as numbers: "2023.9" before "2023.12"."""
+    return [(1, int(part), "") if part.isdigit() else (0, 0, part) for part in re.split(r"(\d+)", name)]
+
+
+def published(found: KvmImage) -> KvmImage:
+    """
+    `found`, a KvmImage with an `index`, as the file its publisher lists now: `file` is the newest of the links of the
+    index page that match the pattern (the numbers in a name compared as numbers), `url` that link and `checksum_url` the link matching
+    `index_checksum`. Makes one request per index and process (forget() asks again). RuntimeError when the page
+    cannot be read or links to no such image or checksum file.
+    """
+    key = (found.index, found.file, found.index_checksum)
+    if key not in _published:
+        try:
+            links = _linked_files(*read_page(found.index))
+            files = sorted((name for name in links if fnmatch.fnmatchcase(name, found.file)), key=_release_order)
+            sums = sorted((name for name in links if fnmatch.fnmatchcase(name, found.index_checksum)),
+                          key=_release_order)
+            if not files or not sums:
+                raise RuntimeError("the image index {} links to no {} named like {}".format(
+                    found.index, "checksum file" if files else "image",
+                    found.index_checksum if files else found.file))
+            _published[key] = (files[-1], links[files[-1]], links[sums[-1]])
+        except RuntimeError as e:
+            _published[key] = str(e)
+    result = _published[key]
+    if isinstance(result, str):
+        raise RuntimeError(result)
+    return found._replace(file=result[0], is_pattern=False, url=result[1], checksum_url=result[2])

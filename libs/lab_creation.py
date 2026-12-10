@@ -909,8 +909,13 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             )
             if test.returncode != 0 and is_pattern:
                 import image_catalogue
+                found = image_catalogue.kvm_image(product, arch or "x86_64")
+                if found.index:
+                    warn("{}: no image of '{}' yet at {}:{} — setup_lab.py downloads the newest from {}".format(
+                        label, product, host, iso_loc, found.index))
+                    return
                 err("{}: no image of '{}' at {}:{} — put a file named like {} there (from {})".format(
-                    label, product, host, iso_loc, img, image_catalogue.kvm_image(product, arch or "x86_64").obtain or "its vendor"))
+                    label, product, host, iso_loc, img, found.obtain or "its vendor"))
                 return
             if test.returncode != 0 and img in downloadable:
                 warn("{}: image '{}' not yet at {}:{}/{} — setup_lab.py downloads it".format(
