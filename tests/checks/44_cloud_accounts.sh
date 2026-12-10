@@ -3,6 +3,7 @@
 # backends.resolve_cloud_account / effective_backend_name / get_backend, and
 # ensure_cloud_dns_vm's per-account DNS VM name. Independent container — see
 # tests/run_tests.sh.
+# Its test uses tests/checks/backend_patch.py.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit
 

@@ -12,6 +12,8 @@ sys.path.insert(0, str(_REPO / "libs"))
 sys.path.insert(0, str(_REPO / "scripts"))
 
 import backends            # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import aws_catalog  # noqa: E402
 import cloud_prices        # noqa: E402
 import lab_cost            # noqa: E402
 import lab_schema_base     # noqa: E402
@@ -78,7 +80,7 @@ check("AWS: the root volume, then one volume per extra disk, each removed with t
           {"DeviceName": "/dev/sdh", "Ebs": {"VolumeSize": 50, "VolumeType": "gp3", "DeleteOnTermination": True}}])
 check("AWS: a node without extra disks has its root volume only",
       [m["DeviceName"] for m in aws._block_device_mappings("/dev/xvda", 40, None)] == ["/dev/xvda"])
-with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
+with patch_backends("die", side_effect=SystemExit("died")) as died:
     try:
         aws.create_vm("vm", 2, 4096, 40, None, config_method="cloud-init", data_disks=[{"size": 1}] * 12)
     except SystemExit:
@@ -86,7 +88,7 @@ with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
     check("AWS: more disks than one instance can be given are refused before anything is created",
           died.call_count == 1 and "at most 11" in died.call_args[0][0])
 cloud_prices._CACHE.clear()
-with mock.patch.object(backends.aws_catalog, "ebs_gb_month_price", side_effect=lambda r, g, t: {"gp3": 0.08,
+with mock.patch.object(aws_catalog, "ebs_gb_month_price", side_effect=lambda r, g, t: {"gp3": 0.08,
                                                                                                "io2": 0.125}[t]), \
         mock.patch.object(aws, "_aws", create=True):
     priced = aws.data_disks_cost(asked, 2, 4096)
@@ -123,8 +125,8 @@ kvm = backends.LibvirtBackend.__new__(backends.LibvirtBackend)
 kvm.vm_img_loc, kvm.remote_host, kvm.lab_setup_path, kvm.virt_srv = "/images", "kvm1", "/srv", "qemu:///system"
 calls = []
 with mock.patch.object(kvm, "_virt_install", side_effect=lambda *a, **k: calls.append(a) or mock.Mock(returncode=0)), \
-        mock.patch.object(kvm, "_graphics", return_value="vnc"), mock.patch.object(backends, "ssh_run"), \
-        mock.patch.object(backends, "log"):
+        mock.patch.object(kvm, "_graphics", return_value="vnc"), patch_backends("ssh_run"), \
+        patch_backends("log"):
     kvm.create_vm("vm1", "2", "4096", "40", "network=default", config_method="virt_customize",
                   data_disks=[{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
     kvm.create_vm("vm2", "2", "4096", "40", "network=default", config_method="virt_customize")
@@ -189,7 +191,7 @@ with mock.patch.object(ali, "_aliyun", return_value={"PriceInfo": {"Price": {"Tr
 check("Alibaba price: an answer that does not itemise them is unknown, never a guess",
       unknown[0]["amount"] is None and "itemise" in unknown[0]["note"]
       and ali.data_disks_cost([], 2, 4096) == [])
-with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
+with patch_backends("die", side_effect=SystemExit("died")) as died:
     try:
         ali.create_vm("vm", 2, 4096, 40, None, config_method="cloud-init", data_disks=[{"size": 20}] * 17)
     except SystemExit:
@@ -240,7 +242,7 @@ def hetzner_api(method, path, body=None):
 
 
 with mock.patch.object(hz, "_api", side_effect=hetzner_api, create=True), \
-        mock.patch.object(hz, "_pick_server_type", return_value="cx22"), mock.patch.object(backends, "log"):
+        mock.patch.object(hz, "_pick_server_type", return_value="cx22"), patch_backends("log"):
     hz.create_vm("n1.lab", 2, 4096, 40, None, config_method="cloud-init", iso_image="img",
                  data_disks=[{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
 check("Hetzner: after the server, one Volume per extra disk, created for that server and not mounted",
@@ -249,7 +251,7 @@ check("Hetzner: after the server, one Volume per extra disk, created for that se
           ("POST", "/volumes", {"name": "n1-lab-data2", "size": 50, "server": 7, "automount": False})]
       and calls[0][1] == "/servers")
 calls.clear()
-with mock.patch.object(hz, "_api", side_effect=hetzner_api, create=True), mock.patch.object(backends, "log"):
+with mock.patch.object(hz, "_api", side_effect=hetzner_api, create=True), patch_backends("log"):
     hz.delete_vm("n1.lab")
 changes = [(m, p) for m, p, _b in calls if m != "GET"]
 check("Hetzner: deleting the VM detaches its attached Volumes, deletes the server, then every Volume",
@@ -291,9 +293,9 @@ def exo_cli(*args, **kwargs):
     return None
 
 
-with mock.patch.object(exo, "_exo", side_effect=exo_cli), mock.patch.object(backends, "log"), \
+with mock.patch.object(exo, "_exo", side_effect=exo_cli), patch_backends("log"), \
         mock.patch.object(exo, "_pick_instance_type", return_value="standard.medium"), \
-        mock.patch.object(backends, "_poll_for_ip", return_value="192.0.2.9"), \
+        patch_backends("_poll_for_ip", return_value="192.0.2.9"), \
         mock.patch.object(exo, "get_ip", return_value="192.0.2.9"):
     exo.create_vm("n1.lab", 2, 4096, 40, None, config_method="cloud-init", iso_image="img",
                   data_disks=[{"size": 200, "type": "", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
@@ -305,7 +307,7 @@ check("Exoscale: after the instance, each extra disk is created and attached to 
                   ("compute", "block-storage", "attach", "n1-lab-data2", "n1.lab")]
       and ran[0][:3] == ("compute", "instance", "create"))
 ran.clear()
-with mock.patch.object(exo, "_exo", side_effect=exo_cli), mock.patch.object(backends, "log"), \
+with mock.patch.object(exo, "_exo", side_effect=exo_cli), patch_backends("log"), \
         mock.patch.object(exo, "vm_exists", return_value=True):
     exo.delete_vm("n1.lab")
 check("Exoscale: deleting the VM deletes the instance, then its own volumes and no other",
@@ -337,9 +339,9 @@ def ovh_api(method, path, body=None):
     return None
 
 
-with mock.patch.object(ovh, "_api", side_effect=ovh_api), mock.patch.object(backends, "log"), \
+with mock.patch.object(ovh, "_api", side_effect=ovh_api), patch_backends("log"), \
         mock.patch.object(ovh, "_pick_flavor", return_value="flavor"), \
-        mock.patch.object(backends, "_poll_for_ip", return_value="192.0.2.8"):
+        patch_backends("_poll_for_ip", return_value="192.0.2.8"):
     ovh.create_vm("n1.lab", 2, 4096, 40, None, config_method="cloud-init", iso_image="img",
                   data_disks=[{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
 check("OVHcloud: after the instance, one volume per extra disk of its class's type, attached once available",
@@ -353,7 +355,7 @@ check("OVHcloud: after the instance, one volume per extra disk of its class's ty
       and sent.index(("GET", "/cloud/project/proj/volume/new1", None))
       < sent.index(("POST", "/cloud/project/proj/volume/new1/attach", {"instanceId": "i7"})))
 sent.clear()
-with mock.patch.object(ovh, "_api", side_effect=ovh_api), mock.patch.object(backends, "log"):
+with mock.patch.object(ovh, "_api", side_effect=ovh_api), patch_backends("log"):
     ovh.delete_vm("n1.lab")
 check("OVHcloud: deleting the VM detaches its volumes, deletes the instance, then its own volumes and no other",
       [(m, p, b) for m, p, b in sent if m != "GET"] == [

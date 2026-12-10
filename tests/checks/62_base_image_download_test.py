@@ -15,6 +15,7 @@ sys.path.insert(0, str(_REPO / "libs"))
 sys.path.insert(0, str(_REPO / "scripts"))
 
 import backends  # noqa: E402
+import backend_libvirt  # noqa: E402
 import lab_creation as lc  # noqa: E402
 import primary  # noqa: E402
 import setup_lab  # noqa: E402
@@ -189,7 +190,7 @@ fetched, ran = [], []
 real_fetch = lc.fetch_source_image
 lc.fetch_source_image = lambda host, iso_loc, image, url, sha, sha_url: fetched.append(
     (host, iso_loc, image, url, sha, sha_url)) or "cached"
-backends.ssh_run = lambda host, cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", "")
+backend_libvirt.ssh_run = lambda host, cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", "")
 backend = backends.LibvirtBackend("qemu+ssh://root@kvm1/system", remote_host="kvm1", iso_loc="/srv/sources",
                                   vm_img_loc="/var/lib/libvirt/images")
 backend.copy_vm_image("https://x/leap.qcow2", "n.lab", "20", source_sha256="https://x/leap.qcow2.sha256")

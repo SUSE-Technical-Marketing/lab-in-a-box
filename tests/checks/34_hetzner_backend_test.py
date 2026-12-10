@@ -15,6 +15,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import urllib.request  # noqa: E402
 
 failures = []
 
@@ -41,7 +43,7 @@ class _FakeResponse(object):
 
 # ── resolve(): HETZNER_TOKEN is mandatory, dies clearly without it ─────────
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends.HetznerBackend.resolve({}, "vm1", {}, False)
     except SystemExit:
@@ -65,7 +67,7 @@ for method_name, args in (
     ("push_provisioning_files", ("vm1",)),
 ):
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             getattr(backend, method_name)(*args, config_method="")
@@ -77,7 +79,7 @@ for method_name, args in (
           any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -85,7 +87,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("SOURCE_IMAGE" in m for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("ubuntu-24.04", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real image name with config_method=cloud-init", ok[0])
@@ -124,7 +126,7 @@ check("_pick_server_type() picks the smallest sufficient SKU (2 vCPU / 2048 MiB)
 check("_pick_server_type() steps up when memory needs more than cores would suggest",
       backend._pick_server_type(2, 16384, 20, "vm1") == "cx42")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend._pick_server_type(999, 999999, 20, "vm1")
     except SystemExit:
@@ -134,29 +136,29 @@ check("_pick_server_type() dies clearly when nothing in the table is big enough"
 
 
 # ── vm_exists() / _find_server(): GET /servers?name=... ────────────────────
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": [{"id": 42, "status": "running"}]})) as m_open:
     check("vm_exists() returns True when the API lists a matching server", backend.vm_exists("vm1") is True)
     called_url = m_open.call_args[0][0].full_url
     check("vm_exists() queries /servers?name=<vm>", "/servers?name=vm1" in called_url)
 
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
+with mock.patch.object(urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
     check("vm_exists() returns False when the API lists no matching server", backend.vm_exists("vm1") is False)
 
 
 # ── get_ip(): public_net.ipv4.ip, None if unassigned/nonexistent ──────────
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": [{"public_net": {"ipv4": {"ip": "203.0.113.7"}}}]})):
     check("get_ip() returns the real public IPv4", backend.get_ip("vm1") == "203.0.113.7")
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": [{"public_net": {"ipv4": None}}]})):
     check("get_ip() returns None when no IPv4 is assigned yet", backend.get_ip("vm1") is None)
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
+with mock.patch.object(urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
     check("get_ip() returns None when the server doesn't exist", backend.get_ip("vm1") is None)
 
 
 # ── delete_vm(): idempotent when the server is already gone ────────────────
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})) as m_open:
+with mock.patch.object(urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})) as m_open:
     backend.delete_vm("vm1")  # must not raise/die
     check("delete_vm() only calls GET (no DELETE) when the server and its volumes don't exist",
           [call[0][0].get_method() for call in m_open.call_args_list] == ["GET", "GET"])
@@ -177,7 +179,7 @@ def _fake_urlopen(req, timeout=30):
                                       "public_net": {"ipv4": {"ip": "203.0.113.5"}}}})
 
 
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_urlopen):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
     returned_ip = b3.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="ubuntu-24.04")
 
 check("create_vm() sends the real image name", captured["body"].get("image") == "ubuntu-24.04")
@@ -191,7 +193,7 @@ check("create_vm() returns the real IP from the create response's own public_net
 
 b4 = backends.HetznerBackend("tok123", location="nbg1")
 b4._user_data_by_vm["vm1"] = ""
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_urlopen):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
     b4.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="ubuntu-24.04")
 check("create_vm() sends location when one was configured", captured["body"].get("location") == "nbg1")
 
@@ -201,7 +203,7 @@ check("create_vm() sends location when one was configured", captured["body"].get
 # README's Compute backends table.
 b5 = backends.HetznerBackend("tok123")
 b5._user_data_by_vm["vm1"] = ""
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_urlopen):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
     # cpu/mem here would normally pick "cx22" — cloud_instance_type must win regardless.
     b5.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="ubuntu-24.04",
                   cloud_instance_type="cpx51")
@@ -221,7 +223,7 @@ picked = b6._pick_server_type(1, 2048, 20, "vm1")
 check("_pick_server_type() picks from the overridden table when server_types is set",
       picked == "tiny")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         # 32 vCPU fits plenty of entries in the real built-in SERVER_TYPES table, but NOT in
         # this override (max 16 cores) — a full replacement, not a merge, so this must fail to

@@ -791,7 +791,7 @@ def phase_create_vms(definition, config, defaults, lab_file, keep, parallel=0):
 
     parallel=N runs up to N nodes at once, through a thread pool. These are I/O-bound SSH and subprocess calls, so threads are enough. The
     shared state that the workers touch is protected. DNS zone-file writes use libs/services.py's _dns_lock, and MAC generation and conflict
-    resolution use libs/backends.py's _mac_lock. Each lock is held for the whole critical section. Each worker has its own log prefix (see
+    resolution use libs/backend_base.py's _mac_lock. Each lock is held for the whole critical section. Each worker has its own log prefix (see
     _create_one_vm()).
 
     The result list is not locked. list.append is atomic under the GIL, so no lock is needed there.

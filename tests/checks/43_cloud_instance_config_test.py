@@ -14,6 +14,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 
 failures = []
 
@@ -47,7 +48,7 @@ check("_parse_sku_table() accepts a fractional mem_gb value", result == [("small
 
 # ── _parse_sku_table(): malformed entries die with a clear, specific message ──
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends._parse_sku_table("t3.medium:2", "TEST_KEY")  # missing the third field
     except SystemExit:
@@ -56,7 +57,7 @@ check("_parse_sku_table() dies clearly on an entry missing a field, naming the r
       any("TEST_KEY" in m and "t3.medium:2" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends._parse_sku_table("t3.medium:two:4", "TEST_KEY")  # non-numeric cores
     except SystemExit:
@@ -65,7 +66,7 @@ check("_parse_sku_table() dies clearly on a non-numeric cores field",
       any("TEST_KEY" in m and "non-numeric" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends._parse_sku_table("   ,   ", "TEST_KEY")  # only blank/whitespace entries
     except SystemExit:

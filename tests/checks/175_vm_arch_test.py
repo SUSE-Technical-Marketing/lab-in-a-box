@@ -11,6 +11,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends            # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import cloud_images  # noqa: E402
 import lab_creation as lc  # noqa: E402
 import lab_schema_base     # noqa: E402
 
@@ -25,7 +27,7 @@ def check(desc, cond):
 
 def dies(call):
     """The message `call` dies with, "" when it returns."""
-    with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
+    with patch_backends("die", side_effect=SystemExit("died")) as died:
         try:
             call()
         except SystemExit:
@@ -95,20 +97,20 @@ with mock.patch.object(aws, "_ensure_internet_gateway"), mock.patch.object(aws, 
                                          cloud_instance_type="m6a.large", iso_image="ami-1"))
 check("AWS: a cloud_instance_type of another architecture than VM_ARCH is refused",
       "VM_ARCH is 'arm64'" in message and "m6a.large" in message and "x86_64" in message)
-with mock.patch.object(backends.cloud_images, "aws_product_image", return_value="ami-arm") as product:
+with mock.patch.object(cloud_images, "aws_product_image", return_value="ami-arm") as product:
     aws.resolve_image_name("ubuntu24.04", instance_type="")
     check("AWS: the image is the one of the lab's architecture", product.call_args[0][1] == "arm64")
 
 # ── KVM: the host's own architecture ───────────────────────────────────────────────────────────────────────────────
 kvm = backends.LibvirtBackend.__new__(backends.LibvirtBackend)
 kvm.remote_host = "kvm1"
-with mock.patch.object(backends, "ssh_run") as ssh:
+with patch_backends("ssh_run") as ssh:
     kvm._require_host_arch("n")
     check("KVM: the host is not asked when the lab names no architecture", not ssh.called)
 kvm.arch = "arm64"
-with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="aarch64\n")):
+with patch_backends("ssh_run", return_value=mock.Mock(stdout="aarch64\n")):
     check("KVM: an arm64 host (aarch64) takes an arm64 node", dies(lambda: kvm._require_host_arch("n")) == "")
-with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="x86_64\n")):
+with patch_backends("ssh_run", return_value=mock.Mock(stdout="x86_64\n")):
     message = dies(lambda: kvm._require_host_arch("n"))
     check("KVM: a host of another architecture refuses the node, naming both",
           "VM_ARCH is 'arm64'" in message and "kvm1 is x86_64" in message)

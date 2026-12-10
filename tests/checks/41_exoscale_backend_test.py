@@ -17,6 +17,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import subprocess  # noqa: E402
 
 failures = []
 
@@ -41,7 +43,7 @@ _FULL_CONFIG = {
 for missing_key in _FULL_CONFIG:
     partial = {k: v for k, v in _FULL_CONFIG.items() if k != missing_key}
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             backends.ExoscaleBackend.resolve({}, "vm1", partial, False)
@@ -59,7 +61,7 @@ backend = backends.ExoscaleBackend("exokey", "exosecret", "ch-gva-2")
 
 # ── config_method / SOURCE_IMAGE enforcement (same shape as the other backends) ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("tpl-1", "vm1", 40, config_method="")
     except SystemExit:
@@ -67,7 +69,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on config_method != cloud-init", any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -75,7 +77,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("SOURCE_IMAGE" in m for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("tpl-1", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real template ID with config_method=cloud-init", ok[0])
@@ -93,7 +95,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
           b2._userdata_path_by_vm.get("vm1") == str(userdata_file))
 
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             b2.push_provisioning_files("vm-nofile", config_method="cloud-init")
@@ -121,7 +123,7 @@ check("_pick_instance_type() picks the smallest sufficient SKU (1 vCPU / 1024 Mi
 check("_pick_instance_type() steps up when memory needs more than cores would suggest",
       backend._pick_instance_type(1, 16384, "vm1") == "standard.extra-large")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend._pick_instance_type(999, 999999, "vm1")
     except SystemExit:
@@ -134,13 +136,13 @@ check("_pick_instance_type() dies clearly when nothing in the table is big enoug
 _list_one = _cp(0, stdout=json.dumps([{"id": "i-1", "name": "vm1", "state": "running"}]))
 _list_none = _cp(0, stdout=json.dumps([]))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_list_one) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_list_one) as m_run:
     check("vm_exists() returns True when the list contains a matching name", backend.vm_exists("vm1") is True)
     called_args = m_run.call_args[0][0]
     check("vm_exists() calls exo compute instance list, scoped to the configured zone",
           "compute" in called_args and "list" in called_args and "ch-gva-2" in called_args)
 
-with mock.patch.object(backends.subprocess, "run", return_value=_list_none):
+with mock.patch.object(subprocess, "run", return_value=_list_none):
     check("vm_exists() returns False when nothing in the list matches", backend.vm_exists("vm1") is False)
 
 
@@ -148,16 +150,16 @@ with mock.patch.object(backends.subprocess, "run", return_value=_list_none):
 _with_ip = _cp(0, stdout=json.dumps([{"id": "i-1", "name": "vm1", "public-ip": "203.0.113.71"}]))
 _no_ip_yet = _cp(0, stdout=json.dumps([{"id": "i-1", "name": "vm1", "public-ip": None}]))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_with_ip):
+with mock.patch.object(subprocess, "run", return_value=_with_ip):
     check("get_ip() returns the real public-ip", backend.get_ip("vm1") == "203.0.113.71")
-with mock.patch.object(backends.subprocess, "run", return_value=_no_ip_yet):
+with mock.patch.object(subprocess, "run", return_value=_no_ip_yet):
     check("get_ip() returns None when no public-ip is assigned yet", backend.get_ip("vm1") is None)
-with mock.patch.object(backends.subprocess, "run", return_value=_list_none):
+with mock.patch.object(subprocess, "run", return_value=_list_none):
     check("get_ip() returns None when the instance doesn't exist", backend.get_ip("vm1") is None)
 
 
 # ── env vars: the real API key/secret are passed to the subprocess, not the OS env ─
-with mock.patch.object(backends.subprocess, "run", return_value=_list_none) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_list_none) as m_run:
     backend.vm_exists("vm1")
     passed_env = m_run.call_args[1].get("env", {})
     check("the real EXOSCALE_API_KEY is passed via subprocess env", passed_env.get("EXOSCALE_API_KEY") == "exokey")
@@ -166,7 +168,7 @@ with mock.patch.object(backends.subprocess, "run", return_value=_list_none) as m
 
 
 # ── delete_vm(): idempotent when the instance is already gone ─────────────
-with mock.patch.object(backends.subprocess, "run", return_value=_list_none) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_list_none) as m_run:
     backend.delete_vm("vm1")  # must not raise/die
     check("delete_vm() only calls list (no delete) when nothing exists",
           all("delete" not in call[0][0] and "list" in call[0][0] for call in m_run.call_args_list))
@@ -191,7 +193,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
             return _cp(0, stdout=json.dumps([{"id": "i-1", "name": "vm1", "public-ip": "203.0.113.70"}]))
         return _cp(0, stdout="")
 
-    with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+    with mock.patch.object(subprocess, "run", side_effect=_fake_run):
         returned_ip = b3.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="tpl-1")
 
     check("create_vm() returns the real IP once the instance is confirmed running", returned_ip == "203.0.113.70")
@@ -211,7 +213,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
     b5 = backends.ExoscaleBackend("exokey", "exosecret", "ch-gva-2", lab_setup_path=tempfile_dir)
     b5.push_provisioning_files("vm1", config_method="cloud-init")
     calls = []
-    with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+    with mock.patch.object(subprocess, "run", side_effect=_fake_run):
         # cpu/mem here would normally pick "standard.medium" — cloud_instance_type must win.
         b5.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="tpl-1",
                       cloud_instance_type="standard.huge")
@@ -232,7 +234,7 @@ b6 = backends.ExoscaleBackend("exokey", "exosecret", "ch-gva-2",
 check("_pick_instance_type() picks from the overridden table when instance_types is set",
       b6._pick_instance_type(1, 2048, "vm1") == "tiny")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         b6._pick_instance_type(32, 4096, "vm1")  # too big for this override's max (16 cores)
     except SystemExit:

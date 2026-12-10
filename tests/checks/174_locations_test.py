@@ -15,6 +15,7 @@ sys.path.insert(0, str(_REPO / "webui" / "lib"))
 import locations               # noqa: E402
 import lab_creation as lc      # noqa: E402
 import backends                # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 import discovery               # noqa: E402
 
 failures = []
@@ -29,7 +30,7 @@ def check(desc, cond):
 def dies(call):
     """The message `call` dies with, "" when it returns."""
     with mock.patch.object(lc, "die", side_effect=SystemExit("died")) as lc_die, \
-            mock.patch.object(backends, "die", side_effect=SystemExit("died")) as be_die:
+            patch_backends("die", side_effect=SystemExit("died")) as be_die:
         try:
             call()
         except SystemExit:

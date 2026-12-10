@@ -13,6 +13,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import urllib.request  # noqa: E402
 
 failures = []
 
@@ -50,7 +52,7 @@ _FULL_CONFIG = {
 for missing_key in _FULL_CONFIG:
     partial = {k: v for k, v in _FULL_CONFIG.items() if k != missing_key}
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             backends.OVHcloudBackend.resolve({}, "vm1", partial, False)
@@ -89,14 +91,14 @@ check("_sign() output starts with the real OVH '$1$' version prefix", actual.sta
 
 
 # ── _server_timestamp(): pulled from OVH's own /auth/time endpoint ────────
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse(b"1700000123")) as m_open:
     ts = backend._server_timestamp()
     check("_server_timestamp() returns the real integer from /auth/time", ts == 1700000123)
     check("_server_timestamp() calls the unauthenticated /auth/time endpoint",
           m_open.call_args[0][0].full_url.endswith("/auth/time"))
 
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=backends.urllib.error.URLError("down")):
+with mock.patch.object(urllib.request, "urlopen", side_effect=urllib.error.URLError("down")):
     ts = backend._server_timestamp()
     check("_server_timestamp() falls back to local time when /auth/time is unreachable",
           isinstance(ts, int) and ts > 0)
@@ -104,7 +106,7 @@ with mock.patch.object(backends.urllib.request, "urlopen", side_effect=backends.
 
 # ── every real API call carries the real signature headers ────────────────
 with mock.patch.object(backend, "_server_timestamp", return_value=1700000000):
-    with mock.patch.object(backends.urllib.request, "urlopen",
+    with mock.patch.object(urllib.request, "urlopen",
                             return_value=_FakeResponse([])) as m_open:
         backend.vm_exists("vm1")
         sent_req = m_open.call_args[0][0]
@@ -116,7 +118,7 @@ with mock.patch.object(backend, "_server_timestamp", return_value=1700000000):
 
 # ── config_method / SOURCE_IMAGE enforcement (same shape as the other backends) ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("img-uuid", "vm1", 40, config_method="")
     except SystemExit:
@@ -124,7 +126,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on config_method != cloud-init", any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -132,7 +134,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("SOURCE_IMAGE" in m for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("img-uuid", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real imageId with config_method=cloud-init", ok[0])
@@ -177,7 +179,7 @@ with mock.patch.object(backend, "_api", return_value=_flavors) as m_api:
 
 with mock.patch.object(backend, "_api", return_value=_flavors):
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             backend._pick_flavor(999, 999999, "vm1")

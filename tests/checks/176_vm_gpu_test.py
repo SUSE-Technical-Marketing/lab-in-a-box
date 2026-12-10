@@ -11,6 +11,7 @@ sys.path.insert(0, str(_REPO / "libs"))
 
 import aws_catalog         # noqa: E402
 import backends            # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 import cloud_prices        # noqa: E402
 import lab_schema_base     # noqa: E402
 
@@ -25,7 +26,7 @@ def check(desc, cond):
 
 def dies(call):
     """The message `call` dies with, "" when it returns."""
-    with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
+    with patch_backends("die", side_effect=SystemExit("died")) as died:
         try:
             call()
         except SystemExit:

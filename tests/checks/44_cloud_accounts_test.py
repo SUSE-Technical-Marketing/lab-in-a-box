@@ -18,6 +18,8 @@ sys.path.insert(0, str(_REPO / "libs"))
 
 import primary   # noqa: E402
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import subprocess  # noqa: E402
 
 failures = []
 
@@ -162,7 +164,7 @@ with tempfile.TemporaryDirectory() as d:
     _write(d, "aws-y", ".cfg", "CLOUDTYPE=aws\nAWS_REGION=us-west-2\n")
     ambiguous_cfg = {"CREDENTIALS_PATH": d}
     died = []
-    with mock.patch.object(backends, "die", side_effect=lambda m: died.append(m) or (_ for _ in ()).throw(SystemExit)):
+    with patch_backends("die", side_effect=lambda m: died.append(m) or (_ for _ in ()).throw(SystemExit)):
         try:
             backends.resolve_cloud_account({"nodes": {"vm1": {"backend": "aws"}}, "common": {}}, ambiguous_cfg, "vm1")
         except SystemExit:
@@ -219,7 +221,7 @@ check("get_backend: the account file's connection keys reached resolve()", b.reg
 
 with mock.patch.object(backends.primary, "load_cloud_account", return_value={"CLOUDTYPE": "aws"}):
     died = []
-    with mock.patch.object(backends, "die", side_effect=lambda m: died.append(m) or (_ for _ in ()).throw(SystemExit)):
+    with patch_backends("die", side_effect=lambda m: died.append(m) or (_ for _ in ()).throw(SystemExit)):
         try:
             backends.get_backend(
                 {"nodes": {"vm1": {"cloud_account": "acctA", "backend": "gcp"}}, "common": {}}, {}, "vm1")
@@ -264,8 +266,8 @@ class _FakeCloudBackend:
 def _dns_vm_name_for(account):
     fb = _FakeCloudBackend(account=account)
     with tempfile.TemporaryDirectory() as d, \
-         mock.patch.object(backends.subprocess, "run",
-                           return_value=backends.subprocess.CompletedProcess([], 0)):
+         mock.patch.object(subprocess, "run",
+                           return_value=subprocess.CompletedProcess([], 0)):
         backends.ensure_cloud_dns_vm(fb, "aws", "ssh-rsa AAAA", "mydemo.lab", "ami-x", d)
     return fb.created[0]
 

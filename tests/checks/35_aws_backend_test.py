@@ -16,6 +16,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import subprocess  # noqa: E402
 
 failures = []
 
@@ -33,7 +35,7 @@ def _cp(rc, stdout="", stderr=""):
 
 # ── resolve(): AWS_REGION + one of the two credential shapes are mandatory ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends.AWSBackend.resolve({}, "vm1", {}, False)
     except SystemExit:
@@ -41,7 +43,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("resolve() dies without AWS_REGION", any("AWS_REGION" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends.AWSBackend.resolve({}, "vm1", {"AWS_REGION": "eu-central-1"}, False)
     except SystemExit:
@@ -62,7 +64,7 @@ check("resolve() accepts an access/secret key pair without a profile", resolved.
 
 # ── resolve(): a temporary/STS ("ASIA...") access key requires AWS_SESSION_TOKEN ──
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends.AWSBackend.resolve(
             {}, "vm1",
@@ -111,7 +113,7 @@ backend = backends.AWSBackend("eu-central-1", profile="lab")
 
 # ── config_method / SOURCE_IMAGE enforcement (same shape as the other backends) ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("ami-123", "vm1", 40, config_method="")
     except SystemExit:
@@ -119,7 +121,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on config_method != cloud-init", any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -127,7 +129,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("AMI" in m for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("ami-0123456789abcdef0", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real AMI ID with config_method=cloud-init", ok[0])
@@ -166,7 +168,7 @@ check("_pick_instance_type() steps up when memory needs more than cores would su
 check("the sizing table reaches down to a 1 GiB node instead of flooring it at 4 GiB",
       backend._pick_instance_type(1, 1024, "vm1") == "t3.micro")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend._pick_instance_type(999, 999999, "vm1")
     except SystemExit:
@@ -195,12 +197,12 @@ _describe_none = _cp(0, stdout=json.dumps({"Reservations": []}))
 _describe_one = _cp(0, stdout=json.dumps(
     {"Reservations": [{"Instances": [{"InstanceId": "i-1", "State": {"Name": "running"}}]}]}))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_one) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_describe_one) as m_run:
     check("vm_exists() returns True when describe-instances lists a match", backend.vm_exists("vm1") is True)
     called_args = m_run.call_args[0][0]
     check("vm_exists() filters by the Name tag", any("tag:Name,Values=vm1" in a for a in called_args))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_none):
+with mock.patch.object(subprocess, "run", return_value=_describe_none):
     check("vm_exists() returns False when describe-instances lists nothing", backend.vm_exists("vm1") is False)
 
 
@@ -211,20 +213,20 @@ _private_only = _cp(0, stdout=json.dumps({"Reservations": [{"Instances": [
     {"InstanceId": "i-1", "PrivateIpAddress": "10.0.0.5"}]}]}))
 _no_ip_yet = _cp(0, stdout=json.dumps({"Reservations": [{"Instances": [{"InstanceId": "i-1"}]}]}))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_with_public):
+with mock.patch.object(subprocess, "run", return_value=_with_public):
     check("get_ip() prefers the public IP when both are assigned", backend.get_ip("vm1") == "203.0.113.10")
-with mock.patch.object(backends.subprocess, "run", return_value=_private_only):
+with mock.patch.object(subprocess, "run", return_value=_private_only):
     check("get_ip() falls back to the private IP when no public one is assigned",
           backend.get_ip("vm1") == "10.0.0.5")
-with mock.patch.object(backends.subprocess, "run", return_value=_no_ip_yet):
+with mock.patch.object(subprocess, "run", return_value=_no_ip_yet):
     check("get_ip() returns None while the instance has no IP yet (still Pending)",
           backend.get_ip("vm1") is None)
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_none):
+with mock.patch.object(subprocess, "run", return_value=_describe_none):
     check("get_ip() returns None when the instance doesn't exist at all", backend.get_ip("vm1") is None)
 
 
 # ── delete_vm(): idempotent when the instance is already gone ─────────────
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_none) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_describe_none) as m_run:
     backend.delete_vm("vm1")  # must not raise/die
     check("delete_vm() terminates nothing when nothing exists (it looks for a leftover Elastic IP first, "
           "then for the instance)",
@@ -263,7 +265,7 @@ def _fake_run(args, **kwargs):
     return _cp(0, stdout="")
 
 
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run):
     returned_ip = b3.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init",
                                 iso_image="ami-0123456789abcdef0")
 
@@ -294,7 +296,7 @@ b4 = backends.AWSBackend("eu-central-1", profile="lab", subnet_id="subnet-1",
                           security_group_id="sg-1", key_name="labkey")
 b4._user_data_by_vm["vm1"] = ""
 calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run):
     b4.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="ami-0123456789abcdef0")
 run_instances_call = next(c for c in calls if "run-instances" in c)
 check("create_vm() includes subnet/security-group/key-name when configured",
@@ -321,7 +323,7 @@ def _fake_run_with_bdm(min_gb):
 b6 = backends.AWSBackend("eu-central-1", profile="lab")
 b6._user_data_by_vm["vm1"] = ""
 calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_with_bdm(10)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_with_bdm(10)):
     b6.create_vm("vm1", 1, 512, 8, None, config_method="cloud-init", iso_image="ami-sles15sp7")
 run_instances_call = next(c for c in calls if "run-instances" in c)
 check("create_vm(): a requested vm_dsk_gb smaller than the AMI's own minimum is raised to that minimum",
@@ -329,7 +331,7 @@ check("create_vm(): a requested vm_dsk_gb smaller than the AMI's own minimum is 
       == 10)
 
 calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_with_bdm(10)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_with_bdm(10)):
     b6.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-sles15sp7")
 run_instances_call = next(c for c in calls if "run-instances" in c)
 check("create_vm(): a requested vm_dsk_gb already BIGGER than the AMI's minimum is left unchanged, "
@@ -362,7 +364,7 @@ def _fake_run_sg(existing_rules, calls_out):
 b_sg = backends.AWSBackend("eu-central-1", profile="lab", security_group_id="sg-1")
 b_sg._user_data_by_vm["vm1"] = ""
 sg_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_sg([], sg_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_sg([], sg_calls)):
     b_sg.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x",
                     open_ports=["443", "4505", "4506"])
 authorize_calls = [c for c in sg_calls if "authorize-security-group-ingress" in c]
@@ -379,7 +381,7 @@ existing = [
     {"FromPort": 22, "ToPort": 22, "IpProtocol": "tcp", "IpRanges": [{"CidrIp": "0.0.0.0/0"}]},
     {"FromPort": 443, "ToPort": 443, "IpProtocol": "tcp", "IpRanges": [{"CidrIp": "0.0.0.0/0"}]},
 ]
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_sg(existing, sg_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_sg(existing, sg_calls)):
     b_sg.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x",
                     open_ports=["443"])
 check("create_vm(): never re-authorizes a rule that already exists (idempotent)",
@@ -389,7 +391,7 @@ check("create_vm(): never re-authorizes a rule that already exists (idempotent)"
 b_nosg = backends.AWSBackend("eu-central-1", profile="lab")
 b_nosg._user_data_by_vm["vm1"] = ""
 sg_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_sg([], sg_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_sg([], sg_calls)):
     b_nosg.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x",
                       open_ports=["443"])
 check("create_vm(): no security_group_id configured -> never touches security groups at all",
@@ -397,7 +399,7 @@ check("create_vm(): no security_group_id configured -> never touches security gr
 
 # A port with an explicit non-tcp protocol ("69/udp") is parsed correctly.
 sg_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_sg([], sg_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_sg([], sg_calls)):
     b_sg.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x",
                     open_ports=["69/udp"])
 authorize_calls = [c for c in sg_calls if "authorize-security-group-ingress" in c]
@@ -409,7 +411,7 @@ check("create_vm(): open_ports entries support an explicit '<port>/<protocol>' s
 # Opens a port for an existing host, such as the overlay hub named by OVERLAY_HUB_HOST, without creating or changing a VM.
 b_ports = backends.AWSBackend("eu-central-1", profile="lab", security_group_id="sg-1")
 ports_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_sg([], ports_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_sg([], ports_calls)):
     b_ports.ensure_ports_open(["51820/udp"])
 authorize_calls = [c for c in ports_calls if "authorize-security-group-ingress" in c]
 check("ensure_ports_open(): opens the requested port with no VM name/create_vm() call involved",
@@ -442,7 +444,7 @@ def _fake_run_site(calls_out):
 
 b_site = backends.AWSBackend("eu-central-1", profile="lab", subnet_id="subnet-1")
 site_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_site(site_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_site(site_calls)):
     priv_ip = b_site.get_private_ip("gw1")
     subnet_cidr = b_site.get_subnet_cidr()
     b_site.disable_source_dest_check("gw1")
@@ -458,7 +460,7 @@ check("disable_source_dest_check(): calls modify-instance-attribute with --no-so
 # No subnet configured at all -> get_subnet_cidr() is a clean None, no API call attempted.
 b_nosubnet = backends.AWSBackend("eu-central-1", profile="lab")
 nosubnet_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_site(nosubnet_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_site(nosubnet_calls)):
     result = b_nosubnet.get_subnet_cidr()
 check("get_subnet_cidr(): no subnet_id configured -> None, no describe-subnets call made",
       result is None and not any("describe-subnets" in c for c in nosubnet_calls))
@@ -471,7 +473,7 @@ def _fake_run_missing(args, **kwargs):
 
 
 b_missing = backends.AWSBackend("eu-central-1", profile="lab")
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_missing):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_missing):
     b_missing.disable_source_dest_check("does-not-exist")  # must not raise
     result2 = b_missing.get_private_ip("does-not-exist")
 check("get_private_ip(): a vm_name with no live instance -> None, not an exception",
@@ -489,7 +491,7 @@ check("VMBackend base defaults: get_private_ip/get_subnet_cidr/disable_source_de
 b5 = backends.AWSBackend("eu-central-1", profile="lab")
 b5._user_data_by_vm["vm1"] = ""
 calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run):
     # cpu/mem here would normally pick "t3.medium" — cloud_instance_type must win regardless.
     b5.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init",
                   iso_image="ami-0123456789abcdef0", cloud_instance_type="m5.2xlarge")
@@ -503,7 +505,7 @@ check("create_vm() uses cloud_instance_type verbatim, bypassing _pick_instance_t
 b7 = backends.AWSBackend("eu-central-1", profile="lab")
 b7._user_data_by_vm["vm1"] = ""
 calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run):
     b7.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init",
                   iso_image="ami-0123456789abcdef0")
 run_instances_call = next(c for c in calls if "run-instances" in c)
@@ -513,7 +515,7 @@ check("create_vm(): --cpu-options is completely absent when nested_virtualizatio
 b8 = backends.AWSBackend("eu-central-1", profile="lab")
 b8._user_data_by_vm["vm1"] = ""
 calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run):
     b8.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init",
                   iso_image="ami-0123456789abcdef0", cloud_instance_type="m8id.8xlarge",
                   nested_virtualization="true")
@@ -525,8 +527,8 @@ check("create_vm(): nested_virtualization=true on a real supported family adds t
 died = []
 b9 = backends.AWSBackend("eu-central-1", profile="lab")
 b9._user_data_by_vm["vm1"] = ""
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run), \
-     mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run), \
+     patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         # No cloud_instance_type override -> _pick_instance_type() resolves the T3 family,
         # which does NOT support nested virtualization.
@@ -541,8 +543,8 @@ check("create_vm(): nested_virtualization=true with the default (unsupported) T3
 died = []
 b10 = backends.AWSBackend("eu-central-1", profile="lab")
 b10._user_data_by_vm["vm1"] = ""
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run), \
-     mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run), \
+     patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         b10.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init",
                        iso_image="ami-0123456789abcdef0", cloud_instance_type="c5.xlarge",
@@ -566,7 +568,7 @@ b6 = backends.AWSBackend("eu-central-1", instance_types=[("tiny", 1, 2.0), ("hug
 check("_pick_instance_type() picks from the overridden table when instance_types is set",
       b6._pick_instance_type(1, 2048, "vm1") == "tiny")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         # 32 vCPU fits plenty of entries in the real built-in INSTANCE_TYPES table, but NOT in
         # this override (max 16 cores) — a full replacement, not a merge.
@@ -587,14 +589,14 @@ def _fake_run_capture_env(args, env=None, **kwargs):
     return _cp(0, stdout=json.dumps({"Reservations": []}))
 
 
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_capture_env):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_capture_env):
     b5.vm_exists("vm1")
 check("_aws() passes AWS_SESSION_TOKEN through to the subprocess env when set",
       seen_env.get("AWS_SESSION_TOKEN") == "tok123")
 
 b6 = backends.AWSBackend("eu-central-1", access_key="AKIA...", secret_key="secret")
 seen_env = {}
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_capture_env):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_capture_env):
     b6.vm_exists("vm1")
 check("_aws() omits AWS_SESSION_TOKEN entirely for a long-lived key pair (none configured)",
       "AWS_SESSION_TOKEN" not in seen_env)
@@ -643,7 +645,7 @@ b_igw._user_data_by_vm["vm1"] = ""
 
 # Nothing exists at all -> creates + attaches an IGW, then adds the route.
 igw_calls = []
-with mock.patch.object(backends.subprocess, "run",
+with mock.patch.object(subprocess, "run",
                         side_effect=_fake_run_igw([], [{"RouteTableId": "rtb-1", "Routes": []}], igw_calls)):
     b_igw.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x")
 check("create_vm(): creates a new Internet Gateway when none is attached to the VPC",
@@ -657,7 +659,7 @@ check("create_vm(): adds the missing 0.0.0.0/0 route pointing at the (new) Inter
 igw_calls = []
 existing_igw = [{"InternetGatewayId": "igw-existing"}]
 existing_rt = [{"RouteTableId": "rtb-1", "Routes": [{"DestinationCidrBlock": "0.0.0.0/0", "GatewayId": "igw-existing"}]}]
-with mock.patch.object(backends.subprocess, "run",
+with mock.patch.object(subprocess, "run",
                         side_effect=_fake_run_igw(existing_igw, existing_rt, igw_calls)):
     b_igw.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x")
 check("create_vm(): an already-attached IGW is reused, never creates a second one",
@@ -668,7 +670,7 @@ check("create_vm(): an already-present 0.0.0.0/0 route is left alone, never dupl
 # An IGW exists but the route table has no 0.0.0.0/0 route yet -> reuses the
 # existing IGW, only adds the missing route.
 igw_calls = []
-with mock.patch.object(backends.subprocess, "run",
+with mock.patch.object(subprocess, "run",
                         side_effect=_fake_run_igw(existing_igw, [{"RouteTableId": "rtb-1", "Routes": []}], igw_calls)):
     b_igw.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x")
 check("create_vm(): reuses an existing IGW but still adds a missing default route",
@@ -679,7 +681,7 @@ check("create_vm(): reuses an existing IGW but still adds a missing default rout
 b_no_subnet = backends.AWSBackend("eu-central-1", profile="lab")
 b_no_subnet._user_data_by_vm["vm1"] = ""
 igw_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_igw([], [], igw_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_igw([], [], igw_calls)):
     b_no_subnet.create_vm("vm1", 1, 512, 40, None, config_method="cloud-init", iso_image="ami-x")
 check("create_vm(): no subnet configured at all -> never touches Internet Gateway/route-table APIs",
       not any("internet-gateway" in c or "route-table" in c or "create-route" in c
@@ -715,21 +717,21 @@ def _fake_run_dup_name_tag(args, **kwargs):
     return _cp(0, stdout="")
 
 
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_dup_name_tag):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_dup_name_tag):
     dup_ip = b_dup.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init",
                               iso_image="ami-0123456789abcdef0")
 check("create_vm() returns the IP of the instance it JUST created, not an old "
       "same-named one that happens to sort first in a tag-only lookup",
       dup_ip == "198.51.100.99")
 
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_dup_name_tag):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_dup_name_tag):
     check("get_ip() called again afterwards still targets the cached InstanceId, "
           "not the ambiguous tag", b_dup.get_ip("vm1") == "198.51.100.99")
 
 # A backend instance that never created "vm1" itself (nothing cached — e.g. a
 # separate destroy_vm.py invocation) must still fall back to the tag lookup.
 b_fresh = backends.AWSBackend("eu-central-1", profile="lab")
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_dup_name_tag):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_dup_name_tag):
     fallback_ip = b_fresh.get_ip("vm1")
 check("get_ip() falls back to the tag-based lookup when no InstanceId is cached "
       "for this vm_name (e.g. a fresh backend instance in a separate script run)",
@@ -760,7 +762,7 @@ def _fake_run_eip(addresses, calls, allocate_rc=0):
 
 b_eip = backends.AWSBackend("eu-central-1", profile="lab")
 eip_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip([], eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip([], eip_calls)):
     eip_address = b_eip.ensure_stable_address("vm1")
 allocate_call = next((c for c in eip_calls if "allocate-address" in c), [])
 associate_call = next((c for c in eip_calls if "associate-address" in c), [])
@@ -777,7 +779,7 @@ check("ensure_stable_address() returns the Elastic IP, not the address the insta
 eip_calls = []
 _MINE = [{"AllocationId": "eipalloc-1", "PublicIp": "198.51.100.7", "InstanceId": "i-123",
           "AssociationId": "eipassoc-1"}]
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
     eip_address = b_eip.ensure_stable_address("vm1")
 check("ensure_stable_address() is idempotent: an address already on this instance is returned as it is",
       eip_address == "198.51.100.7")
@@ -787,8 +789,8 @@ check("ensure_stable_address() allocates nothing and re-associates nothing on a 
 
 died = []
 eip_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip([], eip_calls, allocate_rc=1)):
-    with mock.patch.object(backends, "die",
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip([], eip_calls, allocate_rc=1)):
+    with patch_backends("die",
                            side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             b_eip.ensure_stable_address("vm1")
@@ -799,7 +801,7 @@ check("ensure_stable_address() explains the Elastic IP quota rather than passing
       any("AddressLimitExceeded" in m and "quota" in m and "static_ip" in m for m in died))
 
 eip_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
     b_eip.release_stable_address("vm1")
 check("release_stable_address() disassociates the address before releasing it",
       any("disassociate-address" in c and "eipassoc-1" in c for c in eip_calls))
@@ -807,7 +809,7 @@ check("release_stable_address() releases the allocation, which is billed for as 
       any("release-address" in c and "eipalloc-1" in c for c in eip_calls))
 
 eip_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
     b_eip.delete_vm("vm1")
 check("delete_vm() releases this VM's Elastic IP as well as terminating it",
       any("release-address" in c for c in eip_calls) and any("terminate-instances" in c for c in eip_calls))

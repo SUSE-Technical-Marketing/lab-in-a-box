@@ -10,6 +10,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends            # noqa: E402
+import aws_catalog  # noqa: E402
 import cloud_prices        # noqa: E402
 import lab_schema_base     # noqa: E402
 
@@ -68,7 +69,7 @@ def gb_month(run_aws, region, volume_type):
 
 
 cloud_prices._CACHE.clear()
-with mock.patch.object(backends.aws_catalog, "ebs_gb_month_price", side_effect=gb_month), \
+with mock.patch.object(aws_catalog, "ebs_gb_month_price", side_effect=gb_month), \
         mock.patch.object(aws, "_aws", create=True):
     plain = aws._ebs_cost_lines(100)
     fast = aws._ebs_cost_lines(100, "fast")
@@ -84,10 +85,10 @@ check("AWS price: fast is io2 storage plus its provisioned IOPS, which have no p
 check("AWS price: gp3 bills only the IOPS above the 3000 its storage includes",
       [l["sku"] for l in ssd_more] == ["EBS gp3, 100 GiB", "EBS gp3, 2000 provisioned IOPS"] and len(ssd) == 1)
 aws.disk_type, aws.disk_iops = "fast", 4000
-with mock.patch.object(backends.aws_catalog, "ebs_gb_month_price", side_effect=gb_month), \
+with mock.patch.object(aws_catalog, "ebs_gb_month_price", side_effect=gb_month), \
         mock.patch.object(aws, "_aws", create=True), \
         mock.patch.object(aws, "_region_catalog", return_value=({}, {"m6a.large": 0.1})), \
-        mock.patch.object(backends.aws_catalog, "public_ipv4_hour_price", return_value=0.005):
+        mock.patch.object(aws_catalog, "public_ipv4_hour_price", return_value=0.005):
     lines = aws.hourly_cost(2, 4096, 50, cloud_instance_type="m6a.large")
     check("AWS price: a node's estimate carries its system disk's class",
           [l["sku"] for l in lines] == ["m6a.large", "EBS io2, 50 GiB", "EBS io2, 4000 provisioned IOPS",

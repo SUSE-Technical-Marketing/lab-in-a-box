@@ -18,6 +18,7 @@ import image_discovery as disc # noqa: E402
 import cloud_images            # noqa: E402
 import lab_creation as lc      # noqa: E402
 import backends                # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 
 failures = []
 
@@ -144,7 +145,7 @@ backends.apply_image_catalogue(set_in_common, {})
 check("apply_image_catalogue: a supported value set in common is kept",
       "config_method" not in set_in_common["nodes"]["n"])
 bad = {"common": {"SOURCE_IMAGE": "centos7", "VM_BOOT": "uefi"}, "nodes": {"a": {}, "b": {"config_method": "cloud-init"}}}
-with mock.patch.object(backends, "die", side_effect=SystemExit("refused")) as died:
+with patch_backends("die", side_effect=SystemExit("refused")) as died:
     try:
         backends.apply_image_catalogue(bad, {})
         check("apply_image_catalogue: an unsupported value is refused", False)
@@ -161,12 +162,12 @@ with mock.patch.object(backends._lc, "fetch_source_image", return_value="cached"
     check("_product_image_file: a downloadable product is fetched and verified first",
           hv._product_image_file("debian13") == deb.file
           and fetch.call_args[0] == ("kvm1", "/images", deb.file, deb.url, "", deb.checksum_url))
-with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="rhel-9.6-x86_64-kvm.qcow2\n")) as ssh:
+with patch_backends("ssh_run", return_value=mock.Mock(stdout="rhel-9.6-x86_64-kvm.qcow2\n")) as ssh:
     check("_product_image_file: a pattern product is the newest matching file",
           hv._product_image_file("rhel9") == "rhel-9.6-x86_64-kvm.qcow2"
           and "ls -t rhel-9.*-x86_64-kvm.qcow2" in ssh.call_args[0][1])
-with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="")), \
-        mock.patch.object(backends, "die", side_effect=SystemExit("none")) as died:
+with patch_backends("ssh_run", return_value=mock.Mock(stdout="")), \
+        patch_backends("die", side_effect=SystemExit("none")) as died:
     try:
         hv._product_image_file("rhel9")
         check("_product_image_file: dies when the hypervisor has no such file", False)
@@ -280,7 +281,7 @@ check("resolve_image_name: anything that is not a product name is unchanged",
       gcp.resolve_image_name("my-own-image") == "my-own-image")
 hetzner = backends.HetznerBackend.__new__(backends.HetznerBackend)
 with mock.patch.object(hetzner, "public_images", return_value=PROVIDER), \
-        mock.patch.object(backends, "die", side_effect=SystemExit("no image")) as died:
+        patch_backends("die", side_effect=SystemExit("no image")) as died:
     try:
         hetzner.resolve_image_name("ubuntu24.04")
         check("resolve_image_name: a product with no image on that backend stops the run", False)
