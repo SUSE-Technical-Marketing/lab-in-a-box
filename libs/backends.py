@@ -5744,6 +5744,69 @@ class OVHcloudBackend(VMBackend):
         candidates.sort(key=lambda f: (f.get("vcpus", 0), f.get("ram", 0)))
         return candidates[0]["id"]
 
+    # extra_disks are Block Storage volumes of the type of their class, DATA_DISK_CLASS for a disk that names none.
+    # A volume is attached once its status is "available" and deleted once it is "available" again after its detach;
+    # that status is asked for this many times, this many seconds apart.
+    DATA_DISKS = True
+    DATA_DISK_TYPES = {"standard": "classic", "ssd": "high-speed", "fast": "high-speed-gen2"}
+    DATA_DISK_CLASS = "ssd"
+    VOLUME_WAIT_TRIES = 24
+    VOLUME_WAIT_INTERVAL = 5
+
+    def _volume_path(self, suffix="") -> str:
+        """The API path of this project's volumes, followed by `suffix`."""
+        return "/cloud/project/{}/volume{}".format(self.service_name, suffix)
+
+    def _volume_available(self, volume_id) -> bool:
+        """Wait for the volume to be "available". False when it did not become so in time."""
+        for _attempt in range(self.VOLUME_WAIT_TRIES):
+            if (self._api("GET", self._volume_path("/{}".format(volume_id))) or {}).get("status") == "available":
+                return True
+            time.sleep(self.VOLUME_WAIT_INTERVAL)
+        return False
+
+    def _data_volumes(self, vm_name) -> list:
+        """The volumes create_vm() made for `vm_name`'s extra disks that still exist, found by name
+        (data_disk_name())."""
+        prefix = data_disk_name(vm_name, 1)[:-1]
+        listed = self._api("GET", self._volume_path("?region={}".format(self.region))) or []
+        return sorted((volume for volume in listed
+                       if str(volume.get("name") or "").startswith(prefix)
+                       and str(volume["name"])[len(prefix):].isdigit()), key=lambda volume: str(volume["name"]))
+
+    def _create_data_disks(self, vm_name, data_disks) -> None:
+        """Create one empty volume per entry of `data_disks` (see data_disks_of()) and attach it to the instance
+        named `vm_name`. Raises RuntimeError or KeyError when a volume cannot be created or attached."""
+        instance = self._find_instance(vm_name)
+        for number, disk in enumerate(data_disks, 1):
+            name = data_disk_name(vm_name, number)
+            volume = self._api("POST", self._volume_path(), {
+                "name": name, "region": self.region, "size": disk["size"],
+                "type": self.DATA_DISK_TYPES[disk["type"] or self.DATA_DISK_CLASS]})
+            if not self._volume_available(volume["id"]):
+                raise RuntimeError("volume '{}' did not become available".format(name))
+            self._api("POST", self._volume_path("/{}/attach".format(volume["id"])), {"instanceId": instance["id"]})
+
+    def _delete_volume(self, volume) -> None:
+        """Delete `volume` once it is available. A volume that stays is reported, since it keeps being billed."""
+        problem = "it did not become available"
+        try:
+            if self._volume_available(volume["id"]):
+                self._api("DELETE", self._volume_path("/{}".format(volume["id"])))
+                return
+        except RuntimeError as e:
+            problem = str(e)
+        _lc.warn("OVHcloud volume '{}' could not be deleted and is still billed — delete it by hand: {}".format(
+            volume.get("name", volume["id"]), problem))
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """VMBackend.data_disks_cost() override: one unknown line per disk; the price of a volume type is not read
+        from the order catalog."""
+        return [cloud_prices.line(
+            cloud_prices.DISK, "{} volume, {} GiB".format(
+                self.DATA_DISK_TYPES.get(disk["type"] or self.DATA_DISK_CLASS, disk["type"]), disk["size"]),
+            note="the price of OVHcloud volumes is not read") for disk in data_disks or []]
+
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """
         VMBackend.hourly_cost() override: the hourly price of the flavor's plan in the public cloud order catalog of
@@ -5886,12 +5949,18 @@ class OVHcloudBackend(VMBackend):
     def delete_vm(self, vm_name):
         log("Deleting VM '{}'".format(vm_name))
         instance = self._find_instance(vm_name)
-        if not instance:
-            return
+        volumes = self._data_volumes(vm_name)
         try:
-            self._api("DELETE", "/cloud/project/{}/instance/{}".format(self.service_name, instance["id"]))
+            for volume in volumes:
+                for instance_id in volume.get("attachedTo") or []:
+                    self._api("POST", self._volume_path("/{}/detach".format(volume["id"])),
+                              {"instanceId": instance_id})
+            if instance:
+                self._api("DELETE", "/cloud/project/{}/instance/{}".format(self.service_name, instance["id"]))
         except RuntimeError as e:
             die(str(e))
+        for volume in volumes:
+            self._delete_volume(volume)
 
     def public_images(self) -> list:
         """VMBackend.public_images() override: OVHcloud's public Linux images in this region, by image ID."""
@@ -5920,7 +5989,7 @@ class OVHcloudBackend(VMBackend):
 
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
-        config_method="", iso_image="", mymac=None, cloud_instance_type="", **kwargs
+        config_method="", iso_image="", mymac=None, cloud_instance_type="", data_disks=None, **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
         # cloud_instance_type: explicit lab-JSON override. Bypasses _pick_flavor()'s live API call and
@@ -5943,7 +6012,13 @@ class OVHcloudBackend(VMBackend):
 
         # ipAddresses are not populated until well after BUILDING completes, so get_ip() polls.
         log("Waiting for '{}' to be assigned a real IP address".format(vm_name))
-        return _poll_for_ip(lambda: self.get_ip(vm_name), vm_name)
+        ip_address = _poll_for_ip(lambda: self.get_ip(vm_name), vm_name)
+        if data_disks:
+            try:
+                self._create_data_disks(vm_name, data_disks)
+            except (RuntimeError, KeyError, TypeError) as e:
+                die("VM '{}' was created, but not all of its extra disks: {}".format(vm_name, e))
+        return ip_address
 
     def host_resources(self):
         return 9999, 999999, 999999

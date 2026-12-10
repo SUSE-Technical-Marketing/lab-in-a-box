@@ -202,8 +202,8 @@ with mock.patch.object(backend, "_api", return_value=[]):
 # ── delete_vm(): idempotent when the instance is already gone ─────────────
 with mock.patch.object(backend, "_api", return_value=[]) as m_api:
     backend.delete_vm("vm1")  # must not raise/die
-    check("delete_vm() only calls the list check (no DELETE) when nothing exists",
-          m_api.call_count == 1)
+    check("delete_vm() only calls the list checks (no DELETE) when nothing exists",
+          [call[0][0] for call in m_api.call_args_list] == ["GET", "GET"])
 
 
 # ── create_vm(): real request body shape ───────────────────────────────────

@@ -316,6 +316,60 @@ unknown = exo.data_disks_cost([{"size": 200, "type": "", "iops": 0}], 2, 4096)
 check("Exoscale price: an extra disk is an unknown line, never left out",
       unknown[0]["amount"] is None and unknown[0]["sku"] == "Block Storage volume, 200 GiB")
 
+# ── OVHcloud: a Block Storage volume per extra disk ────────────────────────────────────────────────────────────────
+ovh = backends.OVHcloudBackend.__new__(backends.OVHcloudBackend)
+ovh.service_name, ovh.region, ovh._user_data_by_vm = "proj", "GRA9", {}
+sent = []
+VOLUMES = [{"id": "v1", "name": "n1-lab-data1", "attachedTo": ["i7"]}, {"id": "v2", "name": "n1-lab-data2"},
+           {"id": "v3", "name": "n10-lab-data1"}, {"id": "v4", "name": "n1-lab-database"}]
+
+
+def ovh_api(method, path, body=None):
+    sent.append((method, path, body))
+    if method == "GET" and path == "/cloud/project/proj/instance":
+        return [{"id": "i7", "name": "n1.lab"}]
+    if method == "GET" and path == "/cloud/project/proj/volume?region=GRA9":
+        return VOLUMES
+    if method == "GET":
+        return {"status": "available"}
+    if (method, path) == ("POST", "/cloud/project/proj/volume"):
+        return {"id": "new{}".format(body["name"][-1])}
+    return None
+
+
+with mock.patch.object(ovh, "_api", side_effect=ovh_api), mock.patch.object(backends, "log"), \
+        mock.patch.object(ovh, "_pick_flavor", return_value="flavor"), \
+        mock.patch.object(backends, "_poll_for_ip", return_value="192.0.2.8"):
+    ovh.create_vm("n1.lab", 2, 4096, 40, None, config_method="cloud-init", iso_image="img",
+                  data_disks=[{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
+check("OVHcloud: after the instance, one volume per extra disk of its class's type, attached once available",
+      [c for c in sent if c[0] == "POST" and "volume" in c[1]] == [
+          ("POST", "/cloud/project/proj/volume",
+           {"name": "n1-lab-data1", "region": "GRA9", "size": 200, "type": "high-speed-gen2"}),
+          ("POST", "/cloud/project/proj/volume/new1/attach", {"instanceId": "i7"}),
+          ("POST", "/cloud/project/proj/volume",
+           {"name": "n1-lab-data2", "region": "GRA9", "size": 50, "type": "high-speed"}),
+          ("POST", "/cloud/project/proj/volume/new2/attach", {"instanceId": "i7"})]
+      and sent.index(("GET", "/cloud/project/proj/volume/new1", None))
+      < sent.index(("POST", "/cloud/project/proj/volume/new1/attach", {"instanceId": "i7"})))
+sent.clear()
+with mock.patch.object(ovh, "_api", side_effect=ovh_api), mock.patch.object(backends, "log"):
+    ovh.delete_vm("n1.lab")
+check("OVHcloud: deleting the VM detaches its volumes, deletes the instance, then its own volumes and no other",
+      [(m, p, b) for m, p, b in sent if m != "GET"] == [
+          ("POST", "/cloud/project/proj/volume/v1/detach", {"instanceId": "i7"}),
+          ("DELETE", "/cloud/project/proj/instance/i7", None),
+          ("DELETE", "/cloud/project/proj/volume/v1", None), ("DELETE", "/cloud/project/proj/volume/v2", None)])
+with mock.patch.object(ovh, "_api", return_value={"status": "detaching"}) as busy, \
+        mock.patch.object(backends.time, "sleep") as slept, mock.patch.object(backends._lc, "warn") as warned:
+    ovh._delete_volume({"id": "v1", "name": "n1-lab-data1"})
+check("OVHcloud: a volume that does not become available is not deleted, and is reported as still billed",
+      slept.call_count == ovh.VOLUME_WAIT_TRIES and all(c[0][0] == "GET" for c in busy.call_args_list)
+      and warned.call_count == 1 and "still billed" in warned.call_args[0][0])
+priced = ovh.data_disks_cost([{"size": 100, "type": "standard", "iops": 0}], 2, 4096)
+check("OVHcloud price: an unknown line per volume, naming its type",
+      priced[0]["sku"] == "classic volume, 100 GiB" and priced[0]["amount"] is None and priced[0]["note"])
+
 if failures:
     print("{} extra_disks check(s) failed".format(len(failures)))
     sys.exit(1)
