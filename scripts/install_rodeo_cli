@@ -42,7 +42,7 @@
 # missing, since the target may get nested virtualization (nested_virtualization)
 # enabled later.
 
-__version__ = "__LABVERSION__"
+__version__ = "f34c118"
 
 PLUGIN = {
     "name": "rodeo_cli",

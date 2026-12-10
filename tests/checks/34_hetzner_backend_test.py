@@ -158,8 +158,8 @@ with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeRes
 # ── delete_vm(): idempotent when the server is already gone ────────────────
 with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})) as m_open:
     backend.delete_vm("vm1")  # must not raise/die
-    check("delete_vm() only calls GET (no DELETE) when the server doesn't exist",
-          m_open.call_count == 1)
+    check("delete_vm() only calls GET (no DELETE) when the server and its volumes don't exist",
+          [call[0][0].get_method() for call in m_open.call_args_list] == ["GET", "GET"])
 
 
 # ── create_vm(): real request body shape, and the disk-size warning ───────

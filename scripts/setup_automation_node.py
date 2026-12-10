@@ -31,7 +31,7 @@ What this does NOT do: point anything at the new node's DNS. Whoever wants to re
 from elsewhere adds it as a nameserver themselves.
 """
 
-__version__ = "__LABVERSION__"
+__version__ = "7b1992d"
 
 import shlex
 import subprocess

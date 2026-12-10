@@ -2150,6 +2150,51 @@ class HetznerBackend(VMBackend):
             "extend HetznerBackend.SERVER_TYPES or set HETZNER_SERVER_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
 
+    # extra_disks are Volumes, of the one kind Hetzner has, so a disk's class and IOPS are not read. A Volume is
+    # deleted once its detach has finished, which is waited for this many times, this many seconds apart.
+    DATA_DISKS = True
+    VOLUME_DELETE_TRIES = 12
+    VOLUME_DELETE_INTERVAL = 5
+
+    def _pricing(self) -> dict:
+        """The "pricing" object of GET /pricing."""
+        return cloud_prices.cached(("hetzner-pricing", self.token),
+                                   lambda: (self._api("GET", "/pricing") or {})["pricing"])
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """VMBackend.data_disks_cost() override: each disk at the net Volume price per GB and month of GET
+        /pricing."""
+        def volume(disk):
+            return lambda: (float(self._pricing()["volume"]["price_per_gb_month"]["net"]) * disk["size"]
+                            / cloud_prices.HOURS_PER_MONTH, self._pricing()["currency"])
+
+        return [cloud_prices.priced(cloud_prices.DISK, "Volume, {} GB".format(disk["size"]), volume(disk))
+                for disk in data_disks or []]
+
+    def _data_volumes(self, vm_name) -> list:
+        """The Volumes create_vm() made for `vm_name`'s extra disks, found by name (data_disk_name()), in order."""
+        found = []
+        while True:
+            name = data_disk_name(vm_name, len(found) + 1)
+            listed = (self._api("GET", "/volumes?name={}".format(name)) or {}).get("volumes") or []
+            if not listed:
+                return found
+            found.append(listed[0])
+
+    def _delete_volume(self, volume) -> None:
+        """Delete `volume`, trying again while Hetzner still refuses it. A Volume that stays is reported, since it
+        keeps being billed."""
+        problem = ""
+        for _attempt in range(self.VOLUME_DELETE_TRIES):
+            try:
+                self._api("DELETE", "/volumes/{}".format(volume["id"]))
+                return
+            except RuntimeError as e:
+                problem = str(e)
+                time.sleep(self.VOLUME_DELETE_INTERVAL)
+        _lc.warn("Hetzner Volume '{}' could not be deleted and is still billed — delete it by hand: {}".format(
+            volume.get("name", volume["id"]), problem))
+
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """
         VMBackend.hourly_cost() override: net prices from GET /server_types and GET /pricing, in the currency of the
@@ -2157,10 +2202,7 @@ class HetznerBackend(VMBackend):
         any location, since Hetzner picks the location only when it creates the server.
         """
         server_type = cloud_instance_type or self._pick_server_type(vm_cpu, vm_mem_mb, vm_dsk_gb, "cost estimate")
-
-        def pricing():
-            return cloud_prices.cached(("hetzner-pricing", self.token),
-                                       lambda: (self._api("GET", "/pricing") or {})["pricing"])
+        pricing = self._pricing
 
         def compute():
             found = (self._api("GET", "/server_types?name={}".format(server_type)) or {}).get("server_types")
@@ -2293,12 +2335,17 @@ class HetznerBackend(VMBackend):
     def delete_vm(self, vm_name):
         log("Deleting VM '{}'".format(vm_name))
         server = self._find_server(vm_name)
-        if not server:
-            return  # already gone — idempotent, matches every other backend's delete_vm()
+        volumes = self._data_volumes(vm_name)
         try:
-            self._api("DELETE", "/servers/{}".format(server["id"]))
+            for volume in volumes:
+                if volume.get("server"):
+                    self._api("POST", "/volumes/{}/actions/detach".format(volume["id"]))
+            if server:
+                self._api("DELETE", "/servers/{}".format(server["id"]))
         except RuntimeError as e:
             die(str(e))
+        for volume in volumes:
+            self._delete_volume(volume)
 
     def public_images(self) -> list:
         """VMBackend.public_images() override: Hetzner's system images, by name."""
@@ -2336,7 +2383,7 @@ class HetznerBackend(VMBackend):
 
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
-        config_method="", iso_image="", mymac=None, cloud_instance_type="", **kwargs
+        config_method="", iso_image="", mymac=None, cloud_instance_type="", data_disks=None, **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
         # cloud_instance_type: explicit lab-JSON override. Bypasses _pick_server_type() and uses
@@ -2364,6 +2411,14 @@ class HetznerBackend(VMBackend):
             log("  {}WARNING{}: requested {}G disk but server_type '{}' only includes {}G — "
                 "HetznerBackend does not attach extra Volumes to make up the difference".format(
                     _YELLOW, _RESET, vm_dsk_gb, server_type, disk_gb))
+
+        # extra_disks: one Volume each, created for this server, which attaches it, and left unformatted.
+        try:
+            for number, disk in enumerate(data_disks or [], 1):
+                self._api("POST", "/volumes", {"name": data_disk_name(vm_name, number), "size": disk["size"],
+                                               "server": server["id"], "automount": False})
+        except (RuntimeError, KeyError) as e:
+            die("VM '{}' was created on Hetzner Cloud but its extra disks were not: {}".format(vm_name, e))
 
         # The create-server response carries the new server's public IPv4 inline. get_ip() is a
         # short poll that runs only when that field is missing, for example while the IPv4 is still
@@ -6940,6 +6995,12 @@ def data_disks_of(definition: dict, vm_name: str) -> list:
             disks.append({"size": int(size), "type": str(entry.get("type") or ""),
                           "iops": int(iops) if iops.isdigit() else 0})
     return disks
+
+
+def data_disk_name(vm_name: str, number: int) -> str:
+    """The name of the volume a backend that creates volumes of its own gives extra disk `number` (from 1) of
+    `vm_name`: "<vm, dots as dashes>-data<N>". delete_vm() finds a VM's volumes again by it."""
+    return "{}-data{}".format(vm_name.replace(".", "-"), number)
 
 
 def data_disk_problems(definition: dict, config: dict, vm_names) -> list:

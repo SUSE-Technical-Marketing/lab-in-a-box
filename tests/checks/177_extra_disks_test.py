@@ -47,7 +47,7 @@ check("validation: a disk without a size, and an unknown class, are refused",
 lab = {"common": {"extra_disks": [{"size": 100, "type": "standard"}]},
        "nodes": {"a": {}, "own": {"extra_disks": [{"size": "200", "type": "fast", "iops": 4000}, {"size": 50}]},
                  "none": {"extra_disks": []}, "bad": {"extra_disks": [{"size": 0}, {"type": "ssd"}, "x"]},
-                 "c": {"backend": "hetzner"}, "w": {"backend": "aws"}}}
+                 "c": {"backend": "scaleway"}, "w": {"backend": "aws"}}}
 check("data_disks_of: common's list for a node that names none",
       backends.data_disks_of(lab, "a") == [{"size": 100, "type": "standard", "iops": 0}])
 check("data_disks_of: a node's own list replaces common's, an empty one included",
@@ -58,7 +58,7 @@ check("data_disks_of: entries without a positive size are left out",
       backends.data_disks_of(lab, "bad") == [] and backends.data_disks_of({"nodes": {"n": {}}}, "n") == [])
 check("data_disk_problems: a backend that creates none refuses the node",
       backends.data_disk_problems(lab, {}, list(lab["nodes"]))
-      == ["node 'c': backend 'hetzner' does not create extra_disks"])
+      == ["node 'c': backend 'scaleway' does not create extra_disks"])
 check("libvirt and aws create extra disks, a backend that says nothing does not",
       backends.LibvirtBackend.DATA_DISKS and backends.AWSBackend.DATA_DISKS and not backends.VMBackend.DATA_DISKS)
 check("a backend that creates no extra disks prices none", backends.VMBackend.data_disks_cost(object(), [{}], 2, 4096) == [])
@@ -218,6 +218,64 @@ check("UpCloud price: each extra disk at its tier's price, a tier the price list
       and priced[0]["amount"] is not None and priced[1]["amount"] is not None
       and abs(priced[0]["amount"] / priced[1]["amount"] - (0.013 * 200) / (0.028 * 50)) < 1e-9
       and priced[0]["currency"] == "EUR" and priced[2]["amount"] is None)
+
+# ── Hetzner Cloud: a Volume per extra disk ─────────────────────────────────────────────────────────────────────────
+check("volumes are named after their VM, dots as dashes", backends.data_disk_name("n1.lab.example", 2) == "n1-lab-example-data2")
+hz = backends.HetznerBackend.__new__(backends.HetznerBackend)
+hz.token, hz.location, hz._user_data_by_vm = "token", "", {}
+calls = []
+
+
+def hetzner_api(method, path, body=None):
+    calls.append((method, path, body))
+    if (method, path) == ("POST", "/servers"):
+        return {"server": {"id": 7, "public_net": {"ipv4": {"ip": "192.0.2.7"}}}}
+    if method == "GET" and path.startswith("/volumes?name="):
+        name = path.split("=", 1)[1]
+        return {"volumes": [v for v in [{"id": 31, "name": "n1-lab-data1", "server": 7},
+                                        {"id": 32, "name": "n1-lab-data2", "server": None}] if v["name"] == name]}
+    if method == "GET" and path.startswith("/servers?name="):
+        return {"servers": [{"id": 7, "name": "n1.lab"}]}
+    return {}
+
+
+with mock.patch.object(hz, "_api", side_effect=hetzner_api, create=True), \
+        mock.patch.object(hz, "_pick_server_type", return_value="cx22"), mock.patch.object(backends, "log"):
+    hz.create_vm("n1.lab", 2, 4096, 40, None, config_method="cloud-init", iso_image="img",
+                 data_disks=[{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
+check("Hetzner: after the server, one Volume per extra disk, created for that server and not mounted",
+      [c for c in calls if c[1] == "/volumes"] == [
+          ("POST", "/volumes", {"name": "n1-lab-data1", "size": 200, "server": 7, "automount": False}),
+          ("POST", "/volumes", {"name": "n1-lab-data2", "size": 50, "server": 7, "automount": False})]
+      and calls[0][1] == "/servers")
+calls.clear()
+with mock.patch.object(hz, "_api", side_effect=hetzner_api, create=True), mock.patch.object(backends, "log"):
+    hz.delete_vm("n1.lab")
+changes = [(m, p) for m, p, _b in calls if m != "GET"]
+check("Hetzner: deleting the VM detaches its attached Volumes, deletes the server, then every Volume",
+      changes == [("POST", "/volumes/31/actions/detach"), ("DELETE", "/servers/7"), ("DELETE", "/volumes/31"),
+                  ("DELETE", "/volumes/32")])
+
+
+def refusing(method, path, body=None):
+    if method == "DELETE":
+        raise RuntimeError("locked")
+    return {}
+
+
+with mock.patch.object(hz, "_api", side_effect=refusing, create=True), \
+        mock.patch.object(backends.time, "sleep") as slept, mock.patch.object(backends._lc, "warn") as warned:
+    hz._delete_volume({"id": 31, "name": "n1-lab-data1"})
+check("Hetzner: a Volume that cannot be deleted is tried again, then reported as still billed",
+      slept.call_count == hz.VOLUME_DELETE_TRIES and warned.call_count == 1
+      and "n1-lab-data1" in warned.call_args[0][0] and "still billed" in warned.call_args[0][0])
+cloud_prices._CACHE.clear()
+pricing = {"pricing": {"currency": "EUR", "volume": {"price_per_gb_month": {"net": "0.0440", "gross": "0.0524"}}}}
+with mock.patch.object(hz, "_api", return_value=pricing, create=True):
+    priced = hz.data_disks_cost([{"size": 100, "type": "", "iops": 0}], 2, 4096)
+check("Hetzner price: the net Volume price per GB and month, by the hour",
+      priced[0]["sku"] == "Volume, 100 GB" and priced[0]["currency"] == "EUR"
+      and abs(priced[0]["amount"] - 0.044 * 100 / cloud_prices.HOURS_PER_MONTH) < 1e-9)
 
 if failures:
     print("{} extra_disks check(s) failed".format(len(failures)))
