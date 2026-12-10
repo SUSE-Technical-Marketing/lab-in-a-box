@@ -5264,21 +5264,64 @@ class UpCloudBackend(VMBackend):
             "UpCloudBackend.PLANS or set UPCLOUD_PLANS in /etc/lab_creation.cfg".format(
                 vm_name, vm_cpu, vm_mem_mb))
 
+    # The storage tier of each class of storage a lab asks for, and the tier of a disk of no class.
+    SYSTEM_DISK_CLASSES = {"standard": "hdd", "ssd": "standard", "fast": "maxiops"}
+    DATA_DISKS = True
+    DEFAULT_TIER = "maxiops"
+
+    def _tier(self, disk_class) -> str:
+        """The storage tier of `disk_class`, DEFAULT_TIER for none."""
+        return self.SYSTEM_DISK_CLASSES.get(disk_class, self.DEFAULT_TIER)
+
+    def _storage_devices(self, vm_name, iso_image, vm_dsk_gb, data_disks) -> list:
+        """
+        The storage_device list of one server: its system disk, cloned from `iso_image`, on the tier of the class
+        of storage the lab asks for, then one empty storage per entry of `data_disks` (see data_disks_of()), titled
+        "<vm>-data<N>". delete_vm() removes them all with the server.
+        """
+        devices = [{
+            "action": "clone",
+            "storage": iso_image,
+            "title": "{}-disk0".format(vm_name),
+            "size": int(vm_dsk_gb),
+            "tier": self._tier(self.disk_type),
+        }]
+        for number, disk in enumerate(data_disks or [], 1):
+            devices.append({
+                "action": "create",
+                "title": "{}-data{}".format(vm_name, number),
+                "size": disk["size"],
+                "tier": self._tier(disk["type"]),
+            })
+        return devices
+
+    def _zone_prices(self) -> dict:
+        """This zone's entry of GET /price."""
+        prices = cloud_prices.cached(("upcloud-price", self.username), lambda: self._api("GET", "/price"))
+        return cloud_prices.upcloud_zone(prices, self.zone)
+
+    def _currency(self) -> str:
+        """The currency the account is billed in."""
+        return cloud_prices.cached(("upcloud-currency", self.username),
+                                   lambda: (self._api("GET", "/account") or {})["account"]["currency"])
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """VMBackend.data_disks_cost() override: each disk at the price GET /price gives its tier in this zone."""
+        def storage(disk):
+            return lambda: (cloud_prices.upcloud_hourly(
+                self._zone_prices(), "storage_{}".format(self._tier(disk["type"]))) * disk["size"], self._currency())
+
+        return [cloud_prices.priced(cloud_prices.DISK, "{} storage, {} GiB".format(
+            self._tier(disk["type"]), disk["size"]), storage(disk)) for disk in data_disks or []]
+
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """
         VMBackend.hourly_cost() override: the plan's price in this zone from GET /price, in the account's currency,
-        and MaxIOPS storage for what VM_DSK asks beyond the storage the plan includes. The public address is an
-        unknown line: the price list does not say whether a plan includes it.
+        and storage of the system disk's tier for what VM_DSK asks beyond the storage the plan includes. The public
+        address is an unknown line: the price list does not say whether a plan includes it.
         """
         plan = cloud_instance_type or self._pick_plan(vm_cpu, vm_mem_mb, "cost estimate")
-
-        def zone_prices():
-            prices = cloud_prices.cached(("upcloud-price", self.username), lambda: self._api("GET", "/price"))
-            return cloud_prices.upcloud_zone(prices, self.zone)
-
-        def currency():
-            return cloud_prices.cached(("upcloud-currency", self.username),
-                                       lambda: (self._api("GET", "/account") or {})["account"]["currency"])
+        zone_prices, currency, tier = self._zone_prices, self._currency, self._tier(self.disk_type)
 
         def compute():
             return cloud_prices.upcloud_hourly(zone_prices(), "server_plan_{}".format(plan)), currency()
@@ -5286,12 +5329,12 @@ class UpCloudBackend(VMBackend):
         def disk():
             plans = cloud_prices.cached(("upcloud-plans", self.username), lambda: self._api("GET", "/plan"))
             extra_gb = max(0, int(vm_dsk_gb) - cloud_prices.upcloud_plan_storage_gb(plans, plan))
-            return cloud_prices.upcloud_hourly(zone_prices(), "storage_maxiops") * extra_gb, currency()
+            return cloud_prices.upcloud_hourly(zone_prices(), "storage_{}".format(tier)) * extra_gb, currency()
 
         return [
             cloud_prices.priced(cloud_prices.COMPUTE, plan, compute),
-            cloud_prices.priced(cloud_prices.DISK, "MaxIOPS beyond the plan's own, of {} GiB".format(vm_dsk_gb),
-                                disk),
+            cloud_prices.priced(cloud_prices.DISK, "{} storage beyond the plan's own, of {} GiB".format(
+                tier, vm_dsk_gb), disk),
             cloud_prices.line(cloud_prices.ADDRESS, "public IPv4",
                               note="UpCloud's price list does not say whether the plan includes it"),
         ]
@@ -5441,7 +5484,7 @@ class UpCloudBackend(VMBackend):
 
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
-        config_method="", iso_image="", mymac=None, cloud_instance_type="", **kwargs
+        config_method="", iso_image="", mymac=None, cloud_instance_type="", data_disks=None, **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
         # cloud_instance_type: explicit lab-JSON override. Bypasses _pick_plan() and uses the given
@@ -5456,13 +5499,7 @@ class UpCloudBackend(VMBackend):
                 "plan": plan,
                 "user_data": self._user_data_by_vm.get(vm_name, ""),
                 "storage_devices": {
-                    "storage_device": [{
-                        "action": "clone",
-                        "storage": iso_image,
-                        "title": "{}-disk0".format(vm_name),
-                        "size": int(vm_dsk_gb),
-                        "tier": "maxiops",
-                    }],
+                    "storage_device": self._storage_devices(vm_name, iso_image, vm_dsk_gb, data_disks),
                 },
             },
         }

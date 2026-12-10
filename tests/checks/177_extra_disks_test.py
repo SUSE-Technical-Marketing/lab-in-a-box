@@ -197,6 +197,28 @@ with mock.patch.object(backends, "die", side_effect=SystemExit("died")) as died:
     check("Alibaba: more disks than one instance takes are refused before anything is created",
           died.call_count == 1 and "at most 16" in died.call_args[0][0])
 
+# ── UpCloud: a storage per extra disk ──────────────────────────────────────────────────────────────────────────────
+up = backends.UpCloudBackend.__new__(backends.UpCloudBackend)
+up.username, up.zone = "user", "fi-hel1"
+up_disks = [{"size": 200, "type": "standard", "iops": 0}, {"size": 50, "type": "", "iops": 0},
+            {"size": 30, "type": "ssd", "iops": 0}]
+check("UpCloud: the system disk, then one empty storage per extra disk on its tier",
+      up._storage_devices("vm", "img", 40, up_disks)[1:] == [
+          {"action": "create", "title": "vm-data1", "size": 200, "tier": "hdd"},
+          {"action": "create", "title": "vm-data2", "size": 50, "tier": "maxiops"},
+          {"action": "create", "title": "vm-data3", "size": 30, "tier": "standard"}])
+answers = {"/price": {"prices": {"zone": [{"name": "fi-hel1", "storage_maxiops": {"amount": 1, "price": 0.028},
+                                           "storage_hdd": {"amount": 1, "price": 0.013}}]}},
+           "/account": {"account": {"currency": "EUR"}}}
+cloud_prices._CACHE.clear()
+with mock.patch.object(up, "_api", side_effect=lambda method, path, body=None: answers[path], create=True):
+    priced = up.data_disks_cost(up_disks, 2, 4096)
+check("UpCloud price: each extra disk at its tier's price, a tier the price list lacks is unknown",
+      [l["sku"] for l in priced] == ["hdd storage, 200 GiB", "maxiops storage, 50 GiB", "standard storage, 30 GiB"]
+      and priced[0]["amount"] is not None and priced[1]["amount"] is not None
+      and abs(priced[0]["amount"] / priced[1]["amount"] - (0.013 * 200) / (0.028 * 50)) < 1e-9
+      and priced[0]["currency"] == "EUR" and priced[2]["amount"] is None)
+
 if failures:
     print("{} extra_disks check(s) failed".format(len(failures)))
     sys.exit(1)

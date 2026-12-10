@@ -133,6 +133,15 @@ with mock.patch.object(ali, "_aliyun", side_effect=lambda *a: sent.append(a) or 
 check("Alibaba price: the system disk is priced as the class the lab asks for",
       sent[0][sent[0].index("--SystemDisk.Category") + 1] == "cloud_essd")
 
+# ── UpCloud ────────────────────────────────────────────────────────────────────────────────────────────────────────
+up = backends.UpCloudBackend.__new__(backends.UpCloudBackend)
+check("UpCloud: no class keeps the MaxIOPS tier",
+      up._storage_devices("vm", "img", 40, None) == [{"action": "clone", "storage": "img", "title": "vm-disk0",
+                                                     "size": 40, "tier": "maxiops"}])
+for asked, made in (("standard", "hdd"), ("ssd", "standard"), ("fast", "maxiops")):
+    up.disk_type = asked
+    check("UpCloud: {} is the {} tier".format(asked, made), up._storage_devices("vm", "img", 40, None)[0]["tier"] == made)
+
 if failures:
     print("{} disk class check(s) failed".format(len(failures)))
     sys.exit(1)
