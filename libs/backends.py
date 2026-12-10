@@ -87,9 +87,16 @@ BACKENDS = {backend_class.NAME: backend_class for backend_class in (
     UpCloudBackend, OVHcloudBackend, ExoscaleBackend)}
 
 
-# Every non-libvirt, non-Harvester backend: dynamic-IP, no-MAC-concept cloud providers. Used to
-# decide whether a node needs the cloud-DNS-VM treatment in setup_vm.py's provision_vm().
-CLOUD_BACKEND_NAMES = frozenset(BACKENDS) - {"libvirt", "harvester"}
+# The backends that declare themselves cloud providers (VMBackend.CLOUD), and those whose VMs run on hypervisors this
+# tool reaches itself (VMBackend.HYPERVISOR).
+CLOUD_BACKEND_NAMES = frozenset(name for name, backend_class in BACKENDS.items() if backend_class.CLOUD)
+HYPERVISOR_BACKEND_NAMES = frozenset(name for name, backend_class in BACKENDS.items() if backend_class.HYPERVISOR)
+
+
+def catalogue_name(backend_name: str) -> str:
+    """The name the image catalogue and the locations file have for backend `backend_name`."""
+    backend_class = BACKENDS.get(backend_name)
+    return (backend_class.CATALOGUE_NAME or backend_class.NAME) if backend_class else backend_name
 
 
 # The options block of the cloud DNS VM's named.conf (cloud_dns_options()). The lab's own networks are substituted
@@ -611,7 +618,7 @@ def apply_image_catalogue(definition: dict, config: dict) -> None:
             backend_name = effective_backend_name(definition, config, vm_name)
         except SystemExit:
             continue
-        target = "kvm" if backend_name == "libvirt" else backend_name
+        target = catalogue_name(backend_name)
         product = node.get("SOURCE_IMAGE") or common.get("SOURCE_IMAGE") or ""
         deploy = image_catalogue.deploy(product, target)
         if backend_name in CLOUD_BACKEND_NAMES:
@@ -625,7 +632,7 @@ def apply_image_catalogue(definition: dict, config: dict) -> None:
                 refused.append("nodes.{}: {} '{}' is not supported by '{}' on {} (supported: {})".format(
                     vm_name, key, value, product, target, ", ".join(repr(v) for v in supported)))
         arch = str(node.get("VM_ARCH") or common.get("VM_ARCH") or VMBackend.DEFAULT_ARCH)
-        found = image_catalogue.kvm_image(product, arch) if backend_name == "libvirt" else None
+        found = image_catalogue.kvm_image(product, arch) if backend_name in HYPERVISOR_BACKEND_NAMES else None
         if found and found.url:
             node.update(SOURCE_IMAGE=found.url, SOURCE_SHA256=found.checksum_url)
         definition["nodes"][vm_name] = node
@@ -805,7 +812,7 @@ def location_problems(definition: dict, config: dict, vm_names) -> list:
             continue
         name = effective_backend_name(definition, config, vm_name)
         try:
-            if name == "libvirt":
+            if name in HYPERVISOR_BACKEND_NAMES:
                 missing = not locations.kvm_hosts(label)
             else:
                 missing = bool(name in BACKENDS and BACKENDS[name].PLACE_SETTING
@@ -814,7 +821,7 @@ def location_problems(definition: dict, config: dict, vm_names) -> list:
             return [str(e)]
         if missing:
             out.append("node '{}': location '{}' has no '{}' entry in {}".format(
-                vm_name, label, locations.KVM if name == "libvirt" else name, locations.operator_path()))
+                vm_name, label, catalogue_name(name), locations.operator_path()))
     return out
 
 

@@ -47,6 +47,7 @@ class ScalewayBackend(VMBackend):
     """
 
     NAME = "scaleway"
+    CLOUD = True
 
     PLACE_SETTING = "SCALEWAY_ZONE"
     PLACE_PER_NODE = True

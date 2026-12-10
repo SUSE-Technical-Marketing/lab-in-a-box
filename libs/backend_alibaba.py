@@ -48,6 +48,7 @@ class AlibabaBackend(VMBackend):
     """
 
     NAME = "alibaba"
+    CLOUD = True
 
     PLACE_SETTING = "ALIBABA_REGION"
 

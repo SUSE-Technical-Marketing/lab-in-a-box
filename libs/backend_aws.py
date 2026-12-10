@@ -78,6 +78,8 @@ class AWSBackend(VMBackend):
     """
 
     NAME = "aws"
+    CLOUD = True
+    OWN_IMAGE_ID = ("ami-", "AMI ID")
 
     SIZED_ARCHITECTURES = ("x86_64", "arm64")
     SIZES_GPUS = True

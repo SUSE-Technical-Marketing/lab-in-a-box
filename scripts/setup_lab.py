@@ -515,7 +515,8 @@ def phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep):
     for vm_name, node in (definition.get("nodes") or {}).items():
         node = node or {}
         try:
-            on_kvm = backends.effective_backend_name(definition, config, vm_name) == "libvirt"
+            on_kvm = (backends.effective_backend_name(definition, config, vm_name)
+                      in backends.HYPERVISOR_BACKEND_NAMES)
         except SystemExit:
             on_kvm = False
         if not on_kvm or targets.is_existing_node(node):

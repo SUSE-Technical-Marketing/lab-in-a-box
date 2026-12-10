@@ -57,6 +57,7 @@ class GCPBackend(VMBackend):
     """
 
     NAME = "gcp"
+    CLOUD = True
 
     PLACE_SETTING = "GCP_ZONE"
 

@@ -455,6 +455,7 @@ def problems(definition: dict, backend_name_of) -> list:
     """What prevents the lab's Harvester clusters from being created, as sentences. `backend_name_of(vm_name)` gives a
     node's effective backend name. A node on a KVM hypervisor is installed by Harvester's own installer; a node on a
     cloud needs a prebuilt Harvester image as SOURCE_IMAGE."""
+    import backends
     out = []
     nodes = definition.get("nodes") or {}
     for clu_name, clu in (definition.get("kclusters") or {}).items():
@@ -488,8 +489,10 @@ def problems(definition: dict, backend_name_of) -> list:
             image = str(cfg.get("SOURCE_IMAGE") or common.get("SOURCE_IMAGE") or "")
             if not image:
                 out.append("Harvester node '{}' needs a prebuilt Harvester image as SOURCE_IMAGE".format(vm))
-            elif backend == "aws" and not image.startswith("ami-"):
-                out.append("Harvester node '{}' needs its Harvester AMI ID as SOURCE_IMAGE".format(vm))
+                continue
+            prefix, called = getattr(backends.BACKENDS.get(backend), "OWN_IMAGE_ID", ("", ""))
+            if prefix and not image.startswith(prefix):
+                out.append("Harvester node '{}' needs its Harvester {} as SOURCE_IMAGE".format(vm, called))
     return out
 
 

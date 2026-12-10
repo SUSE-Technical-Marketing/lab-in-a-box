@@ -400,6 +400,21 @@ class VMBackend(object):
     # The name a lab definition and an account use for this backend ("backend", "cloudtype").
     NAME = ""
 
+    # Whether this backend is a cloud provider: the provider gives its VMs their addresses, a VM has no MAC address
+    # of the lab's choosing, and the lab's names are served by a cloud DNS VM of the account.
+    CLOUD = False
+
+    # Whether its VMs run on hypervisors this tool reaches itself: an image is a file on the hypervisor, and a
+    # location is one of those hosts.
+    HYPERVISOR = False
+
+    # The name the image catalogue and the locations file have for this backend, when it is not NAME.
+    CATALOGUE_NAME = ""
+
+    # What an image of the account's own is on this backend: the prefix of its ID ("" when IDs have none) and
+    # what the provider calls it.
+    OWN_IMAGE_ID = ("", "image ID")
+
     # Name of the cloud account (see resolve_cloud_account()) this instance was
     # built for, or "" for the single default account / a non-cloud backend.
     # Set by get_backend() after resolve(); read by ensure_cloud_dns_vm() so the

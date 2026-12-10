@@ -417,12 +417,13 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
 
     # A Harvester node on a KVM hypervisor is filled by Harvester's own installer and boots no base image.
     import harvester as _harvester
+    from backends import HYPERVISOR_BACKEND_NAMES
 
     def _installs_itself(vm, cfg):
         backend = _jq_or(cfg.get("backend")) or _jq_or(common.get("backend"))
         account = _jq_or(cfg.get("cloud_account")) or _jq_or(common.get("cloud_account"))
-        return bool(_harvester.cluster_of(definition, vm)) and _empty(account) and (_empty(backend)
-                                                                                     or backend == "libvirt")
+        return bool(_harvester.cluster_of(definition, vm)) and _empty(account) and (
+            _empty(backend) or backend in HYPERVISOR_BACKEND_NAMES)
 
     iso = _image(common)
     if _empty(iso):
@@ -934,7 +935,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             if _account_cloudtype_for(node):
                 return False  # a cloud_account always means a cloud backend
             node_backend = _jq_or((nodes.get(node) or {}).get("backend")) or _jq_or(common.get("backend"))
-            return _empty(node_backend) or node_backend == "libvirt"
+            return _empty(node_backend) or node_backend in HYPERVISOR_BACKEND_NAMES
 
         created_nodes_to_check = [n for n in nodes_to_check if not _is_existing_node(nodes.get(n) or {})]
         libvirt_nodes_to_check = [n for n in created_nodes_to_check if _uses_libvirt(n)]
@@ -2188,13 +2189,14 @@ def image_download_requests(definition):
     common one only to the common image (a node that sets its own
     SOURCE_IMAGE without its own download downloads nothing).
     """
+    from backends import HYPERVISOR_BACKEND_NAMES
     common = definition.get("common") or {}
     requests = []
     for vm_name, node in (definition.get("nodes") or {}).items():
         node = node or {}
         backend = _jq_or(node.get("backend")) or _jq_or(common.get("backend"))
         cloud_account = _jq_or(node.get("cloud_account")) or _jq_or(common.get("cloud_account"))
-        if cloud_account or (backend and backend != "libvirt"):
+        if cloud_account or (backend and backend not in HYPERVISOR_BACKEND_NAMES):
             continue  # cloud/Harvester nodes boot provider images, never a local qcow2
         source = image_source(node)
         if source is None and _empty(image_name(node)):

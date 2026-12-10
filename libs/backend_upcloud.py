@@ -48,6 +48,7 @@ class UpCloudBackend(VMBackend):
     """
 
     NAME = "upcloud"
+    CLOUD = True
 
     PLACE_SETTING = "UPCLOUD_ZONE"
     PLACE_PER_NODE = True

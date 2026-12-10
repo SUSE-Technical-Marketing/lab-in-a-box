@@ -46,6 +46,7 @@ class ExoscaleBackend(VMBackend):
     """
 
     NAME = "exoscale"
+    CLOUD = True
 
     PLACE_SETTING = "EXOSCALE_ZONE"
     PLACE_PER_NODE = True

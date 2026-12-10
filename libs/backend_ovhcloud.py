@@ -58,6 +58,7 @@ class OVHcloudBackend(VMBackend):
     """
 
     NAME = "ovhcloud"
+    CLOUD = True
 
     PLACE_SETTING = "OVH_REGION"
 

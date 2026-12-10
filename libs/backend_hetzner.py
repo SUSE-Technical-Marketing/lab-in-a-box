@@ -53,6 +53,7 @@ class HetznerBackend(VMBackend):
     """
 
     NAME = "hetzner"
+    CLOUD = True
 
     PLACE_SETTING = "HETZNER_LOCATION"
     PLACE_PER_NODE = True

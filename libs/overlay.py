@@ -77,7 +77,7 @@ def site_name_for(backend_name, account):
     libvirt — shared by setup_vm.py (to identify which site a node
     belongs to) and this module's own gateway/site-registry functions, so
     both sides always agree on the same name."""
-    if backend_name in ("libvirt", "harvester", None, ""):
+    if backend_name not in backends.CLOUD_BACKEND_NAMES:
         return "home"
     return "{}-{}".format(backend_name, account or "default")
 

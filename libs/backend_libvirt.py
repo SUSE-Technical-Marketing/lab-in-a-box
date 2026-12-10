@@ -40,6 +40,8 @@ class LibvirtBackend(VMBackend):
     """
 
     NAME = "libvirt"
+    HYPERVISOR = True
+    CATALOGUE_NAME = "kvm"
 
     NESTED_VIRTUALIZATION = True
     DATA_DISKS = True

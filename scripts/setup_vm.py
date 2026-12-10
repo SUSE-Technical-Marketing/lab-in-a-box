@@ -230,7 +230,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
     harv_vip = ""
     # On a KVM hypervisor a Harvester node is installed by its own installer, by netboot or from the ISO
     # (harvester.prepare_libvirt_node()), with a static address and the cluster's VIP from the lab's network.
-    harv_on_kvm = bool(harv_clu) and backends.effective_backend_name(definition, config, vm_name) == "libvirt"
+    harv_on_kvm = bool(harv_clu) and backends.effective_backend_name(definition, config, vm_name) in backends.HYPERVISOR_BACKEND_NAMES
     install_args = {}
     if harv_on_kvm:
         install_args = harvester.prepare_libvirt_node(
@@ -463,7 +463,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
             else:
                 warn("- backend '{}' has no known subnet CIDR — '{}' will not be routable "
                      "across the overlay from other sites".format(hub_backend_name, vm_name))
-        elif this_backend_name in ("libvirt", "harvester"):
+        elif this_backend_name not in backends.CLOUD_BACKEND_NAMES:
             gateway_host = env.get("mysource")
             if not gateway_host:
                 die("overlay is enabled but 'mysource' (this site's own automation VM hostname) "
