@@ -2,6 +2,7 @@
 # Unit tests for VM_DSK_TYPE and VM_DSK_IOPS: the schema fields, backends.system_disk_of()/disk_class_warnings(),
 # the EBS volume AWSBackend creates and prices for each class, and what get_backend() hands a backend. Nothing here
 # reaches a network. Run from 178_disk_classes.sh, in its own container — see tests/run_tests.sh.
+import json
 import sys
 from pathlib import Path
 from unittest import mock
@@ -68,8 +69,43 @@ def gb_month(run_aws, region, volume_type):
     return {"gp3": 0.08, "io2": 0.125}[volume_type]
 
 
+def iops_month(run_aws, region, volume_type):
+    return {"gp3": {"EBS IOPS": 0.005}, "io2": {"EBS IOPS": 0.065, "EBS IOPS Tier 2": 0.0455}}[volume_type]
+
+
+def price_list(*products):
+    """A `pricing get-products` answer with one product per (group, usagetype, USD price)."""
+    return {"PriceList": [json.dumps({
+        "product": {"attributes": {"group": group, "usagetype": usagetype}},
+        "terms": {"OnDemand": {"t": {"priceDimensions": {"d": {"unit": "IOPS-Mo", "pricePerUnit": {"USD": usd}}}}}},
+    }) for group, usagetype, usd in products]}
+
+
+sent = []
+rates = aws_catalog.ebs_iops_month_prices(
+    lambda *args, **kwargs: sent.append(args) or price_list(
+        ("EBS IOPS", "EBS:VolumeP-IOPS.io2", "0.0720"), ("EBS IOPS", "EBS:VolumeP-IOPS.MULTI_AZ_1.io2", "0.1440"),
+        ("EBS IOPS Tier 2", "EBS:VolumeP-IOPS.io2.tier2", "0.0504"),
+        ("EBS IOPS Tier 3", "EBS:VolumeP-IOPS.io2.tier3", "0.0353")), "eu-west-3", "io2")
+check("AWS IOPS prices: asked by region, volume type and the IOPS group description; the lowest price of each tier",
+      rates == {"EBS IOPS": 0.072, "EBS IOPS Tier 2": 0.0504, "EBS IOPS Tier 3": 0.0353}
+      and "Type=TERM_MATCH,Field=groupDescription,Value=IOPS" in sent[0]
+      and "Type=TERM_MATCH,Field=volumeApiName,Value=io2" in sent[0]
+      and "Type=TERM_MATCH,Field=regionCode,Value=eu-west-3" in sent[0])
+check("AWS IOPS cost: the first 32000 IOPS of a volume at the first rate, the next 32000 at the second, the rest at "
+      "the third",
+      abs(aws_catalog.ebs_iops_month_cost(rates, 3000) - 3000 * 0.072) < 1e-9
+      and abs(aws_catalog.ebs_iops_month_cost(rates, 70000)
+              - (32000 * 0.072 + 32000 * 0.0504 + 6000 * 0.0353)) < 1e-9)
+try:
+    aws_catalog.ebs_iops_month_cost({"EBS IOPS": 0.072}, 40000)
+    check("AWS IOPS cost: a tier without a price is not guessed", False)
+except LookupError:
+    check("AWS IOPS cost: a tier without a price is not guessed", True)
+
 cloud_prices._CACHE.clear()
 with mock.patch.object(aws_catalog, "ebs_gb_month_price", side_effect=gb_month), \
+        mock.patch.object(aws_catalog, "ebs_iops_month_prices", side_effect=iops_month), \
         mock.patch.object(aws, "_aws", create=True):
     plain = aws._ebs_cost_lines(100)
     fast = aws._ebs_cost_lines(100, "fast")
@@ -78,14 +114,17 @@ with mock.patch.object(aws_catalog, "ebs_gb_month_price", side_effect=gb_month),
 check("AWS price: no class is priced as gp3 storage, one line",
       len(plain) == 1 and plain[0]["sku"] == "EBS gp3, 100 GiB"
       and abs(plain[0]["amount"] - 0.08 * 100 / cloud_prices.HOURS_PER_MONTH) < 1e-9)
-check("AWS price: fast is io2 storage plus its provisioned IOPS, which have no price here and say so",
+check("AWS price: fast is io2 storage plus its provisioned IOPS at their own rate",
       [l["sku"] for l in fast] == ["EBS io2, 100 GiB", "EBS io2, 3000 provisioned IOPS"]
       and abs(fast[0]["amount"] - 0.125 * 100 / cloud_prices.HOURS_PER_MONTH) < 1e-9
-      and fast[1]["amount"] is None and "not priced" in fast[1]["note"])
+      and abs(fast[1]["amount"] - 3000 * 0.065 / cloud_prices.HOURS_PER_MONTH) < 1e-9
+      and fast[1]["currency"] == "USD")
 check("AWS price: gp3 bills only the IOPS above the 3000 its storage includes",
-      [l["sku"] for l in ssd_more] == ["EBS gp3, 100 GiB", "EBS gp3, 2000 provisioned IOPS"] and len(ssd) == 1)
+      [l["sku"] for l in ssd_more] == ["EBS gp3, 100 GiB", "EBS gp3, 2000 provisioned IOPS"] and len(ssd) == 1
+      and abs(ssd_more[1]["amount"] - 2000 * 0.005 / cloud_prices.HOURS_PER_MONTH) < 1e-9)
 aws.disk_type, aws.disk_iops = "fast", 4000
 with mock.patch.object(aws_catalog, "ebs_gb_month_price", side_effect=gb_month), \
+        mock.patch.object(aws_catalog, "ebs_iops_month_prices", side_effect=iops_month), \
         mock.patch.object(aws, "_aws", create=True), \
         mock.patch.object(aws, "_region_catalog", return_value=({}, {"m6a.large": 0.1})), \
         mock.patch.object(aws_catalog, "public_ipv4_hour_price", return_value=0.005):

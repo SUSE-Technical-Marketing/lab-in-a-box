@@ -189,6 +189,52 @@ def ebs_gb_month_price(run_aws, region: str, volume_type: str,
     return min(found)
 
 
+# The Price List groups of provisioned IOPS, each with the number of IOPS of one volume billed at its rate (None:
+# all the rest).
+IOPS_TIERS = (("EBS IOPS", 32000), ("EBS IOPS Tier 2", 32000), ("EBS IOPS Tier 3", None))
+
+
+def ebs_iops_month_prices(run_aws, region: str, volume_type: str,
+                          endpoint_region: str = PRICING_ENDPOINT_REGION) -> Dict[str, float]:
+    """
+    The USD price of one provisioned IOPS of a `volume_type` EBS volume for one month in `region`, per Price List
+    group (see IOPS_TIERS). A group the Price List does not have for the volume type is absent.
+
+    Raises RuntimeError, from `run_aws`, when the Price List API cannot be asked.
+    """
+    result = run_aws(
+        "pricing", "get-products",
+        "--service-code", "AmazonEC2",
+        "--filters",
+        "Type=TERM_MATCH,Field=regionCode,Value={}".format(region),
+        "Type=TERM_MATCH,Field=groupDescription,Value=IOPS",
+        "Type=TERM_MATCH,Field=volumeApiName,Value={}".format(volume_type),
+        region=endpoint_region,
+    )
+    prices = {}
+    for attributes, price in _on_demand_usd(result):
+        group = attributes.get("group", "")
+        prices[group] = min(price, prices.get(group, price))
+    return prices
+
+
+def ebs_iops_month_cost(prices: Dict[str, float], iops: int) -> float:
+    """
+    What `iops` provisioned IOPS of one volume cost for one month at `prices` (ebs_iops_month_prices()), each tier
+    of IOPS_TIERS at its own rate. Raises LookupError when a tier the volume reaches has no price.
+    """
+    cost, left = 0.0, int(iops)
+    for group, size in IOPS_TIERS:
+        if left <= 0:
+            break
+        if group not in prices:
+            raise LookupError("AWS lists no '{}' price for these IOPS".format(group))
+        billed = left if size is None else min(left, size)
+        cost += billed * prices[group]
+        left -= billed
+    return cost
+
+
 def public_ipv4_hour_price(run_aws, region: str, endpoint_region: str = PRICING_ENDPOINT_REGION) -> float:
     """
     The USD price of one hour of a public IPv4 address attached to a running instance in `region`.

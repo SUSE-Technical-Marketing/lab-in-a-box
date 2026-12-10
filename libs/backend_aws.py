@@ -352,7 +352,7 @@ class AWSBackend(VMBackend):
     def _ebs_cost_lines(self, size_gb, disk_class="", iops=0) -> list:
         """
         The cost lines of one EBS volume as _ebs() creates it: its storage, priced as COST_VOLUME_TYPE without a
-        class, and an unknown line for the provisioned IOPS AWS bills on top of the storage.
+        class, and the provisioned IOPS AWS bills on top of the storage.
         """
         ebs = self._ebs(size_gb, disk_class, iops)
         volume_type = ebs.get("VolumeType", self.COST_VOLUME_TYPE)
@@ -365,10 +365,16 @@ class AWSBackend(VMBackend):
 
         lines = [cloud_prices.priced(cloud_prices.DISK, "EBS {}, {} GiB".format(volume_type, size_gb), storage)]
         billed_iops = ebs.get("Iops", 0) - self.INCLUDED_IOPS.get(volume_type, 0)
+
+        def provisioned():
+            rates = cloud_prices.cached(
+                ("aws-ebs-iops", self.region, volume_type),
+                lambda: aws_catalog.ebs_iops_month_prices(self._aws, self.region, volume_type))
+            return aws_catalog.ebs_iops_month_cost(rates, billed_iops) / cloud_prices.HOURS_PER_MONTH, "USD"
+
         if billed_iops > 0:
-            lines.append(cloud_prices.line(
-                cloud_prices.DISK, "EBS {}, {} provisioned IOPS".format(volume_type, billed_iops),
-                note="provisioned IOPS are billed on top of the storage and are not priced here"))
+            lines.append(cloud_prices.priced(
+                cloud_prices.DISK, "EBS {}, {} provisioned IOPS".format(volume_type, billed_iops), provisioned))
         return lines
 
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):

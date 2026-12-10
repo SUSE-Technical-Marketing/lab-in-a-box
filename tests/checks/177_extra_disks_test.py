@@ -90,13 +90,14 @@ with patch_backends("die", side_effect=SystemExit("died")) as died:
 cloud_prices._CACHE.clear()
 with mock.patch.object(aws_catalog, "ebs_gb_month_price", side_effect=lambda r, g, t: {"gp3": 0.08,
                                                                                                "io2": 0.125}[t]), \
+        mock.patch.object(aws_catalog, "ebs_iops_month_prices", return_value={"EBS IOPS": 0.065}), \
         mock.patch.object(aws, "_aws", create=True):
     priced = aws.data_disks_cost(asked, 2, 4096)
-check("AWS price: each extra disk as the volume it becomes, provisioned IOPS as an unknown line",
+check("AWS price: each extra disk as the volume it becomes, with its provisioned IOPS",
       [l["sku"] for l in priced] == ["EBS io2, 200 GiB", "EBS io2, 3000 provisioned IOPS", "EBS gp3, 1000 GiB",
                                      "EBS gp3, 1000 provisioned IOPS", "EBS gp3, 50 GiB"]
       and abs(priced[2]["amount"] - 0.08 * 1000 / cloud_prices.HOURS_PER_MONTH) < 1e-9
-      and priced[1]["amount"] is None)
+      and abs(priced[1]["amount"] - 3000 * 0.065 / cloud_prices.HOURS_PER_MONTH) < 1e-9)
 
 # ── the cost estimate counts them ──────────────────────────────────────────────────────────────────────────────────
 class Priced(backends.VMBackend):
