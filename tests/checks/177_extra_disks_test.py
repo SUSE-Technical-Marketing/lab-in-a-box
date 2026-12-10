@@ -369,9 +369,19 @@ with mock.patch.object(ovh, "_api", return_value={"status": "detaching"}) as bus
 check("OVHcloud: a volume that does not become available is not deleted, and is reported as still billed",
       slept.call_count == ovh.VOLUME_WAIT_TRIES and all(c[0][0] == "GET" for c in busy.call_args_list)
       and warned.call_count == 1 and "still billed" in warned.call_args[0][0])
-priced = ovh.data_disks_cost([{"size": 100, "type": "standard", "iops": 0}], 2, 4096)
-check("OVHcloud price: an unknown line per volume, naming its type",
-      priced[0]["sku"] == "classic volume, 100 GiB" and priced[0]["amount"] is None and priced[0]["note"])
+catalog = {"locale": {"currencyCode": "EUR"}, "addons": [
+    {"planCode": "volume.classic.monthly.postpaid",
+     "pricings": [{"price": 4200000, "capacities": ["consumption"], "intervalUnit": "month"}]},
+    {"planCode": "volume.classic.consumption",
+     "pricings": [{"price": 5900, "capacities": ["consumption"], "intervalUnit": "none"}]}]}
+with mock.patch.object(ovh, "_order_catalog", return_value=catalog):
+    priced = ovh.data_disks_cost([{"size": 100, "type": "standard", "iops": 0},
+                                  {"size": 10, "type": "fast", "iops": 0}], 2, 4096)
+check("OVHcloud price: each volume at the hourly price per GiB of its type's consumption plan",
+      priced[0]["sku"] == "classic volume, 100 GiB" and priced[0]["currency"] == "EUR"
+      and abs(priced[0]["amount"] - 100 * 5900 / 1e8) < 1e-12)
+check("OVHcloud price: a type the catalog has no consumption plan of is unknown",
+      priced[1]["sku"] == "high-speed-gen2 volume, 10 GiB" and priced[1]["amount"] is None and priced[1]["note"])
 
 if failures:
     print("{} extra_disks check(s) failed".format(len(failures)))

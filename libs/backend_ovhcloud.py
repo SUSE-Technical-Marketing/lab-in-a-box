@@ -254,19 +254,36 @@ class OVHcloudBackend(VMBackend):
         _lc.warn("OVHcloud volume '{}' could not be deleted and is still billed — delete it by hand: {}".format(
             volume.get("name", volume["id"]), problem))
 
+    def _order_catalog(self) -> dict:
+        """The public cloud order catalog of the account's subsidiary, which sets the currency. The subsidiary is
+        read from GET /me, so a consumer key limited to /cloud/project raises RuntimeError."""
+        subsidiary = cloud_prices.cached(("ovh-subsidiary", self.consumer_key),
+                                         lambda: (self._api("GET", "/me") or {})["ovhSubsidiary"])
+        return cloud_prices.cached(
+            ("ovh-catalog", self.endpoint, subsidiary),
+            lambda: cloud_prices.http_json("{}/order/catalog/public/cloud?ovhSubsidiary={}".format(
+                self.endpoint, subsidiary)))
+
+    def _volume_cost_line(self, disk) -> dict:
+        """The cost line of the volume create_vm() makes of one extra disk, at the catalog's price per GiB of its
+        type."""
+        volume_type = self.DATA_DISK_TYPES.get(disk["type"] or self.DATA_DISK_CLASS, disk["type"])
+
+        def volume():
+            rate, currency = cloud_prices.ovh_volume_hourly(self._order_catalog(), volume_type)
+            return rate * int(disk["size"]), currency
+
+        return cloud_prices.priced(cloud_prices.DISK, "{} volume, {} GiB".format(volume_type, disk["size"]), volume)
+
     def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
-        """VMBackend.data_disks_cost() override: one unknown line per disk; the price of a volume type is not read
-        from the order catalog."""
-        return [cloud_prices.line(
-            cloud_prices.DISK, "{} volume, {} GiB".format(
-                self.DATA_DISK_TYPES.get(disk["type"] or self.DATA_DISK_CLASS, disk["type"]), disk["size"]),
-            note="the price of OVHcloud volumes is not read") for disk in data_disks or []]
+        """VMBackend.data_disks_cost() override: one line per disk, see _volume_cost_line()."""
+        return [self._volume_cost_line(disk) for disk in data_disks or []]
 
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """
         VMBackend.hourly_cost() override: the hourly price of the flavor's plan in the public cloud order catalog of
-        the account's subsidiary, which sets the currency. Disk and public address are part of the flavor. The
-        subsidiary is read from GET /me, so a consumer key limited to /cloud/project gives an unknown line.
+        the account's subsidiary (_order_catalog()). Disk and public address are part of the flavor. A consumer key
+        limited to /cloud/project gives an unknown line.
         """
         flavor_id = cloud_instance_type or self._pick_flavor(vm_cpu, vm_mem_mb, "cost estimate")
         try:
@@ -278,13 +295,7 @@ class OVHcloudBackend(VMBackend):
             plan_code = (flavor.get("planCodes") or {}).get("hourly")
             if not plan_code:
                 raise LookupError("OVHcloud flavor {} has no hourly plan".format(flavor_id))
-            subsidiary = cloud_prices.cached(("ovh-subsidiary", self.consumer_key),
-                                             lambda: (self._api("GET", "/me") or {})["ovhSubsidiary"])
-            catalog = cloud_prices.cached(
-                ("ovh-catalog", self.endpoint, subsidiary),
-                lambda: cloud_prices.http_json("{}/order/catalog/public/cloud?ovhSubsidiary={}".format(
-                    self.endpoint, subsidiary)))
-            return cloud_prices.ovh_hourly(catalog, plan_code)
+            return cloud_prices.ovh_hourly(self._order_catalog(), plan_code)
 
         return [cloud_prices.priced(cloud_prices.COMPUTE, flavor.get("name") or flavor_id, compute)]
 

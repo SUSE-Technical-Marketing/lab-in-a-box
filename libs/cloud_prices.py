@@ -250,3 +250,19 @@ def ovh_hourly(catalog: dict, plan_code: str) -> Tuple[float, str]:
             if "consumption" in (pricing.get("capacities") or []) and pricing.get("intervalUnit") == "hour":
                 return float(pricing["price"]) / _OVH_PRICE_DIVISOR, currency
     raise LookupError("the OVHcloud catalog lists no hourly price for {}".format(plan_code))
+
+
+def ovh_volume_hourly(catalog: dict, volume_type: str) -> Tuple[float, str]:
+    """
+    The (hourly price of one GiB, currency) of a `volume_type` volume in a public cloud order catalog: its plan
+    "volume.<type>.consumption", which is the price in a region of one zone.
+    """
+    plan_code = "volume.{}.consumption".format(volume_type)
+    currency = (catalog.get("locale") or {}).get("currencyCode", "")
+    for addon in catalog.get("addons") or []:
+        if addon.get("planCode") != plan_code:
+            continue
+        for pricing in addon.get("pricings") or []:
+            if "consumption" in (pricing.get("capacities") or []) and pricing.get("intervalUnit") in ("none", "hour"):
+                return float(pricing["price"]) / _OVH_PRICE_DIVISOR, currency
+    raise LookupError("the OVHcloud catalog lists no hourly price for {}".format(plan_code))
