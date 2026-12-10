@@ -106,6 +106,20 @@ with mock.patch.object(backends.HetznerBackend, "resolve", return_value=made), \
     check("get_backend: a backend that cannot choose its system disk creates the node, with a warning",
           warned.call_count == 1 and "VM_DSK_TYPE is ignored" in warned.call_args[0][0])
 
+# ── Google Cloud ───────────────────────────────────────────────────────────────────────────────────────────────────
+gcp = backends.GCPBackend.__new__(backends.GCPBackend)
+check("GCP: no class, only the boot disk's size", gcp._disk_args(40, None) == ["--boot-disk-size", "40GB"])
+for asked, made in (("standard", "pd-standard"), ("ssd", "pd-balanced"), ("fast", "pd-ssd")):
+    gcp.disk_type = asked
+    check("GCP: {} is a {} boot disk".format(asked, made),
+          gcp._disk_args(40, None) == ["--boot-disk-size", "40GB", "--boot-disk-type", made])
+with mock.patch.object(gcp, "_unit_price", return_value=(0.0001, "USD")):
+    balanced = gcp._disk_cost_line(100, "pd-balanced")
+    other = gcp._disk_cost_line(100, "pd-ssd")
+check("GCP price: a balanced disk has its price, another type is unknown and says why",
+      balanced["sku"] == "balanced persistent disk, 100 GiB" and abs(balanced["amount"] - 0.01) < 1e-9
+      and other["sku"] == "ssd persistent disk, 100 GiB" and other["amount"] is None and "pd-ssd" in other["note"])
+
 if failures:
     print("{} disk class check(s) failed".format(len(failures)))
     sys.exit(1)

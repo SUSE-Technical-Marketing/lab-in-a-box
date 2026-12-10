@@ -3711,22 +3711,64 @@ class GCPBackend(VMBackend):
             raise RuntimeError("gcloud auth print-access-token failed: {}".format(result.stderr.strip()))
         return result.stdout.strip()
 
+    # The persistent disk type of each class of storage a lab asks for, the class of an extra disk that names none,
+    # and the one type gcp_unit_prices() reads a price for, which is also what a boot disk of no class is priced as.
+    SYSTEM_DISK_CLASSES = {"standard": "pd-standard", "ssd": "pd-balanced", "fast": "pd-ssd"}
+    DATA_DISKS = True
+    DATA_DISK_CLASS = "ssd"
+    PRICED_DISK_TYPE = "pd-balanced"
+
+    def _disk_args(self, vm_dsk_gb, data_disks) -> list:
+        """
+        The `instances create` arguments for the disks of one VM: the boot disk's size, and its type when the lab
+        asks for a class of storage, then one empty disk per entry of `data_disks` (see data_disks_of()), deleted
+        with the instance and named "data<N>" inside it.
+        """
+        args = ["--boot-disk-size", "{}GB".format(int(vm_dsk_gb))]
+        if self.disk_type in self.SYSTEM_DISK_CLASSES:
+            args += ["--boot-disk-type", self.SYSTEM_DISK_CLASSES[self.disk_type]]
+        for number, disk in enumerate(data_disks or [], 1):
+            args += ["--create-disk", "size={}GB,type={},auto-delete=yes,device-name=data{}".format(
+                disk["size"], self._data_disk_type(disk), number)]
+        return args
+
+    def _data_disk_type(self, disk) -> str:
+        """The persistent disk type of one data_disks entry: that of its class, of DATA_DISK_CLASS without one."""
+        return self.SYSTEM_DISK_CLASSES.get(disk["type"], self.SYSTEM_DISK_CLASSES[self.DATA_DISK_CLASS])
+
+    def _unit_price(self, name):
+        """The (price per hour, currency) of one unit of `name` ("core", "ram", "disk", "address") in this region."""
+        region = self._region()
+        prices = cloud_prices.cached(
+            ("gcp-prices", region),
+            lambda: cloud_prices.gcp_unit_prices(cloud_prices.gcp_skus(self._access_token()), region))
+        return cloud_prices.gcp_unit_price(prices, name, region)
+
+    def _disk_cost_line(self, size_gb, disk_type) -> dict:
+        """The cost line of one persistent disk of `disk_type`; unknown for a type other than PRICED_DISK_TYPE."""
+        def disk():
+            if disk_type != self.PRICED_DISK_TYPE:
+                raise LookupError("only {} is priced here, not {}".format(self.PRICED_DISK_TYPE, disk_type))
+            rate, currency = self._unit_price("disk")
+            return rate * int(size_gb), currency
+
+        return cloud_prices.priced(
+            cloud_prices.DISK, "{} persistent disk, {} GiB".format(disk_type[len("pd-"):], size_gb), disk)
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """VMBackend.data_disks_cost() override: each disk as the persistent disk _disk_args() makes it."""
+        return [self._disk_cost_line(disk["size"], self._data_disk_type(disk)) for disk in data_disks or []]
+
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """
         VMBackend.hourly_cost() override: on-demand prices from the Cloud Billing Catalog for the E2 custom shape
-        create_vm() builds, per vCPU and per GiB of memory, with a balanced persistent boot disk and one external
-        IPv4 address. An explicit cloud_instance_type is an unknown compute line: the catalog prices parts, not
-        machine types.
+        create_vm() builds, per vCPU and per GiB of memory, with its boot disk (_disk_cost_line(), a balanced
+        persistent disk when the lab names no class) and one external IPv4 address. An explicit cloud_instance_type
+        is an unknown compute line: the catalog prices parts, not machine types.
         """
         cpu, mem_mb = self._normalize_custom_shape(vm_cpu, vm_mem_mb)
         machine_type = cloud_instance_type or "e2-custom-{}-{}".format(cpu, mem_mb)
-        region = self._region()
-
-        def part(name):
-            prices = cloud_prices.cached(
-                ("gcp-prices", region),
-                lambda: cloud_prices.gcp_unit_prices(cloud_prices.gcp_skus(self._access_token()), region))
-            return cloud_prices.gcp_unit_price(prices, name, region)
+        part = self._unit_price
 
         def compute():
             if cloud_instance_type:
@@ -3735,13 +3777,9 @@ class GCPBackend(VMBackend):
             (core, currency), (ram, _currency) = part("core"), part("ram")
             return core * cpu + ram * mem_mb / 1024.0, currency
 
-        def disk():
-            rate, currency = part("disk")
-            return rate * int(vm_dsk_gb), currency
-
         return [
             cloud_prices.priced(cloud_prices.COMPUTE, machine_type, compute),
-            cloud_prices.priced(cloud_prices.DISK, "balanced persistent disk, {} GiB".format(vm_dsk_gb), disk),
+            self._disk_cost_line(vm_dsk_gb, self.SYSTEM_DISK_CLASSES.get(self.disk_type, self.PRICED_DISK_TYPE)),
             cloud_prices.priced(cloud_prices.ADDRESS, "external IPv4", lambda: part("address")),
         ]
 
@@ -4023,7 +4061,7 @@ class GCPBackend(VMBackend):
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
         config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None,
-        can_ip_forward=False, **kwargs
+        can_ip_forward=False, data_disks=None, **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
         # cloud_instance_type: explicit lab-JSON override. Used as the GCE machine-type string
@@ -4041,7 +4079,7 @@ class GCPBackend(VMBackend):
             "--zone", self.zone,
             "--machine-type", machine_type,
             "--image", iso_image,
-            "--boot-disk-size", "{}GB".format(int(vm_dsk_gb)),
+            *self._disk_args(vm_dsk_gb, data_disks),
             "--metadata-from-file", "user-data={}".format(userdata_path),
         ]
         # An image named by its full resource path (projects/<project>/global/images/...) carries its own project.

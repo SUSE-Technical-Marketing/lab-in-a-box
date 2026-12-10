@@ -155,6 +155,21 @@ with mock.patch.object(setup_lab.backends, "effective_backend_name", return_valu
     setup_lab.phase_check_kvm_space(definition, {}, "/iso", "/images", False)
 check("space check: a VM needs its system disk plus its extra disks", seen == {"a": 300, "b": 40})
 
+# ── Google Cloud: a persistent disk per extra disk ─────────────────────────────────────────────────────────────────
+gcp = backends.GCPBackend.__new__(backends.GCPBackend)
+check("GCP: one --create-disk per extra disk, deleted with the instance, balanced when it names no class",
+      gcp._disk_args(40, [{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
+      == ["--boot-disk-size", "40GB",
+          "--create-disk", "size=200GB,type=pd-ssd,auto-delete=yes,device-name=data1",
+          "--create-disk", "size=50GB,type=pd-balanced,auto-delete=yes,device-name=data2"])
+with mock.patch.object(gcp, "_unit_price", return_value=(0.0001, "USD")):
+    priced = gcp.data_disks_cost([{"size": 200, "type": "fast", "iops": 0}, {"size": 50, "type": "", "iops": 0}],
+                                 2, 4096)
+check("GCP price: each extra disk has its own line",
+      [l["sku"] for l in priced] == ["ssd persistent disk, 200 GiB", "balanced persistent disk, 50 GiB"]
+      and priced[0]["amount"] is None and abs(priced[1]["amount"] - 0.005) < 1e-9)
+check("GCP creates extra disks", backends.GCPBackend.DATA_DISKS)
+
 if failures:
     print("{} extra_disks check(s) failed".format(len(failures)))
     sys.exit(1)
