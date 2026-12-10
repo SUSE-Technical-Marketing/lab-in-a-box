@@ -46,6 +46,11 @@ EXCLUDED = "traffic, snapshots and image licence charges"
 _PRICING_ERRORS = (LookupError, RuntimeError, OSError, ValueError, TypeError, SystemExit)
 
 
+# Said at the top of every report.
+DISCLAIMER = ("NOTE: every amount is an ESTIMATE from the provider's list prices. What the provider bills may differ: "
+              "discounts, taxes, price changes and actual usage are not known here.")
+
+
 def _unknown(name: str, backend_name: str, account: str, reason: str) -> dict:
     """A VM nothing could be priced for: one unknown line saying why."""
     return {"name": name, "backend": backend_name, "account": account,
@@ -189,7 +194,8 @@ def render(found: dict, lab_name: str = "") -> List[str]:
     """The text report of estimate()'s result, one string per line; [] for a lab with no cloud node."""
     if not found["nodes"]:
         return []
-    out = ["Estimated cloud cost{}, every node running:".format(" of '{}'".format(lab_name) if lab_name else "")]
+    out = ["Estimated cloud cost{}, every node running:".format(" of '{}'".format(lab_name) if lab_name else ""),
+           "  " + DISCLAIMER]
     out += _entry_rows(found["nodes"])
     out += _total_rows(found["totals"], "Lab total") or ["  Lab total: unknown"]
     if found["unknown"]:
