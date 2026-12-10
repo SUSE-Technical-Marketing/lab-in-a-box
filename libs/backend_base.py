@@ -408,6 +408,10 @@ class VMBackend(object):
     # location is one of those hosts.
     HYPERVISOR = False
 
+    # Whether a VM can be installed by booting it from the network, or from an ISO attached to it. A backend
+    # declares it once it has been shown to netboot, not because it could in principle.
+    NETBOOT = False
+
     # The name the image catalogue and the locations file have for this backend, when it is not NAME.
     CATALOGUE_NAME = ""
 

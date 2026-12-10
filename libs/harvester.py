@@ -70,10 +70,6 @@ METHOD_ISO = netinstall.METHOD_ISO
 METHOD_IMAGE = "image"
 METHODS = (METHOD_PXE, METHOD_ISO, METHOD_IMAGE)
 
-# Backends that can netboot a VM, which is what makes pxe available and preferred there. A backend joins this
-# list once it has been shown to netboot, not because it could in principle.
-PXE_CAPABLE_BACKENDS = ("libvirt",)
-
 # Backends a VM boots from an image that already exists in the platform, which is every cloud backend: none of
 # them hands a VM to a netboot or an attached ISO.
 IMAGE_ONLY_METHODS = (METHOD_IMAGE,)
@@ -114,8 +110,9 @@ def methods_for(backend: str) -> tuple:
     staged on the hypervisor, where the ISO alone is over 8 GB. Every other backend is a cloud, which boots a VM
     only from an image already in the platform.
     """
-    return (METHOD_PXE, METHOD_ISO) if str(backend or "").strip().lower() in PXE_CAPABLE_BACKENDS \
-        else IMAGE_ONLY_METHODS
+    import backends
+    backend_class = backends.BACKENDS.get(str(backend or "").strip().lower())
+    return (METHOD_PXE, METHOD_ISO) if backend_class and backend_class.NETBOOT else IMAGE_ONLY_METHODS
 
 
 def choose_method(named: str, backend: str) -> tuple:

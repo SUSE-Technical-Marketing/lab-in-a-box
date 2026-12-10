@@ -41,6 +41,7 @@ class LibvirtBackend(VMBackend):
 
     NAME = "libvirt"
     HYPERVISOR = True
+    NETBOOT = True
     CATALOGUE_NAME = "kvm"
 
     NESTED_VIRTUALIZATION = True

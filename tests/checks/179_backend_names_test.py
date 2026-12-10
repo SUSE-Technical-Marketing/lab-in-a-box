@@ -4,8 +4,10 @@ No decision by backend name outside the backend modules.
 
 A comparison is reported when one side is a backend's name as a literal (alone or in a tuple, list or set) and the
 other is a variable that holds a backend's name: one whose own name contains "backend" or "cloudtype", or any
-variable in libs/backends.py and libs/backend_base.py. So is isinstance() against one backend's class. The names and
-classes are read from the libs/backend_<name>.py files themselves.
+variable in libs/backends.py and libs/backend_base.py. So is isinstance() against one backend's class, and a
+module-level tuple, list or set of nothing but backend names in a variable named after backends. The names and
+classes are read from the
+libs/backend_<name>.py files themselves.
 """
 import ast
 import re
@@ -40,6 +42,13 @@ def findings(path):
     except (SyntaxError, UnicodeDecodeError):
         return []
     out = []
+    for node in tree.body:
+        value = getattr(node, "value", None) if isinstance(node, ast.Assign) else None
+        holders = [identifier(target) for target in node.targets] if value is not None else []
+        if (isinstance(value, (ast.Tuple, ast.List, ast.Set)) and value.elts
+                and len(literals(value)) == len(value.elts) and any("backend" in h.lower() for h in holders)):
+            out.append("{}:{}: keeps a list of backend names ({})".format(
+                path.relative_to(REPO), node.lineno, ", ".join(sorted(literals(value)))))
     for node in ast.walk(tree):
         if isinstance(node, ast.Compare):
             sides = [node.left] + list(node.comparators)
