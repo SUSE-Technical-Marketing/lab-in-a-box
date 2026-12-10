@@ -458,6 +458,9 @@ def _gce_name(text):
 class VMBackend(object):
     """Interface every compute backend implements."""
 
+    # The name a lab definition and an account use for this backend ("backend", "cloudtype").
+    NAME = ""
+
     # Name of the cloud account (see resolve_cloud_account()) this instance was
     # built for, or "" for the single default account / a non-cloud backend.
     # Set by get_backend() after resolve(); read by ensure_cloud_dns_vm() so the
@@ -818,7 +821,7 @@ class VMBackend(object):
         `instance_type` is the provider instance or plan type the VM will run on, for a provider that publishes a
         separate image per processor architecture and has to pick the one that instance can boot.
         """
-        target = next((n for n, cls in BACKENDS.items() if cls is type(self)), "")
+        target = self.NAME
         arch = self.arch or self.DEFAULT_ARCH
         image = image_catalogue.cloud_image(name, target, arch)
         if image:
@@ -843,6 +846,8 @@ class LibvirtBackend(VMBackend):
     remote_host, iso_loc, vm_img_loc and lab_setup_path are optional. Operations that only need virt_srv
     (delete_vm, reboot_vm, vm_is_reusable, check_or_generate_mac, list_used_macs) do not require them.
     """
+
+    NAME = "libvirt"
 
     NESTED_VIRTUALIZATION = True
     DATA_DISKS = True
@@ -1667,6 +1672,8 @@ class HarvesterBackend(VMBackend):
     restart control the VM lifecycle.
     """
 
+    NAME = "harvester"
+
     def __init__(self, kubeconfig, namespace="default", vm_img_loc=None, lab_setup_path=None,
                  network_attachment=None):
         self.kubeconfig = kubeconfig
@@ -2019,6 +2026,8 @@ class HetznerBackend(VMBackend):
         definition like on every backend. The value is never sent to Hetzner or read back from it.
         list_used_macs() always returns an empty list.
     """
+
+    NAME = "hetzner"
 
     PLACE_SETTING = "HETZNER_LOCATION"
     PLACE_PER_NODE = True
@@ -2488,6 +2497,8 @@ class AWSBackend(VMBackend):
     supports it, and a burstable type is what both the live price lookup and INSTANCE_TYPES settle on for a
     lab-sized node.
     """
+
+    NAME = "aws"
 
     SIZED_ARCHITECTURES = ("x86_64", "arm64")
     SIZES_GPUS = True
@@ -3607,6 +3618,8 @@ class GCPBackend(VMBackend):
         every cloud backend.
     """
 
+    NAME = "gcp"
+
     PLACE_SETTING = "GCP_ZONE"
 
     def __init__(self, project, zone, service_account_key=None, image_project=None, network=None,
@@ -4205,6 +4218,8 @@ class AlibabaBackend(VMBackend):
         backend.
     """
 
+    NAME = "alibaba"
+
     PLACE_SETTING = "ALIBABA_REGION"
 
     # Smallest-to-largest by (cores, memory_gb) — enough of Alibaba's own current general-purpose
@@ -4721,6 +4736,8 @@ class ScalewayBackend(VMBackend):
       - MAC addresses are not a customer-assignable concept on Scaleway.
     """
 
+    NAME = "scaleway"
+
     PLACE_SETTING = "SCALEWAY_ZONE"
     PLACE_PER_NODE = True
 
@@ -5171,6 +5188,8 @@ class UpCloudBackend(VMBackend):
         many servers.
     """
 
+    NAME = "upcloud"
+
     PLACE_SETTING = "UPCLOUD_ZONE"
     PLACE_PER_NODE = True
 
@@ -5604,6 +5623,8 @@ class OVHcloudBackend(VMBackend):
     The timestamp comes from the unauthenticated /auth/time endpoint, as in OVH's own SDKs, so local clock drift
     does not break signatures.
     """
+
+    NAME = "ovhcloud"
 
     PLACE_SETTING = "OVH_REGION"
 
@@ -6046,6 +6067,8 @@ class ExoscaleBackend(VMBackend):
       - MAC addresses are not a customer-assignable concept on Exoscale.
     """
 
+    NAME = "exoscale"
+
     PLACE_SETTING = "EXOSCALE_ZONE"
     PLACE_PER_NODE = True
 
@@ -6383,18 +6406,9 @@ class ExoscaleBackend(VMBackend):
         return 9999, 999999, 999999
 
 
-BACKENDS = {
-    "libvirt": LibvirtBackend,
-    "harvester": HarvesterBackend,
-    "hetzner": HetznerBackend,
-    "aws": AWSBackend,
-    "gcp": GCPBackend,
-    "alibaba": AlibabaBackend,
-    "scaleway": ScalewayBackend,
-    "upcloud": UpCloudBackend,
-    "ovhcloud": OVHcloudBackend,
-    "exoscale": ExoscaleBackend,
-}
+BACKENDS = {backend_class.NAME: backend_class for backend_class in (
+    LibvirtBackend, HarvesterBackend, HetznerBackend, AWSBackend, GCPBackend, AlibabaBackend, ScalewayBackend,
+    UpCloudBackend, OVHcloudBackend, ExoscaleBackend)}
 
 
 # Every non-libvirt, non-Harvester backend: dynamic-IP, no-MAC-concept cloud providers. Used to
