@@ -227,7 +227,8 @@ discover a new add-on automatically — no separate registration step.
 
 ## Adding a new compute backend
 
-A backend is a `VMBackend` subclass in `libs/backends.py`, listed in `BACKENDS`. Open an issue first (see
+A backend is a `VMBackend` subclass (`libs/backend_base.py`) in its own `libs/backend_<name>.py`, declaring its
+`NAME` and listed in `BACKENDS` in `libs/backends.py`. Open an issue first (see
 [Before you start](#before-you-start)). One rule is mandatory and enforced by check 171:
 
 **Every cloud backend prices its own nodes.** It overrides `VMBackend.hourly_cost()` in the same change that adds
