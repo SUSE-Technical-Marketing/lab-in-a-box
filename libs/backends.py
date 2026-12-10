@@ -6096,6 +6096,21 @@ class ExoscaleBackend(VMBackend):
             "— extend ExoscaleBackend.INSTANCE_TYPES or set EXOSCALE_INSTANCE_TYPES in "
             "/etc/lab_creation.cfg".format(vm_name, vm_cpu, vm_mem_mb))
 
+    # extra_disks are Block Storage volumes, of the one kind Exoscale has, so a disk's class and IOPS are not read.
+    DATA_DISKS = True
+
+    def data_disks_cost(self, data_disks, vm_cpu, vm_mem_mb, cloud_instance_type="") -> list:
+        """VMBackend.data_disks_cost() override: one unknown line per disk, like hourly_cost()."""
+        return [cloud_prices.line(cloud_prices.DISK, "Block Storage volume, {} GiB".format(disk["size"]),
+                                  note="Exoscale documents no price API") for disk in data_disks or []]
+
+    def _data_volume_names(self, vm_name) -> list:
+        """The names of the Block Storage volumes create_vm() made for `vm_name`'s extra disks that still exist."""
+        prefix = data_disk_name(vm_name, 1)[:-1]
+        return sorted(str(volume.get("name")) for volume in self._exo("compute", "block-storage", "list") or []
+                      if str(volume.get("name") or "").startswith(prefix)
+                      and str(volume["name"])[len(prefix):].isdigit())
+
     def hourly_cost(self, vm_cpu, vm_mem_mb, vm_dsk_gb, cloud_instance_type=""):
         """VMBackend.hourly_cost() override: one unknown line, since Exoscale documents no price API."""
         instance_type = cloud_instance_type or self._pick_instance_type(vm_cpu, vm_mem_mb, "cost estimate")
@@ -6213,10 +6228,11 @@ class ExoscaleBackend(VMBackend):
         return (guest_subnet_cidr(host) or None) if host else None
     def delete_vm(self, vm_name):
         log("Deleting VM '{}'".format(vm_name))
-        if not self.vm_exists(vm_name):
-            return
         try:
-            self._exo("compute", "instance", "delete", vm_name, "-f")
+            if self.vm_exists(vm_name):
+                self._exo("compute", "instance", "delete", vm_name, "-f")
+            for name in self._data_volume_names(vm_name):
+                self._exo("compute", "block-storage", "delete", name, "-f")
         except RuntimeError as e:
             die(str(e))
 
@@ -6249,7 +6265,8 @@ class ExoscaleBackend(VMBackend):
 
     def create_vm(
         self, vm_name, vm_cpu, vm_mem, vm_dsk_gb, network,
-        config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None, **kwargs
+        config_method="", iso_image="", mymac=None, cloud_instance_type="", open_ports=None, data_disks=None,
+        **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
         # cloud_instance_type: explicit lab-JSON override. Bypasses _pick_instance_type() and uses
@@ -6268,6 +6285,11 @@ class ExoscaleBackend(VMBackend):
             args += ["--cloud-init", userdata_path]
         try:
             self._exo(*args)
+            # extra_disks: one Block Storage volume each, created empty and attached to the instance.
+            for number, disk in enumerate(data_disks or [], 1):
+                name = data_disk_name(vm_name, number)
+                self._exo("compute", "block-storage", "create", name, "--size", str(disk["size"]))
+                self._exo("compute", "block-storage", "attach", name, vm_name)
         except RuntimeError as e:
             die(str(e))
 

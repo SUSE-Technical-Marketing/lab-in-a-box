@@ -277,6 +277,45 @@ check("Hetzner price: the net Volume price per GB and month, by the hour",
       priced[0]["sku"] == "Volume, 100 GB" and priced[0]["currency"] == "EUR"
       and abs(priced[0]["amount"] - 0.044 * 100 / cloud_prices.HOURS_PER_MONTH) < 1e-9)
 
+# ── Exoscale: a Block Storage volume per extra disk ────────────────────────────────────────────────────────────────
+exo = backends.ExoscaleBackend.__new__(backends.ExoscaleBackend)
+exo._userdata_path_by_vm = {}
+ran = []
+
+
+def exo_cli(*args, **kwargs):
+    ran.append(args)
+    if args[:3] == ("compute", "block-storage", "list"):
+        return [{"name": "n1-lab-data1"}, {"name": "n1-lab-data2"}, {"name": "n1-lab-database"},
+                {"name": "n10-lab-data1"}]
+    return None
+
+
+with mock.patch.object(exo, "_exo", side_effect=exo_cli), mock.patch.object(backends, "log"), \
+        mock.patch.object(exo, "_pick_instance_type", return_value="standard.medium"), \
+        mock.patch.object(backends, "_poll_for_ip", return_value="192.0.2.9"), \
+        mock.patch.object(exo, "get_ip", return_value="192.0.2.9"):
+    exo.create_vm("n1.lab", 2, 4096, 40, None, config_method="cloud-init", iso_image="img",
+                  data_disks=[{"size": 200, "type": "", "iops": 0}, {"size": 50, "type": "", "iops": 0}])
+storage = [a for a in ran if a[1] == "block-storage"]
+check("Exoscale: after the instance, each extra disk is created and attached to it",
+      storage == [("compute", "block-storage", "create", "n1-lab-data1", "--size", "200"),
+                  ("compute", "block-storage", "attach", "n1-lab-data1", "n1.lab"),
+                  ("compute", "block-storage", "create", "n1-lab-data2", "--size", "50"),
+                  ("compute", "block-storage", "attach", "n1-lab-data2", "n1.lab")]
+      and ran[0][:3] == ("compute", "instance", "create"))
+ran.clear()
+with mock.patch.object(exo, "_exo", side_effect=exo_cli), mock.patch.object(backends, "log"), \
+        mock.patch.object(exo, "vm_exists", return_value=True):
+    exo.delete_vm("n1.lab")
+check("Exoscale: deleting the VM deletes the instance, then its own volumes and no other",
+      ran == [("compute", "instance", "delete", "n1.lab", "-f"), ("compute", "block-storage", "list"),
+                  ("compute", "block-storage", "delete", "n1-lab-data1", "-f"),
+                  ("compute", "block-storage", "delete", "n1-lab-data2", "-f")])
+unknown = exo.data_disks_cost([{"size": 200, "type": "", "iops": 0}], 2, 4096)
+check("Exoscale price: an extra disk is an unknown line, never left out",
+      unknown[0]["amount"] is None and unknown[0]["sku"] == "Block Storage volume, 200 GiB")
+
 if failures:
     print("{} extra_disks check(s) failed".format(len(failures)))
     sys.exit(1)

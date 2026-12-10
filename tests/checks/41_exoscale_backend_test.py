@@ -168,7 +168,8 @@ with mock.patch.object(backends.subprocess, "run", return_value=_list_none) as m
 # ── delete_vm(): idempotent when the instance is already gone ─────────────
 with mock.patch.object(backends.subprocess, "run", return_value=_list_none) as m_run:
     backend.delete_vm("vm1")  # must not raise/die
-    check("delete_vm() only calls list (no delete) when nothing exists", m_run.call_count == 1)
+    check("delete_vm() only calls list (no delete) when nothing exists",
+          all("delete" not in call[0][0] and "list" in call[0][0] for call in m_run.call_args_list))
 
 
 # ── create_vm(): real command construction, incl. the plain --cloud-init path ─
