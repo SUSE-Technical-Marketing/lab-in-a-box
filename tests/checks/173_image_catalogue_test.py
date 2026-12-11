@@ -206,6 +206,79 @@ check("apply_image_catalogue: an index that cannot be read leaves the product to
       and len(warnings) == 1 and "timed out" in warnings[0])
 ic.forget()
 
+# ── a publisher that keeps each release in a directory of its own, and the Harvester target ──────────────────────
+DEBIAN_INDEX = """<a href="../">Parent</a> <a href="20260902-2100/">a</a> <a href="20261209-2687/">b</a>
+<a href="daily/">daily</a> <a href="latest/">latest</a> <a href="https://elsewhere.example/20991231-9999/">x</a>"""
+DEBIAN_RELEASE = """<a href="SHA512SUMS">sums</a>
+<a href="debian-13-genericcloud-amd64-20261209-2687.qcow2">amd64</a>
+<a href="debian-13-genericcloud-arm64-20261209-2687.qcow2">arm64</a>"""
+UBUNTU_INDEX = '<a href="release/">r</a> <a href="release-20260926/">a</a> <a href="release-20261017/">b</a>'
+UBUNTU_RELEASE = '<a href="SHA256SUMS">s</a> <a href="ubuntu-24.04-server-cloudimg-amd64.img">i</a>'
+LEAP_PAGE = """<a href="./Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2">latest</a>
+<a href="./Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.109.qcow2">build</a>
+<a href="./Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.109.qcow2.sha256">sum</a>
+<a href="./Leap-16.0-Minimal-VM.x86_64-Cloud-Build9.20.qcow2">old</a>"""
+
+
+def _pages(pages):
+    def read(url):
+        if url not in pages:
+            raise RuntimeError("could not read the image index {}: not found".format(url))
+        return url, pages[url]
+    return read
+
+
+for name, entry in shipped["products"].items():
+    block = entry.get("harvester") or {}
+    check("shipped: '{}' names no changing address for Harvester".format(name),
+          "latest" not in json.dumps([block.get("file"), block.get("url")]))
+    check("shipped: '{}' is configured with cloud-init on Harvester".format(name),
+          not block or block["deploy"]["config_method"] == {"default": "cloud-init", "supported": ["cloud-init"]})
+check("shipped: Harvester downloads every product that needs no account",
+      all("harvester" in shipped["products"][n] for n in (
+          "leap", "leap16", "ubuntu24.04", "debian13", "alma10", "rocky10", "centos7", "amazonlinux2023", "alinux3"))
+      and not any("harvester" in shipped["products"][n] for n in ("sles16", "slmicro6.1", "rhel9", "rhel10")))
+check("target_image: None for a product without that target, kvm_image is the kvm target",
+      ic.target_image("rhel9", "harvester") is None and ic.kvm_image("debian13") == ic.target_image("debian13", "kvm"))
+fixed = ic.target_image("centos7", "harvester")
+check("target_image: a fixed file is its own release", fixed.release == "CentOS-7-x86_64-GenericCloud-2211.qcow2"
+      and fixed.url == "https://cloud.centos.org/centos/7/images/CentOS-7-x86_64-GenericCloud-2211.qcow2"
+      and fixed.index == "")
+debian_hv = ic.target_image("debian13", "harvester")
+check("target_image: a release directory pattern comes with the index",
+      debian_hv.directory == "[0-9]*-[0-9]*" and debian_hv.release == "" and deb.directory == "")
+ic.forget()
+with mock.patch.object(ic, "read_page", _pages({
+        "https://cloud.debian.org/images/cloud/trixie/": DEBIAN_INDEX,
+        "https://cloud.debian.org/images/cloud/trixie/20261209-2687/": DEBIAN_RELEASE})):
+    debian_now = ic.published(debian_hv)
+check("published: the file of the newest release directory below the index, at that release's own address",
+      debian_now.url == "https://cloud.debian.org/images/cloud/trixie/20261209-2687/"
+                        "debian-13-genericcloud-amd64-20261209-2687.qcow2"
+      and debian_now.release == "debian-13-genericcloud-amd64-20261209-2687.qcow2" and debian_now.checksum_url == "")
+ic.forget()
+with mock.patch.object(ic, "read_page", _pages({
+        "https://cloud-images.ubuntu.com/releases/24.04/": UBUNTU_INDEX,
+        "https://cloud-images.ubuntu.com/releases/24.04/release-20261017/": UBUNTU_RELEASE})):
+    ubuntu_now = ic.published(ic.target_image("ubuntu24.04", "harvester"))
+check("published: a file named the same in every release gets the release directory in its release name",
+      ubuntu_now.url.endswith("/24.04/release-20261017/ubuntu-24.04-server-cloudimg-amd64.img")
+      and ubuntu_now.release == "ubuntu-24.04-server-cloudimg-amd64-release-20261017.img")
+ic.forget()
+leap_page = _pages({"https://download.opensuse.org/distribution/leap/16.0/appliances/": LEAP_PAGE})
+with mock.patch.object(ic, "read_page", leap_page):
+    leap_now = ic.published(ic.target_image("leap16", "harvester"))
+    leap_sum = ic.published(ic.target_image("leap16", "harvester")._replace(index_checksum="{file}.sha256"))
+check("published: the build's own file beside the unversioned one, by number and not by spelling",
+      leap_now.file == "Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.109.qcow2")
+check("published: {file} in the checksum name stands for the file found",
+      leap_sum.checksum_url.endswith("/appliances/Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.109.qcow2.sha256"))
+ic.forget()
+with mock.patch.object(ic, "read_page", _pages({"https://cloud.debian.org/images/cloud/trixie/": "<a href='x/'>x</a>"})):
+    check("published: an index without a release directory is an error naming the pattern",
+          "no directory named like [0-9]*-[0-9]*" in _error_of(lambda: ic.published(debian_hv)))
+ic.forget()
+
 # ── a lab's nodes get what the catalogue knows ─────────────────────────────────────────────────────────────────────
 check("deploy: a default with its supported values, a plain default, and nothing for an unknown product or target",
       ic.deploy("centos7", "kvm") == {"config_method": ("virt_customize", ("virt_customize",)),

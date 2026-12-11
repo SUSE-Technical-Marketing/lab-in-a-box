@@ -13,6 +13,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import image_catalogue
 from lab_creation import _RED, _YELLOW, _RESET, _empty, log, die
 from backend_base import (
     _mac_lock, POWER_POLL_SECONDS, _reachable_for_keep, _check_or_generate_mac, _parse_k8s_cpu, _parse_k8s_memory,
@@ -33,9 +34,12 @@ class HarvesterBackend(VMBackend):
         (HARVESTER_KUBECONFIG and HARVESTER_NAMESPACE), not from per-node lab-JSON fields.
       - The cluster must share the bridge and L2 segment of the automation VM, so the existing DNS and
         BIND logic applies unchanged. This backend does not configure cluster networking.
-      - copy_vm_image() does not import an image. The operator imports a VirtualMachineImage named after
-        SOURCE_IMAGE beforehand. The backend exits with a clear error if it is missing, rather than creating
-        a VM without a boot disk.
+      - copy_vm_image() imports the image of a product the image catalogue (libs/image_catalogue.py) names a
+        download for in its "harvester" block: a VirtualMachineImage named after the publisher's release, which
+        Harvester downloads itself and which later labs reuse. Harvester is given no checksum: it accepts a
+        SHA-512 only. Any other SOURCE_IMAGE is a VirtualMachineImage the operator imported beforehand, named
+        after it (or after the catalogue's "image" for that product); the backend exits with a clear error if
+        it is missing, rather than creating a VM without a boot disk.
       - With HARVESTER_NETWORK set in /etc/lab_creation.cfg, create_vm() attaches the VM to an existing
         Multus NetworkAttachmentDefinition ("<namespace>/<name>", or a bare name in HARVESTER_NAMESPACE).
         The VM then gets a LAN-routable IP, which the DNS and SSH conventions need. The backend exits with a
@@ -54,6 +58,9 @@ class HarvesterBackend(VMBackend):
     """
 
     NAME = "harvester"
+    # How long Harvester is given to download an image, and how often it is asked, in seconds.
+    IMAGE_IMPORT_TIMEOUT = 3600
+    IMAGE_IMPORT_POLL = 10
 
     def __init__(self, kubeconfig, namespace="default", vm_img_loc=None, lab_setup_path=None,
                  network_attachment=None):
@@ -92,6 +99,60 @@ class HarvesterBackend(VMBackend):
         """Derive a DNS-1123-safe VirtualMachineImage name from an SOURCE_IMAGE filename."""
         base = Path(iso_image or "").stem
         return re.sub(r"[^a-z0-9-]+", "-", base.lower()).strip("-") or "image"
+
+    def _image(self, iso_image: str) -> tuple:
+        """
+        (name, source) of the VirtualMachineImage SOURCE_IMAGE `iso_image` boots from. `source` is the catalogue's
+        ProductImage Harvester downloads it from when it does not have it, with its URL and release known, or None
+        for an image the operator provides. Dies when the publisher's index cannot tell the current release.
+        """
+        arch = self.arch or self.DEFAULT_ARCH
+        named = image_catalogue.cloud_image(iso_image, self.NAME, arch)
+        if named:
+            return named, None
+        found = image_catalogue.target_image(iso_image, self.NAME, arch)
+        if found and found.index:
+            try:
+                found = image_catalogue.published(found)
+            except RuntimeError as e:
+                die("cannot find the current release of '{}' for Harvester: {}".format(iso_image, e))
+        if not found or not found.url:
+            return self._image_name(iso_image), None
+        return self._image_name(found.release), found
+
+    def _import_image(self, image_name: str, source) -> None:
+        """Make Harvester download `source` (a ProductImage with its URL) as VirtualMachineImage `image_name`."""
+        log("- Importing image \"{}{}{}\" into Harvester from {}".format(_RED, image_name, _RESET, source.url))
+        manifest = {
+            "apiVersion": "harvesterhci.io/v1beta1", "kind": "VirtualMachineImage",
+            "metadata": {"name": image_name, "namespace": self.namespace},
+            "spec": {"displayName": Path(source.release).stem, "sourceType": "download", "url": source.url},
+        }
+        result = self._kubectl("apply", "-f", "-", input=json.dumps(manifest), text=True)
+        if result.returncode != 0:
+            die("failed to create Harvester VirtualMachineImage '{}'".format(image_name))
+
+    def _wait_image_imported(self, image_name: str) -> None:
+        """
+        Return once VirtualMachineImage `image_name` reports its condition Imported as True. Dies when it reports
+        RetryLimitExceeded, or after IMAGE_IMPORT_TIMEOUT seconds, with what Harvester last said about the import.
+        """
+        deadline = time.time() + self.IMAGE_IMPORT_TIMEOUT
+        while True:
+            result = self._kubectl("get", "virtualmachineimage", image_name, "-o", "json",
+                                   capture_output=True, text=True)
+            status = (json.loads(result.stdout or "{}").get("status") or {}) if result.returncode == 0 else {}
+            conditions = {c.get("type"): c for c in status.get("conditions") or []}
+            if (conditions.get("Imported") or {}).get("status") == "True":
+                return
+            said = (conditions.get("Imported") or {}).get("message") or "{}% downloaded".format(
+                status.get("progress", 0))
+            if (conditions.get("RetryLimitExceeded") or {}).get("status") == "True":
+                die("Harvester gave up importing VirtualMachineImage '{}': {}".format(image_name, said))
+            if time.time() >= deadline:
+                die("Harvester VirtualMachineImage '{}' was not imported within {} seconds: {}".format(
+                    image_name, self.IMAGE_IMPORT_TIMEOUT, said))
+            time.sleep(self.IMAGE_IMPORT_POLL)
 
     def _require_cloud_init(self, config_method, vm_name):
         if config_method != "cloud-init":
@@ -203,13 +264,17 @@ class HarvesterBackend(VMBackend):
 
     def copy_vm_image(self, iso_image, vm_name, vm_dsk_gb, config_method="", source_sha256=""):
         self._require_cloud_init(config_method, vm_name)
-        image_name = self._image_name(iso_image)
+        image_name, source = self._image(iso_image)
         result = self._kubectl("get", "virtualmachineimage", image_name,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode != 0 and source is None:
+            die("Harvester VirtualMachineImage '{}' not found in namespace '{}' — import it before deploying "
+                "VM '{}': the image catalogue names no download of '{}' for Harvester".format(
+                    image_name, self.namespace, vm_name, iso_image))
         if result.returncode != 0:
-            die("Harvester VirtualMachineImage '{}' not found in namespace '{}' — pre-import it "
-                "before deploying VM '{}' (HarvesterBackend does not auto-import images)".format(
-                    image_name, self.namespace, vm_name))
+            self._import_image(image_name, source)
+        if source is not None:
+            self._wait_image_imported(image_name)
 
     def push_provisioning_files(self, vm_name, config_method="", vm_img_loc=None):
         """Applies a cloud-init Secret (userdata/networkdata) that create_vm()'s
@@ -242,7 +307,7 @@ class HarvesterBackend(VMBackend):
         config_method="", iso_image="", mymac=None, **kwargs
     ):
         self._require_cloud_init(config_method, vm_name)
-        image_name = self._image_name(iso_image)
+        image_name = self._image(iso_image)[0]
 
         image_result = self._kubectl("get", "virtualmachineimage", image_name,
                                       "-o", "json", capture_output=True, text=True)

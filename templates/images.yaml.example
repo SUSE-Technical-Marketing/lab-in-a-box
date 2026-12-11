@@ -1,11 +1,11 @@
-# Schema version: 1.3
+# Schema version: 1.4
 #
 # /etc/lab_creation/images.yaml: this site's own image catalogue. It says what a product name in a lab's SOURCE_IMAGE
 # ("sles16", "debian13") is on each target, so a lab names an operating system and never a file or an image ID.
 #
 # The products lab-in-a-box ships are in /usr/share/lab_creation/images.json. This file adds products and replaces,
 # for a product it names, only the targets it names: a product below that sets "kvm" keeps the shipped "aws".
-schema_version: "1.3"
+schema_version: "1.4"
 products:
   # A product downloaded from its publisher when the hypervisor does not have it yet.
   debian13:
@@ -27,6 +27,18 @@ products:
       checksum: SHA512SUMS
       # How a node of this product is deployed on this target, by lab parameter. A lab that sets none gets the value
       # here; a plain value is only that default.
+      deploy:
+        config_method: cloud-init
+        network_renderer: networkd
+    # Harvester downloads the file itself and keeps it as its own image, named after the release. "file", "url",
+    # "index" and "directory" mean what they mean for kvm. With "directory", the index page links to one directory
+    # per release: the newest that matches is where the file is looked up. Name a release's own address here, never
+    # one whose content changes ("latest"): Harvester downloads the image again from it when it lost every copy.
+    harvester:
+      file:
+        x86_64: "debian-13-genericcloud-amd64-*.qcow2"
+      index: https://cloud.debian.org/images/cloud/trixie/
+      directory: "[0-9]*-[0-9]*"
       deploy:
         config_method: cloud-init
         network_renderer: networkd
@@ -68,6 +80,9 @@ products:
         x86_64: "RHEL-9.*_HVM-*-x86_64-*-Hourly2-GP*"
       # ... (include_deprecated: true also lists images their publisher deprecated) ...
       include_deprecated: false
+    # On Harvester, a product that cannot be downloaded: the name of the VirtualMachineImage you imported.
+    harvester:
+      image: rhel-9-6-x86-64-kvm
   ubuntu24.04:
     label: Ubuntu 24.04 LTS Server
     # Any other cloud (gcp, hetzner, scaleway, upcloud, ovhcloud, exoscale, alibaba): the provider's own name for

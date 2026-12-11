@@ -23,7 +23,16 @@ word of every group) and one block per target, named after the backend ("kvm" fo
         index     for a file whose name changes with every release: the https page of its publisher that links to
                   it (a string, or one per architecture). "file" is then a shell pattern, the newest link that
                   matches is downloaded, and "checksum" is the name or pattern of the checksum file among the same
-                  page's links. Read when a lab is created, never when one is validated.
+                  page's links ("{file}" stands for the file found). Read when a lab is created, never when one
+                  is validated.
+        directory with "index", for a publisher that keeps each release in a directory of its own: a shell
+                  pattern for the directories the index page links to. The newest one is the page the file and
+                  the checksum file are looked up in.
+  harvester
+        file, url, index, directory    as for kvm: the file Harvester downloads to make its own image of the
+                  product, which is named after the release found. An address whose content changes ("latest")
+                  does not belong here: Harvester downloads an image again from it when it has lost every copy.
+        image     instead of those: the name of a VirtualMachineImage the operator imported
   any other cloud
         image     the provider's own name for the image (a slug, a family, a template name or an ID), as one string
                   or per architecture
@@ -35,8 +44,9 @@ word of every group) and one block per target, named after the backend ("kvm" fo
 
     products()                  -> every product, merged
     product_names()             -> product name -> label
-    kvm_image(product, arch)    -> KvmImage, or None when the name is no product with a kvm block
-    published(found)            -> a KvmImage with an "index", as the file its publisher's page links to now
+    target_image(product, target, arch)  -> ProductImage, or None when the name is no product with a file there
+    kvm_image(product, arch)    -> target_image() on a KVM hypervisor
+    published(found)            -> a ProductImage with an "index", as the file its publisher's page links to now
     deploy(product, target)     -> lab parameter -> (default, supported values) on that target
     cloud_image(product, target, arch)  -> the provider's image name, "" when the catalogue has none
     forget()                    -> read the files again on the next use
@@ -60,7 +70,7 @@ from collections import namedtuple
 from html.parser import HTMLParser
 from pathlib import Path
 
-SCHEMA_VERSION = "1.3"
+SCHEMA_VERSION = "1.4"
 SHIPPED_PATHS = (Path("/usr/share/lab_creation/images.json"),
                  Path(__file__).resolve().parents[1] / "templates" / "images.json")
 OPERATOR_PATH = "/etc/lab_creation/images.yaml"
@@ -70,11 +80,14 @@ OPERATOR_PATH_ENV = "IMAGE_CATALOGUE"
 _LICENSING_SUFFIX = re.compile(r"-(byos|payg)$")
 _PATTERN_CHARS = re.compile(r"[*?\[]")
 
-# One product's image on a KVM hypervisor. `file` is a file name, or a shell pattern when `is_pattern`; `url` and
+# One product's image file on a target. `file` is a file name, or a shell pattern when `is_pattern`; `url` and
 # `checksum_url` are "" for an image that is not downloaded; `obtain` says where such a file comes from. `index` is
-# the page that links to the newest file matching `file` and to the checksum file matching `index_checksum`, both ""
-# for a product without one (published() resolves them).
-KvmImage = namedtuple("KvmImage", "product file is_pattern url checksum_url obtain index index_checksum")
+# the page that links to the newest file matching `file` and to the checksum file matching `index_checksum`, or to
+# the directories matching `directory` that hold them; all "" for a product without one (published() resolves them).
+# `release` is a file name that tells one release from the next: the file's own, with the release directory's name
+# added when the publisher names the file the same in every release. "" until the file is known.
+ProductImage = namedtuple(
+    "ProductImage", "product file is_pattern url checksum_url obtain index index_checksum directory release")
 
 # What a link of an index page may be named to be taken as an image or checksum file.
 _LINKED_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
@@ -82,7 +95,7 @@ INDEX_TIMEOUT = 30
 INDEX_MAX_BYTES = 2 * 1024 * 1024
 
 _cache = {}
-_published = {}
+_published_cache = {}
 
 
 def operator_path() -> Path:
@@ -102,7 +115,7 @@ def _shipped() -> dict:
 def forget() -> None:
     """Drop what was read, so the next use reads the catalogue files and the index pages again."""
     _cache.clear()
-    _published.clear()
+    _published_cache.clear()
 
 
 def _yaml_products(path: Path) -> dict:
@@ -185,12 +198,18 @@ def _for_arch(value, arch: str) -> str:
 
 
 def kvm_image(product: str, arch: str = "x86_64"):
+    """target_image() of `product` on a KVM hypervisor."""
+    return target_image(product, "kvm", arch)
+
+
+def target_image(product: str, target: str, arch: str = "x86_64"):
     """
-    The KvmImage of `product` for architecture `arch` ("x86_64" or "arm64"), or None when `product` is not a product
-    name with a kvm block for that architecture. "-byos" and "-payg" are ignored: they choose a cloud's licensing.
+    The ProductImage of `product` on `target` ("kvm", "harvester") for architecture `arch` ("x86_64" or "arm64"), or
+    None when `product` is not a product name whose `target` block names a file for that architecture. "-byos" and
+    "-payg" are ignored: they choose a cloud's licensing.
     """
     name = product_key(product)
-    block = (products().get(name) or {}).get("kvm")
+    block = (products().get(name) or {}).get(target)
     if not isinstance(block, dict):
         return None
     file_name = _for_arch(block.get("file"), arch)
@@ -204,9 +223,10 @@ def kvm_image(product: str, arch: str = "x86_64"):
         url = base + file_name
         checksum = _for_arch(block.get("checksum"), arch).replace("{file}", file_name)
         checksum_url = checksum if "://" in checksum else (base + checksum if checksum else "")
-    index = _for_arch(block.get("index"), arch) if is_pattern else ""
-    return KvmImage(name, file_name, is_pattern, url, checksum_url, str(block.get("obtain") or ""), index,
-                    _for_arch(block.get("checksum"), arch) if index else "")
+    index = _for_arch(block.get("index"), arch)
+    return ProductImage(name, file_name, is_pattern, url, checksum_url, str(block.get("obtain") or ""), index,
+                        _for_arch(block.get("checksum"), arch) if index else "",
+                        str(block.get("directory") or "") if index else "", file_name if url else "")
 
 
 class _Links(HTMLParser):
@@ -232,17 +252,54 @@ def read_page(url: str) -> tuple:
         raise RuntimeError("could not read the image index {}: {}".format(url, e))
 
 
-def _linked_files(page_url: str, text: str) -> dict:
-    """File name -> https URL for every link of page `text` (read from `page_url`) to a plainly named file."""
+def _linked(page_url: str, text: str, directories: bool = False) -> dict:
+    """
+    Name -> https URL for every link of page `text` (read from `page_url`) to a plainly named file, or with
+    `directories` to a plainly named directory below the page itself.
+    """
     parser = _Links()
     parser.feed(text)
     links = {}
     for href in parser.hrefs:
         link = urllib.parse.urljoin(page_url, href)
-        name = posixpath.basename(urllib.parse.urlsplit(link).path)
-        if link.startswith("https://") and _LINKED_FILE.match(name):
-            links[name] = link
+        path = urllib.parse.urlsplit(link).path
+        name = posixpath.basename(path.rstrip("/"))
+        if not link.startswith("https://") or not _LINKED_FILE.match(name) or path.endswith("/") != directories:
+            continue
+        if directories and not link.startswith(page_url):
+            continue
+        links[name] = link
     return links
+
+
+def _newest(names, pattern: str) -> str:
+    """The newest of `names` that match shell pattern `pattern`, "" when none does."""
+    matching = sorted((name for name in names if fnmatch.fnmatchcase(name, pattern)), key=_release_order)
+    return matching[-1] if matching else ""
+
+
+def _published(found: ProductImage) -> tuple:
+    """(file, URL, checksum URL, release) of `found` as its index lists it now; RuntimeError when it does not."""
+    page_url, text = read_page(found.index)
+    directory = ""
+    if found.directory:
+        directories = _linked(page_url, text, directories=True)
+        directory = _newest(directories, found.directory)
+        if not directory:
+            raise RuntimeError("the image index {} links to no directory named like {}".format(
+                found.index, found.directory))
+        page_url, text = read_page(directories[directory])
+    links = _linked(page_url, text)
+    file_name = _newest(links, found.file)
+    if not file_name:
+        raise RuntimeError("the image index {} links to no image named like {}".format(page_url, found.file))
+    checksum = _newest(links, found.index_checksum.replace("{file}", file_name)) if found.index_checksum else ""
+    if found.index_checksum and not checksum:
+        raise RuntimeError("the image index {} links to no checksum file named like {}".format(
+            page_url, found.index_checksum))
+    stem, suffix = posixpath.splitext(file_name)
+    release = file_name if directory in file_name else "{}-{}{}".format(stem, directory, suffix)
+    return file_name, links[file_name], links.get(checksum, ""), release
 
 
 def _release_order(name: str) -> list:
@@ -250,28 +307,22 @@ def _release_order(name: str) -> list:
     return [(1, int(part), "") if part.isdigit() else (0, 0, part) for part in re.split(r"(\d+)", name)]
 
 
-def published(found: KvmImage) -> KvmImage:
+def published(found: ProductImage) -> ProductImage:
     """
-    `found`, a KvmImage with an `index`, as the file its publisher lists now: `file` is the newest of the links of the
-    index page that match the pattern (the numbers in a name compared as numbers), `url` that link and `checksum_url` the link matching
-    `index_checksum`. Makes one request per index and process (forget() asks again). RuntimeError when the page
-    cannot be read or links to no such image or checksum file.
+    `found`, a ProductImage with an `index`, as the file its publisher lists now: `file` is the newest of the links
+    of the index page that match the pattern (the numbers in a name compared as numbers), `url` that link,
+    `checksum_url` the link matching `index_checksum` ("" when the product names none) and `release` the name that
+    tells this release from the next. With a `directory`, the links are those of the newest directory the index
+    page links to. Asks once per index and process (forget() asks again). RuntimeError when a page cannot be read
+    or links to no such directory, image or checksum file.
     """
-    key = (found.index, found.file, found.index_checksum)
-    if key not in _published:
+    key = (found.index, found.directory, found.file, found.index_checksum)
+    if key not in _published_cache:
         try:
-            links = _linked_files(*read_page(found.index))
-            files = sorted((name for name in links if fnmatch.fnmatchcase(name, found.file)), key=_release_order)
-            sums = sorted((name for name in links if fnmatch.fnmatchcase(name, found.index_checksum)),
-                          key=_release_order)
-            if not files or not sums:
-                raise RuntimeError("the image index {} links to no {} named like {}".format(
-                    found.index, "checksum file" if files else "image",
-                    found.index_checksum if files else found.file))
-            _published[key] = (files[-1], links[files[-1]], links[sums[-1]])
+            _published_cache[key] = _published(found)
         except RuntimeError as e:
-            _published[key] = str(e)
-    result = _published[key]
+            _published_cache[key] = str(e)
+    result = _published_cache[key]
     if isinstance(result, str):
         raise RuntimeError(result)
-    return found._replace(file=result[0], is_pattern=False, url=result[1], checksum_url=result[2])
+    return found._replace(file=result[0], is_pattern=False, url=result[1], checksum_url=result[2], release=result[3])
