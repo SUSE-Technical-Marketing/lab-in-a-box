@@ -2110,7 +2110,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>harvester</code></td>
 <td><code>HARVESTER_KUBECONFIG</code>（必須）、<code>HARVESTER_NAMESPACE</code>（任意、デフォルト <code>default</code>）、<code>HARVESTER_NETWORK</code>（任意、既存の Multus NetworkAttachmentDefinition）</td>
-<td><code>config_method: cloud-init</code> のみ。SOURCE_IMAGE は Harvester にインポート済みの VirtualMachineImage である必要があります</td>
+<td><code>config_method: cloud-init</code> のみ。発行元が無償で公開しているプロダクト（openSUSE Leap、Ubuntu、Debian、AlmaLinux、Rocky Linux、CentOS 7、Amazon Linux 2023、Alibaba Cloud Linux 3）は、ラボが最初に必要としたときに、発行元の現行リリースのアドレスから Harvester にインポートされます。イメージ名はそのリリース名になり、チェックサムは渡されません（Harvester は SHA-512 のみ受け付けます）。それ以外の SOURCE_IMAGE（SLES、SL Micro、RHEL、ファイル名）は、その名前で Harvester にインポート済みの VirtualMachineImage である必要があります</td>
 </tr>
 <tr>
 <td><code>hetzner</code></td>
