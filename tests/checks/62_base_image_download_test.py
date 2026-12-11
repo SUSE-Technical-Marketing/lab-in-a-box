@@ -148,6 +148,21 @@ with tempfile.TemporaryDirectory() as tmp:
     check("second fetch is cached",
           lc.fetch_source_image("kvm1", str(iso_loc), "img.qcow2", "file://{}".format(src), sha) == "cached")
 
+    newer = tmp / "newer.qcow2"
+    newer.write_bytes(b"the next release")
+    newer_sha = hashlib.sha256(b"the next release").hexdigest()
+    (iso_loc / "img.qcow2.part").write_bytes(b"left over")
+    check("a copy that is no longer the published file is downloaded again",
+          lc.fetch_source_image("kvm1", str(iso_loc), "img.qcow2", "file://{}".format(newer), newer_sha) == "downloaded"
+          and (iso_loc / "img.qcow2").read_bytes() == b"the next release"
+          and not (iso_loc / "img.qcow2.corrupt").exists() and not (iso_loc / "img.qcow2.part").exists())
+    check("...and is the cached copy from then on",
+          lc.fetch_source_image("kvm1", str(iso_loc), "img.qcow2", "file://{}".format(newer), newer_sha) == "cached")
+    (iso_loc / "placed.qcow2").write_bytes(b"qcow2 bytes")
+    check("a matching file somebody put there is taken as it is",
+          lc.fetch_source_image("kvm1", str(iso_loc), "placed.qcow2", "file:///nonexistent", sha) == "downloaded"
+          and (iso_loc / "placed.qcow2.sha256-verified").exists())
+
     mirrors = "file://{}/missing.qcow2 file://{}".format(tmp, src)
     check("second mirror used when the first fails",
           lc.fetch_source_image("kvm1", str(iso_loc), "m.qcow2", mirrors, sha) == "downloaded"

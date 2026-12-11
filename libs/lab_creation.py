@@ -2260,6 +2260,13 @@ fi
 if [ -f "${dest}" ] && [ -f "${marker}" ] && [ "$(cat "${marker}")" = "${want} $(stat -c %s "${dest}")" ]; then
   echo "cached"; exit 0
 fi
+if [ -f "${dest}" ]; then
+  got=$(__ALGO__sum "${dest}" | awk '{print $1}')
+  if [ "${got}" != "${want}" ]; then
+    echo "__IMAGE__ in __ISO_LOC__ is not the file published now: downloading it again" >&2
+    rm -f "${dest}" "${dest}.part" "${marker}"
+  fi
+fi
 mkdir -p __ISO_LOC__
 if [ ! -f "${dest}" ]; then
   fetched=
@@ -2278,8 +2285,8 @@ if [ ! -f "${dest}" ]; then
   done
   [ -n "${fetched}" ] || { echo "no source could deliver __IMAGE__" >&2; exit 5; }
   mv "${dest}.part" "${dest}"
+  got=$(__ALGO__sum "${dest}" | awk '{print $1}')
 fi
-got=$(__ALGO__sum "${dest}" | awk '{print $1}')
 if [ "${got}" != "${want}" ]; then
   mv "${dest}" "${dest}.corrupt"
   echo "__ALGO__ mismatch for __IMAGE__ (moved aside to ${dest}.corrupt)" >&2; exit 4
@@ -2298,8 +2305,10 @@ def fetch_source_image(host, iso_loc, image, url, digest="", digest_url="", algo
     two-column format or as "SHA256 (file) = digest"). `algo` names the checksum, one of DIGESTS; a `digest_url`
     whose file name contains "sha512" is a sha512 one whatever `algo` says. The download is refused when the
     image is larger than the free space in ISO_LOC. Idempotent —
-    a verified copy is recorded in <image>.<algo>-verified and never fetched
-    again. Returns "cached" or "downloaded"; dies on any failure.
+    a verified copy is recorded in <image>.<algo>-verified and not fetched
+    again while the checksum asked for stays the same. A copy that does not match that checksum, such as the
+    previous release of an image its publisher replaced under the same name, is removed and downloaded again.
+    Returns "cached" or "downloaded"; dies on any failure, also when what was just downloaded does not match.
     """
     algo = checksum_algo(digest_url) if not digest and digest_url else algo
     issues = image_source_issues("image '{}'".format(image), image, url, digest, digest_url, algo)
