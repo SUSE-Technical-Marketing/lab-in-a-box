@@ -15,10 +15,29 @@ LAB_SCHEMA_VERSION is its own schema version, recorded in schemas/compatibility.
 __version__ = "__LABVERSION__"
 
 
-LAB_SCHEMA_VERSION = "4.5"
+LAB_SCHEMA_VERSION = "7.4"
 
 # A user name an ssh_authorized_keys entry may name (libs/ssh_keys.py).
 SSH_KEY_USER_PATTERN = r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$"
+
+
+DISK_TYPES = ["standard", "ssd", "fast"]
+
+
+def _extra_disks_field(description: str) -> dict:
+    """The extra_disks field: a list of additional empty disks, each {"size", "type", "iops"}."""
+    return {
+        "name": "extra_disks", "required": False, "type": "array", "description": description,
+        "item_fields": [
+            {"name": "size", "required": True, "type": "integer", "min": 1, "description": "Size of the disk in GiB"},
+            {"name": "type", "required": False, "type": "string", "enum": DISK_TYPES,
+             "description": "Class of storage: standard (cheapest), ssd or fast (highest performance); each target "
+                            "uses its own storage of that class, and libvirt ignores it"},
+            {"name": "iops", "required": False, "type": "integer", "min": 1,
+             "description": "Provisioned IOPS, where the target's storage of that class lets them be chosen; ignored "
+                            "elsewhere"},
+        ],
+    }
 
 
 def _ssh_authorized_keys_field(description: str) -> dict:
@@ -61,7 +80,13 @@ def base_lab_schema():
                     {"name": "SOURCE_SHA256", "required": False, "type": "string", "description": "sha256 of the source image (required when SOURCE_IMAGE is a URL): the 64-character hex digest, a URL publishing it, or a local file holding it"},
                     {"name": "VM_MEM", "required": True, "type": "integer", "min": 256, "description": "RAM in MiB (e.g. 8192)"},
                     {"name": "VM_DSK", "required": True, "type": "integer", "min": 1, "description": "Disk size in GiB (e.g. 80)"},
+                    {"name": "VM_DSK_TYPE", "required": False, "type": "string", "enum": DISK_TYPES, "description": "Class of storage of the system disk: standard (cheapest), ssd or fast (highest performance). Each cloud backend that lets the system disk be chosen uses its own storage of that class; one whose system disk comes with the instance type ignores it with a warning, and libvirt ignores it. The backend's own default when omitted"},
+                    {"name": "VM_DSK_IOPS", "required": False, "type": "integer", "min": 1, "description": "With VM_DSK_TYPE: provisioned IOPS of the system disk, where the backend's storage of that class lets them be chosen; ignored elsewhere"},
                     {"name": "VM_CPU", "required": True, "type": "integer", "min": 1, "description": "vCPU count"},
+                    {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Processor architecture of the VMs, x86_64 when omitted. A product name in SOURCE_IMAGE gives that architecture's image on every target. libvirt: the KVM host must have that architecture; aws: an instance type of that architecture is chosen; any other cloud backend: arm64 needs the type named in cloud_instance_type"},
+                    {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "How many GPUs each VM has, none when omitted. aws: the cheapest instance type with at least that many is chosen; any other cloud backend: needs the GPU type named in cloud_instance_type; libvirt and harvester: ignored with a warning, a GPU of the host is not passed to a VM"},
+                    {"name": "VM_GPU_MODEL", "required": False, "type": "string", "description": "With VM_GPU: the kind of GPU, as a part of its maker and model, whatever the case (\"nvidia\", \"T4\", \"L4\"); any kind when omitted"},
+                    _extra_disks_field("Additional empty disks each VM gets besides its system disk (VM_DSK), one entry per disk: [{\"size\": 200, \"type\": \"fast\"}]. libvirt: an image file per disk next to the VM's own; removed with the VM. A backend that does not create extra disks refuses the node"),
                     {"name": "mymask", "required": False, "type": "integer", "description": "Network prefix length (default: auto-detected from host)"},
                     {"name": "mygw", "required": False, "type": "string", "pattern": r"^(\d{1,3}\.){3}\d{1,3}$", "description": "Default gateway IP (default: auto-detected)"},
                     {"name": "mydns", "required": False, "type": "string", "pattern": r"^(\d{1,3}\.){3}\d{1,3}$", "description": "DNS server IP (default: auto-detected)"},
@@ -89,8 +114,8 @@ def base_lab_schema():
                     {"name": "BRIDGE", "required": False, "type": "string", "default": "br0", "description": "Host bridge every VM's NIC attaches to (virt-install --network bridge=<BRIDGE>,mac.address=<mymac>), e.g. virbr0 for libvirt's default NAT network"},
                     {"name": "ROOT_PWD_HASH", "required": False, "type": "password", "description": "crypt(3) hash of the VMs' root password for cloud-init/Ignition (overrides lab_creation.cfg's own ROOT_PWD_HASH)"},
                     {"name": "open_ports", "required": False, "type": "array", "description": "Cloud backends: ports reachable from anywhere on each VM (list, e.g. [\"443\", \"69/udp\"]; default protocol tcp) — aws: security-group rules (needs AWS_SECURITY_GROUP_ID); gcp: a firewall rule + network tag; alibaba: ALIBABA_SECURITY_GROUP_ID rules; exoscale: a per-VM security group; hetzner/scaleway/upcloud/ovhcloud: open by default"},
-                    {"name": "aws_open_ports", "required": False, "type": "array", "description": "backend aws (older form of open_ports): ports opened to 0.0.0.0/0 in the security group (list, e.g. [\"443\", \"69/udp\"]; default protocol tcp) — needs AWS_SECURITY_GROUP_ID"},
-                    {"name": "aws_nested_virtualization", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "backend aws: \"true\" runs the VMs on an instance type that supports nested virtualization (--cpu-options NestedVirtualization=enabled) — needed by a node that is itself a hypervisor, such as a Harvester node"},
+                    {"name": "nested_virtualization", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "\"true\" lets the VMs run virtual machines of their own, which a node that is itself a hypervisor needs. A Harvester node gets it without asking. libvirt: the VM is given the host's own CPU (--cpu host-passthrough), and the hypervisor must have nested virtualization enabled; aws: --cpu-options NestedVirtualization=enabled, on an instance type that supports it. A backend that cannot offer it refuses the node"},
+                    {"name": "location", "required": False, "type": "string", "description": "Where the VMs are created, as a label of /etc/lab_creation/locations.yaml (\"central-europe\"), which says what the label is on each target: libvirt: one or more KVM hosts, the one with the most free resources being used (a label the file does not name is a KVM host's own name); hetzner, scaleway, upcloud, exoscale: that provider's place, in place of the cloud account's; aws, gcp, alibaba, ovhcloud: must be the cloud account's own place, since its network belongs to it; harvester: ignored. Omit to let a KVM host be chosen by free resources and a cloud account use its own place"},
                     {"name": "static_ip", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "Cloud backends: \"true\" reserves each VM's public address with the provider, so stopping and starting it hands back the same address and the lab's DNS records stay right — aws: an Elastic IP; gcp: the assigned address promoted to a reserved one; alibaba: an EIP; scaleway: a flexible IP instead of a dynamic one; hetzner/upcloud/ovhcloud hold an instance's address for its lifetime anyway and reserve nothing; exoscale offers only an additional address the guest must configure itself. A reserved address is billed while the VM is stopped, and is released when the VM is destroyed"},
                     {"name": "ssh_pwauth", "required": False, "type": "string", "default": "false", "enum": ["true", "false"], "description": "config_method=cloud-init only: \"true\" enables SSH password login (cloud-init ssh_pwauth) and root login — for labs whose exercises log in or bootstrap clients with the root password"},
                     {"name": "lab_name", "required": False, "type": "string", "description": "Human-readable lab name shown in log output"},
@@ -132,7 +157,13 @@ def base_lab_schema():
                     # because the fields to do so didn't exist here at all).
                     {"name": "VM_MEM", "required": False, "type": "integer", "min": 256, "description": "Overrides common.VM_MEM for this node only"},
                     {"name": "VM_DSK", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_DSK for this node only"},
+                    {"name": "VM_DSK_TYPE", "required": False, "type": "string", "enum": DISK_TYPES, "description": "Overrides common.VM_DSK_TYPE for this node only"},
+                    {"name": "VM_DSK_IOPS", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_DSK_IOPS for this node only"},
                     {"name": "VM_CPU", "required": False, "type": "integer", "min": 1, "description": "Overrides common.VM_CPU for this node only"},
+                    {"name": "VM_ARCH", "required": False, "type": "string", "enum": ["x86_64", "arm64"], "description": "Overrides common.VM_ARCH for this node only"},
+                    {"name": "VM_GPU", "required": False, "type": "integer", "min": 0, "description": "Overrides common.VM_GPU for this node only"},
+                    {"name": "VM_GPU_MODEL", "required": False, "type": "string", "description": "Overrides common.VM_GPU_MODEL for this node only"},
+                    _extra_disks_field("Replaces common.extra_disks for this node only"),
                     {"name": "VM_BOOT", "required": False, "type": "string", "enum": ["uefi", "firmware=bios", "bios", "uefi=off", "hd"], "description": "Overrides common.VM_BOOT for this node only"},
                     {"name": "VM_DSK_BUS", "required": False, "type": "string", "enum": ["virtio", "scsi", "sata", "usb", "ide"], "description": "Overrides common.VM_DSK_BUS for this node only"},
                     {"name": "VM_NET_MODEL", "required": False, "type": "string", "enum": ["virtio", "e1000", "e1000e", "rtl8139", "vmxnet3", "ne2k_pci"], "description": "Overrides common.VM_NET_MODEL for this node only"},
@@ -144,8 +175,7 @@ def base_lab_schema():
                     {"name": "ssh_pwauth", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.ssh_pwauth for this node only"},
                     {"name": "BRIDGE", "required": False, "type": "string", "description": "Overrides common.BRIDGE for this node only"},
                     {"name": "open_ports", "required": False, "type": "array", "description": "Overrides common.open_ports for this node only"},
-                    {"name": "aws_open_ports", "required": False, "type": "array", "description": "Overrides common.aws_open_ports for this node only"},
-                    {"name": "aws_nested_virtualization", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.aws_nested_virtualization for this node only"},
+                    {"name": "nested_virtualization", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.nested_virtualization for this node only"},
                     {"name": "static_ip", "required": False, "type": "string", "enum": ["true", "false"], "description": "Overrides common.static_ip for this node only"},
                     {"name": "SOURCE_SHA256", "required": False, "type": "string", "description": "Overrides common.SOURCE_SHA256 for this node — checksum value, URL, or local file path"},
                     {"name": "config_method", "required": False, "type": "string",
@@ -157,7 +187,7 @@ def base_lab_schema():
                     {"name": "network_renderer", "required": False, "type": "string", "enum": ["NetworkManager", "networkd", "sysconfig"],
                      "description": "Overrides common.network_renderer for this node only — set per-node when a lab mixes guest OSes (e.g. SLE Micro nodes on NetworkManager, an Ubuntu/Debian node on networkd, an Alibaba Cloud Linux node on sysconfig)"},
                     {"name": "SOURCE_IMAGE", "required": False, "type": "string", "description": "Overrides common.SOURCE_IMAGE for this node only — local filename, URL, file path, provider image ID, or product name"},
-                    {"name": "kvm_host", "required": False, "type": "string", "description": "Pin this VM to a specific KVM host from KVM_HOSTS; omit to auto-select by resource availability"},
+                    {"name": "location", "required": False, "type": "string", "description": "Overrides common.location for this node only"},
                     {"name": "existing", "required": False, "type": "boolean", "description": "Pre-provisioned host (baremetal or already-running VM) — the tool will not create or destroy it, only SSH to it; omit for today's default (a VM this tool creates)"},
                     {"name": "backend", "required": False, "type": "string", "enum": ["libvirt", "harvester", "hetzner", "aws", "gcp", "alibaba", "scaleway", "upcloud", "ovhcloud", "exoscale"], "description": "Compute backend for this node; omit to use common.backend or the configured default"},
                     {"name": "cloud_account", "required": False, "type": "string", "description": "Overrides common.cloud_account for this node only — name of a cloud account file under /etc/lab_creation/credentials/. Its cloudtype sets this node's backend; its keys layer over lab_creation.cfg for this node only."},

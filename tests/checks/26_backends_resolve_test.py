@@ -15,6 +15,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 import primary  # noqa: E402
 
 failures = []
@@ -29,7 +30,7 @@ def check(desc, cond):
 definition = {"nodes": {"vm1": {"myip": "192.168.1.50"}}, "common": {}}
 
 # ── libvirt (default): behavior-identical to the pre-refactor inline body ───
-with mock.patch.object(backends, "resolve_kvm_host", return_value=("hv1", "qemu+ssh://root@hv1/system")) as m:
+with patch_backends("resolve_kvm_host", return_value=("hv1", "qemu+ssh://root@hv1/system")) as m:
     backend = backends.get_backend(definition, {}, "vm1", for_existing=False, vm_img_loc="/var/lib/libvirt/images")
     check("get_backend() with no backend configured defaults to LibvirtBackend",
           isinstance(backend, backends.LibvirtBackend))
@@ -38,7 +39,7 @@ with mock.patch.object(backends, "resolve_kvm_host", return_value=("hv1", "qemu+
     check("LibvirtBackend.resolve() sets virt_srv/remote_host from resolve_kvm_host()'s return",
           backend.virt_srv == "qemu+ssh://root@hv1/system" and backend.remote_host == "hv1")
 
-with mock.patch.object(backends, "locate_kvm_host", return_value=("hv1", "qemu+ssh://root@hv1/system")) as m:
+with patch_backends("locate_kvm_host", return_value=("hv1", "qemu+ssh://root@hv1/system")) as m:
     backend = backends.get_backend(definition, {}, "vm1", for_existing=True)
     check("get_backend() (for_existing=True) calls locate_kvm_host(), not resolve_kvm_host()",
           m.call_count == 1)
@@ -47,7 +48,7 @@ with mock.patch.object(backends, "locate_kvm_host", return_value=("hv1", "qemu+s
 
 # ── explicit per-node / common backend selection ─────────────────────────────
 per_node_def = {"nodes": {"vm1": {"backend": "libvirt"}}, "common": {"backend": "harvester"}}
-with mock.patch.object(backends, "resolve_kvm_host", return_value=("hv1", "qemu+ssh://root@hv1/system")):
+with patch_backends("resolve_kvm_host", return_value=("hv1", "qemu+ssh://root@hv1/system")):
     backend = backends.get_backend(per_node_def, {}, "vm1", for_existing=False)
     check("a per-node backend override wins over common.backend",
           isinstance(backend, backends.LibvirtBackend))
@@ -156,7 +157,7 @@ definition = _lab_def(
 Path(path).write_text(json.dumps({"nodes": {"vm1": {"mymac": "STALE-ON-DISK-VALUE"}},
                                    "_marker": "this-is-stale-disk-content"}))
 original_on_disk = Path(path).read_text()
-with mock.patch.object(backends, "_read_conflict_confirmation", return_value="y"), \
+with patch_backends("_read_conflict_confirmation", return_value="y"), \
      mock.patch.object(backends._lc, "_generate_unused_mac", return_value="52:54:00:aa:bb:02"):
     mymac, network = backends._check_or_generate_mac(
         {"vm2": "aa:bb:cc:dd:ee:01"}, "vm1", "aa:bb:cc:dd:ee:01", definition, "br0", "virtio")
@@ -180,7 +181,7 @@ path = _tmp_path(".json")
 definition = _lab_def({"nodes": {"vm1": {"mymac": "aa:bb:cc:dd:ee:01"}}}, path)
 original_content = Path(path).read_text()
 died = False
-with mock.patch.object(backends, "_read_conflict_confirmation", return_value="n"):
+with patch_backends("_read_conflict_confirmation", return_value="n"):
     try:
         backends._check_or_generate_mac(
             {"vm2": "aa:bb:cc:dd:ee:01"}, "vm1", "aa:bb:cc:dd:ee:01", definition, "br0", "virtio")

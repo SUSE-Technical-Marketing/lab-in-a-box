@@ -45,7 +45,7 @@ check("spice available → spice", graphics(0, caps("vnc", "spice")) == "spice,l
 check("query failed → spice", graphics(1, "") == "spice,listen=0.0.0.0")
 check("no graphics element → spice", graphics(0, "<domainCapabilities/>") == "spice,listen=0.0.0.0")
 
-source = (_REPO / "libs" / "backends.py").read_text()
+source = (_REPO / "libs" / "backend_libvirt.py").read_text()
 check("no hard-coded spice --graphics left", '"spice,listen=0.0.0.0"' not in source)
 
 if failures:

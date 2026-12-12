@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "srv1.mydemo.lab":   { "myip": "192.168.88.10", "kvm_host": "hv1.mydemo.lab", "kcluster": "prod" },
+    "srv1.mydemo.lab":   { "myip": "192.168.88.10", "location": "hv1.mydemo.lab", "kcluster": "prod" },
     "agent1.mydemo.lab": { "myip": "192.168.88.11", "kcluster": "prod" },
     "agent2.mydemo.lab": { "myip": "192.168.88.12", "kcluster": "prod" }
   },

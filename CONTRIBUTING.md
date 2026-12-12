@@ -171,7 +171,7 @@ feedback than waiting on the full container run.
 > `setup_lab.py` exits 0. See [tests/examples/README.md](tests/examples/README.md).
 
 > [!TIP]
-> If your change touches a product name in `libs/cloud_images.py`, run
+> If your change touches a product name in `templates/images.json` (the image catalogue), run
 > `scripts/check_cloud_images.py` against a real account
 > (`--region`/`--profile`/`--product`). The container checks fake the AWS
 > calls, so they prove the resolution logic and never the catalogue itself: a
@@ -227,7 +227,10 @@ discover a new add-on automatically — no separate registration step.
 
 ## Adding a new compute backend
 
-A backend is a `VMBackend` subclass in `libs/backends.py`, listed in `BACKENDS`. Open an issue first (see
+A backend is a `VMBackend` subclass (`libs/backend_base.py`) in its own `libs/backend_<name>.py`, declaring its
+`NAME` and listed in `BACKENDS` in `libs/backends.py`. What the rest of the code needs to know about a backend is
+declared by its class (`CLOUD`, `HYPERVISOR`, `CATALOGUE_NAME`, `OWN_IMAGE_ID` and the other capability attributes of
+`VMBackend`): nothing outside its module compares its name or tests for its class, which check 179 enforces. Open an issue first (see
 [Before you start](#before-you-start)). One rule is mandatory and enforced by check 171:
 
 **Every cloud backend prices its own nodes.** It overrides `VMBackend.hourly_cost()` in the same change that adds

@@ -171,8 +171,7 @@ the store, field by field: the store fills only the fields a lab leaves unset or
 Cloud nodes (AWS, etc.) usually have no `myip`/`mymac` — the backend assigns the IP at
 create time. DNS registration for cloud nodes needs a reachable DNS target inside the
 same VPC (`backends.ensure_cloud_dns_vm()`), not the on-prem BIND server, since cloud
-nodes often can't reach it directly. An `aws_open_ports` field (or the equivalent for
-another backend) controls what's exposed through the security group — opening a port to
+nodes often can't reach it directly. The `open_ports` field controls what's exposed through the security group — opening a port to
 the world is a live, user-facing action; don't do it without the user's go-ahead (see
 `conventions.md`).
 

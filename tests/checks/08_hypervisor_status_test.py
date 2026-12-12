@@ -162,13 +162,20 @@ with tempfile.TemporaryDirectory() as td:
     discovery._inject_dynamic_enums(schema_tree, discovery.dynamic_enums())
     mem_field = schema_tree["common"]["fields"][0]
     src_field = schema_tree["common"]["fields"][1]
-    # The hypervisors' own images come first, then the product names a cloud backend resolves at create time
-    # (discovery.product_choices(), from libs/cloud_images.py), which no hypervisor has to publish.
+    # The product names come first, since they work on every target (discovery.product_choices(), from
+    # libs/cloud_images.py), then the hypervisors' own image files.
     products = discovery.product_choices()
-    check("dynamic enum: SOURCE_IMAGE field gets the live image list",
-          src_field.get("enum")[:2] == ["a.qcow2", "b.iso"])
-    check("dynamic enum: SOURCE_IMAGE also offers every product name",
-          src_field.get("enum")[2:] == products and "slmicro6.1" in [p["value"] for p in products])
+    check("dynamic enum: SOURCE_IMAGE field ends with the live image list",
+          src_field.get("enum")[-2:] == ["a.qcow2", "b.iso"])
+    check("dynamic enum: SOURCE_IMAGE offers every product name first, as its own group",
+          src_field.get("enum")[:-2] == products and "slmicro6.1" in [p["value"] for p in products]
+          and all(p["group"] == "products" for p in products))
+    by_name = {p["value"]: p["label"] for p in discovery.product_choices(
+        {"images_by_host": {"kvm1": ["rhel-9.6-x86_64-kvm.qcow2", "debian-13-genericcloud-amd64.qcow2"]}})}
+    check("product_choices: a label says what naming the product means on KVM",
+          by_name["rhel9"].endswith("(KVM: on a hypervisor)") and by_name["debian13"].endswith("(KVM: on a hypervisor)")
+          and by_name["rhel10"].endswith("(KVM: needs a file you provide)")
+          and by_name["ubuntu24.04"].endswith("(KVM: downloaded automatically)"))
     check("dynamic enum: unrelated fields are untouched", "enum" not in mem_field)
 
     # image_choices(): one entry per host and image, labelled "<host> - <file name>", ordered by host then name.
@@ -186,10 +193,10 @@ with tempfile.TemporaryDirectory() as td:
     check("image_choices: no snapshot yields nothing, leaving the field free text",
           discovery.image_choices({}) == [])
 
-    # kvm_host: the configured hosts, led by the empty value that means auto-select.
+    # location: the configured hosts, led by the empty value that means auto-select.
     snap = {"hosts": [{"host": "nuc1", "error": None}, {"host": "nuc2", "error": "unreachable: timed out"}]}
     hc = discovery.host_choices(snap)
-    check("host_choices: auto comes first with the empty value a lab stores when kvm_host is omitted",
+    check("host_choices: auto comes first with the empty value a lab stores when location is omitted",
           hc[0]["value"] == "" and hc[0]["label"].startswith("(default) auto"))
     check("host_choices: one entry per configured host, in snapshot order",
           [h["value"] for h in hc[1:]] == ["nuc1", "nuc2"])
@@ -198,13 +205,13 @@ with tempfile.TemporaryDirectory() as td:
     check("host_choices: no known host yields nothing, leaving the field free text",
           discovery.host_choices({"hosts": []}) == [])
 
-    tree = {"nodes": {"fields": [{"name": "kvm_host", "type": "string", "required": False}]}}
+    tree = {"nodes": {"fields": [{"name": "location", "type": "string", "required": False}]}}
     discovery._inject_dynamic_enums(tree, discovery.dynamic_enums(snap))
-    check("dynamic enum: the kvm_host field gets the host list",
+    check("dynamic enum: the location field gets the host list",
           [h["value"] for h in tree["nodes"]["fields"][0]["enum"]] == ["", "nuc1", "nuc2"])
-    tree = {"nodes": {"fields": [{"name": "kvm_host", "type": "string", "required": False}]}}
+    tree = {"nodes": {"fields": [{"name": "location", "type": "string", "required": False}]}}
     discovery._inject_dynamic_enums(tree, discovery.dynamic_enums({"hosts": []}))
-    check("dynamic enum: kvm_host is left as free text when no host is known",
+    check("dynamic enum: location is left as free text when no host is known",
           "enum" not in tree["nodes"]["fields"][0])
 
 del os.environ["LABBUILDER_STATUS_FILE"]

@@ -69,20 +69,19 @@ for path in examples:
                     continue
                 check("{}: {}.{} is declared in the base lab schema".format(path.name, section, field), False)
 
-# The field this check was written for: an AWS-only knob two code paths read and a shipped example sets, which the
-# schema did not list (libs/backends.py's run-instances --cpu-options, libs/harvester.py's own advice).
+# nested_virtualization: read by every backend's create path and by the validation, in common and per node.
 for section in ("common", "nodes"):
-    check("aws_nested_virtualization is declared in the schema's '{}' section".format(section),
-          "aws_nested_virtualization" in DECLARED[section])
-    field = next(f for f in SECTIONS[section]["fields"] if f["name"] == "aws_nested_virtualization")
-    check("...as the same true/false string shape as the other AWS knobs ({})".format(section),
+    check("nested_virtualization is declared in the schema's '{}' section".format(section),
+          "nested_virtualization" in DECLARED[section])
+    field = next(f for f in SECTIONS[section]["fields"] if f["name"] == "nested_virtualization")
+    check("...as a true/false string ({})".format(section),
           field["type"] == "string" and field["enum"] == ["true", "false"] and not field["required"])
 check("the common entry carries the off-by-default that leaves existing labs unchanged",
       next(f for f in SECTIONS["common"]["fields"]
-           if f["name"] == "aws_nested_virtualization").get("default") == "false")
+           if f["name"] == "nested_virtualization").get("default") == "false")
 check("the per-node entry declares no default of its own, so it falls back to common",
       "default" not in next(f for f in SECTIONS["nodes"]["fields"]
-                            if f["name"] == "aws_nested_virtualization"))
+                            if f["name"] == "nested_virtualization"))
 
 if failures:
     print("{} check(s) failed".format(len(failures)))

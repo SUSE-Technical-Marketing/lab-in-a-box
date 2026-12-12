@@ -12,6 +12,7 @@ sys.path.insert(0, str(_REPO / "libs"))
 sys.path.insert(0, str(_REPO / "scripts"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 import images  # noqa: E402
 import lab_image  # noqa: E402
 
@@ -33,7 +34,7 @@ def died_on(fn, *args, **kwargs):
         raise SystemExit(msg)
 
     import lab_image as _cmd
-    with mock.patch.object(backends, "die", side_effect=_die):
+    with patch_backends("die", side_effect=_die):
         with mock.patch.object(images, "die", side_effect=_die):
             with mock.patch.object(_cmd, "die", side_effect=_die):
                 try:

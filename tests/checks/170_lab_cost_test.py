@@ -163,6 +163,8 @@ check("the report says a total with unknown prices is a lower bound", "1 price(s
       and "lower bound" in text)
 check("the report keeps the shared VMs under their own heading, after the lab's total",
       text.index("Lab total") < text.index("not part of the lab total") < text.index("lab-dns-aws-tmm"))
+check("the report says, before any amount, that the amounts are estimates and the bill may differ",
+      "ESTIMATE" in text and "may differ" in text and text.index(lab_cost.DISCLAIMER) < text.index("per hour"))
 check("the report says what no line covers", "Not included: " + lab_cost.EXCLUDED in text)
 check("an unknown line prints as unknown", "unknown" in text.split("h1.demo.lab")[1])
 text = "\n".join(lab_cost.render(run(getter=broken_getter)))

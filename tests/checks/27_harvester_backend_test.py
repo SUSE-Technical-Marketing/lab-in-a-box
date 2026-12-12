@@ -16,6 +16,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+import image_catalogue as ic  # noqa: E402
 
 failures = []
 
@@ -78,6 +79,101 @@ with mock.patch.object(subprocess, "run", return_value=_cp(0)) as m:
     check("copy_vm_image checks 'kubectl get virtualmachineimage <name>' when it exists",
           m.call_args[0][0][:4] == ["kubectl", "--kubeconfig", "/etc/lab-harvester/kubeconfig", "-n"]
           and "virtualmachineimage" in m.call_args[0][0])
+
+
+# ── copy_vm_image(): a catalogue product is imported from its publisher ──────
+def _kubectl_log(answers):
+    """A subprocess.run replacement answering kubectl by the first of `answers` whose key is in the command."""
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        for key, answer in answers:
+            if key in cmd:
+                return answer(len([c for c, _ in calls if key in c])) if callable(answer) else answer
+        return _cp(1)
+    return calls, run
+
+
+def _image_json(imported=None, retry_exceeded=False, message="", progress=0):
+    conditions = []
+    if imported is not None:
+        conditions.append({"type": "Imported", "status": imported, "message": message})
+    if retry_exceeded:
+        conditions.append({"type": "RetryLimitExceeded", "status": "True"})
+    return json.dumps({"status": {"conditions": conditions, "progress": progress}})
+
+
+CENTOS_URL = "https://cloud.centos.org/centos/7/images/CentOS-7-x86_64-GenericCloud-2211.qcow2"
+check("_image: a product the catalogue downloads is named after its release",
+      backend._image("centos7")[0] == "centos-7-x86-64-genericcloud-2211" and backend._image("centos7")[1].url == CENTOS_URL)
+check("_image: a product without a Harvester download and a file name are the operator's image",
+      backend._image("sles16") == ("sles16", None) and backend._image("img.qcow2") == ("img", None))
+
+calls, run = _kubectl_log([("-o", lambda n: _cp(0, _image_json("Unknown") if n < 3 else _image_json("True"))),
+                           ("apply", _cp(0)), ("get", _cp(1))])
+with mock.patch.object(subprocess, "run", run), mock.patch.object(backends.time, "sleep") as slept:
+    backend.copy_vm_image("centos7", "vm1", "40", config_method="cloud-init")
+applied = [kwargs for cmd, kwargs in calls if "apply" in cmd]
+manifest = json.loads(applied[0]["input"]) if applied else {}
+check("copy_vm_image: a missing image of a product is created as a download from the release's own address",
+      len(applied) == 1 and manifest["apiVersion"] == "harvesterhci.io/v1beta1"
+      and manifest["kind"] == "VirtualMachineImage"
+      and manifest["metadata"] == {"name": "centos-7-x86-64-genericcloud-2211", "namespace": "default"}
+      and manifest["spec"] == {"displayName": "CentOS-7-x86_64-GenericCloud-2211", "sourceType": "download",
+                               "url": CENTOS_URL})
+check("copy_vm_image: it waits until Harvester reports the image imported", slept.call_count == 2)
+
+calls, run = _kubectl_log([("-o", _cp(0, _image_json("True"))), ("get", _cp(0))])
+with mock.patch.object(subprocess, "run", run), mock.patch.object(backends.time, "sleep"):
+    backend.copy_vm_image("centos7", "vm1", "40", config_method="cloud-init")
+check("copy_vm_image: an image Harvester already has is not created again",
+      not [cmd for cmd, _ in calls if "apply" in cmd])
+
+calls, run = _kubectl_log([("-o", _cp(0, _image_json("False", retry_exceeded=True, message="404 Not Found"))),
+                           ("get", _cp(0))])
+died = ""
+with mock.patch.object(subprocess, "run", run), mock.patch.object(backends.time, "sleep"):
+    try:
+        backend.copy_vm_image("centos7", "vm1", "40", config_method="cloud-init")
+    except SystemExit as e:
+        died = str(e)
+check("copy_vm_image: dies when Harvester gave up the download", died != "")
+
+calls, run = _kubectl_log([("-o", _cp(0, _image_json("Unknown", progress=40))), ("get", _cp(0))])
+died = False
+with mock.patch.object(subprocess, "run", run), mock.patch.object(backends.time, "sleep"), \
+        mock.patch.object(backends.HarvesterBackend, "IMAGE_IMPORT_TIMEOUT", 0):
+    try:
+        backend.copy_vm_image("centos7", "vm1", "40", config_method="cloud-init")
+    except SystemExit:
+        died = True
+check("copy_vm_image: dies when the import does not finish in time", died)
+
+calls, run = _kubectl_log([("get", _cp(1))])
+died = False
+with mock.patch.object(subprocess, "run", run):
+    try:
+        backend.copy_vm_image("sles16", "vm1", "40", config_method="cloud-init")
+    except SystemExit:
+        died = True
+check("copy_vm_image: a product with no Harvester download is never imported, and stops when it is missing",
+      died and not [cmd for cmd, _ in calls if "apply" in cmd])
+
+
+def _no_index(url):
+    raise RuntimeError("could not read the image index {}: timed out".format(url))
+
+
+ic.forget()
+died = False
+with mock.patch.object(ic, "read_page", _no_index), mock.patch.object(subprocess, "run", return_value=_cp(0)):
+    try:
+        backend.copy_vm_image("debian13", "vm1", "40", config_method="cloud-init")
+    except SystemExit:
+        died = True
+check("copy_vm_image: dies when the publisher's index cannot tell the current release", died)
+ic.forget()
 
 
 # ── push_provisioning_files(): applies a cloud-init Secret ────────────────────

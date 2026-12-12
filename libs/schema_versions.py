@@ -46,6 +46,8 @@ CONFIGS = {
     "config:harvester-cluster.json": ("json", "templates/harvester-cluster.json.example"),
     "config:mcp-clients.json": ("json", "templates/mcp-clients.json.example"),
     "config:lab-registry.json": ("json", "templates/lab-registry.json.example"),
+    "config:images.yaml": ("image_catalogue", "templates/images.yaml.example"),
+    "config:locations.yaml": ("locations", "templates/locations.yaml.example"),
     "config:credentials": ("credentials", "scripts/setup_credentials.py"),
 }
 
@@ -104,6 +106,39 @@ def json_snapshot(name: str, path: Path) -> dict:
     return {"schema": name, "version": data.get("schema_version", ""), "fields": fields}
 
 
+def image_catalogue_snapshot(name: str, path: Path) -> dict:
+    """The snapshot of image catalogue template `path`: products.<target>.<key> for every key a target block uses, and
+    products.<target>.deploy.<lab parameter> for every parameter a "deploy" sets."""
+    text = path.read_text()
+    vm = _VERSION_LINE.search(text)
+    fields = {}
+    target = section = ""
+    for line in text.splitlines():
+        m = re.match(r"^( *)([A-Za-z_][A-Za-z0-9_]*):", line)
+        if not m:
+            continue
+        indent, key = len(m.group(1)), m.group(2)
+        if indent == 4 and key in ("label", "match"):
+            target = ""
+            fields["products.{}".format(key)] = {}
+        elif indent == 4:
+            target = key
+        elif indent == 6 and target:
+            section = key
+            fields["products.{}.{}".format(target, key)] = {}
+        elif indent == 8 and target and section == "deploy":
+            fields["products.{}.deploy.{}".format(target, key)] = {}
+    return {"schema": name, "version": vm.group(1) if vm else "", "fields": fields}
+
+
+def locations_snapshot(name: str, path: Path) -> dict:
+    """The snapshot of locations template `path`: locations.<target> for every target a label has an entry for."""
+    text = path.read_text()
+    vm = _VERSION_LINE.search(text)
+    fields = {"locations.{}".format(target): {} for target in re.findall(r"(?m)^ {4}([A-Za-z_][A-Za-z0-9_]*):", text)}
+    return {"schema": name, "version": vm.group(1) if vm else "", "fields": fields}
+
+
 def credentials_snapshot(name: str, path: Path) -> dict:
     """The snapshot of the credentials files setup_credentials.py (`path`) writes: <provider or kind>.<key> fields."""
     code = ("import json, runpy; g = runpy.run_path({!r}); "
@@ -138,7 +173,8 @@ def current_snapshots() -> dict:
         schema = _run_json([sys.executable, path, "--schema", "json"])
         name = "addon:" + schema["addon"]
         snaps[name] = schema_snapshot(name, schema)
-    readers = {"shell": shell_snapshot, "json": json_snapshot, "credentials": credentials_snapshot}
+    readers = {"shell": shell_snapshot, "json": json_snapshot, "credentials": credentials_snapshot,
+               "image_catalogue": image_catalogue_snapshot, "locations": locations_snapshot}
     for name, (kind, rel) in CONFIGS.items():
         snaps[name] = readers[kind](name, REPO / rel)
     return snaps

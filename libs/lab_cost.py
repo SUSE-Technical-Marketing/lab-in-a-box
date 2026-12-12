@@ -5,8 +5,8 @@ libs/lab_cost.py: what a lab is estimated to cost on the clouds it runs on.
     estimate(definition, config, defaults)   the estimate, as a plain dict
     render(found, lab_name)                  that estimate as the lines of a text report
 
-Each cloud node is priced by its own backend (VMBackend.hourly_cost()), for the size and instance type the lab
-definition gives it, from the provider's own price data. Nodes on a hypervisor of the operator's own, and nodes
+Each cloud node is priced by its own backend (VMBackend.hourly_cost(), and VMBackend.data_disks_cost() for its
+extra_disks), for the size and instance type the lab definition gives it, from the provider's own price data. Nodes on a hypervisor of the operator's own, and nodes
 marked "existing", cost nothing here and are left out.
 
 The estimate is:
@@ -44,6 +44,11 @@ EXCLUDED = "traffic, snapshots and image licence charges"
 # What can go wrong while one node is priced: the provider cannot be asked, or the backend ends the run because
 # nothing it sells fits the node.
 _PRICING_ERRORS = (LookupError, RuntimeError, OSError, ValueError, TypeError, SystemExit)
+
+
+# Said at the top of every report.
+DISCLAIMER = ("NOTE: every amount is an ESTIMATE from the provider's list prices. What the provider bills may differ: "
+              "discounts, taxes, price changes and actual usage are not known here.")
 
 
 def _unknown(name: str, backend_name: str, account: str, reason: str) -> dict:
@@ -111,7 +116,8 @@ def _overlay_entries(sites: Dict[str, tuple], config: dict) -> List[dict]:
 
 def _infra_cost(backend) -> List[dict]:
     """The cost lines of one VM of the size the DNS VM and the overlay hub are created with."""
-    return backend.hourly_cost(CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB)
+    with backends.as_shared_vm(backend):
+        return backend.hourly_cost(CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB)
 
 
 def _totals(entries: List[dict]) -> List[dict]:
@@ -139,7 +145,9 @@ def estimate(definition: dict, config: dict, defaults: dict) -> dict:
             overlay_sites.setdefault(overlay.site_name_for(backend_name, backend.account), (backend, backend_name))
         nodes.append(_entry(vm_name, backend_name, backend.account, lambda: backend.hourly_cost(
             env.get("VM_CPU", ""), env.get("VM_MEM", ""), env.get("VM_DSK", ""),
-            cloud_instance_type=env.get("cloud_instance_type", ""))))
+            cloud_instance_type=env.get("cloud_instance_type", ""))
+            + backend.data_disks_cost(backends.data_disks_of(definition, vm_name), env.get("VM_CPU", ""),
+                                      env.get("VM_MEM", ""), env.get("cloud_instance_type", ""))))
         if (backend_name, backend.account) not in dns_seen:
             dns_seen.add((backend_name, backend.account))
             shared.append(_entry(backends.cloud_dns_vm_name(backend, backend_name), backend_name, backend.account,
@@ -186,7 +194,8 @@ def render(found: dict, lab_name: str = "") -> List[str]:
     """The text report of estimate()'s result, one string per line; [] for a lab with no cloud node."""
     if not found["nodes"]:
         return []
-    out = ["Estimated cloud cost{}, every node running:".format(" of '{}'".format(lab_name) if lab_name else "")]
+    out = ["Estimated cloud cost{}, every node running:".format(" of '{}'".format(lab_name) if lab_name else ""),
+           "  " + DISCLAIMER]
     out += _entry_rows(found["nodes"])
     out += _total_rows(found["totals"], "Lab total") or ["  Lab total: unknown"]
     if found["unknown"]:

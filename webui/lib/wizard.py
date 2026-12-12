@@ -641,14 +641,13 @@ def build(workflow, answers, network=None, catalogue=(), accounts=(), images=(),
             ami = str(_answer(answers, "ami", spec) or "")
             if ami:
                 common["SOURCE_IMAGE"] = ami
-            extra["aws_nested_virtualization"] = "true"
         else:
             kclusters[cluster]["harvester_install_method"] = str(_answer(answers, "install_method", spec) or "pxe")
             source = str(_answer(answers, "image_source", spec) or "").strip()
             if source:
                 kclusters[cluster]["harvester_image_source"] = source
             if kvm_host:
-                extra["kvm_host"] = kvm_host
+                extra["location"] = kvm_host
         for index in range(1, _count(answers, "nodes", spec) + 1):
             nodes[fqdn("harvester{}".format(index))] = _node("harvester", answers, extra=dict(extra))
 

@@ -1,0 +1,98 @@
+# Schema version: 1.4
+#
+# /etc/lab_creation/images.yaml: this site's own image catalogue. It says what a product name in a lab's SOURCE_IMAGE
+# ("sles16", "debian13") is on each target, so a lab names an operating system and never a file or an image ID.
+#
+# The products lab-in-a-box ships are in /usr/share/lab_creation/images.json. This file adds products and replaces,
+# for a product it names, only the targets it names: a product below that sets "kvm" keeps the shipped "aws".
+schema_version: "1.4"
+products:
+  # A product downloaded from its publisher when the hypervisor does not have it yet.
+  debian13:
+    label: Debian 13
+    # How a provider's image is recognised as this product: its name holds one word of every group. Used by
+    # `lab_image_catalogue.py discover` and by the message of a deploy that finds no image for a product.
+    match:
+      - [debian]
+      - ["13", trixie]
+    kvm:
+      # The image's file name in the hypervisor's image directory (ISO_LOC), per architecture.
+      file:
+        x86_64: debian-13-genericcloud-amd64.qcow2
+        arm64: debian-13-genericcloud-arm64.qcow2
+      # The directory it is downloaded from: one string, or one per architecture like "file".
+      url: https://cloud.debian.org/images/cloud/trixie/latest/
+      # The checksum file in that directory, or a full https:// URL. "{file}" stands for the file name.
+      # Its name decides the algorithm: sha512 when the name contains "sha512", sha256 otherwise.
+      checksum: SHA512SUMS
+      # How a node of this product is deployed on this target, by lab parameter. A lab that sets none gets the value
+      # here; a plain value is only that default.
+      deploy:
+        config_method: cloud-init
+        network_renderer: networkd
+    # Harvester downloads the file itself and keeps it as its own image, named after the release. "file", "url",
+    # "index" and "directory" mean what they mean for kvm. With "directory", the index page links to one directory
+    # per release: the newest that matches is where the file is looked up. Name a release's own address here, never
+    # one whose content changes ("latest"): Harvester downloads the image again from it when it lost every copy.
+    harvester:
+      file:
+        x86_64: "debian-13-genericcloud-amd64-*.qcow2"
+      index: https://cloud.debian.org/images/cloud/trixie/
+      directory: "[0-9]*-[0-9]*"
+      deploy:
+        config_method: cloud-init
+        network_renderer: networkd
+  # A product whose file name changes with every release: "index" is the https page of its publisher that links to the
+  # file (one string, or one per architecture). "file" is a pattern, the newest link that matches is downloaded, and
+  # "checksum" is the name or pattern of the checksum file among the same page's links. The page is read from the
+  # automation node when a lab is created. When it cannot be read, the newest matching file already in ISO_LOC is
+  # used, and "obtain" is shown when there is none.
+  amazonlinux2023:
+    label: Amazon Linux 2023
+    kvm:
+      file:
+        x86_64: "al2023-kvm-*-x86_64.xfs.gpt.qcow2"
+      index:
+        x86_64: https://cdn.amazonlinux.com/al2023/os-images/latest/kvm/
+      checksum: SHA256SUMS
+      obtain: https://cdn.amazonlinux.com/al2023/os-images/latest/
+      deploy:
+        config_method: cloud-init
+  # A product that needs an account to download: no url. The file name is a pattern, and the newest file that matches
+  # is used. "obtain" is shown when no file matches.
+  rhel9:
+    label: Red Hat Enterprise Linux 9
+    kvm:
+      file:
+        x86_64: "rhel-9.*-x86_64-kvm.qcow2"
+      obtain: https://access.redhat.com/downloads
+      # With "supported", a lab that sets another value for this product on this target is refused.
+      deploy:
+        config_method:
+          default: cloud-init
+          supported: [cloud-init, virt_customize]
+        VM_BOOT: uefi
+        VM_MACHINE: ""
+    aws:
+      # Either the publisher's AWS account ID with an image name pattern per architecture ...
+      owner: "309956199498"
+      name:
+        x86_64: "RHEL-9.*_HVM-*-x86_64-*-Hourly2-GP*"
+      # ... (include_deprecated: true also lists images their publisher deprecated) ...
+      include_deprecated: false
+    # On Harvester, a product that cannot be downloaded: the name of the VirtualMachineImage you imported.
+    harvester:
+      image: rhel-9-6-x86-64-kvm
+  ubuntu24.04:
+    label: Ubuntu 24.04 LTS Server
+    # Any other cloud (gcp, hetzner, scaleway, upcloud, ovhcloud, exoscale, alibaba): the provider's own name for
+    # the image, as one string or per architecture.
+    hetzner:
+      image: ubuntu-24.04
+    gcp:
+      image:
+        x86_64: projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64
+    aws:
+      # ... or an AWS Systems Manager public parameter per architecture.
+      ssm:
+        x86_64: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
