@@ -15,6 +15,7 @@ sys.path.insert(0, str(_REPO / "libs"))
 sys.path.insert(0, str(_REPO / "scripts"))
 
 import backends  # noqa: E402
+import backend_libvirt  # noqa: E402
 import lab_creation as lc  # noqa: E402
 import primary  # noqa: E402
 import setup_lab  # noqa: E402
@@ -121,8 +122,8 @@ check("the preflight accepts a SOURCE_IMAGE URL with its sha256", "downloaded im
 # ── image_source_hosts ─────────────────────────────────────────────────────
 lc._configured_hosts = lambda config: (["kvm1", "kvm2"], "kvm1")
 check("all configured hosts are candidates", lc.image_source_hosts(mixed, "a.lab", {}) == ["kvm1", "kvm2"])
-pinned = {"nodes": {"p.lab": {"kvm_host": "kvm9"}}}
-check("an explicit kvm_host is the only candidate", lc.image_source_hosts(pinned, "p.lab", {}) == ["kvm9"])
+pinned = {"nodes": {"p.lab": {"location": "kvm9"}}}
+check("a location that is a hypervisor's name is the only candidate", lc.image_source_hosts(pinned, "p.lab", {}) == ["kvm9"])
 
 
 # ── fetch_source_image: run the real script locally ───────────────────────
@@ -146,6 +147,21 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no .part left behind", not (iso_loc / "img.qcow2.part").exists())
     check("second fetch is cached",
           lc.fetch_source_image("kvm1", str(iso_loc), "img.qcow2", "file://{}".format(src), sha) == "cached")
+
+    newer = tmp / "newer.qcow2"
+    newer.write_bytes(b"the next release")
+    newer_sha = hashlib.sha256(b"the next release").hexdigest()
+    (iso_loc / "img.qcow2.part").write_bytes(b"left over")
+    check("a copy that is no longer the published file is downloaded again",
+          lc.fetch_source_image("kvm1", str(iso_loc), "img.qcow2", "file://{}".format(newer), newer_sha) == "downloaded"
+          and (iso_loc / "img.qcow2").read_bytes() == b"the next release"
+          and not (iso_loc / "img.qcow2.corrupt").exists() and not (iso_loc / "img.qcow2.part").exists())
+    check("...and is the cached copy from then on",
+          lc.fetch_source_image("kvm1", str(iso_loc), "img.qcow2", "file://{}".format(newer), newer_sha) == "cached")
+    (iso_loc / "placed.qcow2").write_bytes(b"qcow2 bytes")
+    check("a matching file somebody put there is taken as it is",
+          lc.fetch_source_image("kvm1", str(iso_loc), "placed.qcow2", "file:///nonexistent", sha) == "downloaded"
+          and (iso_loc / "placed.qcow2.sha256-verified").exists())
 
     mirrors = "file://{}/missing.qcow2 file://{}".format(tmp, src)
     check("second mirror used when the first fails",
@@ -189,7 +205,7 @@ fetched, ran = [], []
 real_fetch = lc.fetch_source_image
 lc.fetch_source_image = lambda host, iso_loc, image, url, sha, sha_url: fetched.append(
     (host, iso_loc, image, url, sha, sha_url)) or "cached"
-backends.ssh_run = lambda host, cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", "")
+backend_libvirt.ssh_run = lambda host, cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", "")
 backend = backends.LibvirtBackend("qemu+ssh://root@kvm1/system", remote_host="kvm1", iso_loc="/srv/sources",
                                   vm_img_loc="/var/lib/libvirt/images")
 backend.copy_vm_image("https://x/leap.qcow2", "n.lab", "20", source_sha256="https://x/leap.qcow2.sha256")

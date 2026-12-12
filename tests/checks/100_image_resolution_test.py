@@ -272,7 +272,8 @@ check("every SUSE product name maps to a picker and a label",
           for picker, label in backends.AWSBackend._SUSE_PRODUCTS.values()))
 
 check("resolve_image_name() takes an instance_type on the base backend too, unchanged",
-      backends.VMBackend.resolve_image_name(object(), "whatever", instance_type="t4g.nano") == "whatever")
+      backends.HetznerBackend.__new__(backends.HetznerBackend).resolve_image_name(
+          "whatever", instance_type="t4g.nano") == "whatever")
 check("no backend rewrites its provider network to hand out a DNS server",
       not hasattr(backends.VMBackend, "use_dns_server") and not hasattr(backends.AWSBackend, "use_dns_server"))
 

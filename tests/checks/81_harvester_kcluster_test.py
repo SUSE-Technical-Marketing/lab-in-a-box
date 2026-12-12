@@ -23,7 +23,7 @@ def check(desc, cond):
 
 
 LAB = {
-    "common": {"backend": "aws", "aws_nested_virtualization": "true", "SOURCE_IMAGE": "ami-0123"},
+    "common": {"backend": "aws", "SOURCE_IMAGE": "ami-0123"},
     "kclusters": {"hv": {"clu_type": "harvester", "harvester_token": "tok", "harvester_mtu": "9000",
                          "harvester_replica_count": "1", "harvester_config": {"os": {"dns_nameservers": ["1.1.1.1"]}}}},
     "nodes": {"h1": {"kcluster": "hv"}, "h2": {"kcluster": "hv", "harvester_role": "witness"}},
@@ -122,9 +122,9 @@ other = {"kclusters": {"hv": {"clu_type": "harvester", "mydomain": "x.lab", "har
          "nodes": {"h1": {"kcluster": "hv", "SOURCE_IMAGE": "harvester-v1.9.1"}}}
 check("problems: a prebuilt image on another cloud is accepted",
       harvester.problems(other, lambda vm: "gcp") == [])
-check("problems: nested virtualization is asked for on AWS only",
-      any("aws_nested_virtualization" in p for p in harvester.problems(other, lambda vm: "aws"))
-      and not any("aws_nested_virtualization" in p for p in harvester.problems(other, lambda vm: "gcp")))
+check("problems: a lab never has to ask for nested virtualization, a node is created with it",
+      not any("nested" in p for p in harvester.problems(other, lambda vm: "aws"))
+      and harvester.NESTED_VIRTUALIZATION == "true")
 no_image = {"kclusters": {"hv": {"clu_type": "harvester", "mydomain": "x.lab", "harvester_token": "t"}},
             "nodes": {"h1": {"kcluster": "hv"}}}
 check("problems: a cloud node with no image at all is reported",

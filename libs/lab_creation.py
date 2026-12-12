@@ -417,12 +417,13 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
 
     # A Harvester node on a KVM hypervisor is filled by Harvester's own installer and boots no base image.
     import harvester as _harvester
+    from backends import HYPERVISOR_BACKEND_NAMES
 
     def _installs_itself(vm, cfg):
         backend = _jq_or(cfg.get("backend")) or _jq_or(common.get("backend"))
         account = _jq_or(cfg.get("cloud_account")) or _jq_or(common.get("cloud_account"))
-        return bool(_harvester.cluster_of(definition, vm)) and _empty(account) and (_empty(backend)
-                                                                                     or backend == "libvirt")
+        return bool(_harvester.cluster_of(definition, vm)) and _empty(account) and (
+            _empty(backend) or backend in HYPERVISOR_BACKEND_NAMES)
 
     iso = _image(common)
     if _empty(iso):
@@ -761,6 +762,16 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
     from backends import effective_backend_name
     for problem in harvester.problems(definition, lambda vm: effective_backend_name(definition, config, vm)):
         err(problem)
+    from backends import (arch_problems, data_disk_problems, disk_class_warnings, gpu_problems, location_problems,
+                          nested_virtualization_problems)
+    gpu_errors, gpu_warnings = gpu_problems(definition, config, nodes_to_check)
+    for problem in (nested_virtualization_problems(definition, config, nodes_to_check)
+                    + location_problems(definition, config, nodes_to_check)
+                    + arch_problems(definition, config, nodes_to_check) + gpu_errors
+                    + data_disk_problems(definition, config, nodes_to_check)):
+        err(problem)
+    for warning in gpu_warnings + disk_class_warnings(definition, config, nodes_to_check):
+        warn(warning)
 
     # Per-VM addon scripts must also be present
     for node in nodes_to_check:
@@ -883,15 +894,29 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
                 hv_ssh_ok[host] = ok
             return hv_ssh_ok[host]
 
-        def check_image_on_hv(img, label, host):
+        def check_image_on_hv(img, label, host, arch=""):
             if _empty(img) or _empty(iso_loc) or not host or not hv_reachable(host):
                 return
+            product = img
+            img, is_pattern = kvm_image_file(img, arch)
+            # A pattern is left unquoted for the host's shell to expand; it holds file-name characters only.
+            probe = "ls {}/{} >/dev/null 2>&1".format(shlex.quote(iso_loc), img) if is_pattern \
+                else "test -f '{}/{}'".format(iso_loc, img)
             test = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
-                 "-o", "ConnectTimeout=5", "-q", "root@{}".format(host),
-                 "test -f '{}/{}'".format(iso_loc, img)],
+                 "-o", "ConnectTimeout=5", "-q", "root@{}".format(host), probe],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
+            if test.returncode != 0 and is_pattern:
+                import image_catalogue
+                found = image_catalogue.kvm_image(product, arch or "x86_64")
+                if found.index:
+                    warn("{}: no image of '{}' yet at {}:{} — setup_lab.py downloads the newest from {}".format(
+                        label, product, host, iso_loc, found.index))
+                    return
+                err("{}: no image of '{}' at {}:{} — put a file named like {} there (from {})".format(
+                    label, product, host, iso_loc, img, found.obtain or "its vendor"))
+                return
             if test.returncode != 0 and img in downloadable:
                 warn("{}: image '{}' not yet at {}:{}/{} — setup_lab.py downloads it".format(
                     label, img, host, iso_loc, img))
@@ -915,7 +940,7 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             if _account_cloudtype_for(node):
                 return False  # a cloud_account always means a cloud backend
             node_backend = _jq_or((nodes.get(node) or {}).get("backend")) or _jq_or(common.get("backend"))
-            return _empty(node_backend) or node_backend == "libvirt"
+            return _empty(node_backend) or node_backend in HYPERVISOR_BACKEND_NAMES
 
         created_nodes_to_check = [n for n in nodes_to_check if not _is_existing_node(nodes.get(n) or {})]
         libvirt_nodes_to_check = [n for n in created_nodes_to_check if _uses_libvirt(n)]
@@ -924,12 +949,13 @@ def validate_lab_definition(definition, config, iso_loc, lab_setup_path, target_
             hosts_used = {resolved_host_for(node)[0] for node in libvirt_nodes_to_check} - {None}
             if hosts_used:
                 for host in hosts_used:
-                    check_image_on_hv(iso, "common.SOURCE_IMAGE", host)
+                    check_image_on_hv(iso, "common.SOURCE_IMAGE", host, common.get("VM_ARCH") or "")
             for node in libvirt_nodes_to_check:
                 node_host, _ = resolved_host_for(node)
                 node_iso = _image(nodes.get(node) or {})
                 if not _empty(node_iso):
-                    check_image_on_hv(node_iso, "nodes.{}.SOURCE_IMAGE".format(node), node_host)
+                    check_image_on_hv(node_iso, "nodes.{}.SOURCE_IMAGE".format(node), node_host,
+                                      (nodes.get(node) or {}).get("VM_ARCH") or common.get("VM_ARCH") or "")
 
         # ── 6b. Hypervisor: VM_DSK must not be smaller than the source image ──────
         # `qemu-img resize` (run at copy time by every non-install_iso config_method)
@@ -1963,6 +1989,85 @@ def select_kvm_host(hosts, vm_cpu, vm_mem, vm_dsk, vm_img_loc):
     return candidates[0][1]
 
 
+_KVM_SPACE_SCRIPT = r"""
+set -u
+vm_free=$(df -B1 --output=avail __VM_LOC__ | tail -1 | tr -dc '0-9')
+iso_free=$(df -B1 --output=avail __ISO_LOC__ 2>/dev/null | tail -1 | tr -dc '0-9')
+shared=0
+[ "$(df --output=source __VM_LOC__ | tail -1)" = "$(df --output=source __ISO_LOC__ 2>/dev/null | tail -1)" ] && shared=1
+for disk in __DISKS__; do
+  [ -f "${disk}" ] && echo "disk $(basename "${disk}") $(du -sB1 "${disk}" | cut -f1)"
+done
+while read -r file url; do
+  [ -n "${file}" ] || continue
+  [ -f __ISO_LOC__/"${file}" ] && continue
+  size=$(curl -4 -fsSIL --max-time 60 "${url}" 2>/dev/null | tr -d '\r' \
+         | awk 'tolower($1)=="content-length:" {n=$2} END {print n+0}')
+  echo "image ${file} ${size}"
+done <<'DOWNLOADS'
+__DOWNLOADS__
+DOWNLOADS
+echo "free ${vm_free:-0} ${iso_free:-0} ${shared}"
+"""
+
+
+def kvm_host_space(host, iso_loc, vm_img_loc, vm_names, downloads):
+    """
+    What KVM host `host` has room for, read over SSH: {"vm_free", "iso_free"} in bytes for VM_IMG_LOC and ISO_LOC,
+    "shared" (whether both are one filesystem), "disks" (VM name -> bytes its existing disk file occupies, for each
+    of `vm_names` that has one) and "images" (file -> bytes still to download, for each (file, url) of `downloads`
+    that is not in ISO_LOC yet; 0 when the server does not say). Raises RuntimeError when the host does not answer.
+    """
+    disks = " ".join(shlex.quote("{}/{}.{}".format(vm_img_loc.rstrip("/"), vm, ext))
+                     for vm in vm_names for ext in ("qcow2", "raw"))
+    script = _KVM_SPACE_SCRIPT.replace("__DISKS__", disks or "''")
+    script = script.replace("__DOWNLOADS__", "\n".join("{} {}".format(f, u.split()[0]) for f, u in downloads))
+    script = script.replace("__VM_LOC__", shlex.quote(vm_img_loc)).replace("__ISO_LOC__", shlex.quote(iso_loc))
+    r = ssh_run(host, "bash -s", input_text=script, check=False, capture=True)
+    space = {"vm_free": 0, "iso_free": 0, "shared": False, "disks": {}, "images": {}}
+    for line in (r.stdout or "").splitlines():
+        words = line.split()
+        if len(words) == 3 and words[0] in ("disk", "image") and words[2].isdigit():
+            key = words[1].rsplit(".", 1)[0] if words[0] == "disk" else words[1]
+            space[words[0] + "s"][key] = space[words[0] + "s"].get(key, 0) + int(words[2])
+        elif len(words) == 4 and words[0] == "free":
+            space.update(vm_free=int(words[1]), iso_free=int(words[2]), shared=words[3] == "1")
+    if r.returncode != 0 or "free " not in (r.stdout or ""):
+        raise RuntimeError("could not read the free space of KVM host {}".format(host))
+    return space
+
+
+def kvm_space_shortfall(spaces, vm_disks_gib, keep=False):
+    """
+    Why the KVM hosts cannot hold a lab, as one sentence, or "" when they can. `spaces` maps each host to its
+    kvm_host_space(); `vm_disks_gib` maps each VM the lab creates there to its disks in GiB, VM_DSK plus extra_disks.
+
+    Needed: every VM's full disk, plus on each host the images it still has to download. Available: the free space
+    of every host, plus what the lab's own existing disk files occupy, since those VMs are destroyed and recreated.
+    With `keep`, a VM that already has a disk file is left out of both sides: it is reused or replaced in place.
+    An image directory on its own filesystem is checked on its own, per host.
+    """
+    gib = 1024 ** 3
+    existing = {vm for space in spaces.values() for vm in space["disks"]}
+    counted = {vm: size for vm, size in vm_disks_gib.items() if not (keep and vm in existing)}
+    needed = sum(counted.values()) * gib
+    free = reclaimed = downloads = 0
+    for host, space in spaces.items():
+        images = sum(space["images"].values())
+        if not space["shared"] and images > space["iso_free"]:
+            return "not enough space for base images on {}: {:.1f} GiB to download, {:.1f} GiB free".format(
+                host, images / gib, space["iso_free"] / gib)
+        free += space["vm_free"]
+        reclaimed += 0 if keep else sum(space["disks"].values())
+        downloads += images if space["shared"] else 0
+    if needed + downloads <= free + reclaimed:
+        return ""
+    return ("not enough disk space on {} for this lab: {} GiB for {} VM disk(s) and {:.1f} GiB of base images to "
+            "download are needed, {:.1f} GiB are available ({:.1f} GiB free, {:.1f} GiB freed by recreating this "
+            "lab's VMs)".format(", ".join(sorted(spaces)), needed // gib, len(counted), downloads / gib,
+                                (free + reclaimed) / gib, free / gib, reclaimed / gib))
+
+
 def _configured_hosts(config):
     """Returns (hosts, default_host): KVM_HOSTS split, or [REMOTE_HOST] when unset."""
     default_host = config.get("REMOTE_HOST", "")
@@ -2037,6 +2142,24 @@ def image_source(cfg):
 DIGESTS = {"sha256": 64, "sha512": 128}
 
 
+def checksum_algo(digest_url):
+    """The checksum a published checksum file holds, from its name: "sha512" when it says so, else "sha256"."""
+    name = (digest_url or "").split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1].lower()
+    return "sha512" if "sha512" in name else "sha256"
+
+
+def kvm_image_file(image, arch=""):
+    """
+    (file, is_pattern) of base image `image` in a KVM host's ISO_LOC: a product name's file or shell pattern from the
+    image catalogue (libs/image_catalogue.py) for architecture `arch` (x86_64 when empty), else `image` itself as a
+    plain file name.
+    """
+    import image_catalogue
+
+    found = image_catalogue.kvm_image(image, arch or "x86_64")
+    return (found.file, found.is_pattern) if found else (image, False)
+
+
 def image_source_issues(label, image, url, digest, digest_url, algo="sha256"):
     """
     Problems with one base image download — image file name, URL(s), digest, digest URL — (an empty list when it
@@ -2071,13 +2194,14 @@ def image_download_requests(definition):
     common one only to the common image (a node that sets its own
     SOURCE_IMAGE without its own download downloads nothing).
     """
+    from backends import HYPERVISOR_BACKEND_NAMES
     common = definition.get("common") or {}
     requests = []
     for vm_name, node in (definition.get("nodes") or {}).items():
         node = node or {}
         backend = _jq_or(node.get("backend")) or _jq_or(common.get("backend"))
         cloud_account = _jq_or(node.get("cloud_account")) or _jq_or(common.get("cloud_account"))
-        if cloud_account or (backend and backend != "libvirt"):
+        if cloud_account or (backend and backend not in HYPERVISOR_BACKEND_NAMES):
             continue  # cloud/Harvester nodes boot provider images, never a local qcow2
         source = image_source(node)
         if source is None and _empty(image_name(node)):
@@ -2089,15 +2213,35 @@ def image_download_requests(definition):
     return requests
 
 
+def location_hosts(definition: dict, vm_name: str) -> list:
+    """
+    The KVM hypervisors node `vm_name` may be created on by its location (libs/locations.py): [] when the node and
+    common name none. Dies when the location is a label of the locations file without any KVM hypervisor.
+    """
+    import locations
+
+    label = locations.location_of(definition, vm_name)
+    if not label:
+        return []
+    try:
+        hosts = locations.kvm_hosts(label)
+    except RuntimeError as e:
+        die(str(e))
+    if not hosts:
+        die("VM '{}': location '{}' names no KVM hypervisor in {} (add a 'kvm' entry to it)".format(
+            vm_name, label, locations.operator_path()))
+    return hosts
+
+
 def image_source_hosts(definition, vm_name, config):
     """
-    Every KVM host `vm_name` could be created on: its explicit kvm_host, else
+    Every KVM host `vm_name` could be created on: the hypervisors of its location, else
     all configured hosts (select_kvm_host() only picks one at creation time,
     so the image has to be on each candidate).
     """
-    explicit = ((definition.get("nodes") or {}).get(vm_name) or {}).get("kvm_host")
-    if explicit:
-        return [explicit]
+    placed = location_hosts(definition, vm_name)
+    if placed:
+        return placed
     hosts, default_host = _configured_hosts(config)
     return list(hosts) or ([default_host] if default_host else [])
 
@@ -2108,7 +2252,7 @@ dest=__ISO_LOC__/__IMAGE__
 marker="${dest}.__ALGO__-verified"
 want=__SHA256__
 if [ -z "${want}" ]; then
-  want=$(curl -4 -fsSL --retry 3 --max-time 60 __SHA256_URL__          | awk -v n=__IMAGE__ 'NF==1 || $2==n || $2=="*"n {print tolower($1); exit}')
+  want=$(curl -4 -fsSL --retry 3 --max-time 60 __SHA256_URL__          | awk -v n=__IMAGE__ '$2=="("n")" && $3=="=" {print tolower($4); exit} NF==1 || $2==n || $2=="*"n {print tolower($1); exit}')
 fi
 if ! printf '%s' "${want}" | grep -Eq '^[0-9a-f]{__HEXLEN__}$'; then
   echo "no __ALGO__ for __IMAGE__ in __SHA256_URL__" >&2; exit 3
@@ -2116,10 +2260,24 @@ fi
 if [ -f "${dest}" ] && [ -f "${marker}" ] && [ "$(cat "${marker}")" = "${want} $(stat -c %s "${dest}")" ]; then
   echo "cached"; exit 0
 fi
+if [ -f "${dest}" ]; then
+  got=$(__ALGO__sum "${dest}" | awk '{print $1}')
+  if [ "${got}" != "${want}" ]; then
+    echo "__IMAGE__ in __ISO_LOC__ is not the file published now: downloading it again" >&2
+    rm -f "${dest}" "${dest}.part" "${marker}"
+  fi
+fi
 mkdir -p __ISO_LOC__
 if [ ! -f "${dest}" ]; then
   fetched=
   for url in __URLS__; do
+    need=$(curl -4 -fsSIL --max-time 60 "${url}" 2>/dev/null | tr -d '\r' \
+           | awk 'tolower($1)=="content-length:" {n=$2} END {print n+0}')
+    free=$(df -B1 --output=avail __ISO_LOC__ | tail -1 | tr -dc '0-9')
+    if [ "${need}" -gt 0 ] && [ "${free:-0}" -lt "${need}" ]; then
+      echo "not enough space in __ISO_LOC__ for __IMAGE__: $((need / 1048576)) MiB needed, $((free / 1048576)) MiB free" >&2
+      exit 6
+    fi
     if curl -4 -fL --retry 5 --retry-delay 10 -C - -o "${dest}.part" "${url}"; then
       fetched=1; break
     fi
@@ -2127,8 +2285,8 @@ if [ ! -f "${dest}" ]; then
   done
   [ -n "${fetched}" ] || { echo "no source could deliver __IMAGE__" >&2; exit 5; }
   mv "${dest}.part" "${dest}"
+  got=$(__ALGO__sum "${dest}" | awk '{print $1}')
 fi
-got=$(__ALGO__sum "${dest}" | awk '{print $1}')
 if [ "${got}" != "${want}" ]; then
   mv "${dest}" "${dest}.corrupt"
   echo "__ALGO__ mismatch for __IMAGE__ (moved aside to ${dest}.corrupt)" >&2; exit 4
@@ -2144,10 +2302,15 @@ def fetch_source_image(host, iso_loc, image, url, digest="", digest_url="", algo
     — one URL, or several whitespace-separated mirrors tried in order — (IPv4,
     resumable) unless an already-verified copy is there, and check it
     against `digest` (or the one published at `digest_url`, in sha*sum's own
-    two-column format). `algo` names the checksum, one of DIGESTS. Idempotent —
-    a verified copy is recorded in <image>.<algo>-verified and never fetched
-    again. Returns "cached" or "downloaded"; dies on any failure.
+    two-column format or as "SHA256 (file) = digest"). `algo` names the checksum, one of DIGESTS; a `digest_url`
+    whose file name contains "sha512" is a sha512 one whatever `algo` says. The download is refused when the
+    image is larger than the free space in ISO_LOC. Idempotent —
+    a verified copy is recorded in <image>.<algo>-verified and not fetched
+    again while the checksum asked for stays the same. A copy that does not match that checksum, such as the
+    previous release of an image its publisher replaced under the same name, is removed and downloaded again.
+    Returns "cached" or "downloaded"; dies on any failure, also when what was just downloaded does not match.
     """
+    algo = checksum_algo(digest_url) if not digest and digest_url else algo
     issues = image_source_issues("image '{}'".format(image), image, url, digest, digest_url, algo)
     if issues:
         die("; ".join(issues))
@@ -2173,21 +2336,19 @@ def resolve_kvm_host(definition, vm_name, config, vm_img_loc=None):
     locate_kvm_host() instead — see its docstring for why the two must not
     share one implementation.
 
-    Precedence: an explicit nodes[vm_name].kvm_host override wins; otherwise
-    select_kvm_host() picks one from KVM_HOSTS. With zero or one configured
-    host (today's single-hypervisor setups, or KVM_HOSTS unset), no
-    selection logic runs at all — the sole host is used directly.
+    Precedence: the node's location (its own, else common's) limits the choice to that location's
+    hypervisors; otherwise select_kvm_host() picks one from KVM_HOSTS. With one candidate (a location of
+    one hypervisor, today's single-hypervisor setups, or KVM_HOSTS unset), no selection logic runs at
+    all — the sole host is used directly.
 
     Returns (remote_host, virt_srv).
     """
     node_cfg = definition.get("nodes", {}).get(vm_name, {}) or {}
-    explicit_host = node_cfg.get("kvm_host")
 
     hosts, default_host = _configured_hosts(config)
+    hosts = location_hosts(definition, vm_name) or hosts
 
-    if explicit_host:
-        host = explicit_host
-    elif len(hosts) <= 1:
+    if len(hosts) <= 1:
         host = hosts[0] if hosts else default_host
     else:
         common_cfg = definition.get("common", {}) or {}
@@ -2204,25 +2365,20 @@ def locate_kvm_host(definition, vm_name, config):
     Find which KVM host an EXISTING VM currently lives on, for destroy/
     reboot/reusability-check operations. Deliberately NOT the same code
     path as resolve_kvm_host(): a VM's host is never recorded anywhere
-    after creation (kvm_host is optional and intentionally not written
+    after creation (location is optional and the chosen host is not written
     back to the JSON), so re-running resource-based selection here could
     return a different host than the one the VM actually runs on — the
     only reliable way to find it again is to ask each host directly.
 
-    Precedence: an explicit nodes[vm_name].kvm_host override wins; with
-    zero or one configured host, no probing happens (same as
+    Precedence: the node's location (its own, else common's) limits the search to that location's
+    hypervisors; with zero or one candidate, no probing happens (same as
     resolve_kvm_host() in that case). Otherwise queries each host with
     `virsh dominfo <vm_name>` and returns the first one that has it. Dies
-    if no configured host has a domain by this name.
+    if no candidate host has a domain by this name.
     """
-    node_cfg = definition.get("nodes", {}).get(vm_name, {}) or {}
-    explicit_host = node_cfg.get("kvm_host")
-
     hosts, default_host = _configured_hosts(config)
+    hosts = location_hosts(definition, vm_name) or hosts
 
-    if explicit_host:
-        host = explicit_host
-        return host, _virt_srv_for_host(host, default_host, config)
     if len(hosts) <= 1:
         host = hosts[0] if hosts else default_host
         return host, _virt_srv_for_host(host, default_host, config)

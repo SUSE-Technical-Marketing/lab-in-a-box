@@ -17,6 +17,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import urllib.request  # noqa: E402
 
 failures = []
 
@@ -50,7 +52,7 @@ _FULL_CONFIG = {
 for missing_key in _FULL_CONFIG:
     partial = {k: v for k, v in _FULL_CONFIG.items() if k != missing_key}
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             backends.UpCloudBackend.resolve({}, "vm1", partial, False)
@@ -68,7 +70,7 @@ backend = backends.UpCloudBackend("labuser", "labpass", "fi-hel1")
 
 # ── config_method / SOURCE_IMAGE enforcement (same shape as the other backends) ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("tpl-1", "vm1", 40, config_method="")
     except SystemExit:
@@ -76,7 +78,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on config_method != cloud-init", any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -84,7 +86,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("SOURCE_IMAGE" in m for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("tpl-1", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real storage/template UUID with config_method=cloud-init", ok[0])
@@ -119,7 +121,7 @@ check("_pick_plan() picks the smallest sufficient plan (1 vCPU / 2048 MiB)",
 check("_pick_plan() steps up when memory needs more than cores would suggest",
       backend._pick_plan(1, 16384, "vm1") == "6xCPU-16GB")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend._pick_plan(999, 999999, "vm1")
     except SystemExit:
@@ -130,7 +132,7 @@ check("_pick_plan() dies clearly when nothing in the table is big enough",
 
 # ── auth: every request carries the real HTTP Basic Auth header ───────────
 expected_auth = "Basic " + base64.b64encode(b"labuser:labpass").decode("ascii")
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": {"server": []}})) as m_open:
     backend.vm_exists("vm1")
     sent_req = m_open.call_args[0][0]
@@ -139,7 +141,7 @@ with mock.patch.object(backends.urllib.request, "urlopen",
 
 
 # ── vm_exists() / _find_server(): client-side filter over GET /server ─────
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse(
                             {"servers": {"server": [{"uuid": "u-1", "title": "vm1", "state": "started"}]}})) as m_open:
     check("vm_exists() returns True when the full list contains a matching title",
@@ -147,7 +149,7 @@ with mock.patch.object(backends.urllib.request, "urlopen",
     called_url = m_open.call_args[0][0].full_url
     check("vm_exists() calls the plain /server list endpoint", called_url.endswith("/server"))
 
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": {"server": []}})):
     check("vm_exists() returns False when nothing in the list matches", backend.vm_exists("vm1") is False)
 
@@ -158,18 +160,18 @@ _with_public = _FakeResponse({"servers": {"server": [{"title": "vm1", "ip_addres
 _private_only = _FakeResponse({"servers": {"server": [{"title": "vm1", "ip_addresses": {"ip_address": [
     {"access": "private", "address": "10.0.0.9"}]}}]}})
 
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_with_public):
+with mock.patch.object(urllib.request, "urlopen", return_value=_with_public):
     check("get_ip() prefers the public address when both are present", backend.get_ip("vm1") == "203.0.113.51")
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_private_only):
+with mock.patch.object(urllib.request, "urlopen", return_value=_private_only):
     check("get_ip() falls back to the private address when no public one is present",
           backend.get_ip("vm1") == "10.0.0.9")
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": {"server": []}})):
     check("get_ip() returns None when the server doesn't exist", backend.get_ip("vm1") is None)
 
 
 # ── delete_vm(): idempotent when the server is already gone ────────────────
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": {"server": []}})) as m_open:
     backend.delete_vm("vm1")  # must not raise/die
     check("delete_vm() only calls the list check (no DELETE) when nothing exists",
@@ -195,7 +197,7 @@ def _fake_urlopen(req, timeout=30):
     return _FakeResponse({"server": {"uuid": "u-1"}})
 
 
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_urlopen):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
     returned_ip = b3.create_vm("vm1", 1, 2048, 40, None, config_method="cloud-init", iso_image="tpl-1")
 
 check("create_vm() returns the real IP once the instance is confirmed running", returned_ip == "203.0.113.50")
@@ -217,7 +219,7 @@ check("create_vm() sends the real HTTP Basic Auth header",
 b5 = backends.UpCloudBackend("labuser", "labpass", "fi-hel1")
 b5._user_data_by_vm["vm1"] = ""
 captured = {}
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_urlopen):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
     # cpu/mem here would normally pick "1xCPU-2GB" — cloud_instance_type must win regardless.
     b5.create_vm("vm1", 1, 2048, 40, None, config_method="cloud-init", iso_image="tpl-1",
                   cloud_instance_type="8xCPU-32GB")
@@ -237,7 +239,7 @@ b6 = backends.UpCloudBackend("labuser", "labpass", "fi-hel1",
 check("_pick_plan() picks from the overridden table when plans is set",
       b6._pick_plan(1, 2048, "vm1") == "tiny")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         b6._pick_plan(32, 4096, "vm1")  # too big for this override's max (16 cores)
     except SystemExit:

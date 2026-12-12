@@ -230,7 +230,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
     harv_vip = ""
     # On a KVM hypervisor a Harvester node is installed by its own installer, by netboot or from the ISO
     # (harvester.prepare_libvirt_node()), with a static address and the cluster's VIP from the lab's network.
-    harv_on_kvm = bool(harv_clu) and backends.effective_backend_name(definition, config, vm_name) == "libvirt"
+    harv_on_kvm = bool(harv_clu) and backends.effective_backend_name(definition, config, vm_name) in backends.HYPERVISOR_BACKEND_NAMES
     install_args = {}
     if harv_on_kvm:
         install_args = harvester.prepare_libvirt_node(
@@ -260,6 +260,11 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
             env["SOURCE_IMAGE"] = kept
             env["SOURCE_SHA256"] = ""
             env["SOURCE_SHA256_URL"] = ""
+
+    # On a cloud, a product name becomes that provider's image of the product (libs/image_catalogue.py).
+    if backends.effective_backend_name(definition, config, vm_name) in backends.CLOUD_BACKEND_NAMES:
+        env["SOURCE_IMAGE"] = backend.resolve_image_name(env.get("SOURCE_IMAGE", ""),
+                                                         instance_type=env.get("cloud_instance_type", ""))
 
     backend.copy_vm_image(env.get("SOURCE_IMAGE", ""), vm_name,
                            env.get("VM_DSK", ""), config_method=config_method,
@@ -306,10 +311,8 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
 
     # DNS registration happens after create_vm(). A cloud backend's IP is known only after the provider assigns it, so create_vm()'s
     # return value is used for it. libvirt and Harvester return None, and the static myip from the lab JSON is used.
-    # open_ports from any backend, and the older aws_open_ports, are merged.
     open_ports = []
-    for entry in (list(env.get("open_ports") or []) + list(env.get("aws_open_ports") or [])
-                  + (harvester.OPEN_PORTS if harv_clu else [])):
+    for entry in list(env.get("open_ports") or []) + (harvester.OPEN_PORTS if harv_clu else []):
         if str(entry) not in open_ports:
             open_ports.append(str(entry))
     created_ip = backend.create_vm(
@@ -332,12 +335,13 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
         # cloud_instance_type: an explicit per-node or common lab-JSON override of a cloud backend's instance type, server type, plan or
         # flavor. The built-in sizing tables are not used when it is set. Other backends ignore it. See the Compute backends table.
         cloud_instance_type=env.get("cloud_instance_type", ""),
-        # aws_open_ports: an extra list of ports, for example ["443", "4505", "4506"] or "69/udp". AWSBackend opens them on the security
-        # group, as well as SSH from this automation node's IP. Other backends ignore it. The generic open_ports field is merged in.
+        # open_ports: the ports the node opens to anywhere, for example ["443", "4505", "4506"] or "69/udp", with the ports a Harvester
+        # node needs added. Each cloud backend opens them in its own terms; libvirt and Harvester ignore the list.
         open_ports=open_ports,
-        # aws_nested_virtualization: opt-in. "true" enables nested KVM on an EC2 node. The default, off, leaves existing labs unchanged.
-        # Other backends ignore it. See AWSBackend's docstring.
-        nested_virtualization=env.get("aws_nested_virtualization") or "",
+        # nested_virtualization: "true" lets the VM run virtual machines of its own. A Harvester node always gets it.
+        nested_virtualization=harvester.NESTED_VIRTUALIZATION if harv_clu else env.get("nested_virtualization") or "",
+        # extra_disks: the additional empty disks of the node, created with it and removed with it.
+        data_disks=backends.data_disks_of(definition, vm_name),
         # Where installers fetch their answer files from the automation node, and whether its certificate is verified. See
         # libs/provisioning.py.
         provisioning_base_url=env.get("PROVISIONING_BASE_URL", ""),
@@ -459,7 +463,7 @@ def provision_vm(definition, config, defaults, vm_name, ensure_cloud_dns=True):
             else:
                 warn("- backend '{}' has no known subnet CIDR — '{}' will not be routable "
                      "across the overlay from other sites".format(hub_backend_name, vm_name))
-        elif this_backend_name in ("libvirt", "harvester"):
+        elif this_backend_name not in backends.CLOUD_BACKEND_NAMES:
             gateway_host = env.get("mysource")
             if not gateway_host:
                 die("overlay is enabled but 'mysource' (this site's own automation VM hostname) "
@@ -554,6 +558,7 @@ def main():
     config = primary.load_config()
     definition = primary.load_definition(lab_file)
     lab_file = migrations.ensure_current(definition, lab_file)
+    backends.apply_image_catalogue(definition, config)
 
     # Destroy-before-recreate: setup_lab.py's own orchestration already does this
     # (destroy_vm() unconditionally before provision_vm(), for every node, unless

@@ -14,7 +14,7 @@
       "backend": "aws",
       "SOURCE_IMAGE": "sles15.7-byos",
       "cloud_instance_type": "m6a.2xlarge",
-      "aws_open_ports": [
+      "open_ports": [
         "80",
         "443",
         "4505",
@@ -81,7 +81,7 @@
     "venus.mydemoaws.lab": {
       "backend": "aws",
       "SOURCE_IMAGE": "sles16",
-      "aws_open_ports": [
+      "open_ports": [
         "80"
       ],
       "addons": [
@@ -189,7 +189,7 @@
       "VM_MEM": "16384",
       "VM_CPU": "4",
       "VM_DSK": "80",
-      "aws_open_ports": [
+      "open_ports": [
         "80",
         "443",
         "8080"
@@ -1506,7 +1506,7 @@
     "open_webui_source": "upstream"
   },
   "schema_versions": {
-    "lab": "3.0",
+    "lab": "5.0",
     "addon:ansible_control_node": "1.1",
     "addon:client_registration": "1.2",
     "addon:grafana": "1.2",

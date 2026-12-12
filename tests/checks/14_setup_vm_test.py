@@ -196,6 +196,9 @@ class _FakeCloudBackend(_FakeBackend):
     def get_subnet_cidr(self, vm_name=""):
         return "172.31.16.0/20"
 
+    def resolve_image_name(self, name, instance_type=""):
+        return name
+
     def get_private_ip(self, vm_name):
         return "172.31.0.53" if isinstance(vm_name, str) and vm_name.startswith("lab-dns-") else "172.31.22.45"
 

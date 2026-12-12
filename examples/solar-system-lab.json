@@ -1,13 +1,12 @@
 {
   "common": {
     "lab_name": "Solar system: one manager, many operating systems",
-    "lab_description": "One SUSE Multi-Linux Manager server (sol) managing clients of many operating systems (SLES, SL Micro, openSUSE Leap, RHEL, AlmaLinux, Rocky Linux, CentOS, Ubuntu, Debian and Amazon Linux), each registered with its own activation key, plus three small Kubernetes clusters, with Prometheus and Grafana monitoring the server. Every node names its operating system rather than an image file, and the lab names no backend: where it runs is chosen when it is deployed.",
+    "lab_description": "One SUSE Multi-Linux Manager server (sol) managing clients of many operating systems (SLES, SL Micro, openSUSE Leap, RHEL, AlmaLinux, Rocky Linux, CentOS, Ubuntu, Debian, Amazon Linux and Alibaba Cloud Linux), each registered with its own activation key, plus three small Kubernetes clusters, with Prometheus and Grafana monitoring the server. Every node names its operating system rather than an image file, and the lab names no backend: where it runs is chosen when it is deployed.",
     "mydomain": "mydemo.lab",
     "SOURCE_IMAGE": "slmicro6.1",
     "VM_MEM": "2048",
     "VM_CPU": "1",
     "VM_DSK": "20",
-    "config_method": "cloud-init",
     "VM_ROOT_PASS": "supercomplexpassword123."
   },
   "nodes": {
@@ -37,7 +36,6 @@
     },
     "saturn.mydemo.lab": {
       "SOURCE_IMAGE": "debian13",
-      "network_renderer": "networkd",
       "VM_MEM": "512",
       "VM_CPU": "2",
       "VM_DSK": "10",
@@ -155,7 +153,6 @@
     },
     "ganymede.mydemo.lab": {
       "SOURCE_IMAGE": "ubuntu24.04",
-      "network_renderer": "networkd",
       "addons": [
         {
           "client_registration": {
@@ -166,7 +163,6 @@
     },
     "callisto.mydemo.lab": {
       "SOURCE_IMAGE": "debian13",
-      "network_renderer": "networkd",
       "VM_DSK": "3",
       "addons": [
         {
@@ -175,6 +171,9 @@
           }
         }
       ]
+    },
+    "titan.mydemo.lab": {
+      "SOURCE_IMAGE": "alinux3"
     },
     "pluto.mydemo.lab": {
       "open_ports": [
@@ -1430,11 +1429,6 @@
       "clu_rel": "stable",
       "mydomain": "mydemo.lab",
       "clu_token": "uranian-93ada8170425a7ada28c32a50935d68c"
-    }
-  },
-  "disabled_nodes": {
-    "titan.mydemo.lab": {
-      "SOURCE_IMAGE": "aliyun_2_1903_x64_20G_nocloud_alibase_20230103.qcow2"
     }
   }
 }
