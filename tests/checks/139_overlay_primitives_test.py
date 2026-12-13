@@ -19,6 +19,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends, set_in_backends  # noqa: E402
 
 failures = []
 
@@ -29,7 +30,7 @@ def check(desc, cond):
         print("FAIL:", desc)
 
 
-backends.log = lambda *a, **kw: None
+set_in_backends("log", lambda *a, **kw: None)
 _warnings = []
 backends._lc.warn = lambda msg, *a, **kw: _warnings.append(msg)
 
@@ -179,7 +180,7 @@ check("GCP: an instance that already forwards is not exported or updated again",
 # A gateway this project creates gets it at create time, so the export path has nothing to do afterwards.
 _created = []
 with mock.patch.object(backends.GCPBackend, "_gcloud", lambda self, *a, **kw: _created.append(a) or None), \
-        mock.patch.object(backends, "_poll_for_ip", lambda f, n: "203.0.113.1"), \
+        patch_backends("_poll_for_ip", lambda f, n: "203.0.113.1"), \
         mock.patch.object(backends.GCPBackend, "get_ip", lambda self, n: "203.0.113.1"):
     _gcp.lab_setup_path = "/tmp"
     _gcp.create_vm("gw", 1, 1024, 10, None, config_method="cloud-init", iso_image="img", can_ip_forward=True)
@@ -276,7 +277,7 @@ for _name, _fake, _expect in (
     with contextlib.ExitStack() as _stack:
         _stack.enter_context(mock.patch.object(type(_b), _fake,
                                                lambda self, *a, **kw: _seen.append(a) or None))
-        _stack.enter_context(mock.patch.object(backends, "_poll_for_ip", lambda f, n: "203.0.113.1"))
+        _stack.enter_context(patch_backends("_poll_for_ip", lambda f, n: "203.0.113.1"))
         _stack.enter_context(mock.patch.object(type(_b), "get_ip", lambda self, n: "203.0.113.1"))
         _b.create_vm("lab-overlay-gw-x", 1, 1024, 10, None,
                      config_method="cloud-init", iso_image="img", open_ports=["51820/udp"])
@@ -290,7 +291,7 @@ for _name, _fake, _expect in (
 # the first lab that passes it and nothing at all before that.
 import inspect  # noqa: E402
 
-_src = (_REPO / "libs" / "backends.py").read_text()
+_src = "".join(path.read_text() for path in sorted((_REPO / "libs").glob("backend_*.py")))
 for _cls in [c for c in vars(backends).values()
              if inspect.isclass(c) and issubclass(c, backends.VMBackend) and c is not backends.VMBackend]:
     _s = _src.index("class {}(".format(_cls.__name__))

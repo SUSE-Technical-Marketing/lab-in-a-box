@@ -3,7 +3,6 @@
     "lab_name": "AI workstation",
     "lab_description": "A desktop and a single-node K3s cluster on one VM, with a local AI stack: Ollama with a chat model and two code models, Open WebUI, a vector database (Qdrant), a private search engine (SearXNG), an MCP gateway (mcpo), translation (LibreTranslate), voice cloning (Voicebox, VoiceStudio), video rendering (HyperFrames), a secret scanner (Gitleaks) and the Antseed inference marketplace. Optional connections to Anthropic, OpenRouter (Hermes Agent) and Buffer ask for your own account when the lab is deployed. The desktop is reached over RDP on port 3389.",
     "SOURCE_IMAGE": "leap16",
-    "config_method": "cloud-init",
     "VM_MEM": "24576",
     "VM_DSK": "160",
     "VM_CPU": "10",

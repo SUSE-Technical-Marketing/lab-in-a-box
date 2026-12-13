@@ -14,6 +14,7 @@ sys.path.insert(0, str(_REPO / "libs"))
 
 import aws_catalog  # noqa: E402
 import backends     # noqa: E402
+import subprocess  # noqa: E402
 
 failures = []
 
@@ -182,7 +183,7 @@ def _capture(args, **kwargs):
 
 
 b2 = backends.AWSBackend("eu-west-2", profile="lab")
-with mock.patch.object(backends.subprocess, "run", side_effect=_capture):
+with mock.patch.object(subprocess, "run", side_effect=_capture):
     b2._aws("ec2", "describe-instances")
     b2._aws("pricing", "get-products", region="us-east-1")
 check("_aws() uses the backend's own region by default",

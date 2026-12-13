@@ -226,10 +226,10 @@ check("resolve_kvm_host: reuses the configured VIRT_SRV verbatim for the default
       virt_srv == config["VIRT_SRV"])
 
 # Multi-host: explicit per-node override wins over selection.
-definition2 = {"nodes": {"vm1": {"kvm_host": "hv3"}}, "common": {}}
+definition2 = {"nodes": {"vm1": {"location": "hv3"}}, "common": {}}
 config2 = {"REMOTE_HOST": "hv1", "KVM_HOSTS": "hv1 hv2 hv3"}
 host, virt_srv = lc.resolve_kvm_host(definition2, "vm1", config2)
-check("resolve_kvm_host: explicit nodes.kvm_host overrides selection", host == "hv3")
+check("resolve_kvm_host: a node's location that is a hypervisor's name overrides selection", host == "hv3")
 check("resolve_kvm_host: derives a fresh qemu+ssh URI for a non-default host",
       virt_srv == "qemu+ssh://root@hv3/system?keyfile=.ssh/id_rsa")
 
@@ -276,7 +276,7 @@ fake = FakeRun(responses=[
 lc.subprocess.run = fake
 config4 = {"REMOTE_HOST": "hv1", "KVM_HOSTS": "hv1 hv2"}
 host, virt_srv = lc.locate_kvm_host(definition2, "vm1", config4) if False else (None, None)
-# (definition2 has an explicit kvm_host override which would short-circuit
+# (definition2 has an explicit location which would short-circuit
 # probing; use a definition with no override to actually exercise probing)
 definition4 = {"nodes": {"vm1": {}}, "common": {}}
 host, virt_srv = lc.locate_kvm_host(definition4, "vm1", config4)

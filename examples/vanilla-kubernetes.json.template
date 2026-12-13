@@ -9,7 +9,6 @@
     "lab_name": "Vanilla Kubernetes",
     "lab_description": "Upstream Kubernetes built with kubeadm on one VM, with flannel networking, CoreDNS and a default storage class (local-path).",
     "SOURCE_IMAGE": "leap16",
-    "config_method": "cloud-init",
     "VM_MEM": "4096",
     "VM_DSK": "40",
     "VM_CPU": "2",

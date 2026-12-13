@@ -1,0 +1,24 @@
+# Schema version: 1.0
+#
+# /etc/lab_creation/locations.yaml: what a lab's "location" is on each target. A lab definition carries a label of
+# your own choosing ("location": "central-europe", per node or in common), and this file says which KVM hypervisors
+# and which place of each cloud provider that label stands for. The same lab can then be deployed on any target.
+#
+# A location a lab names that is not in this file is, on KVM, a hypervisor's own name. On a cloud it stops the run.
+schema_version: "1.0"
+locations:
+  central-europe:
+    # One hypervisor, or a list: a node is created on the one with the most free resources.
+    kvm: [kvm1.example.lab, kvm2.example.lab]
+    # Each cloud provider's own name for the place: a region, a zone or a location, as that provider's account
+    # settings name it (AWS_REGION, GCP_ZONE, HETZNER_LOCATION, ...).
+    aws: eu-central-1
+    gcp: europe-west3-a
+    hetzner: fsn1
+    alibaba: eu-central-1
+    scaleway: fr-par-1
+    upcloud: de-fra1
+    ovhcloud: DE1
+    exoscale: de-fra-1
+  lab-room-1:
+    kvm: kvm3.example.lab

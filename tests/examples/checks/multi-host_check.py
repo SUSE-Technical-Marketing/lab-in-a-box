@@ -3,7 +3,7 @@
 Post-deploy check for tests/examples/multi-host.json (README's "Spreading a
 cluster across two hosts" example) — confirms all three nodes joined and
 are Ready, AND that srv1 actually landed on the pinned hypervisor (not just
-"the cluster works", which wouldn't catch a kvm_host pin silently being
+"the cluster works", which wouldn't catch a location pin silently being
 ignored).
 
 Requires KVM_HOSTS in /etc/lab_creation.cfg to already list at least
@@ -33,7 +33,7 @@ def main():
     # after-the-fact, backend-agnostic way to confirm it from outside is to
     # ask the pinned hypervisor itself whether it has a domain by this name.
     require(PINNED_HOST, "virsh dominfo srv1.mydemo.lab", contains="running",
-            label="srv1 actually running on its pinned kvm_host")
+            label="srv1 actually running on its pinned hypervisor")
     print("OK: {} Ready node(s), srv1 confirmed on {}".format(1 + len(AGENTS), PINNED_HOST))
 
 

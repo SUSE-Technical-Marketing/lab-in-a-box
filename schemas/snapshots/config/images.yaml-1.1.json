@@ -1,0 +1,20 @@
+{
+ "fields": {
+  "products.aws.include_deprecated": {},
+  "products.aws.name": {},
+  "products.aws.owner": {},
+  "products.aws.ssm": {},
+  "products.kvm.checksum": {},
+  "products.kvm.deploy": {},
+  "products.kvm.deploy.VM_BOOT": {},
+  "products.kvm.deploy.VM_MACHINE": {},
+  "products.kvm.deploy.config_method": {},
+  "products.kvm.deploy.network_renderer": {},
+  "products.kvm.file": {},
+  "products.kvm.obtain": {},
+  "products.kvm.url": {},
+  "products.label": {}
+ },
+ "schema": "config:images.yaml",
+ "version": "1.1"
+}

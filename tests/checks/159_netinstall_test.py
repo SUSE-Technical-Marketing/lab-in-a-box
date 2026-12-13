@@ -11,6 +11,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 import netinstall  # noqa: E402
 
 failures = []
@@ -114,7 +115,7 @@ check("kernel_iso: the release kernel and initrd with the command line, the ISO 
       any("kernel=/iso/k,initrd=/iso/i,cmdline=a=b" in a for a in args)
       and "path=/iso/h.iso,device=cdrom,readonly=on" in args and args[-2:] == ("--wait", "-1"))
 check("kernel_iso: then the domain is started on its own disk", reset.call_args[0] == ("kvm1", backend.virt_srv, "h2"))
-with mock.patch.object(backends, "log"), mock.patch.object(backends, "ssh_run") as ssh:
+with patch_backends("log"), patch_backends("ssh_run") as ssh:
     for method in ("netboot", "kernel_iso"):
         backend.copy_vm_image("", "h1", 250, config_method=method)
 check("copy_vm_image: nothing is copied for a node its installer fills", not ssh.called)

@@ -504,6 +504,41 @@ def validate_addon_configs(definition, lab_file, issues_out=None):
     return True
 
 
+def phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep):
+    """
+    Stop before anything is created when the KVM hosts cannot hold the lab: the disks of every VM it creates there
+    (VM_DSK and extra_disks) plus the base images still to download, against the hosts' free space
+    (lc.kvm_space_shortfall()). A host that does not answer is skipped with a warning; the preflight reports it.
+    """
+    common = definition.get("common") or {}
+    vm_disks, hosts = {}, set()
+    for vm_name, node in (definition.get("nodes") or {}).items():
+        node = node or {}
+        try:
+            on_kvm = (backends.effective_backend_name(definition, config, vm_name)
+                      in backends.HYPERVISOR_BACKEND_NAMES)
+        except SystemExit:
+            on_kvm = False
+        if not on_kvm or targets.is_existing_node(node):
+            continue
+        size = str(node.get("VM_DSK") or common.get("VM_DSK") or "").strip()
+        vm_disks[vm_name] = (int(size) if size.isdigit() else 0) + sum(
+            disk["size"] for disk in backends.data_disks_of(definition, vm_name))
+        hosts.update(lc.image_source_hosts(definition, vm_name, config))
+    if not vm_disks or not hosts:
+        return
+    downloads = sorted({(image, url) for _, image, url, _, _ in lc.image_download_requests(definition)})
+    spaces = {}
+    for host in sorted(hosts):
+        try:
+            spaces[host] = lc.kvm_host_space(host, iso_loc, vm_img_loc, sorted(vm_disks), downloads)
+        except RuntimeError as e:
+            lc.warn("{}; the disk space check leaves it out".format(e))
+    shortfall = lc.kvm_space_shortfall(spaces, vm_disks, keep) if spaces else ""
+    if shortfall:
+        lc.die(shortfall)
+
+
 def phase_fetch_images(definition, config, iso_loc):
     """
     Download every base image a node declares as a URL in SOURCE_IMAGE
@@ -757,7 +792,7 @@ def phase_create_vms(definition, config, defaults, lab_file, keep, parallel=0):
 
     parallel=N runs up to N nodes at once, through a thread pool. These are I/O-bound SSH and subprocess calls, so threads are enough. The
     shared state that the workers touch is protected. DNS zone-file writes use libs/services.py's _dns_lock, and MAC generation and conflict
-    resolution use libs/backends.py's _mac_lock. Each lock is held for the whole critical section. Each worker has its own log prefix (see
+    resolution use libs/backend_base.py's _mac_lock. Each lock is held for the whole critical section. Each worker has its own log prefix (see
     _create_one_vm()).
 
     The result list is not locked. list.append is atomic under the GIL, so no lock is needed there.
@@ -1270,6 +1305,8 @@ def main():
     lc.log("This lab needs {} vCPU, {} MiB RAM, {} GiB disk in total across {} node(s)".format(
         cpu, mem, disk, ncount))
 
+    backends.apply_image_catalogue(definition, config)
+    phase_check_kvm_space(definition, config, iso_loc, vm_img_loc, keep)
     phase_fetch_images(definition, config, iso_loc)
 
     # A node with no myip gets one before anything is validated, so the preflight sees the addresses the run will

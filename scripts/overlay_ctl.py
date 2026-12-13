@@ -59,7 +59,7 @@ USAGE = (
 def read_answer():
     """
     The y/N answer to `retire`, read from the controlling TTY. Its own function so a test can replace it without a
-    real /dev/tty, the same convention as backends.py's own prompt.
+    real /dev/tty, the same convention as backend_base.py's own prompt.
     """
     with open("/dev/tty") as tty:
         return tty.readline().strip()

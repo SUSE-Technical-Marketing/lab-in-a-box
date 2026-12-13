@@ -1,0 +1,31 @@
+{
+ "fields": {
+  "products.aws.include_deprecated": {},
+  "products.aws.name": {},
+  "products.aws.owner": {},
+  "products.aws.ssm": {},
+  "products.gcp.image": {},
+  "products.harvester.deploy": {},
+  "products.harvester.deploy.config_method": {},
+  "products.harvester.deploy.network_renderer": {},
+  "products.harvester.directory": {},
+  "products.harvester.file": {},
+  "products.harvester.image": {},
+  "products.harvester.index": {},
+  "products.hetzner.image": {},
+  "products.kvm.checksum": {},
+  "products.kvm.deploy": {},
+  "products.kvm.deploy.VM_BOOT": {},
+  "products.kvm.deploy.VM_MACHINE": {},
+  "products.kvm.deploy.config_method": {},
+  "products.kvm.deploy.network_renderer": {},
+  "products.kvm.file": {},
+  "products.kvm.index": {},
+  "products.kvm.obtain": {},
+  "products.kvm.url": {},
+  "products.label": {},
+  "products.match": {}
+ },
+ "schema": "config:images.yaml",
+ "version": "1.4"
+}

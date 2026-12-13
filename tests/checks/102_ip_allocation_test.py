@@ -157,10 +157,11 @@ check("a taken address walks to the next one derived from the same name, not to 
 check("with no name it is still random, as it always was",
       lc._generate_unused_mac(set()) != lc._generate_unused_mac(set()))
 check("the run asks for the node's own MAC by name",
-      "_generate_unused_mac(used_macs, vm_name=vm_name)" in (_REPO / "libs" / "backends.py").read_text())
+      "_generate_unused_mac(used_macs, vm_name=vm_name)" in (_REPO / "libs" / "backend_base.py").read_text())
 
 # ── the backend side, the same shape as the MAC it sits beside ─────────────
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 
 check("a cloud backend has nothing to allocate, as it has no MAC to generate",
       backends._cloud_no_ip("") == "" and backends._cloud_no_ip("1.2.3.4") == "1.2.3.4")
@@ -306,12 +307,12 @@ def _fake_ssh(host, cmd, **kw):
     return mock.Mock(stdout=out, returncode=0)
 
 
-with mock.patch.object(backends, "ssh_run", side_effect=_fake_ssh):
+with patch_backends("ssh_run", side_effect=_fake_ssh):
     _net = _lv.vm_network("br0")
 check("LibvirtBackend.vm_network: reads the bridge on the hypervisor over SSH",
       _net == {"mygw": "192.168.5.1", "mymask": "24"} and all(h == "hv1" for h, _ in _cmds)
       and any("addr show dev br0" in c for _, c in _cmds))
-with mock.patch.object(backends, "ssh_run", return_value=mock.Mock(stdout="not json", returncode=1)):
+with patch_backends("ssh_run", return_value=mock.Mock(stdout="not json", returncode=1)):
     check("LibvirtBackend.vm_network: a host that answers nothing usable gives nothing", _lv.vm_network("br0") == {})
 check("VMBackend.vm_network: a backend that cannot tell gives nothing",
       backends.VMBackend.vm_network(object.__new__(backends.VMBackend), "br0") == {})

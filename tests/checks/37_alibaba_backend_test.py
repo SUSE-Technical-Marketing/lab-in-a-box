@@ -18,6 +18,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import subprocess  # noqa: E402
 
 failures = []
 
@@ -43,7 +45,7 @@ _FULL_CONFIG = {
 for missing_key in _FULL_CONFIG:
     partial = {k: v for k, v in _FULL_CONFIG.items() if k != missing_key}
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             backends.AlibabaBackend.resolve({}, "vm1", partial, False)
@@ -63,7 +65,7 @@ backend = backends.AlibabaBackend("keyid", "keysecret", "cn-hangzhou", "sg-1", "
 
 # ── config_method / SOURCE_IMAGE enforcement (same shape as the other backends) ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("m-123", "vm1", 40, config_method="")
     except SystemExit:
@@ -71,7 +73,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on config_method != cloud-init", any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -79,7 +81,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("ImageId" in m for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("m-0123456789", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real ImageId with config_method=cloud-init", ok[0])
@@ -115,7 +117,7 @@ check("_pick_instance_type() picks the smallest sufficient SKU (2 vCPU / 4096 Mi
 check("_pick_instance_type() steps up when memory needs more than cores would suggest",
       backend._pick_instance_type(2, 32768, "vm1") == "ecs.g6.2xlarge")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend._pick_instance_type(999, 999999, "vm1")
     except SystemExit:
@@ -129,13 +131,13 @@ _describe_one = _cp(0, stdout=json.dumps(
     {"Instances": {"Instance": [{"InstanceId": "i-1", "Status": "Running"}]}}))
 _describe_none = _cp(0, stdout=json.dumps({"Instances": {"Instance": []}}))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_one) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_describe_one) as m_run:
     check("vm_exists() returns True when DescribeInstances lists a match", backend.vm_exists("vm1") is True)
     called_args = m_run.call_args[0][0]
     check("vm_exists() filters by --InstanceName",
           "--InstanceName" in called_args and "vm1" in called_args)
 
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_none):
+with mock.patch.object(subprocess, "run", return_value=_describe_none):
     check("vm_exists() returns False when DescribeInstances lists nothing", backend.vm_exists("vm1") is False)
 
 
@@ -146,17 +148,17 @@ _private_only_ip = _cp(0, stdout=json.dumps({"Instances": {"Instance": [
     {"InstanceId": "i-1", "PublicIpAddress": {"IpAddress": []},
      "VpcAttributes": {"PrivateIpAddress": {"IpAddress": ["10.0.0.8"]}}}]}}))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_with_public_ip):
+with mock.patch.object(subprocess, "run", return_value=_with_public_ip):
     check("get_ip() prefers the public IP when assigned", backend.get_ip("vm1") == "203.0.113.31")
-with mock.patch.object(backends.subprocess, "run", return_value=_private_only_ip):
+with mock.patch.object(subprocess, "run", return_value=_private_only_ip):
     check("get_ip() falls back to the VPC private IP when no public one is assigned",
           backend.get_ip("vm1") == "10.0.0.8")
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_none):
+with mock.patch.object(subprocess, "run", return_value=_describe_none):
     check("get_ip() returns None when the instance doesn't exist", backend.get_ip("vm1") is None)
 
 
 # ── delete_vm(): idempotent when the instance is already gone ─────────────
-with mock.patch.object(backends.subprocess, "run", return_value=_describe_none) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_describe_none) as m_run:
     backend.delete_vm("vm1")  # must not raise/die
     check("delete_vm() deletes nothing when nothing exists (it looks for a leftover EIP first, then for the "
           "instance)",
@@ -182,7 +184,7 @@ def _fake_run(args, **kwargs):
     return _cp(0, stdout="")
 
 
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run):
     returned_ip = b3.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="m-0123456789")
 
 check("create_vm() returns the real IP once the instance is confirmed running", returned_ip == "203.0.113.30")
@@ -203,7 +205,7 @@ check("create_vm() sends the already Base64-encoded UserData as-is",
 b5 = backends.AlibabaBackend("keyid", "keysecret", "cn-hangzhou", "sg-1", "vsw-1")
 b5._user_data_by_vm["vm1"] = ""
 calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run):
     # cpu/mem here would normally pick "ecs.g6.large" — cloud_instance_type must win regardless.
     b5.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="m-0123456789",
                   cloud_instance_type="ecs.g6.4xlarge")
@@ -224,7 +226,7 @@ b6 = backends.AlibabaBackend("keyid", "keysecret", "cn-hangzhou", "sg-1", "vsw-1
 check("_pick_instance_type() picks from the overridden table when instance_types is set",
       b6._pick_instance_type(1, 2048, "vm1") == "tiny")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         b6._pick_instance_type(32, 4096, "vm1")  # too big for this override's max (16 cores)
     except SystemExit:
@@ -258,7 +260,7 @@ def _fake_run_eip(eips, calls):
 
 b_eip = backends.AlibabaBackend("keyid", "keysecret", "cn-hangzhou", "sg-1", "vsw-1")
 eip_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip([], eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip([], eip_calls)):
     eip_address = b_eip.ensure_stable_address("vm1")
 allocate_call = next((c for c in eip_calls if "AllocateEipAddress" in c), [])
 associate_call = next((c for c in eip_calls if "AssociateEipAddress" in c), [])
@@ -271,13 +273,13 @@ check("ensure_stable_address() returns the EIP", eip_address == "198.51.100.8")
 
 eip_calls = []
 _MINE = [{"AllocationId": "eip-1", "IpAddress": "198.51.100.8", "Name": "vm1", "InstanceId": "i-abc"}]
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
     eip_address = b_eip.ensure_stable_address("vm1")
 check("ensure_stable_address() is idempotent: an EIP already bound to this instance is returned as it is",
       eip_address == "198.51.100.8" and not any("AllocateEipAddress" in c for c in eip_calls))
 
 eip_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
     b_eip.release_stable_address("vm1")
 check("release_stable_address() unbinds the EIP before releasing it",
       any("UnassociateEipAddress" in c for c in eip_calls))
@@ -285,7 +287,7 @@ check("release_stable_address() releases the EIP, which is billed for as long as
       any("ReleaseEipAddress" in c and "eip-1" in c for c in eip_calls))
 
 eip_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_eip(_MINE, eip_calls)):
     b_eip.delete_vm("vm1")
 check("delete_vm() releases this VM's EIP as well as deleting it",
       any("ReleaseEipAddress" in c for c in eip_calls) and any("DeleteInstance" in c for c in eip_calls))

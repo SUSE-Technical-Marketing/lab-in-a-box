@@ -23,9 +23,9 @@
 #                                after the generated smlm job, if any.
 #
 # Target node(s): any node listing "prometheus" in addons[], as for the podman deployment of install_smlm.py.
-# The node must have prometheus_port open. This addon does not manage firewalls or security groups. For AWS nodes, add the port to aws_open_ports.
+# The node must have prometheus_port open. This addon does not manage firewalls or security groups. On a cloud node, add the port to open_ports.
 
-__version__ = "__LABVERSION__"
+__version__ = "05c7065"
 
 PLUGIN = {
     "name": "prometheus",

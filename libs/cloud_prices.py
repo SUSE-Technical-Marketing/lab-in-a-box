@@ -196,6 +196,18 @@ def alibaba_lines(answer: dict, instance_type: str, disk_gb: int) -> List[dict]:
     return [line(COMPUTE, instance_type, price["TradePrice"], currency, note="includes the " + disk_sku)]
 
 
+def alibaba_data_disks(answer: dict) -> Tuple[float, str]:
+    """
+    The (price per hour, currency) of the data disks in a DescribePrice answer for one pay-as-you-go instance.
+    Raises LookupError when the answer does not itemise them.
+    """
+    price = ((answer or {}).get("PriceInfo") or {}).get("Price") or {}
+    for detail in (price.get("DetailInfos") or {}).get("DetailInfo") or []:
+        if detail.get("Resource") == "dataDisk" and detail.get("TradePrice") is not None:
+            return float(detail["TradePrice"]), price.get("Currency", "")
+    raise LookupError("Alibaba Cloud's price does not itemise the data disks")
+
+
 def scaleway_hourly(products: Dict[str, dict], server_type: str) -> float:
     """The hourly price of `server_type` in the "servers" mapping of GET /products/servers."""
     amount = float((products.get(server_type) or {}).get("hourly_price") or 0.0)
@@ -236,5 +248,21 @@ def ovh_hourly(catalog: dict, plan_code: str) -> Tuple[float, str]:
             continue
         for pricing in addon.get("pricings") or []:
             if "consumption" in (pricing.get("capacities") or []) and pricing.get("intervalUnit") == "hour":
+                return float(pricing["price"]) / _OVH_PRICE_DIVISOR, currency
+    raise LookupError("the OVHcloud catalog lists no hourly price for {}".format(plan_code))
+
+
+def ovh_volume_hourly(catalog: dict, volume_type: str) -> Tuple[float, str]:
+    """
+    The (hourly price of one GiB, currency) of a `volume_type` volume in a public cloud order catalog: its plan
+    "volume.<type>.consumption", which is the price in a region of one zone.
+    """
+    plan_code = "volume.{}.consumption".format(volume_type)
+    currency = (catalog.get("locale") or {}).get("currencyCode", "")
+    for addon in catalog.get("addons") or []:
+        if addon.get("planCode") != plan_code:
+            continue
+        for pricing in addon.get("pricings") or []:
+            if "consumption" in (pricing.get("capacities") or []) and pricing.get("intervalUnit") in ("none", "hour"):
                 return float(pricing["price"]) / _OVH_PRICE_DIVISOR, currency
     raise LookupError("the OVHcloud catalog lists no hourly price for {}".format(plan_code))

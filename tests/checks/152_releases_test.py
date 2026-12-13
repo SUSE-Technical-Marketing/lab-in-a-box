@@ -282,8 +282,7 @@ check("no asset URL points at GitHub, which publishes none of them",
 # Validation checks only what a definition names, and by shape alone: it runs in the public Validate endpoint,
 # which must make no outbound request of its own.
 def harvester_problems(clu_rel):
-    definition = {"nodes": {"h1.example.lab": {"kcluster": "h", "SOURCE_IMAGE": "ami-1",
-                                               "aws_nested_virtualization": "true"}},
+    definition = {"nodes": {"h1.example.lab": {"kcluster": "h", "SOURCE_IMAGE": "ami-1"}},
                   "kclusters": {"h": {"clu_type": "harvester", "mydomain": "example.lab",
                                       "harvester_token": "t", "clu_rel": clu_rel}}}
     return harvester.problems(definition, lambda vm: "aws")

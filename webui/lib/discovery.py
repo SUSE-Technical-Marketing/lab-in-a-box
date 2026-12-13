@@ -231,7 +231,7 @@ def image_choices(snapshot=None):
 def host_choices(snapshot=None):
     """
     The configured KVM hosts, as the renderer's {value, label} enum entries, led by the empty value that means what
-    omitting kvm_host means: let resolve_kvm_host() pick by free resources. A host the last refresh could not reach is
+    omitting location means: let resolve_kvm_host() pick by free resources. A host the last refresh could not reach is
     labelled so, but stays selectable — pinning a node to a host that is temporarily down is still a valid choice.
 
     Empty when the status snapshot knows no host, which leaves the field as free text.
@@ -244,11 +244,53 @@ def host_choices(snapshot=None):
         {"value": h["host"], "label": h["host"] + (" (unreachable)" if h.get("error") else "")} for h in hosts]
 
 
-def product_choices():
+def _on_kvm(product, files):
+    """
+    What naming `product` means on a KVM hypervisor, as a short note for its label: whether an image of it is
+    among `files` (the image file names the hypervisors hold), is downloaded when a lab needs it, or has to be
+    provided. "" when the image catalogue has no KVM image of the product, or cannot be loaded.
+    """
+    import fnmatch
+
+    try:
+        found = _lib("image_catalogue").kvm_image(product)
+    except (ImportError, RuntimeError):
+        return ""
+    if not found:
+        return ""
+    present = any(fnmatch.fnmatch(name, found.file) for name in files) if found.is_pattern else found.file in files
+    if present:
+        return "KVM: on a hypervisor"
+    if found.url or found.index:
+        return "KVM: downloaded automatically"
+    return "KVM: needs a file you provide"
+
+
+def location_choices():
+    """
+    The labels of the operator's locations file (libs/locations.py) as the renderer's {value, label} enum entries,
+    each label followed by what it is on every target it has an entry for. Empty when there is no file, or it
+    cannot be read by this process.
+    """
+    try:
+        known = _lib("locations").labels()
+    except (ImportError, RuntimeError, OSError):
+        return []
+    out = []
+    for name in sorted(known):
+        places = ["{}: {}".format(target, ", ".join(entry) if isinstance(entry, list) else entry)
+                  for target, entry in sorted(known[name].items())]
+        out.append({"value": name, "label": "{} ({})".format(name, "; ".join(places)) if places else name})
+    return out
+
+
+def product_choices(snapshot=None):
     """
     The product names a SOURCE_IMAGE may carry instead of an image file or a provider image ID, as the renderer's
-    {value, label} enum entries. A cloud backend resolves one of these to that provider's current image for the
-    node's own architecture at deploy time, so a lab never stores an ID that ages.
+    {value, label, group} enum entries, with group "products". A product is resolved at deploy time to the image of
+    it on the target the lab is deployed on (libs/image_catalogue.py), so a lab never stores a file name or an ID.
+    The label says what the product is and, from the status snapshot, what naming it means on a KVM hypervisor
+    (_on_kvm()). Ordered by name, which keeps the versions of one product together.
 
     These do not depend on any hypervisor, so they are listed whether or not a status snapshot exists. See
     libs/cloud_images.py's product_names(), which is where the list itself lives.
@@ -258,10 +300,17 @@ def product_choices():
     """
     try:
         names = _lib("cloud_images").product_names()
-    except ImportError:
+    except (ImportError, RuntimeError):
         return []
-    return [{"value": name, "label": "{} - {}".format(name, meaning)}
-            for name, meaning in sorted(names.items())]
+    snap = status() if snapshot is None else snapshot
+    by_host = snap.get("images_by_host") or {}
+    files = {str(name) for host in by_host for name in by_host[host] or []} | {str(n) for n in snap.get("images") or []}
+    out = []
+    for name, meaning in sorted(names.items()):
+        note = _on_kvm(name, files)
+        out.append({"value": name, "group": "products",
+                    "label": "{} - {}{}".format(name, meaning, " ({})".format(note) if note else "")})
+    return out
 
 
 # The channel names a distribution's own installer resolves for itself, offered ahead of a pinned version
@@ -326,12 +375,13 @@ def _inject_enum_by(node, choices):
 def dynamic_enums(snapshot=None):
     """
     Live `enum` choices by field name, for the fields whose options are whatever the hypervisors currently have rather
-    than anything the schema can state: the source image and the KVM host. The source image also offers the product
-    names a cloud backend resolves for itself (product_choices()), after the images the hypervisors hold.
+    than anything the schema can state: the source image and the location. The source image offers the product
+    names first (product_choices()), which work on every target, then the image files the hypervisors hold. The
+    location offers the KVM hosts, then the labels of the locations file.
     """
     snap = status() if snapshot is None else snapshot
-    images = image_choices(snap) + product_choices()
-    return {"SOURCE_IMAGE": images, "kvm_host": host_choices(snap)}
+    images = product_choices(snap) + image_choices(snap)
+    return {"SOURCE_IMAGE": images, "location": host_choices(snap) + location_choices()}
 
 
 def _inject_dynamic_enums(node, choices):

@@ -9,8 +9,8 @@ from unittest import mock
 import tempfile
 from pathlib import Path
 
-# Several blocks below do `backends.subprocess.run = _fake_...` — since
-# `backends.subprocess` IS the same shared subprocess module object (not a
+# Several blocks below do `subprocess.run = _fake_...` — since
+# `subprocess` IS the same shared subprocess module object (not a
 # copy), that reassigns subprocess.run GLOBALLY for the rest of this
 # process, not just within backends.py. Captured here, before any of those
 # run, so process_template()'s own real subprocess.run(["bash", "-c", ...])
@@ -36,6 +36,7 @@ import services  # noqa: E402
 services.detect_os = lambda hostname: {"id": "", "ver_id": "", "like": "", "ver_major": ""}
 import dns_zone  # noqa: E402
 import backends  # noqa: E402
+import backend_libvirt  # noqa: E402
 import lab_creation as lc  # noqa: E402
 import mgradm_common  # noqa: E402
 import db_common  # noqa: E402
@@ -268,7 +269,7 @@ def _fake_run(args, **kwargs):
     return FakeResult(returncode=0)
 
 
-backends.subprocess.run = _fake_run
+subprocess.run = _fake_run
 backend = backends.LibvirtBackend(
     "qemu+ssh://root@hv1/system?keyfile=.ssh/id_rsa",
     remote_host="hv1", iso_loc="/iso", vm_img_loc="/var/lib/libvirt/images",
@@ -330,6 +331,16 @@ backend.create_vm(
 argv = subproc_calls[-1]
 check("create_vm: vm_machine='pc' adds --machine pc to the virt-install invocation",
       "--machine" in argv and argv[argv.index("--machine") + 1] == "pc")
+check("create_vm: no nested_virtualization -> no --cpu flag, virt-install picks its own CPU", "--cpu" not in argv)
+
+subproc_calls.clear()
+backend.create_vm(
+    "vm1", "2", "4096", "40", "network=default,model=virtio",
+    config_method="virt_customize", ign_file="vm1.ign", com_file="vm1", nested_virtualization="true",
+)
+argv = subproc_calls[-1]
+check("create_vm: nested_virtualization='true' gives the VM the host's own CPU",
+      "--cpu" in argv and argv[argv.index("--cpu") + 1] == "host-passthrough")
 
 
 # ── config_method="install_iso" (Ubuntu autoinstall) ──────────────────────
@@ -408,9 +419,9 @@ check("create_vm (autoinstall): xorriso extraction quotes the ISO source path to
 # The --location install tree comes from ensure_iso_install_tree(), and the call site must use its return value.
 # The --location branch builds its own argv, so it passes --boot from VM_BOOT. Without it the guest boots legacy BIOS,
 # while the kickstart bootloader assumes the configured firmware.
-_real_ensure_iso_install_tree = backends.ensure_iso_install_tree
+_real_ensure_iso_install_tree = backend_libvirt.ensure_iso_install_tree
 iso_tree_calls = []
-backends.ensure_iso_install_tree = lambda remote_host, iso_loc, iso_image: (
+backend_libvirt.ensure_iso_install_tree = lambda remote_host, iso_loc, iso_image: (
     iso_tree_calls.append((remote_host, iso_loc, iso_image))
     or "http://hv1:8890/{}/".format(iso_image))
 subproc_calls.clear()
@@ -419,7 +430,7 @@ backend.create_vm(
     config_method="install_iso", install_type="kickstart",
     iso_image="rhel-10.2-x86_64-dvd.iso", iso_loc="/iso", boot="uefi",
 )
-backends.ensure_iso_install_tree = _real_ensure_iso_install_tree
+backend_libvirt.ensure_iso_install_tree = _real_ensure_iso_install_tree
 check("create_vm (kickstart): calls ensure_iso_install_tree with the hypervisor/iso_loc/iso_image",
       iso_tree_calls == [("hv1", "/iso", "rhel-10.2-x86_64-dvd.iso")])
 install_call = next(c for c in subproc_calls if "virt-install" in c[0])
@@ -560,7 +571,7 @@ def _fake_virsh_run(args, **kwargs):
     return FakeResult(returncode=0)
 
 
-backends.subprocess.run = _fake_virsh_run
+subprocess.run = _fake_virsh_run
 backend.delete_vm("vm1")
 check("delete_vm: issues exactly 2 virsh calls (destroy, then undefine+remove-all-storage)",
       len(virsh_calls) == 2)
@@ -592,9 +603,9 @@ class _FakeSocket:
 # touches virsh at all.
 virsh_calls.clear()
 sync_ssh_calls.clear()
-backends.ssh_run = _fake_ssh_run
-backends.subprocess.run = _fake_virsh_run
-backends.socket.create_connection = lambda addr, timeout=None: _FakeSocket()
+backend_libvirt.ssh_run = _fake_ssh_run
+subprocess.run = _fake_virsh_run
+socket.create_connection = lambda addr, timeout=None: _FakeSocket()
 backend.reboot_vm("vm1")
 check("reboot_vm: reboots directly over SSH when the guest is reachable",
       any(h == "vm1" and c == "sync && reboot" for h, c, kw in sync_ssh_calls))
@@ -613,8 +624,8 @@ def _unreachable(addr, timeout=None):
     raise OSError("connection refused")
 
 
-backends.socket.create_connection = _unreachable
-backends.subprocess.run = _fake_virsh_run
+socket.create_connection = _unreachable
+subprocess.run = _fake_virsh_run
 backend.reboot_vm("vm1")
 check("reboot_vm: falls back to virsh when the guest isn't reachable over SSH",
       len(sync_ssh_calls) == 0 and any("reboot" in a for a in virsh_calls))
@@ -638,7 +649,7 @@ def _fake_virsh_reboot_fails_shutdown_works(args, **kwargs):
     return FakeResult(returncode=0)
 
 
-backends.subprocess.run = _fake_virsh_reboot_fails_shutdown_works
+subprocess.run = _fake_virsh_reboot_fails_shutdown_works
 backend.reboot_vm("vm1")
 check("reboot_vm: escalates to a graceful shutdown+start cycle, not reset",
       any("shutdown" in a for a in virsh_calls) and any("start" in a for a in virsh_calls)
@@ -659,7 +670,7 @@ def _fake_virsh_run_no_event(args, **kwargs):
     return FakeResult(returncode=0)
 
 
-backends.subprocess.run = _fake_virsh_run_no_event
+subprocess.run = _fake_virsh_run_no_event
 backend.reboot_vm("vm1")
 check("reboot_vm: still falls back to a hard reset when nothing graceful works",
       any("reset" in a for a in virsh_calls))
@@ -667,7 +678,7 @@ check("reboot_vm: tries shutdown before giving up and resetting",
       virsh_calls.index(next(a for a in virsh_calls if "shutdown" in a))
       < virsh_calls.index(next(a for a in virsh_calls if "reset" in a)))
 
-backends.socket.create_connection = socket.create_connection
+socket.create_connection = socket.create_connection
 
 
 # ── vm_is_reusable / reboot_vm: Python 3.6 subprocess arguments ───────────────
@@ -685,7 +696,7 @@ def _py36_strict_run(args, **kwargs):
     return FakeResult(returncode=0)
 
 
-backends.subprocess.run = _py36_strict_run
+subprocess.run = _py36_strict_run
 domstate_error = None
 try:
     # mymac="" skips the MAC-mismatch branch entirely (_empty(mymac) is
@@ -698,7 +709,7 @@ except TypeError as e:
 check("vm_is_reusable: its domstate check never raises TypeError under Python-3.6-strict "
       "subprocess.run kwargs", domstate_error is None)
 
-backends.socket.create_connection = lambda addr, timeout=None: (_ for _ in ()).throw(OSError("unreachable"))
+socket.create_connection = lambda addr, timeout=None: (_ for _ in ()).throw(OSError("unreachable"))
 domstate_error = None
 try:
     # Guest unreachable over SSH -> falls to the virsh escalation path;
@@ -709,7 +720,7 @@ except TypeError as e:
     domstate_error = e
 check("reboot_vm: its domstate check never raises TypeError under Python-3.6-strict "
       "subprocess.run kwargs", domstate_error is None)
-backends.socket.create_connection = socket.create_connection
+socket.create_connection = socket.create_connection
 
 
 # ── push_provisioning_files (cloud-init): vm_name paths are quoted ──────────
@@ -735,7 +746,7 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     rsync_calls.clear()
     sync_ssh_calls.clear()
-    backends.subprocess.run = _fake_rsync_run
+    subprocess.run = _fake_rsync_run
     backend2.push_provisioning_files("two words", config_method="cloud-init")
 
 ci_call = next(c for h, c, kw in sync_ssh_calls if "mkisofs" in c)

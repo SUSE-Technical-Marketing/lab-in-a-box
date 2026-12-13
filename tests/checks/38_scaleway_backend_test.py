@@ -17,6 +17,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import urllib.request  # noqa: E402
 
 failures = []
 
@@ -50,7 +52,7 @@ _FULL_CONFIG = {
 for missing_key in _FULL_CONFIG:
     partial = {k: v for k, v in _FULL_CONFIG.items() if k != missing_key}
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             backends.ScalewayBackend.resolve({}, "vm1", partial, False)
@@ -68,7 +70,7 @@ backend = backends.ScalewayBackend("secretkey", "proj-1", "fr-par-1")
 
 # ── config_method / SOURCE_IMAGE enforcement (same shape as the other backends) ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("img-1", "vm1", 40, config_method="")
     except SystemExit:
@@ -76,7 +78,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on config_method != cloud-init", any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -84,7 +86,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("SOURCE_IMAGE" in m for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("img-1", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real image ID with config_method=cloud-init", ok[0])
@@ -119,7 +121,7 @@ check("_pick_server_type() picks the smallest sufficient SKU (2 vCPU / 2048 MiB)
 check("_pick_server_type() steps up when memory needs more than cores would suggest",
       backend._pick_server_type(2, 16384, "vm1") == "GP1-S")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend._pick_server_type(999, 999999, "vm1")
     except SystemExit:
@@ -129,30 +131,30 @@ check("_pick_server_type() dies clearly when nothing in the table is big enough"
 
 
 # ── vm_exists() / _find_server(): GET /servers?name=... ────────────────────
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": [{"id": "s-1", "state": "running"}]})) as m_open:
     check("vm_exists() returns True when the API lists a matching server", backend.vm_exists("vm1") is True)
     called_url = m_open.call_args[0][0].full_url
     check("vm_exists() queries /servers?name=<vm>", "/servers?name=vm1" in called_url)
     check("vm_exists() scopes the request to the configured zone", "/zones/fr-par-1/" in called_url)
 
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
+with mock.patch.object(urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
     check("vm_exists() returns False when the API lists no matching server", backend.vm_exists("vm1") is False)
 
 
 # ── get_ip(): public_ip.address, None if unassigned/nonexistent ───────────
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": [{"public_ip": {"address": "203.0.113.41"}}]})):
     check("get_ip() returns the real public IP", backend.get_ip("vm1") == "203.0.113.41")
-with mock.patch.object(backends.urllib.request, "urlopen",
+with mock.patch.object(urllib.request, "urlopen",
                         return_value=_FakeResponse({"servers": [{"public_ip": None}]})):
     check("get_ip() returns None when no public IP is assigned yet", backend.get_ip("vm1") is None)
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
+with mock.patch.object(urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})):
     check("get_ip() returns None when the server doesn't exist", backend.get_ip("vm1") is None)
 
 
 # ── delete_vm(): idempotent when the server is already gone ────────────────
-with mock.patch.object(backends.urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})) as m_open:
+with mock.patch.object(urllib.request, "urlopen", return_value=_FakeResponse({"servers": []})) as m_open:
     backend.delete_vm("vm1")  # must not raise/die
     methods = [c[0][0].method for c in m_open.call_args_list]
     check("delete_vm() sends no DELETE when the server doesn't exist (it looks for a leftover flexible IP "
@@ -184,7 +186,7 @@ def _fake_urlopen(req, timeout=30):
     return _FakeResponse(None)
 
 
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_urlopen):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
     returned_ip = b3.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="img-1")
 
 check("create_vm() returns the real IP once the instance is confirmed running", returned_ip == "203.0.113.40")
@@ -218,7 +220,7 @@ if poweron_req is not None:
 b5 = backends.ScalewayBackend("secretkey", "proj-1", "fr-par-1")
 b5._user_data_by_vm["vm1"] = ""
 requests_seen = []
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_urlopen):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
     # cpu/mem here would normally pick "DEV1-M" — cloud_instance_type must win regardless.
     b5.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="img-1",
                   cloud_instance_type="GP1-XL")
@@ -240,7 +242,7 @@ b6 = backends.ScalewayBackend("secretkey", "proj-1", "fr-par-1",
 check("_pick_server_type() picks from the overridden table when server_types is set",
       b6._pick_server_type(1, 2048, "vm1") == "tiny")
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         b6._pick_server_type(32, 4096, "vm1")  # too big for this override's max (16 cores)
     except SystemExit:
@@ -271,7 +273,7 @@ def _fake_ip_api(ips, calls):
 
 
 ip_calls = []
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_ip_api([], ip_calls)):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_ip_api([], ip_calls)):
     flexible = backend.ensure_stable_address("vm1")
 created = next((r for r in ip_calls if r.full_url.endswith("/ips") and r.method == "POST"), None)
 attached = next((r for r in ip_calls if "/ips/ip-1" in r.full_url and r.method == "PATCH"), None)
@@ -282,14 +284,14 @@ check("ensure_stable_address() returns the flexible IP", flexible == "198.51.100
 
 ip_calls = []
 _MINE = [{"id": "ip-1", "address": "198.51.100.12", "tags": ["vm1"], "server": {"id": "s-1"}}]
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_ip_api(_MINE, ip_calls)):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_ip_api(_MINE, ip_calls)):
     flexible = backend.ensure_stable_address("vm1")
 check("ensure_stable_address() is idempotent: an address already on this server is returned as it is",
       flexible == "198.51.100.12"
       and not any(r.full_url.endswith("/ips") and r.method == "POST" for r in ip_calls))
 
 ip_calls = []
-with mock.patch.object(backends.urllib.request, "urlopen", side_effect=_fake_ip_api(_MINE, ip_calls)):
+with mock.patch.object(urllib.request, "urlopen", side_effect=_fake_ip_api(_MINE, ip_calls)):
     backend.release_stable_address("vm1")
 check("release_stable_address() deletes the flexible IP, which is billed while the account holds it",
       any("/ips/ip-1" in r.full_url and r.method == "DELETE" for r in ip_calls))

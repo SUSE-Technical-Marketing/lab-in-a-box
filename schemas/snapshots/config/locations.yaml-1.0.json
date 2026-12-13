@@ -1,0 +1,15 @@
+{
+ "fields": {
+  "locations.alibaba": {},
+  "locations.aws": {},
+  "locations.exoscale": {},
+  "locations.gcp": {},
+  "locations.hetzner": {},
+  "locations.kvm": {},
+  "locations.ovhcloud": {},
+  "locations.scaleway": {},
+  "locations.upcloud": {}
+ },
+ "schema": "config:locations.yaml",
+ "version": "1.0"
+}

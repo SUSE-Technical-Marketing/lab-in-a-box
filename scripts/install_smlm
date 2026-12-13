@@ -338,7 +338,7 @@
 #                            authenticates through the OS.
 #                            With SSO enabled, the web login goes through Keycloak for everyone. spacecmd, mgr-sync and this
 #                            project's automation keep password auth.
-#                            The keycloak_port must be reachable from the browser. On a cloud node, add it to aws_open_ports.
+#                            The keycloak_port must be reachable from the browser. On a cloud node, add it to open_ports.
 #                            Otherwise the browser times out with nothing logged on either side.
 #
 # RBAC: custom user access groups (API only, Uyuni 2025.05 and later, SMLM 5.1 and later)
@@ -434,7 +434,7 @@
 #       extra TCP ports 4505, 4506 (Salt) and 5432 (report DB) are exposed through a rke2-traefik HelmChartConfig. On K3s
 #       (kclusters clu_type "k3s") the bundled Traefik is used, and the same ports are exposed through its ServiceLB.
 
-__version__ = "__LABVERSION__"
+__version__ = "ed8a1f1"
 
 PLUGIN = {
     "name": "smlm",

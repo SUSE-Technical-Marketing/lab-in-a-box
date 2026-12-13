@@ -16,6 +16,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import subprocess  # noqa: E402
 
 failures = []
 
@@ -34,14 +36,14 @@ def _cp(rc, stdout="", stderr=""):
 # ── resolve(): GCP_PROJECT + GCP_ZONE are mandatory; the service-account
 #    activation call is optional but attempted when a key path is given ──
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backends.GCPBackend.resolve({}, "vm1", {}, False)
     except SystemExit:
         pass
 check("resolve() dies without GCP_PROJECT/GCP_ZONE", any("GCP_PROJECT" in m for m in died))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_cp(0)) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_cp(0)) as m_run:
     resolved = backends.GCPBackend.resolve(
         {}, "vm1", {"GCP_PROJECT": "labproj", "GCP_ZONE": "us-central1-a",
                      "GCP_SERVICE_ACCOUNT_KEY": "/etc/gcp/key.json"}, False)
@@ -49,7 +51,7 @@ with mock.patch.object(backends.subprocess, "run", return_value=_cp(0)) as m_run
     check("resolve() passes the real key-file path", "/etc/gcp/key.json" in m_run.call_args[0][0])
 check("resolve() picks up project/zone", (resolved.project, resolved.zone) == ("labproj", "us-central1-a"))
 
-with mock.patch.object(backends.subprocess, "run") as m_run:
+with mock.patch.object(subprocess, "run") as m_run:
     backends.GCPBackend.resolve({}, "vm1", {"GCP_PROJECT": "labproj", "GCP_ZONE": "us-central1-a"}, False)
     check("resolve() does NOT try to activate a service account when no key path is configured",
           m_run.call_count == 0)
@@ -77,7 +79,7 @@ check("_normalize_custom_shape() leaves a single vCPU alone (1 is valid, doesn't
 
 # ── config_method / SOURCE_IMAGE enforcement (same shape as the other backends) ─
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("debian-12", "vm1", 40, config_method="")
     except SystemExit:
@@ -85,7 +87,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on config_method != cloud-init", any("cloud-init" in m for m in died))
 
 died = []
-with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+with patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     try:
         backend.copy_vm_image("", "vm1", 40, config_method="cloud-init")
     except SystemExit:
@@ -93,7 +95,7 @@ with mock.patch.object(backends, "die", side_effect=lambda msg: died.append(msg)
 check("copy_vm_image() dies on an empty SOURCE_IMAGE", any("image" in m.lower() for m in died))
 
 ok = [False]
-with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+with patch_backends("die", side_effect=AssertionError("should not die")):
     backend.copy_vm_image("debian-12", "vm1", 40, config_method="cloud-init")
     ok[0] = True
 check("copy_vm_image() accepts a real image name with config_method=cloud-init", ok[0])
@@ -103,7 +105,7 @@ check("copy_vm_image() accepts a real image name with config_method=cloud-init",
 with tempfile.TemporaryDirectory() as tempfile_dir:
     b2 = backends.GCPBackend("labproj", "us-central1-a", lab_setup_path=tempfile_dir)
     died = []
-    with mock.patch.object(backends, "die",
+    with patch_backends("die",
                             side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
         try:
             b2.push_provisioning_files("vm1", config_method="cloud-init")
@@ -116,7 +118,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
     cloud_init_dir.mkdir()
     (cloud_init_dir / "vm1_user-data").write_text("#cloud-config\n")
     ok = [False]
-    with mock.patch.object(backends, "die", side_effect=AssertionError("should not die")):
+    with patch_backends("die", side_effect=AssertionError("should not die")):
         b2.push_provisioning_files("vm1", config_method="cloud-init")
         ok[0] = True
     check("push_provisioning_files() succeeds once the real file exists", ok[0])
@@ -135,13 +137,13 @@ check("check_or_generate_mac() passes an existing mymac through unchanged (never
 
 
 # ── vm_exists() / _find_instance(): instances list --filter=name=<vm> ─────
-with mock.patch.object(backends.subprocess, "run",
+with mock.patch.object(subprocess, "run",
                         return_value=_cp(0, stdout=json.dumps([{"name": "vm1", "status": "RUNNING"}]))) as m_run:
     check("vm_exists() returns True when gcloud lists a match", backend.vm_exists("vm1") is True)
     called_args = m_run.call_args[0][0]
     check("vm_exists() filters by name", any("name=vm1" in a for a in called_args))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_cp(0, stdout=json.dumps([]))):
+with mock.patch.object(subprocess, "run", return_value=_cp(0, stdout=json.dumps([]))):
     check("vm_exists() returns False when gcloud lists nothing", backend.vm_exists("vm1") is False)
 
 
@@ -152,20 +154,20 @@ _internal_only = _cp(0, stdout=json.dumps([{"name": "vm1", "networkInterfaces": 
     {"accessConfigs": [], "networkIP": "10.0.0.7"}]}]))
 _no_nics = _cp(0, stdout=json.dumps([{"name": "vm1", "networkInterfaces": []}]))
 
-with mock.patch.object(backends.subprocess, "run", return_value=_with_nat):
+with mock.patch.object(subprocess, "run", return_value=_with_nat):
     check("get_ip() prefers the external natIP when assigned", backend.get_ip("vm1") == "203.0.113.21")
-with mock.patch.object(backends.subprocess, "run", return_value=_internal_only):
+with mock.patch.object(subprocess, "run", return_value=_internal_only):
     check("get_ip() falls back to the internal networkIP when no accessConfig is present",
           backend.get_ip("vm1") == "10.0.0.7")
-with mock.patch.object(backends.subprocess, "run", return_value=_no_nics):
+with mock.patch.object(subprocess, "run", return_value=_no_nics):
     check("get_ip() returns None when the instance has no network interfaces yet",
           backend.get_ip("vm1") is None)
-with mock.patch.object(backends.subprocess, "run", return_value=_cp(0, stdout=json.dumps([]))):
+with mock.patch.object(subprocess, "run", return_value=_cp(0, stdout=json.dumps([]))):
     check("get_ip() returns None when the instance doesn't exist", backend.get_ip("vm1") is None)
 
 
 # ── delete_vm(): idempotent when the instance is already gone ─────────────
-with mock.patch.object(backends.subprocess, "run", return_value=_cp(0, stdout=json.dumps([]))) as m_run:
+with mock.patch.object(subprocess, "run", return_value=_cp(0, stdout=json.dumps([]))) as m_run:
     backend.delete_vm("vm1")  # must not raise/die
     check("delete_vm() deletes no instance when nothing exists (it releases this VM's reserved address first)",
           not any(c[0][0][1:4] == ["compute", "instances", "delete"] for c in m_run.call_args_list))
@@ -195,7 +197,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
             }]))
         return _cp(0, stdout="")
 
-    with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+    with mock.patch.object(subprocess, "run", side_effect=_fake_run):
         returned_ip = b3.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="debian-12")
 
     check("create_vm() returns the real IP once the instance is confirmed running", returned_ip == "203.0.113.20")
@@ -212,7 +214,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
     b4 = backends.GCPBackend("labproj", "us-central1-a", image_project="debian-cloud",
                               network="labnet", subnet="labsub", lab_setup_path=tempfile_dir)
     calls = []
-    with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+    with mock.patch.object(subprocess, "run", side_effect=_fake_run):
         b4.create_vm("vm1", 3, 4000, 40, None, config_method="cloud-init", iso_image="debian-12")
     create_call = next(c for c in calls if "create" in c)
     check("create_vm() rounds an odd vCPU + non-256-multiple memory before building the machine type",
@@ -226,7 +228,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
     # is the only override mechanism for this backend. See README's Compute backends table.
     b5 = backends.GCPBackend("labproj", "us-central1-a", lab_setup_path=tempfile_dir)
     calls = []
-    with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run):
+    with mock.patch.object(subprocess, "run", side_effect=_fake_run):
         # cpu/mem here would normally build "e2-custom-2-4096" — cloud_instance_type must win.
         b5.create_vm("vm1", 2, 4096, 40, None, config_method="cloud-init", iso_image="debian-12",
                       cloud_instance_type="n2-standard-8")
@@ -257,7 +259,7 @@ def _fake_run_addr(describe, calls, instance=None):
 addr_calls = []
 b_addr = backends.GCPBackend("labproj", "us-central1-a")
 _INSTANCE = {"networkInterfaces": [{"accessConfigs": [{"name": "External NAT", "natIP": "203.0.113.5"}]}]}
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_addr(None, addr_calls, _INSTANCE)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_addr(None, addr_calls, _INSTANCE)):
     addr = b_addr.ensure_stable_address("vm1")
 create_call = next((c for c in addr_calls if "addresses" in c and "create" in c), [])
 check("ensure_stable_address() reserves the address the instance already answers on, rather than a new one",
@@ -270,7 +272,7 @@ check("ensure_stable_address() leaves the instance's access config alone when th
       not any("add-access-config" in c for c in addr_calls))
 
 addr_calls = []
-with mock.patch.object(backends.subprocess, "run",
+with mock.patch.object(subprocess, "run",
                        side_effect=_fake_run_addr({"address": "203.0.113.5"}, addr_calls, _INSTANCE)):
     addr = b_addr.ensure_stable_address("vm1")
 check("ensure_stable_address() is idempotent: an existing reservation holding the instance's own address is "
@@ -278,7 +280,7 @@ check("ensure_stable_address() is idempotent: an existing reservation holding th
       and not any("addresses" in c and "create" in c for c in addr_calls))
 
 addr_calls = []
-with mock.patch.object(backends.subprocess, "run",
+with mock.patch.object(subprocess, "run",
                        side_effect=_fake_run_addr({"address": "198.51.100.9"}, addr_calls, _INSTANCE)):
     addr = b_addr.ensure_stable_address("vm1")
 add_call = next((c for c in addr_calls if "add-access-config" in c), [])
@@ -290,7 +292,7 @@ check("ensure_stable_address() reuses the access config's own name rather than a
 check("ensure_stable_address() returns the reserved address it moved the instance onto", addr == "198.51.100.9")
 
 addr_calls = []
-with mock.patch.object(backends.subprocess, "run", side_effect=_fake_run_addr(None, addr_calls, _INSTANCE)):
+with mock.patch.object(subprocess, "run", side_effect=_fake_run_addr(None, addr_calls, _INSTANCE)):
     b_addr.release_stable_address("vm1")
 check("release_stable_address() deletes the reserved address, which is billed while it is held",
       any(c[1:4] == ("compute", "addresses", "delete") or list(c[1:4]) == ["compute", "addresses", "delete"]

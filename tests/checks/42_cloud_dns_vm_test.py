@@ -14,6 +14,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
 import lab_creation  # noqa: E402
 import dns_zone  # noqa: E402
 import services  # noqa: E402
@@ -196,7 +197,7 @@ check("...and no record is written either: with no site there is no view to put 
 # every node of the lab at a server that answers nothing.
 _refusals = []
 with mock.patch.object(backends._lc, "wait_for_ssh_command", return_value=False), \
-        mock.patch.object(backends, "die", side_effect=lambda m, *a, **kw: _refusals.append(m)), \
+        patch_backends("die", side_effect=lambda m, *a, **kw: _refusals.append(m)), \
         tempfile.TemporaryDirectory() as tempfile_dir:
     backends.ensure_cloud_dns_vm(_FakeBackendReuse(), "aws", "ssh-ed25519 AAAAtest test@example", "mydemo.lab",
                                  "ami-xyz", tempfile_dir)
@@ -209,7 +210,7 @@ check("the refusal says how to recover", _refusals and "Destroy it" in _refusals
 # instead of telling the operator to delete the VM with the provider's own tooling.
 stopped_backend = _FakeBackendReuse(state="stopped")
 with mock.patch.object(backends._lc, "wait_for_ssh_command", return_value=True) as probed, \
-        mock.patch.object(backends, "POWER_POLL_SECONDS", 0), \
+        patch_backends("POWER_POLL_SECONDS", 0), \
         tempfile.TemporaryDirectory() as tempfile_dir:
     ip = backends.ensure_cloud_dns_vm(
         stopped_backend, "aws", "ssh-ed25519 AAAAtest test@example", "mydemo.lab", "ami-xyz", tempfile_dir)
@@ -240,9 +241,9 @@ class _WontStart(_FakeBackendReuse):
 
 _refusals = []
 wont_start = _WontStart(state="stopped")
-with mock.patch.object(backends, "die", side_effect=lambda m, *a, **kw: _refusals.append(m)), \
-        mock.patch.object(backends, "POWER_POLL_SECONDS", 0), \
-        mock.patch.object(backends, "POWER_WAIT_SECONDS", 0), \
+with patch_backends("die", side_effect=lambda m, *a, **kw: _refusals.append(m)), \
+        patch_backends("POWER_POLL_SECONDS", 0), \
+        patch_backends("POWER_WAIT_SECONDS", 0), \
         mock.patch.object(backends._lc, "wait_for_ssh_command", return_value=True), \
         tempfile.TemporaryDirectory() as tempfile_dir:
     backends.ensure_cloud_dns_vm(
@@ -322,7 +323,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
     # ensure_cloud_dns_vm() itself (not the backend) polls `ssh ... systemctl is-active named`
     # after create_vm() returns, because cloud-init's package install continues after the IP is assigned.
     # Mocked here the same way every other backend test in this suite mocks subprocess.run.
-    with mock.patch.object(backends.subprocess, "run", return_value=_cp(0)):
+    with mock.patch.object(subprocess, "run", return_value=_cp(0)):
         ip = backends.ensure_cloud_dns_vm(
             create_backend, "hetzner", "ssh-ed25519 AAAAtest test@example", "mydemo.lab",
             "ubuntu-24.04", tempfile_dir)
@@ -332,7 +333,7 @@ with tempfile.TemporaryDirectory() as tempfile_dir:
 
 check("ensure_cloud_dns_vm() returns the newly created DNS VM's real IP", ip == "203.0.113.101")
 with tempfile.TemporaryDirectory() as tempfile_dir, \
-        mock.patch.object(backends.subprocess, "run", return_value=_cp(0)), \
+        mock.patch.object(subprocess, "run", return_value=_cp(0)), \
         mock.patch.object(services.DNSService, "add_to_dns") as registered, \
         mock.patch.object(services.DNSService, "serve_site_view", return_value=True) as served:
     backends.ensure_cloud_dns_vm(_FakeBackendCreate(), "hetzner", "ssh-ed25519 AAAAtest test@example",
@@ -377,7 +378,7 @@ check("the new DNS VM's address is reserved before anything is told what it is: 
 
 # ── ensure_cloud_dns_vm(): image order — CLOUD_DNS_IMAGE, then openSUSE, then the lab's image ──
 def _created_image(backend, preferred=""):
-    with tempfile.TemporaryDirectory() as d, mock.patch.object(backends.subprocess, "run", return_value=_cp(0)):
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(subprocess, "run", return_value=_cp(0)):
         backends.ensure_cloud_dns_vm(backend, "aws", "ssh-ed25519 AAAAtest test@example", "mydemo.lab",
                                      "ami-lab", d, preferred_image=preferred)
     return [c[6] for c in backend.calls if c[0] == "create_vm"][0]
@@ -468,11 +469,11 @@ with mock.patch.object(suse_catalogue, "active_images", side_effect=OSError("no 
         check("an unreachable catalogue is an error, not a silent wrong image", False)
     except SystemExit:
         pass
-check("every other backend passes a name through unchanged",
-      backends.VMBackend.resolve_image_name(None, "sles16") == "sles16")
+check("every other backend passes anything that is not a product name through unchanged",
+      backends.HetznerBackend.__new__(backends.HetznerBackend).resolve_image_name("my-snapshot") == "my-snapshot")
 check("the resolution happens before the AMI is looked up",
       "iso_image = self.resolve_image_name(iso_image, instance_type=instance_type)"
-      in (_REPO / "libs" / "backends.py").read_text())
+      in (_REPO / "libs" / "backend_aws.py").read_text())
 
 
 # ── AWSBackend.opensuse_image(): the region's newest Leap AMI; "" with a warning when unreachable ──
@@ -500,7 +501,7 @@ class _FakeBackendNoIP(_FakeBackendCreate):
 
 
 died = []
-with mock.patch.object(backends, "die",
+with patch_backends("die",
                         side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
     with tempfile.TemporaryDirectory() as tempfile_dir:
         try:

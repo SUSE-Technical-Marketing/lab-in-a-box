@@ -14,6 +14,7 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends, set_in_backends  # noqa: E402
 import lab_creation as lc  # noqa: E402
 import primary  # noqa: E402
 
@@ -34,11 +35,11 @@ def _die(msg, *a, **kw):
     raise Died(msg)
 
 
-backends.die = _die
+set_in_backends("die", _die)
 lc.die = _die
 _warnings = []
 lc.warn = lambda msg, *a, **kw: _warnings.append(msg)
-backends.log = lambda *a, **kw: None
+set_in_backends("log", lambda *a, **kw: None)
 lc.log = lambda *a, **kw: None
 
 
@@ -152,8 +153,8 @@ check("start_if_stopped: a backend that cannot start a VM is not a failure, the 
       backends.start_if_stopped(_Power("stopped", start="refuse"), "aws", "lab-dns-aws", "cloud DNS VM") is False)
 # POWER_WAIT_SECONDS/POWER_POLL_SECONDS to 0 so the refusal is reached at once instead of after the real wait.
 try:
-    with mock.patch.object(backends, "POWER_POLL_SECONDS", 0), \
-            mock.patch.object(backends, "POWER_WAIT_SECONDS", 0):
+    with patch_backends("POWER_POLL_SECONDS", 0), \
+            patch_backends("POWER_WAIT_SECONDS", 0):
         backends.start_if_stopped(_Power("stopped", start="never"), "aws", "lab-overlay-gw-aws", "overlay hub VM")
     _never = ""
 except Died as e:

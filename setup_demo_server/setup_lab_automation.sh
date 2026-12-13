@@ -309,7 +309,7 @@ function create_vm() {
     _msg="Create virtual machine" show_nicer_messages
     # lab.cfg's _automation_graphics (default spice). When it is spice and this host's QEMU lists
     # graphics types without spice (EL 10, SLES 16, some minimal openSUSE installs), vnc is used
-    # instead, the same check libs/backends.py's LibvirtBackend._graphics() makes for lab VMs.
+    # instead, the same check libs/backend_libvirt.py's LibvirtBackend._graphics() makes for lab VMs.
     local _graphics="${_automation_graphics:-spice}"
     if [[ "${_graphics}" == spice ]]; then
         local _caps

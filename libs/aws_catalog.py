@@ -14,6 +14,8 @@ Intersecting the two means regional availability needs no separate query: a type
 a candidate.
 
     region_instance_types(run_aws, arch)        -> {type name: (vcpus, memory GiB)}
+    region_gpu_types(run_aws, arch)             -> {type name: (GPU count, "manufacturer model")}
+    with_gpus(gpu_types, count, model)          -> the type names with at least `count` GPUs of `model`
     region_prices(run_aws, region)              -> {type name: USD per hour}, empty when pricing is unavailable
     cheapest_sufficient(cpu, mem_mb, specs, prices) -> type name, or "" when nothing qualifies
     ebs_gb_month_price(run_aws, region, type)   -> USD per GiB and month of an EBS volume type
@@ -90,6 +92,38 @@ def region_instance_types(run_aws, arch: str = "x86_64") -> Dict[str, Tuple[int,
     return specs
 
 
+def region_gpu_types(run_aws, arch: str = "x86_64") -> Dict[str, Tuple[int, str]]:
+    """
+    Every current-generation, on-demand instance type of the caller's region for `arch` that has GPUs, mapped to
+    (how many, "<manufacturer> <model>" of the first kind, such as "NVIDIA T4"). A type without a GpuInfo block has
+    none and is left out. `run_aws` and the error raised are those of region_instance_types().
+    """
+    result = run_aws(
+        "ec2", "describe-instance-types",
+        "--filters",
+        "Name=current-generation,Values=true",
+        "Name=supported-usage-class,Values=on-demand",
+        "Name=processor-info.supported-architecture,Values={}".format(arch),
+    )
+    found = {}
+    for entry in (result or {}).get("InstanceTypes") or []:
+        gpus = (entry.get("GpuInfo") or {}).get("Gpus") or []
+        count = sum(int(gpu.get("Count") or 0) for gpu in gpus)
+        if entry.get("InstanceType") and count:
+            found[entry["InstanceType"]] = (count, "{} {}".format(
+                gpus[0].get("Manufacturer") or "", gpus[0].get("Name") or "").strip())
+    return found
+
+
+def with_gpus(gpu_types: Dict[str, Tuple[int, str]], count: int, model: str = "") -> set:
+    """
+    The names in `gpu_types` (see region_gpu_types()) with at least `count` GPUs whose "<manufacturer> <model>"
+    contains `model`, whatever the case; every kind of GPU when `model` is empty.
+    """
+    wanted = model.strip().lower()
+    return {name for name, (have, kind) in gpu_types.items() if have >= int(count) and wanted in kind.lower()}
+
+
 def region_prices(run_aws, region: str, endpoint_region: str = PRICING_ENDPOINT_REGION) -> Dict[str, float]:
     """
     The on-demand USD-per-hour price of every instance type priced in `region`, keyed by type name.
@@ -153,6 +187,52 @@ def ebs_gb_month_price(run_aws, region: str, volume_type: str,
     if not found:
         raise LookupError("AWS lists no {} storage price for {}".format(volume_type, region))
     return min(found)
+
+
+# The Price List groups of provisioned IOPS, each with the number of IOPS of one volume billed at its rate (None:
+# all the rest).
+IOPS_TIERS = (("EBS IOPS", 32000), ("EBS IOPS Tier 2", 32000), ("EBS IOPS Tier 3", None))
+
+
+def ebs_iops_month_prices(run_aws, region: str, volume_type: str,
+                          endpoint_region: str = PRICING_ENDPOINT_REGION) -> Dict[str, float]:
+    """
+    The USD price of one provisioned IOPS of a `volume_type` EBS volume for one month in `region`, per Price List
+    group (see IOPS_TIERS). A group the Price List does not have for the volume type is absent.
+
+    Raises RuntimeError, from `run_aws`, when the Price List API cannot be asked.
+    """
+    result = run_aws(
+        "pricing", "get-products",
+        "--service-code", "AmazonEC2",
+        "--filters",
+        "Type=TERM_MATCH,Field=regionCode,Value={}".format(region),
+        "Type=TERM_MATCH,Field=groupDescription,Value=IOPS",
+        "Type=TERM_MATCH,Field=volumeApiName,Value={}".format(volume_type),
+        region=endpoint_region,
+    )
+    prices = {}
+    for attributes, price in _on_demand_usd(result):
+        group = attributes.get("group", "")
+        prices[group] = min(price, prices.get(group, price))
+    return prices
+
+
+def ebs_iops_month_cost(prices: Dict[str, float], iops: int) -> float:
+    """
+    What `iops` provisioned IOPS of one volume cost for one month at `prices` (ebs_iops_month_prices()), each tier
+    of IOPS_TIERS at its own rate. Raises LookupError when a tier the volume reaches has no price.
+    """
+    cost, left = 0.0, int(iops)
+    for group, size in IOPS_TIERS:
+        if left <= 0:
+            break
+        if group not in prices:
+            raise LookupError("AWS lists no '{}' price for these IOPS".format(group))
+        billed = left if size is None else min(left, size)
+        cost += billed * prices[group]
+        left -= billed
+    return cost
 
 
 def public_ipv4_hour_price(run_aws, region: str, endpoint_region: str = PRICING_ENDPOINT_REGION) -> float:

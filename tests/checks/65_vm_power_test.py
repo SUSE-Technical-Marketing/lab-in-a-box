@@ -10,6 +10,7 @@ sys.path.insert(0, str(_REPO / "libs"))
 sys.path.insert(0, str(_REPO / "scripts"))
 
 import backends  # noqa: E402
+from backend_patch import set_in_backends  # noqa: E402
 
 _loader = SourceFileLoader("vm_power", str(_REPO / "scripts" / "vm_power.py"))
 _spec = importlib.util.spec_from_loader("vm_power", _loader)
@@ -33,7 +34,7 @@ def _die(msg):
     raise SystemExit(msg)
 
 
-backends.die = _die
+set_in_backends("die", _die)
 
 # ── AWSBackend power ops against a fake `aws` ──────────────────────────────
 aws = backends.AWSBackend.__new__(backends.AWSBackend)
@@ -102,7 +103,7 @@ check("failure reported with its message", result["c.lab"] == "error: aws: Acces
 
 # ── waiting, ordering, the billing note and the DNS refresh ──────────────────
 vm_power.WAIT_SECONDS = 1
-backends.POWER_POLL_SECONDS = 0
+set_in_backends("POWER_POLL_SECONDS", 0)
 
 
 class Fake:

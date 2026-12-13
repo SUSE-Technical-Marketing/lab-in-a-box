@@ -1653,9 +1653,10 @@ function fieldRow(field, outPath, repeatMode) {
                 : null;
 
   let input;
-  // Special hybrid control for SOURCE_IMAGE: the images really present on the KVM hosts (field.enum, injected by
-  // discovery.image_choices() as {value: file name, label: "<host> - <file name>"}) plus a free-text URL or path. The
-  // list is empty where no host can be read, such as the published static build, leaving only the free-text input.
+  // Special hybrid control for SOURCE_IMAGE, one list in three parts (field.enum, injected by discovery.dynamic_enums()):
+  // the product names, which work on every target ({value, label, group: "products"}), the image files really present
+  // on the KVM hosts ({value: file name, label: "<host> - <file name>"}), and a free-text file name, URL or image ID.
+  // Where neither can be read, such as the published static build, only the free-text input is left.
   if (field.type === "array" && Array.isArray(field.item_fields)) {
     input = itemsWidget(field, row);
   } else if (field.name === "SOURCE_IMAGE") {
@@ -1665,21 +1666,29 @@ function fieldRow(field, outPath, repeatMode) {
     select.className = "source-image-select";
 
     const listed = Array.isArray(field.enum) ? field.enum : [];
-    const images = [{ label: listed.length ? "— Select an image or enter a URL —" : "— Enter a URL or file name —", value: "" }]
-      .concat(listed.map((o) => (o && typeof o === "object") ? { label: o.label, value: o.value } : { label: o, value: o }))
-      .concat([{ label: "— Enter custom URL —", value: "CUSTOM_URL" }]);
-
-    images.forEach((img) => {
-      const opt = el("option", null, img.label);
-      opt.value = img.value;
-      select.appendChild(opt);
-    });
+    const entries = listed.map((o) => (o && typeof o === "object") ? o : { label: o, value: o });
+    const addOption = (parent, label, value) => {
+      const opt = el("option", null, label);
+      opt.value = value;
+      parent.appendChild(opt);
+    };
+    const addGroup = (title, members) => {
+      if (!members.length) return;
+      const group = el("optgroup");
+      group.label = title;
+      members.forEach((o) => addOption(group, o.label, o.value));
+      select.appendChild(group);
+    };
+    addOption(select, listed.length ? "— Select a product or an image —" : "— Enter a file name, URL or image ID —", "");
+    addGroup("Products (any target)", entries.filter((o) => o.group === "products"));
+    addGroup("Image files on your hypervisors", entries.filter((o) => o.group !== "products"));
+    addOption(select, "— Other: file name, URL or image ID —", "CUSTOM_URL");
 
     // Text input for custom URL or local path
     const textInput = el("input");
     textInput.type = "text";
     textInput.className = "source-image-custom";
-    textInput.placeholder = "URL (http://, https://, ftp://) or local file path";
+    textInput.placeholder = "File name, URL (http://, https://, ftp://) or provider image ID";
     textInput.style.display = "none";
 
     select.addEventListener("change", () => {
@@ -2383,9 +2392,12 @@ async function refreshImages() {
     targets.forEach((old) => {
       const outPath = old.dataset.outpath ? JSON.parse(old.dataset.outpath).slice(0, -1) : [];
       const repeatMode = old.dataset.repeat === "1";
-      const field = Object.assign({}, old._field, { enum: images.length ? images.slice() : undefined });
+      // The product names do not come from the status snapshot, so the ones the field already offers are kept.
+      const products = (old._field.enum || []).filter((o) => o && o.group === "products");
+      const offered = products.concat(images);
+      const field = Object.assign({}, old._field, { enum: offered.length ? offered : undefined });
       const oldValue = old.value;
-      const values = images.map((o) => (o && typeof o === "object") ? o.value : o);
+      const values = offered.map((o) => (o && typeof o === "object") ? o.value : o);
       if (oldValue && !values.includes(oldValue)) field.enum = (field.enum || []).concat(oldValue);
       const newRow = fieldRow(field, outPath, repeatMode);
       const newInput = newRow.querySelector("select,input");

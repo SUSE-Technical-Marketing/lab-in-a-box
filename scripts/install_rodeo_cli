@@ -39,10 +39,10 @@
 # concern — write those on the node yourself (or via the run_command addon) once rodeo-cli
 # is there. Except in control-plane mode, rodeo-cli deploys nested KVM VMs, so it needs
 # /dev/kvm on the target — this addon warns, but does not refuse to install, when that is
-# missing, since the target may get nested virtualization (e.g. aws_nested_virtualization)
+# missing, since the target may get nested virtualization (nested_virtualization)
 # enabled later.
 
-__version__ = "__LABVERSION__"
+__version__ = "f34c118"
 
 PLUGIN = {
     "name": "rodeo_cli",
@@ -135,7 +135,7 @@ def setup_rodeo_cli(hostname: str, install_url: str, command: str, needs_kvm: bo
     if kvm is not None and kvm.returncode != 0:
         print("  WARNING: /dev/kvm is not present on '{}' — rodeo-cli deploys nested KVM VMs and "
               "needs it; enable nested virtualization on this node before using rodeo-cli "
-              "(e.g. aws_nested_virtualization: \"true\" on a cloud node)".format(hostname))
+              "(nested_virtualization: \"true\" in the lab definition)".format(hostname))
 
     version = ssh_run(hostname, "rodeo --version", check=False, capture=True)
     if version.returncode != 0:

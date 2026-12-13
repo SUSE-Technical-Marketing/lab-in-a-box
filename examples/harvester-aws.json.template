@@ -6,7 +6,6 @@
     "config_method": "cloud-init",
     "SOURCE_IMAGE": "ami-0123456789abcdef0",
     "cloud_instance_type": "m8i.4xlarge",
-    "aws_nested_virtualization": "true",
     "VM_MEM": 65536,
     "VM_CPU": 16,
     "VM_DSK": 250

@@ -77,7 +77,7 @@ def site_name_for(backend_name, account):
     libvirt — shared by setup_vm.py (to identify which site a node
     belongs to) and this module's own gateway/site-registry functions, so
     both sides always agree on the same name."""
-    if backend_name in ("libvirt", "harvester", None, ""):
+    if backend_name not in backends.CLOUD_BACKEND_NAMES:
         return "home"
     return "{}-{}".format(backend_name, account or "default")
 
@@ -160,9 +160,11 @@ def _create_gateway_vm(backend, backend_name, vm_name, iso_image, lab_setup_path
     # can_ip_forward: a gateway forwards for its site's other nodes, which a provider that filters on the
     # instance's own addresses drops. Only the backends with such a filter act on it (GCPBackend); the rest ignore
     # it through **kwargs. The equivalent for an already-created VM is backend.disable_source_dest_check().
-    ip = backend.create_vm(vm_name, CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB,
-                           None, config_method="cloud-init", iso_image=iso_image, mymac=None,
-                           open_ports=open_ports or [], can_ip_forward=True)
+    # as_shared_vm: the gateway is the same whichever node's backend creates it.
+    with backends.as_shared_vm(backend):
+        ip = backend.create_vm(vm_name, CLOUD_INFRA_VM_CPUS, CLOUD_INFRA_VM_MEM_MIB, CLOUD_INFRA_VM_DSK_GIB,
+                               None, config_method="cloud-init", iso_image=iso_image, mymac=None,
+                               open_ports=open_ports or [], can_ip_forward=True)
     if not ip:
         die("gateway VM '{}' was created on backend '{}' but create_vm() reported "
             "no IP".format(vm_name, backend_name))
@@ -729,7 +731,7 @@ def ensure_overlay_hub(backend, backend_name, iso_image, lab_setup_path, root_ss
     applied to routing instead of DNS (see TODO).
 
     Opens UDP/wg_port via the existing open_ports create_vm() kwarg (the
-    same mechanism AWSBackend already uses for aws_open_ports — see
+    same mechanism AWSBackend uses for a node's open_ports — see
     AWSBackend._ensure_security_group_access()) — the hub is the only
     gateway that needs an INBOUND port open; every spoke gateway connects
     OUT to it (see ensure_site_gateway_vm(), which does not open a port).

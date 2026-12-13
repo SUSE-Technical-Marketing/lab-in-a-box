@@ -70,10 +70,6 @@ METHOD_ISO = netinstall.METHOD_ISO
 METHOD_IMAGE = "image"
 METHODS = (METHOD_PXE, METHOD_ISO, METHOD_IMAGE)
 
-# Backends that can netboot a VM, which is what makes pxe available and preferred there. A backend joins this
-# list once it has been shown to netboot, not because it could in principle.
-PXE_CAPABLE_BACKENDS = ("libvirt",)
-
 # Backends a VM boots from an image that already exists in the platform, which is every cloud backend: none of
 # them hands a VM to a netboot or an attached ISO.
 IMAGE_ONLY_METHODS = (METHOD_IMAGE,)
@@ -97,6 +93,8 @@ SSH_USER = "rancher"
 KUBECONFIG_DIR = Path("/etc/lab_creation")
 # Ports the cluster serves beyond SSH: HTTP redirect, UI/API, Kubernetes API, RKE2 supervisor.
 OPEN_PORTS = ["80", "443", "6443", "9345"]
+# A node runs virtual machines, so it is created with nested virtualization whatever the lab says.
+NESTED_VIRTUALIZATION = "true"
 
 
 def asset_url(version: str, suffix: str) -> str:
@@ -112,8 +110,9 @@ def methods_for(backend: str) -> tuple:
     staged on the hypervisor, where the ISO alone is over 8 GB. Every other backend is a cloud, which boots a VM
     only from an image already in the platform.
     """
-    return (METHOD_PXE, METHOD_ISO) if str(backend or "").strip().lower() in PXE_CAPABLE_BACKENDS \
-        else IMAGE_ONLY_METHODS
+    import backends
+    backend_class = backends.BACKENDS.get(str(backend or "").strip().lower())
+    return (METHOD_PXE, METHOD_ISO) if backend_class and backend_class.NETBOOT else IMAGE_ONLY_METHODS
 
 
 def choose_method(named: str, backend: str) -> tuple:
@@ -453,6 +452,7 @@ def problems(definition: dict, backend_name_of) -> list:
     """What prevents the lab's Harvester clusters from being created, as sentences. `backend_name_of(vm_name)` gives a
     node's effective backend name. A node on a KVM hypervisor is installed by Harvester's own installer; a node on a
     cloud needs a prebuilt Harvester image as SOURCE_IMAGE."""
+    import backends
     out = []
     nodes = definition.get("nodes") or {}
     for clu_name, clu in (definition.get("kclusters") or {}).items():
@@ -483,15 +483,13 @@ def problems(definition: dict, backend_name_of) -> list:
             # A backend that can netboot installs the node with Harvester's own installer and needs no image.
             if choose_method("", backend)[0] != METHOD_IMAGE:
                 continue
-            if backend == "aws":
-                nested = cfg.get("aws_nested_virtualization", common.get("aws_nested_virtualization"))
-                if str(nested).lower() != "true":
-                    out.append("Harvester node '{}' needs aws_nested_virtualization: \"true\"".format(vm))
             image = str(cfg.get("SOURCE_IMAGE") or common.get("SOURCE_IMAGE") or "")
             if not image:
                 out.append("Harvester node '{}' needs a prebuilt Harvester image as SOURCE_IMAGE".format(vm))
-            elif backend == "aws" and not image.startswith("ami-"):
-                out.append("Harvester node '{}' needs its Harvester AMI ID as SOURCE_IMAGE".format(vm))
+                continue
+            prefix, called = getattr(backends.BACKENDS.get(backend), "OWN_IMAGE_ID", ("", ""))
+            if prefix and not image.startswith(prefix):
+                out.append("Harvester node '{}' needs its Harvester {} as SOURCE_IMAGE".format(vm, called))
     return out
 
 

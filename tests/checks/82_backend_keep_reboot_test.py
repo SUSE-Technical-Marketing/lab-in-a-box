@@ -9,6 +9,8 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO / "libs"))
 
 import backends  # noqa: E402
+from backend_patch import patch_backends  # noqa: E402
+import socket  # noqa: E402
 
 failures = []
 
@@ -31,29 +33,29 @@ def done(stdout="", rc=0):
 
 
 # ── _reachable_for_keep: DNS must give myip, then SSH as root must answer ──────────────────────────────────────────
-with mock.patch.object(backends.socket, "gethostbyname", return_value="10.0.0.7"), \
-        mock.patch.object(backends.subprocess, "run", return_value=done()) as run:
+with mock.patch.object(socket, "gethostbyname", return_value="10.0.0.7"), \
+        mock.patch.object(subprocess, "run", return_value=done()) as run:
     check("_reachable_for_keep: keeps a VM that resolves to its IP and answers on SSH",
           backends._reachable_for_keep("vm1", "10.0.0.7") is True and run.call_args[0][0][-2:] == ["root@vm1", "exit 0"])
     check("_reachable_for_keep: recreates a VM whose name resolves to another IP",
           backends._reachable_for_keep("vm1", "10.0.0.8") is False)
-with mock.patch.object(backends.socket, "gethostbyname", side_effect=OSError("NXDOMAIN")):
+with mock.patch.object(socket, "gethostbyname", side_effect=OSError("NXDOMAIN")):
     check("_reachable_for_keep: recreates a VM whose name does not resolve", backends._reachable_for_keep("vm1", "10.0.0.7") is False)
-with mock.patch.object(backends.socket, "gethostbyname", return_value="10.0.0.7"), \
-        mock.patch.object(backends.subprocess, "run", return_value=done(rc=255)):
+with mock.patch.object(socket, "gethostbyname", return_value="10.0.0.7"), \
+        mock.patch.object(subprocess, "run", return_value=done(rc=255)):
     check("_reachable_for_keep: recreates a VM that does not answer on SSH", backends._reachable_for_keep("vm1", "10.0.0.7") is False)
 
 # ── _cloud_reachable_for_keep: the provider's own address must answer SSH; no DNS, no myip ─────────────────────────
-with mock.patch.object(backends.socket, "gethostbyname") as resolve, \
-        mock.patch.object(backends.subprocess, "run", return_value=done()) as run:
+with mock.patch.object(socket, "gethostbyname") as resolve, \
+        mock.patch.object(subprocess, "run", return_value=done()) as run:
     check("_cloud_reachable_for_keep: keeps a VM whose own address answers on SSH",
           backends._cloud_reachable_for_keep("vm1", "203.0.113.7") is True
           and run.call_args[0][0][-2:] == ["root@203.0.113.7", "exit 0"])
     check("_cloud_reachable_for_keep: never resolves the name on the automation node", not resolve.called)
-with mock.patch.object(backends.subprocess, "run") as run:
+with mock.patch.object(subprocess, "run") as run:
     check("_cloud_reachable_for_keep: recreates a VM its provider reports no address for",
           backends._cloud_reachable_for_keep("vm1", None) is False and not run.called)
-with mock.patch.object(backends.subprocess, "run", return_value=done(rc=255)):
+with mock.patch.object(subprocess, "run", return_value=done(rc=255)):
     check("_cloud_reachable_for_keep: recreates a VM that does not answer on SSH",
           backends._cloud_reachable_for_keep("vm1", "203.0.113.7") is False)
 
@@ -75,8 +77,8 @@ for cls, (lookup, running, other) in CLOUDS.items():
     b = bare(cls)
     name = cls.__name__
     # A cloud node's lab definition has no myip: the provider assigns it.
-    with mock.patch.object(backends, "_cloud_reachable_for_keep", return_value=True) as reach, \
-            mock.patch.object(backends, "_reachable_for_keep") as by_dns, \
+    with patch_backends("_cloud_reachable_for_keep", return_value=True) as reach, \
+            patch_backends("_reachable_for_keep") as by_dns, \
             mock.patch.object(cls, "get_ip", return_value="203.0.113.7"):
         with mock.patch.object(cls, lookup, return_value=running):
             check(name + ".vm_is_reusable: a running VM with no myip goes on to SSH at the provider's own address",
@@ -90,7 +92,7 @@ for cls, (lookup, running, other) in CLOUDS.items():
             check(name + ".vm_is_reusable: a missing VM is recreated", b.vm_is_reusable("vm1", "", "") is False)
 
 hv = bare(backends.HarvesterBackend)
-with mock.patch.object(backends, "_reachable_for_keep", return_value=True), \
+with patch_backends("_reachable_for_keep", return_value=True), \
         mock.patch.object(backends.HarvesterBackend, "list_used_macs", return_value=([], {"vm1": "52:54:00:00:00:01"})):
     with mock.patch.object(backends.HarvesterBackend, "_kubectl", return_value=done("Running")):
         check("HarvesterBackend.vm_is_reusable: Running with the right MAC is kept",
@@ -119,7 +121,7 @@ for b, lookup, found, call, expected in REBOOTS:
         b.reboot_vm("vm1")
         check(name + ".reboot_vm: calls the provider's reboot for the VM", api.call_args[0] == expected)
     with mock.patch.object(type(b), lookup, return_value=None), mock.patch.object(type(b), call), \
-            mock.patch.object(backends, "die", side_effect=SystemExit("missing")) as died:
+            patch_backends("die", side_effect=SystemExit("missing")) as died:
         try:
             b.reboot_vm("vm1")
         except SystemExit:
@@ -127,7 +129,7 @@ for b, lookup, found, call, expected in REBOOTS:
         check(name + ".reboot_vm: dies for a missing VM", died.called)
     with mock.patch.object(type(b), lookup, return_value=found), \
             mock.patch.object(type(b), call, side_effect=RuntimeError("API said no")), \
-            mock.patch.object(backends, "die", side_effect=SystemExit("api")) as died:
+            patch_backends("die", side_effect=SystemExit("api")) as died:
         try:
             b.reboot_vm("vm1")
         except SystemExit:

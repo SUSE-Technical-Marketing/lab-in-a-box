@@ -73,7 +73,7 @@
 </pre>
 <h3 id="vm-provisioning">虚拟机预配</h3>
 <p>每台虚拟机的创建步骤如下：
-1. 确定它所在的 KVM 主机（显式的 <code>kvm_host</code> 字段，或按空闲容量自动选择；请参阅<a href="#multi-host-labs">多主机实验室</a>）
+1. 确定它所在的 KVM 主机（显式的 <code>location</code> 字段，或按空闲容量自动选择；请参阅<a href="#multi-host-labs">多主机实验室</a>）
 2. 在该主机上复制 QCOW2 源镜像并调整大小
 3. 根据其 <code>config_method</code>，用模板生成预配文件
 4. 在 BIND 中注册 DNS 记录
@@ -175,6 +175,7 @@
 <h3 id="what-a-lab-costs">实验环境在云上的费用</h3>
 <p><code>estimate_lab_cost.py &lt;lab-file&gt;</code>(即拥有独立名称的 <code>check_lab.py --cost &lt;lab-file&gt;</code>)显示实验环境的云节点在运行期间的预估费用:每个节点每小时的计算、磁盘和公网地址费用,然后是实验环境每小时、每天和每月(730 小时)的合计。实验环境不必已经存在。<code>setup_lab.py</code> 在创建任何资源之前以及在最后的摘要中显示同一份估算,在 lab builder 中,登录后的 Validate 会把它显示在校验报告下方。<code>--json</code> 以 JSON 输出估算。</p>
 <p>每个价格都使用实验环境的云凭据,从提供商自己的价格数据中读取,对应后端将要创建的实例类型:没有任何内置价格。货币从不换算,因此跨两个提供商的实验环境可能每种货币各有一个合计。提供商未给出的价格显示为 <em>unknown</em>,此时合计是下限。云账户的 DNS 虚拟机、overlay 的 hub 以及每个账户的 overlay 网关虚拟机由该账户的所有实验环境共享,因此单独列出,不计入实验环境的合计。流量、快照和镜像许可费用从不包含在内,自有虚拟化主机上的节点不参与估算。</p>
+<p><strong>注意：每个金额都是根据提供商标价得出的估算值。提供商实际收取的费用可能不同：工具无法得知折扣、税费、价格变动和实际用量。每份报告都会在开头几行说明这一点。</strong></p>
 <table>
 <thead>
 <tr>
@@ -228,7 +229,7 @@
 </table>
 <h3 id="the-automation-node-in-a-cloud">云端的自动化节点</h3>
 <p>自动化节点就是运行命令的那台机器。它可以是 <code>setup_kvm_node.py</code> 在 KVM 主机上构建的虚拟机，可以是容器或 Pod（<code>lab.cfg</code> 中的 <code>_automation_node</code>），也可以是一个云实例。在云上，它由 <code>setup_automation_node.py &lt;lab.json&gt; &lt;节点&gt;</code> 构建，其中该节点就是云后端上实验室定义里的一个普通节点：它经由与其他任何节点相同的路径创建，随后在其上通过 SSH 执行与虚拟机自动化节点相同的 <code>automation-node-lib.sh configure</code>。 如果同名实例已经存在，则只对其进行配置而不会重新创建，因此再次运行是安全的。 在没有网桥且未设置为 KVM 主机的主机上，容器共享主机的网络和地址：它不运行自己的 SSH 服务器，主机会获得在容器内运行实验室命令（<code>setup_lab.py</code>, <code>setup_vm.py</code> 等）的包装脚本，传给这些命令的实验室文件必须位于容器共享的 <code>/var/lib/lab-in-a-box/labs</code> 下。</p>
-<p>需要它的理由是名称解析。云账户中的实验室通过同一账户内的 DNS 服务器解析自己的节点，而那里的自动化节点自己提供实验室的区域，于是实验室的任何部分都不再依赖家中某台机器可达。它的 BIND 对实验室域名在任何位置都给出权威应答，而仅对私有地址段做递归解析，因此即使实例的 53 端口可从互联网访问，也不会成为开放解析器：按名称解析实验室虚拟机需要的是权威应答，而非递归。只有在节点自己的开放端口列表中写明时，53 端口才可达，例如 <code>"aws_open_ports": ["53", "53/udp", "80", "443"]</code>。</p>
+<p>需要它的理由是名称解析。云账户中的实验室通过同一账户内的 DNS 服务器解析自己的节点，而那里的自动化节点自己提供实验室的区域，于是实验室的任何部分都不再依赖家中某台机器可达。它的 BIND 对实验室域名在任何位置都给出权威应答，而仅对私有地址段做递归解析，因此即使实例的 53 端口可从互联网访问，也不会成为开放解析器：按名称解析实验室虚拟机需要的是权威应答，而非递归。只有在节点自己的开放端口列表中写明时，53 端口才可达，例如 <code>"open_ports": ["53", "53/udp", "80", "443"]</code>。</p>
 <p>把什么指向这台服务器由您决定：在希望解析实验室名称的地方，将它的地址添加为 nameserver。命令结束时会打印应当使用的地址。</p>
 <h3 id="naming-an-image-instead-of-an-id">用名称而非 ID 指定镜像</h3>
 <p>在云后端上，<code>SOURCE_IMAGE</code> 可以填产品名称，而不是提供商的镜像 ID。该名称在创建虚拟机时解析为该提供商上该产品的当前镜像，并匹配节点实例类型所运行的处理器架构：因此像 <code>t4g.nano</code> 这样的 <code>arm64</code> 实例类型会获得同一产品的 <code>arm64</code> 镜像，无需额外设置。写入实验室定义的镜像 ID 与区域绑定且会过时：厂商每隔几周就发布新构建，手工抄录的 ID 甚至可能是完全不同的产品。</p>
@@ -321,6 +322,11 @@
 <p>SUSE 产品名称（<code>sles</code>、<code>sles16</code>、<code>slmicro</code> 等）默认解析为其 BYOS（自带订阅）镜像。追加 <code>-payg</code> 可选择按需付费镜像——它在首次启动时自动向 AWS 自有更新基础设施注册，无需 regcode，但会产生按小时计费的 AWS 订阅费用。显式追加 <code>-byos</code> 仍然有效，选择与基本名称相同的镜像。BYOS 镜像在注册之前没有任何软件仓库：通过 <code>client_registration</code> 注册到 SMLM 服务器的节点从那里获取软件包；需要更早获取软件包的节点（例如 Kubernetes 节点）在 common 或单个节点中设置 <code>scc_regcode</code>（可选再加 <code>scc_email</code>），由 cloud-init 在首次启动时用 <code>SUSEConnect</code> 完成注册。</p>
 <p>SUSE 自家产品取自 SUSE 的公开镜像追踪服务，其余取自各厂商的 AWS Systems Manager 公开参数或其自有 AWS 账户，绝不使用其他账户也可能匹配的名称搜索。凡不是产品名称的值，包括镜像 ID 和镜像文件名，都原样传递。</p>
 <p>云端实验室还需要节点之间能相互解析。每个云账户有一台小型 DNS 虚拟机提供实验室域名，并将账户网络配置为把该服务器分发给其中的每个实例，于是节点可以按主机名加入其 Kubernetes 集群，无需在客户机内部做任何配置。在 AWS 上这是一个 VPC DHCP 选项集：它作用于整个 VPC，之后启动的实例立即生效，已在运行的实例则在续租 DHCP 时获取。</p>
+<h4 id="image-catalogue">镜像目录</h4>
+<p>在 KVM 虚拟化主机上，产品名称代表该产品的镜像文件。发布方免费提供的镜像（openSUSE Leap、Ubuntu、Debian、AlmaLinux、Rocky Linux、CentOS 7、Amazon Linux 2023、Alibaba Cloud Linux 3）会在实验室首次需要时下载到虚拟化主机的 <code>ISO_LOC</code>，用发布方的校验和进行验证；如果镜像大于该处的可用空间，则拒绝下载。实验室在 KVM 虚拟化主机上创建任何内容之前，会把尚待下载的镜像和要在该处创建的所有虚拟机的磁盘相加，与可用空间比较；本实验室自己的虚拟机在重建时所占的空间计为可用。放不下的实验室会在此停止并给出这些数字。需要账户才能获取的镜像（SLES、SL Micro、RHEL）使用 <code>ISO_LOC</code> 中与产品命名模式匹配的最新文件；如果没有匹配的文件，运行会停止并指出需要放置的文件。Amazon Linux 2023 和 Alibaba Cloud Linux 3 的镜像文件名随每个版本变化，因此自动化节点会在创建实验室时读取发布方的下载页面，并下载其中列出的最新镜像；如果无法访问该页面，则使用 <code>ISO_LOC</code> 中已有的、与模式匹配的最新文件。发布方以相同文件名替换镜像后，下一个需要它的实验室会下载新镜像，取代 <code>ISO_LOC</code> 中的副本。</p>
+<p>产品名称对应哪个文件、下载地址或云镜像属于配置，而不是实验室定义的一部分。随附的目录是 <code>/usr/share/lab_creation/images.json</code>；您自己的文件 <code>/etc/lab_creation/images.yaml</code> 可以添加产品，并替换产品在其指定目标上的定义。<code>/usr/share/lab_creation/images.yaml.example</code> 说明了每个键。</p>
+<p>目录还规定了每个产品在每个目标上的部署方式：SL Micro 的 KVM 镜像用 Ignition 配置，CentOS 7 以 BIOS 启动，Debian 或 Ubuntu 客户机使用 systemd-networkd，所有云镜像都用 cloud-init 配置。未设置 <code>config_method</code>、<code>VM_BOOT</code>、<code>VM_MACHINE</code> 或 <code>network_renderer</code> 的实验室会采用该产品在部署目标上的值；设置了某个值的实验室保留该值，如果产品在该目标上不支持它，则会被拒绝。</p>
+<p><code>lab_image_catalogue.py</code> 用于操作目录。<code>list</code> 列出每个产品及其已定义的目标。<code>discover --cloud-account 名称</code> 向该账户的云厂商查询其提供的镜像，并为目录中在该厂商处没有镜像的每个产品列出名称相近的镜像；加上 <code>--write</code> 会把第一个匹配项保存到您的文件旁边的一个文件中，而您自己的文件始终优先。<code>probe 主机 镜像</code> 检查 KVM 主机上的镜像文件，并给出它所需的部署设置。部署到某个产品没有镜像的云上的实验室会停止，并给出同样的相近镜像列表，因此只需在您的文件中添加一行即可修复。</p>
 <h3 id="kubernetes-setup">Kubernetes 设置</h3>
 <p>虚拟机启动后，<code>setup_lab.py</code> 根据 JSON 的 <code>kclusters</code> 部分在每个节点上安装 Kubernetes，支持 RKE2 和 K3s。集群就绪后，其附加组件依次运行；虚拟机级附加组件（关联到单个节点而非集群）在该节点预配完成后运行。每个 RKE2 节点和每个 K3s 服务器节点都会获得设置 <code>KUBECONFIG</code> 的 <code>/etc/profile.d/rke2.sh</code> 或 <code>/etc/profile.d/k3s.sh</code>，因此在节点上的任何 root shell（包括 SSH 命令）中都可以使用 <code>kubectl</code> 和 <code>helm</code>。公开 Web 主机名的附加组件（例如 <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>）会在实验室 DNS 中注册该主机名，指向 kcluster 的节点；销毁节点时会删除指向它的记录。 <code>clu_type: vanilla</code> 则用 kubeadm 构建上游 Kubernetes：次版本号取自 <code>clu_rel</code>，网络插件取自 <code>clu_cni</code>（默认 flannel，可选 calico，或 none 以自带插件）。 <code>clu_ingress</code> 和 <code>clu_storage</code> 指定集群的入口控制器（<code>nginx</code>、<code>traefik</code>）和默认存储类（<code>longhorn</code>、<code>local-path</code>）。未设置时保留发行版自带的组件：RKE2 为 nginx，K3s 为 Traefik 和 local-path，Harvester 两者兼有；对于都不自带的发行版，一旦集群中的附加组件需要，就会安装一个。指定其他值会替换自带组件，<code>none</code> 则不安装任何组件。</p>
 <h3 id="multi-host-labs">多主机实验室</h3>
@@ -328,9 +334,11 @@
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
 <p>然后，对实验室 JSON 中的每个节点，可以：
-- <strong>显式固定</strong>：在该节点配置中写入 <code>"kvm_host": "hv2.mydemo.lab"</code>，或
-- <strong>自动选择</strong>：省略 <code>kvm_host</code>，节点会被放到当前有足够空闲 CPU/内存/磁盘的已配置主机上（通过 SSH 实时检测）。</p>
-<p>未指定 <code>kvm_host</code> 的节点以及只配置了一台主机的环境，其行为与此功能出现之前完全相同：单虚拟化主机的实验室没有任何变化。</p>
+- <strong>显式固定</strong>：在该节点配置中写入 <code>"location": "hv2.mydemo.lab"</code>，或
+- <strong>自动选择</strong>：省略 <code>location</code>，节点会被放到当前有足够空闲 CPU/内存/磁盘的已配置主机上（通过 SSH 实时检测）。</p>
+<p>未指定 <code>location</code> 的节点以及只配置了一台主机的环境，其行为与此功能出现之前完全相同：单虚拟化主机的实验室没有任何变化。</p>
+<p>节点的 <code>location</code>（或用于整个实验室的 <code>common</code> 中的 <code>location</code>）也可以是您自定义的标签，例如 <code>central-europe</code>。<code>/etc/lab_creation/locations.yaml</code> 说明每个标签在各个目标上代表什么：一台或多台 KVM 主机（使用空闲资源最多的一台），以及各云厂商对该地点的命名。这样同一个实验室在任何目标上都会部署到同一地点。在 Hetzner、Scaleway、UpCloud 和 Exoscale 上，标签对应的地点会取代云账户的地点；在 AWS、Google Cloud、阿里云和 OVHcloud 上，它必须是账户自身的地点，因为账户的网络属于该地点。如果标签没有对应其厂商的条目，云节点会在验证实验室时被拒绝。<code>/usr/share/lab_creation/locations.yaml.example</code> 是该文件的说明。</p>
+<p>云厂商提供的地点会随时间变化，因此直接向厂商查询。创建带有 location 的节点时，会向厂商查询其当前提供的地点（每个云账户每天最多一次）；如果某个标签的条目指向厂商已不再提供的地点，运行会停止并列出厂商提供的地点。<code>lab_locations.py</code> 可按需执行同样的检查：<code>list</code> 列出每个标签在各目标上的含义，<code>places --cloud-account 名称</code> 列出该账户的厂商当前提供的地点，并报告指向其他地点的标签。Scaleway 无法列出其地点，因此不检查它的条目。</p>
 <h3 id="cross-cloud-wireguard-overlay">跨云 WireGuard 覆盖网络</h3>
 <p>云上的实验室节点通常根本无法通过网络访问另一个云账户的私有网络或家里的 libvirt 实验室：它们各自是独立隔离的 VPC 或网络。在实验室 JSON 中设置 <code>common.overlay: true</code>，会通过星型 WireGuard 覆盖网络（<code>libs/overlay.py</code>），按真实子网把此实验室的各个站点彼此路由起来：</p>
 <pre class="mermaid">graph TD
@@ -685,7 +693,7 @@ rancher:
 <td>覆盖预配方式（<code>cloud-init</code>、<code>virt_customize</code>、<code>install_iso</code>）</td>
 </tr>
 <tr>
-<td><code>kvm_host</code></td>
+<td><code>location</code></td>
 <td>在<a href="#multi-host-labs">多主机实验室</a>中将此虚拟机固定到特定虚拟化主机</td>
 </tr>
 <tr>
@@ -806,7 +814,7 @@ setup_lab.py --keep rancher-cluster.json
 <p>将 server 固定到一台虚拟化主机，让 agent 自动放置到有空间的<a href="#multi-host-labs">已配置主机</a>上：</p>
 <pre><code class="language-jsonc">{
   &quot;nodes&quot;: {
-    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;kvm_host&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
+    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;location&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent1.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.11&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
     &quot;agent2.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.12&quot;, &quot;kcluster&quot;: &quot;prod&quot; }
   },
@@ -846,7 +854,7 @@ setup_lab.py --keep rancher-cluster.json
 <tr><td>已有的 Kubernetes 集群</td><td>Harvester Helm chart</td><td><code>harvester</code> 插件</td></tr>
 </tbody>
 </table>
-<p><strong>在 KVM 虚拟化主机上。</strong> 节点是普通的实验室虚拟机，和其他节点一样带有 <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> 和 <code>kvm_host</code>，Harvester 自己的安装程序用取自节点 <code>myip</code>、<code>mymask</code>、<code>mygw</code> 和 <code>mydns</code> 的静态地址在其上安装设备镜像；管理接口按节点的 MAC 查找，因此虚拟化主机的设备命名无关紧要。<code>harvester_install_method</code> 选择安装方式：<code>pxe</code>（默认）由本自动化节点通过 HTTP 提供安装程序，并在实验室自己的网络上以代理模式配置 PXE 服务，因此在同样由真实 DHCP 服务器服务的网桥上它只回应 PXE 请求，随后每个节点的安装程序下载发布 ISO；<code>iso</code> 把发布的 ISO、内核和 initrd 放到节点所在虚拟化主机的 <code>ISO_LOC</code> 中并据此引导每个节点，不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用其公布的 sha512 校验，已校验的副本不会再次下载。VIP 为 <code>harvester_vip</code>，或一次性选定的实验室网络中的空闲地址。嵌套虚拟化（把 Harvester 节点作为虚拟机运行）不在 SUSE 的支持声明范围内，而这正是测试实验室需要的。<code>setup_harvester_cluster.py</code> 用它自己的独立文件（<code>templates/harvester-cluster.json.example</code>）构建同样的集群，供以前就这样搭建的集群使用。</p>
+<p><strong>在 KVM 虚拟化主机上。</strong> 节点是普通的实验室虚拟机，和其他节点一样带有 <code>myip</code>、<code>mymac</code>、<code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> 和 <code>location</code>，Harvester 自己的安装程序用取自节点 <code>myip</code>、<code>mymask</code>、<code>mygw</code> 和 <code>mydns</code> 的静态地址在其上安装设备镜像；管理接口按节点的 MAC 查找，因此虚拟化主机的设备命名无关紧要。<code>harvester_install_method</code> 选择安装方式：<code>pxe</code>（默认）由本自动化节点通过 HTTP 提供安装程序，并在实验室自己的网络上以代理模式配置 PXE 服务，因此在同样由真实 DHCP 服务器服务的网桥上它只回应 PXE 请求，随后每个节点的安装程序下载发布 ISO；<code>iso</code> 把发布的 ISO、内核和 initrd 放到节点所在虚拟化主机的 <code>ISO_LOC</code> 中并据此引导每个节点，不需要 PXE 或 DHCP 服务，但每个版本要向虚拟化主机传输 8 GB 以上。每个文件都用其公布的 sha512 校验，已校验的副本不会再次下载。VIP 为 <code>harvester_vip</code>，或一次性选定的实验室网络中的空闲地址。嵌套虚拟化（把 Harvester 节点作为虚拟机运行）不在 SUSE 的支持声明范围内，而这正是测试实验室需要的。<code>setup_harvester_cluster.py</code> 用它自己的独立文件（<code>templates/harvester-cluster.json.example</code>）构建同样的集群，供以前就这样搭建的集群使用。</p>
 <p><strong>发布文件的来源。</strong> 默认来自 <code>releases.rancher.com</code> 上 Harvester 的社区版本。对于 SUSE Virtualization，请从 SCC 下载发布文件（SCC 没有固定的下载地址），并把存放它们的目录指定为 <code>harvester_image_source</code>：http(s) 或 <code>file://</code> URL，或自动化节点上的路径。在那里先按 SUSE Virtualization 的文件名（<code>suse-virtualization-&lt;version&gt;-amd64.iso</code> 等）查找文件，找不到再按 Harvester 的文件名查找，并且该目录必须包含该版本的 <code>.sha512</code> 文件。网络引导的节点会自己从 http(s) 位置下载 ISO（超过 8 GB），社区版本也是如此，因此本自动化节点只保存内核、initrd 和根镜像；该 ISO 仅受 HTTPS 保护，并且每个节点各自下载一份。如果是 <code>file://</code> URL 或路径，则由本自动化节点用 <code>.sha512</code> 文件校验 ISO 并提供它，所有节点共用一份。</p>
 <p><strong>在云上。</strong> 每个节点以你在 <code>SOURCE_IMAGE</code> 中提供的预构建 Harvester 镜像启动（SUSE 不发布这类镜像；<a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> 说明了如何用 Harvester ISO 构建 AMI），并在首次启动时根据 lab-in-a-box 作为 user-data 传入的 Harvester 配置自行安装。</p>
 <p>无论在哪里，文件中集群的第一个节点创建集群，其余节点通过集群 VIP 加入。集群版本写在 <code>clu_rel</code> 中，这与其他所有发行版取版本的字段相同，形式为 <code>v1.9.1</code> 这样的发布标签；留空则安装最新稳定版，不接受通道名称。KVM 虚拟化主机上的一个集群：</p>
@@ -866,8 +874,7 @@ setup_lab.py --keep rancher-cluster.json
 <p>同一集群在 AWS 上的写法，那里还必须启用嵌套虚拟化：</p>
 <pre><code class="language-json">{
   &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
-              &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot;,
-              &quot;aws_nested_virtualization&quot;: &quot;true&quot; },
+              &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot; },
   &quot;nodes&quot;: {
     &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot; },
     &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;harvester_role&quot;: &quot;worker&quot; }
@@ -879,7 +886,7 @@ setup_lab.py --keep rancher-cluster.json
 }
 </code></pre>
 <ul>
-<li><strong>节点</strong>（云后端）：在 <code>aws</code> 上这意味着 <code>aws_nested_virtualization: &quot;true&quot;</code>、受支持的 <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i 系列，见<a href="#compute-backends_1">计算后端</a>），以及把 Harvester AMI 的 ID 作为 <code>SOURCE_IMAGE</code>。该 AMI 的最小磁盘为 250 GiB。</li>
+<li><strong>节点</strong>（云后端）：在 <code>aws</code> 上这意味着 支持嵌套虚拟化（Harvester 节点会自动启用）的 <code>cloud_instance_type</code>（M7i/M8i/C7i/R7i/I7i 系列，见<a href="#compute-backends_1">计算后端</a>），以及把 Harvester AMI 的 ID 作为 <code>SOURCE_IMAGE</code>。该 AMI 的最小磁盘为 250 GiB。</li>
 <li><strong>集群字段</strong>：<code>harvester_token</code>（所有节点共用；未设置时，每次创建集群都会生成一个，此时 <code>--keep</code> 会重建整个集群）；<code>harvester_password</code>（每个节点 <code>rancher</code> 用户的密码，安装节点时进行哈希；默认为实验室的 <code>ROOT_PWD_HASH</code>）；<code>harvester_vip</code>（默认：在 AWS 上取 <code>AWS_SUBNET_ID</code> 中的空闲地址，并注册为创建节点的辅助私有 IP；在 KVM 虚拟化主机上取实验室网络中的空闲地址）；<code>harvester_install_method</code>（在 KVM 虚拟化主机上为 <code>pxe</code> 或 <code>iso</code>）；<code>harvester_image_source</code>（存放 SCC 文件的目录，见上文）；<code>harvester_mtu</code>（默认 1500，所有节点一致）；<code>harvester_replica_count</code>（少于 3 个节点时设为 1）；<code>harvester_device</code>（默认 <code>/dev/nvme0n1p6</code>，即社区 AMI 的布局，在 KVM 虚拟化主机上为 <code>/dev/vda</code>）；<code>harvester_ntp_servers</code>（在 AWS 上默认为 AWS 时间服务 169.254.169.123，其他情况为 SUSE NTP 池）；<code>harvester_config</code>（最后合并进每个节点的 Harvester 配置）；<code>harvester_settings</code>（集群就绪后应用的 Harvester 设置）。每个节点可设 <code>harvester_role</code>（default、management、worker、witness）。</li>
 <li><strong>访问</strong>：节点为 <code>rancher</code> 用户接受自动化节点的 SSH 密钥（Harvester 禁止 root 登录 SSH），密码为实验室的 <code>ROOT_PWD_HASH</code>。在 AWS 上，安全组开放 80、443、6443 和 9345，并允许其自身实例之间的全部流量。集群就绪后，<code>setup_lab.py</code> 会打印界面地址（<code>https://&lt;创建节点&gt;/</code>），并把 kubeconfig 保存在 <code>/etc/lab_creation/harvester-&lt;集群&gt;.kubeconfig</code>。</li>
 <li><strong>AWS 上的限制</strong>：VIP 固定在创建节点上（AWS 不会迁移辅助 IP，因此不会故障转移）；EC2 丢弃来自其他 MAC 地址的帧，所以 Harvester 虚拟机不能使用桥接的 VLAN 网络；目前还不会在 Harvester 集群上安装插件；每个节点的花费大致是其实例类型的小时价格加上 250 GiB EBS。</li>
@@ -1869,7 +1876,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 <h3 id="compute-backends_1">计算后端</h3>
 <p>实验室虚拟机默认使用 <code>libvirt</code>（上面的 KVM 虚拟化主机）。设置 <code>common.backend</code>（或优先级更高的按节点 <code>backend</code>）即可改用其他后端；当前完整列表请参阅 <code>backend</code> 字段的 <code>enum</code>。每个非默认后端都需要在 <code>/etc/lab_creation.cfg</code> 中配置自己的凭据：</p>
 <p><strong><code>libvirt</code> 上的控制台图形：</strong>实验室虚拟机使用 SPICE 显示（<code>--graphics spice,listen=0.0.0.0</code>），除非虚拟化主机的 QEMU 不支持 SPICE（例如 SLES 16），此时改用 VNC。lab-in-a-box 每次运行时从 <code>virsh domcapabilities</code> 读取一次该信息；查询失败时使用 SPICE。</p>
-<p><strong>多个云账户，与 <code>KVM_HOSTS</code> 提供多台虚拟化主机的方式相同：</strong>把每个云账户放到 <code>/etc/lab_creation/credentials/</code>（路径可通过 <code>lab_creation.cfg</code> 的 <code>CREDENTIALS_PATH</code> 配置）下单独的文件 <code>&lt;name&gt;.yaml</code> 中（也可以是 <code>.json</code>/<code>.cfg</code>：扩展名决定解析器；只有 <code>.yaml</code>/<code>.json</code> 支持下文的加密形式，因为 <code>.cfg</code> 的扁平 <code>KEY=value</code> 格式无法容纳它）。每个文件声明 <code>cloudtype</code>（<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…）以及该提供商的常用连接键，与后端已经从 <code>lab_creation.cfg</code> 读取的键完全相同（<code>AWS_REGION</code>、<code>AWS_PROFILE</code>、<code>AWS_SUBNET_ID</code> 等）。节点（或 <code>common</code>）用 <code>"cloud_account": "&lt;name&gt;"</code> 选择一个账户，与 <code>"kvm_host": "&lt;host&gt;"</code> 完全相同：</p>
+<p><strong>多个云账户，与 <code>KVM_HOSTS</code> 提供多台虚拟化主机的方式相同：</strong>把每个云账户放到 <code>/etc/lab_creation/credentials/</code>（路径可通过 <code>lab_creation.cfg</code> 的 <code>CREDENTIALS_PATH</code> 配置）下单独的文件 <code>&lt;name&gt;.yaml</code> 中（也可以是 <code>.json</code>/<code>.cfg</code>：扩展名决定解析器；只有 <code>.yaml</code>/<code>.json</code> 支持下文的加密形式，因为 <code>.cfg</code> 的扁平 <code>KEY=value</code> 格式无法容纳它）。每个文件声明 <code>cloudtype</code>（<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…）以及该提供商的常用连接键，与后端已经从 <code>lab_creation.cfg</code> 读取的键完全相同（<code>AWS_REGION</code>、<code>AWS_PROFILE</code>、<code>AWS_SUBNET_ID</code> 等）。节点（或 <code>common</code>）用 <code>"cloud_account": "&lt;name&gt;"</code> 选择一个账户，与 <code>"location": "&lt;host&gt;"</code> 完全相同：</p>
 <pre><code class="language-jsonc">// /etc/lab_creation/credentials/aws-sandbox.yaml  (built with setup_credentials.py, below)
 &quot;nodes&quot;: {
   &quot;jupiter.mydemo.lab&quot;: { &quot;cloud_account&quot;: &quot;aws-sandbox&quot; },
@@ -1921,50 +1928,57 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <tr>
 <td><code>harvester</code></td>
 <td><code>HARVESTER_KUBECONFIG</code>（必需）、<code>HARVESTER_NAMESPACE</code>（可选，默认 <code>default</code>）、<code>HARVESTER_NETWORK</code>（可选，已存在的 Multus NetworkAttachmentDefinition）</td>
-<td>仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是已导入 Harvester 的 VirtualMachineImage</td>
+<td>仅支持 <code>config_method: cloud-init</code>；发布方免费提供的产品（openSUSE Leap、Ubuntu、Debian、AlmaLinux、Rocky Linux、CentOS 7、Amazon Linux 2023、Alibaba Cloud Linux 3）会在实验室首次需要时，从发布方当前版本的地址导入 Harvester，镜像以该版本命名，不带校验和（Harvester 只接受 SHA-512）；其他任何 SOURCE_IMAGE（SLES、SL Micro、RHEL、文件名）必须是已以该名称导入 Harvester 的 VirtualMachineImage</td>
 </tr>
 <tr>
 <td><code>hetzner</code></td>
 <td><code>HETZNER_TOKEN</code>（必需，限定于一个项目的 Hetzner Cloud API 令牌）、<code>HETZNER_LOCATION</code>（可选，例如 <code>nbg1</code>/<code>fsn1</code>/<code>hel1</code>/<code>ash</code>/<code>hil</code>）、<code>HETZNER_SERVER_TYPES</code>（可选，覆盖内置的 server_type 表，见上文）</td>
-<td>仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 Hetzner 镜像名称（例如 <code>ubuntu-24.04</code>）或您自己的快照 ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到同时满足两者的最小 Hetzner server_type，且 vm_dsk_gb 不能超过该 server_type 自带的磁盘。当前服务器类型：<a href="https://www.hetzner.com/cloud/">hetzner.com/cloud</a>（Hetzner 没有独立于 API 的单一列表页面；云控制台或价格页面是实际的信息来源）。内置表和完整的限制列表请参阅 <code>libs/backends.py</code> 中 <code>HetznerBackend</code> 类的文档字符串</td>
+<td>仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 Hetzner 镜像名称（例如 <code>ubuntu-24.04</code>）或您自己的快照 ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到同时满足两者的最小 Hetzner server_type，且 vm_dsk_gb 不能超过该 server_type 自带的磁盘。当前服务器类型：<a href="https://www.hetzner.com/cloud/">hetzner.com/cloud</a>（Hetzner 没有独立于 API 的单一列表页面；云控制台或价格页面是实际的信息来源）。内置表和完整的限制列表请参阅 <code>libs/backend_hetzner.py</code> 中 <code>HetznerBackend</code> 类的文档字符串</td>
 </tr>
 <tr>
 <td><code>aws</code></td>
 <td><code>AWS_REGION</code>（必需），以及 <code>AWS_PROFILE</code> 或 <code>AWS_ACCESS_KEY_ID</code>+<code>AWS_SECRET_ACCESS_KEY</code>（必需）；<code>AWS_SESSION_TOKEN</code>（对于 STS 签发的临时密钥，即以 <code>ASIA</code> 而非 <code>AKIA</code> 开头的密钥，例如来自 SSO/IAM Identity Center 或所承担角色的密钥，实际上是必需的；若该类型的密钥缺少它，<code>resolve()</code> 会以明确的消息退出）；<code>AWS_SUBNET_ID</code>/<code>AWS_SECURITY_GROUP_ID</code>/<code>AWS_KEY_NAME</code>（均为可选；未设置时使用账户默认的 VPC 和安全组，而许多真实账户并没有这些；请参阅 TODO 中的实测结果）；<code>AWS_INSTANCE_TYPES</code>（可选，覆盖内置的实例类型表，见上文）</td>
-<td>需要在自动化虚拟机上安装真实的 <code>aws</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 AMI ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到该区域实际提供的、满足要求且最便宜的 x86_64 EC2 实例类型（通过 <code>describe-instance-types</code> 和 Price List API 实时读取并按区域缓存；任一查询不可用时回退到内置表。arm64 虽然更便宜，但绝不会被自动选中，需要时请在 <code>cloud_instance_type</code> 中指定），但 vm_dsk_gb（与 Hetzner 不同）会通过 AMI 真实的根 EBS 卷直接生效。当前实例类型：<a href="https://aws.amazon.com/ec2/instance-types/">aws.amazon.com/ec2/instance-types</a>；按节点或在 common 中设置 <code>aws_nested_virtualization: "true"</code>（可选，默认关闭）会使用 AWS 真实的嵌套 KVM 支持启动实例（<code>--cpu-options "NestedVirtualization=enabled"</code>，文档：<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html">amazon-ec2-nested-virtualization</a>），从而让本项目的 kickstart/combustion 流程（包括真实的 Harvester HCI ISO 安装）能像在真实物理机上一样，在云上预配的“虚拟化主机”节点上运行；需要显式指定来自真实受支持系列（M7i/M8i/M8id/C7i/C8i/C8id/R7i/R8i/R8id/X8i/I7i 及其 <code>-flex</code> 变体）的 <code>cloud_instance_type</code>（如果解析出的实例类型不在其中，会以列出确切清单的明确消息退出，因为任何可突增（burstable）类型都不支持该功能，而对于实验室规模的节点，实时价格查询和内置表最终选出的都是可突增类型）。内置表和完整的限制列表请参阅 <code>libs/backends.py</code> 中 <code>AWSBackend</code> 类的文档字符串</td>
+<td>需要在自动化虚拟机上安装真实的 <code>aws</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 AMI ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到该区域实际提供的、满足要求且最便宜的 x86_64 EC2 实例类型（通过 <code>describe-instance-types</code> 和 Price List API 实时读取并按区域缓存；任一查询不可用时回退到内置表。arm64 虽然更便宜，但绝不会被自动选中，需要时请在 <code>cloud_instance_type</code> 中指定），但 vm_dsk_gb（与 Hetzner 不同）会通过 AMI 真实的根 EBS 卷直接生效。当前实例类型：<a href="https://aws.amazon.com/ec2/instance-types/">aws.amazon.com/ec2/instance-types</a>；按节点或在 common 中设置 <code>nested_virtualization: "true"</code>（可选，默认关闭）会使用 AWS 真实的嵌套 KVM 支持启动实例（<code>--cpu-options "NestedVirtualization=enabled"</code>，文档：<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html">amazon-ec2-nested-virtualization</a>），从而让本项目的 kickstart/combustion 流程（包括真实的 Harvester HCI ISO 安装）能像在真实物理机上一样，在云上预配的“虚拟化主机”节点上运行；需要显式指定来自真实受支持系列（M7i/M8i/M8id/C7i/C8i/C8id/R7i/R8i/R8id/X8i/I7i 及其 <code>-flex</code> 变体）的 <code>cloud_instance_type</code>（如果解析出的实例类型不在其中，会以列出确切清单的明确消息退出，因为任何可突增（burstable）类型都不支持该功能，而对于实验室规模的节点，实时价格查询和内置表最终选出的都是可突增类型）。内置表和完整的限制列表请参阅 <code>libs/backend_aws.py</code> 中 <code>AWSBackend</code> 类的文档字符串</td>
 </tr>
 <tr>
 <td><code>gcp</code></td>
 <td><code>GCP_PROJECT</code>/<code>GCP_ZONE</code>（均为必需）、<code>GCP_SERVICE_ACCOUNT_KEY</code>（服务账户 JSON 密钥文件的路径）；<code>GCP_IMAGE_PROJECT</code>/<code>GCP_NETWORK</code>/<code>GCP_SUBNET</code>（均为可选）</td>
-<td>需要在自动化虚拟机上安装真实的 <code>gcloud</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 GCE 镜像名称，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会构建真正的自定义机器类型（<code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>，这里唯一不从固定 SKU 表中选择的后端，因此没有 <code>*_INSTANCE_TYPES</code> 之类的覆盖键；请使用 <code>cloud_instance_type</code> 强制指定真实的预定义类型）。预定义机器类型：<a href="https://cloud.google.com/compute/docs/general-purpose-machines">cloud.google.com/compute/docs/general-purpose-machines</a>。自定义规格的取整规则和完整的限制列表请参阅 <code>libs/backends.py</code> 中 <code>GCPBackend</code> 类的文档字符串</td>
+<td>需要在自动化虚拟机上安装真实的 <code>gcloud</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 GCE 镜像名称，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会构建真正的自定义机器类型（<code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>，这里唯一不从固定 SKU 表中选择的后端，因此没有 <code>*_INSTANCE_TYPES</code> 之类的覆盖键；请使用 <code>cloud_instance_type</code> 强制指定真实的预定义类型）。预定义机器类型：<a href="https://cloud.google.com/compute/docs/general-purpose-machines">cloud.google.com/compute/docs/general-purpose-machines</a>。自定义规格的取整规则和完整的限制列表请参阅 <code>libs/backend_gcp.py</code> 中 <code>GCPBackend</code> 类的文档字符串</td>
 </tr>
 <tr>
 <td><code>alibaba</code></td>
 <td><code>ALIBABA_ACCESS_KEY_ID</code>/<code>ALIBABA_ACCESS_KEY_SECRET</code>/<code>ALIBABA_REGION</code>（均为必需）、<code>ALIBABA_SECURITY_GROUP_ID</code>/<code>ALIBABA_VSWITCH_ID</code>（均为必需：与 AWS/GCP 不同，没有默认 VPC 可以回退）、<code>ALIBABA_INSTANCE_TYPES</code>（可选，覆盖内置的实例类型表，见上文）</td>
-<td>需要在自动化虚拟机上安装真实的 <code>aliyun</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 Alibaba Cloud ImageId，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 ECS InstanceType，vm_dsk_gb 通过 <code>--SystemDisk.Size</code> 直接生效。当前实例系列：<a href="https://www.alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families">alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families</a>。内置表和完整的限制列表请参阅 <code>libs/backends.py</code> 中 <code>AlibabaBackend</code> 类的文档字符串</td>
+<td>需要在自动化虚拟机上安装真实的 <code>aliyun</code> CLI；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 Alibaba Cloud ImageId，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 ECS InstanceType，vm_dsk_gb 通过 <code>--SystemDisk.Size</code> 直接生效。当前实例系列：<a href="https://www.alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families">alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families</a>。内置表和完整的限制列表请参阅 <code>libs/backend_alibaba.py</code> 中 <code>AlibabaBackend</code> 类的文档字符串</td>
 </tr>
 <tr>
 <td><code>scaleway</code></td>
 <td><code>SCALEWAY_SECRET_KEY</code>/<code>SCALEWAY_PROJECT_ID</code>/<code>SCALEWAY_ZONE</code>（均为必需）、<code>SCALEWAY_SERVER_TYPES</code>（可选，覆盖内置的 commercial_type 表，见上文）</td>
-<td>直接调用 <code>api.scaleway.com</code> 的 REST 接口（无需 CLI）；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 Scaleway 镜像 ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 <code>commercial_type</code>（DEV1-S/M/L、GP1-S）。当前商业类型：<a href="https://www.scaleway.com/en/docs/instances/reference-content/choosing-instance-type/">scaleway.com/en/docs/instances/reference-content/choosing-instance-type</a>；cloud-init 在创建服务器后通过单独的 <code>PATCH .../user_data/cloud-init</code> 调用传入。<strong>本次会话中没有独立地重新实测这一具体机制</strong>，<code>libs/backends.py</code> 中 <code>ScalewayBackend</code> 类的文档字符串也将其标记为该后端验证最薄弱的部分</td>
+<td>直接调用 <code>api.scaleway.com</code> 的 REST 接口（无需 CLI）；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 Scaleway 镜像 ID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 <code>commercial_type</code>（DEV1-S/M/L、GP1-S）。当前商业类型：<a href="https://www.scaleway.com/en/docs/instances/reference-content/choosing-instance-type/">scaleway.com/en/docs/instances/reference-content/choosing-instance-type</a>；cloud-init 在创建服务器后通过单独的 <code>PATCH .../user_data/cloud-init</code> 调用传入。<strong>本次会话中没有独立地重新实测这一具体机制</strong>，<code>libs/backend_scaleway.py</code> 中 <code>ScalewayBackend</code> 类的文档字符串也将其标记为该后端验证最薄弱的部分</td>
 </tr>
 <tr>
 <td><code>upcloud</code></td>
 <td><code>UPCLOUD_USERNAME</code>/<code>UPCLOUD_PASSWORD</code>/<code>UPCLOUD_ZONE</code>（均为必需：在控制面板中启用了 API 访问的 UpCloud 子账户）、<code>UPCLOUD_PLANS</code>（可选，覆盖内置的套餐表，见上文）</td>
-<td>通过 HTTP Basic 认证直接调用 <code>api.upcloud.com</code> 的 REST 接口（无需 CLI，不支持令牌认证）；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 UpCloud 存储/模板 UUID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 <code>plan</code>（采用 UpCloud 自己的“NxCPU-MGB”命名）。当前套餐：<a href="https://upcloud.com/docs/products/cloud-servers/plans/">upcloud.com/docs/products/cloud-servers/plans</a>；vm_dsk_gb 通过存储设备的 <code>size</code> 字段直接生效；按名称查找服务器是在完整服务器列表上进行的客户端过滤（尚未确认服务器端是否有名称过滤）。内置表和完整的限制列表（包括尚未确认的 <code>user_data</code> 字段）请参阅 <code>libs/backends.py</code> 中 <code>UpCloudBackend</code> 类的文档字符串</td>
+<td>通过 HTTP Basic 认证直接调用 <code>api.upcloud.com</code> 的 REST 接口（无需 CLI，不支持令牌认证）；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是真实的 UpCloud 存储/模板 UUID，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 <code>plan</code>（采用 UpCloud 自己的“NxCPU-MGB”命名）。当前套餐：<a href="https://upcloud.com/docs/products/cloud-servers/plans/">upcloud.com/docs/products/cloud-servers/plans</a>；vm_dsk_gb 通过存储设备的 <code>size</code> 字段直接生效；按名称查找服务器是在完整服务器列表上进行的客户端过滤（尚未确认服务器端是否有名称过滤）。内置表和完整的限制列表（包括尚未确认的 <code>user_data</code> 字段）请参阅 <code>libs/backend_upcloud.py</code> 中 <code>UpCloudBackend</code> 类的文档字符串</td>
 </tr>
 <tr>
 <td><code>ovhcloud</code></td>
 <td><code>OVH_APPLICATION_KEY</code>/<code>OVH_APPLICATION_SECRET</code>/<code>OVH_CONSUMER_KEY</code>/<code>OVH_SERVICE_NAME</code>/<code>OVH_REGION</code>（均为必需）、<code>OVH_ENDPOINT</code>（可选，默认 <code>https://eu.api.ovh.com/1.0</code>；对于在 <code>ca</code>/<code>us</code> 注册的 OVH 账户请修改）</td>
-<td>使用 OVH 自己的请求签名方案直接调用 OVHcloud API 的 REST 接口（不是简单的 Bearer 令牌或 Basic 认证；这是本文件中验证最少的后端，没有任何部分在真实的 OVHcloud 账户上运行过）；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是按区域划分的真实 OVHcloud Public Cloud imageId（UUID）；规格大小不像其他后端那样是静态表（因此这里也没有 <code>*_INSTANCE_TYPES</code> 之类的配置键）：OVH 的规格 ID 是按区域划分的 UUID，所以 <code>_pick_flavor()</code> 会在创建时真正调用 API；使用 <code>cloud_instance_type</code> 可跳过该调用并直接指定真实的 flavorId。当前规格和价格：<a href="https://www.ovhcloud.com/en/public-cloud/prices/">ovhcloud.com/en/public-cloud/prices</a>（按区域划分的真实规格 UUID 只能通过 API 或控制台查看，该价格页面上没有）。仍未确认的完整清单（已明确标出）请参阅 <code>libs/backends.py</code> 中 <code>OVHcloudBackend</code> 类的文档字符串</td>
+<td>使用 OVH 自己的请求签名方案直接调用 OVHcloud API 的 REST 接口（不是简单的 Bearer 令牌或 Basic 认证；这是本文件中验证最少的后端，没有任何部分在真实的 OVHcloud 账户上运行过）；仅支持 <code>config_method: cloud-init</code>；SOURCE_IMAGE 必须是按区域划分的真实 OVHcloud Public Cloud imageId（UUID）；规格大小不像其他后端那样是静态表（因此这里也没有 <code>*_INSTANCE_TYPES</code> 之类的配置键）：OVH 的规格 ID 是按区域划分的 UUID，所以 <code>_pick_flavor()</code> 会在创建时真正调用 API；使用 <code>cloud_instance_type</code> 可跳过该调用并直接指定真实的 flavorId。当前规格和价格：<a href="https://www.ovhcloud.com/en/public-cloud/prices/">ovhcloud.com/en/public-cloud/prices</a>（按区域划分的真实规格 UUID 只能通过 API 或控制台查看，该价格页面上没有）。仍未确认的完整清单（已明确标出）请参阅 <code>libs/backend_ovhcloud.py</code> 中 <code>OVHcloudBackend</code> 类的文档字符串</td>
 </tr>
 <tr>
 <td><code>exoscale</code></td>
 <td><code>EXOSCALE_API_KEY</code>/<code>EXOSCALE_API_SECRET</code>/<code>EXOSCALE_ZONE</code>（均为必需）、<code>EXOSCALE_INSTANCE_TYPES</code>（可选，覆盖内置的实例类型表，见上文）</td>
-<td>需要在自动化虚拟机上安装真实的 <code>exo</code> CLI；仅支持 <code>config_method: cloud-init</code>（直接传给 <code>exo</code> 的 <code>--cloud-init &lt;file&gt;</code> 选项，是这里所有云后端中最简单的 cloud-init 传递方式）；SOURCE_IMAGE 必须是真实的 Exoscale 模板 ID 或名称，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 <code>instance-type</code>（Exoscale 自己的“standard.<size>”系列）。当前实例类型：运行 <code>exo compute instance-type list</code>（根据 <a href="https://community.exoscale.com/product/compute/instances/overview/">community.exoscale.com/product/compute/instances/overview</a>，这是权威来源；本次会话中没有用该命令重新确认内置表中确切的 vCPU/内存数值）；vm_dsk_gb 通过 <code>--disk-size</code> 直接生效。请参阅 <code>libs/backends.py</code> 中 <code>ExoscaleBackend</code> 类的文档字符串</td>
+<td>需要在自动化虚拟机上安装真实的 <code>exo</code> CLI；仅支持 <code>config_method: cloud-init</code>（直接传给 <code>exo</code> 的 <code>--cloud-init &lt;file&gt;</code> 选项，是这里所有云后端中最简单的 cloud-init 传递方式）；SOURCE_IMAGE 必须是真实的 Exoscale 模板 ID 或名称，而不是 qcow2/ISO 文件名；VM_CPU/VM_MEM 会匹配到满足要求的最小 <code>instance-type</code>（Exoscale 自己的“standard.<size>”系列）。当前实例类型：运行 <code>exo compute instance-type list</code>（根据 <a href="https://community.exoscale.com/product/compute/instances/overview/">community.exoscale.com/product/compute/instances/overview</a>，这是权威来源；本次会话中没有用该命令重新确认内置表中确切的 vCPU/内存数值）；vm_dsk_gb 通过 <code>--disk-size</code> 直接生效。请参阅 <code>libs/backend_exoscale.py</code> 中 <code>ExoscaleBackend</code> 类的文档字符串</td>
 </tr>
 </tbody>
 </table>
+<p>在节点或 <code>common</code> 中设置 <code>nested_virtualization: "true"</code>，可让 VM 运行自己的虚拟机，无论实验室部署到哪个目标。在 KVM 上，VM 直接使用宿主机的 CPU，且虚拟化主机本身必须启用嵌套虚拟化；在 <code>aws</code> 上，实例类型必须支持它。无法提供该功能的后端会在验证实验室时拒绝该节点。Harvester 节点无需实验室指定即可获得该功能。</p>
+<p><code>VM_ARCH</code>（在节点或 <code>common</code> 中设置）是 VM 的处理器架构：<code>x86_64</code>（默认）或 <code>arm64</code>。这样 <code>SOURCE_IMAGE</code> 中的产品名在任何目标上都会得到该架构的镜像。在 KVM 上，如果主机架构不同，节点会被拒绝。在 <code>aws</code> 上会选择该架构中最便宜的实例类型。在其他云后端上，<code>arm64</code> 需要在 <code>cloud_instance_type</code> 中指定类型，否则实验室会在验证时被拒绝。在已知类型架构的情况下，与 <code>VM_ARCH</code> 架构不同的 <code>cloud_instance_type</code> 会被拒绝。</p>
+<p><code>VM_GPU</code>（在节点或 <code>common</code> 中设置）是 VM 的 GPU 数量，<code>VM_GPU_MODEL</code> 可选地指定种类，写厂商或型号的一部分即可（<code>nvidia</code>、<code>T4</code>）。在 <code>aws</code> 上会选择至少拥有该数量、该种类 GPU 的最便宜实例类型。在其他云后端上，必须在 <code>cloud_instance_type</code> 中指定带 GPU 的类型，否则实验室会在验证时被拒绝。在 KVM 和 Harvester 上它会被忽略并给出警告：主机的 GPU 不会传给 VM。</p>
+<p><code>extra_disks</code>（在节点或 <code>common</code> 中设置）为 VM 在系统盘之外增加空白磁盘，每块磁盘一个条目，包含以 GiB 为单位的大小，以及可选的存储类别（<code>standard</code>、<code>ssd</code> 或 <code>fast</code>）和 IOPS：<code>"extra_disks": [{"size": 200, "type": "fast"}, {"size": 1000, "type": "standard"}]</code>。在 KVM 上，每块磁盘是位于 VM 镜像旁边的一个镜像文件，随 VM 一起删除，并计入磁盘空间检查；类别和 IOPS 在那里没有意义。磁盘以空白状态挂接：格式化和挂载由实验室自行处理。不创建额外磁盘的后端会在验证实验室时拒绝该节点。<code>extra_dsk</code> 仍用于把 KVM 主机上已有的设备交给 VM。</p>
+<p><code>VM_DSK_TYPE</code>（在节点或 <code>common</code> 中设置）是系统盘的存储类别：<code>standard</code>（最便宜）、<code>ssd</code> 或 <code>fast</code>（性能最高）；在该存储允许选择的情况下，<code>VM_DSK_IOPS</code> 用于指定预置 IOPS。每个后端使用自己对应该类别的存储：在 <code>aws</code> 上，<code>standard</code> 和 <code>ssd</code> 是 gp3 卷，<code>fast</code> 是 io2，未指定时为 3000 IOPS。系统盘随实例类型提供的云会忽略它并给出警告，KVM 也会忽略它。不设置时各后端保持自己的默认值。成本估算会计算所选类别的存储费用；在 <code>aws</code> 上，另行计费的预置 IOPS 也会计入。</p>
+<p>在 <code>aws</code> 上，<code>extra_disks</code> 的每个条目都是其类别对应的 EBS 卷（未指定类别时为 gp3），随实例创建并随实例删除；一个实例最多可挂接 11 个。成本估算会把每块额外磁盘计入其节点。</p>
+<p>其他云把同样的类别转换为各自的存储。在 <code>gcp</code> 上，<code>standard</code>、<code>ssd</code> 和 <code>fast</code> 分别是 pd-standard、pd-balanced 和 pd-ssd 永久磁盘；在 <code>alibaba</code> 上是 cloud_efficiency、cloud_ssd 和 cloud_essd 磁盘，每个实例最多 16 块额外磁盘；在 <code>upcloud</code> 上是 hdd、standard 和 maxiops 层级。在这三者上，系统盘和每块额外磁盘都可以指定类别，额外磁盘随 VM 创建并随 VM 删除。在 <code>hetzner</code> 和 <code>exoscale</code> 上，每块额外磁盘是名为 <code>&lt;vm&gt;-data&lt;N&gt;</code> 的卷，在 VM 创建之后创建并挂接，并随 VM 删除；两者都只有一种卷，因此不读取类别。在 <code>ovhcloud</code> 上，每块额外磁盘是同样命名的卷，类型为 classic、high-speed 或 high-speed-gen2（未指定类别时为 high-speed），在 VM 创建之后挂接，并随 VM 删除。<code>scaleway</code> 不创建额外磁盘。成本估算把提供商价格表中没有的部分显示为未知：<code>gcp</code> 上的 pd-standard 和 pd-ssd，以及 <code>exoscale</code> 的卷。</p>
 <h3 id="usrlocalliblab_creation"><code>/usr/local/lib/lab_creation/</code></h3>
 <p>已安装的 Python 库模块。在自动化虚拟机上从仓库运行 <code>install_automation_node_scripts.sh</code> 即可更新。</p>
 <table>
@@ -1980,8 +1994,8 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <td>虚拟机生命周期、DNS、多主机解析和编排辅助函数</td>
 </tr>
 <tr>
-<td><code>backends.py</code></td>
-<td><code>VMBackend</code> 接口 + <code>LibvirtBackend</code>（创建/删除/重启虚拟机，推送预配文件）</td>
+<td><code>backends.py</code>, <code>backend_base.py</code>, <code>backend_&lt;name&gt;.py</code></td>
+<td>后端注册表和 <code>get_backend()</code>；<code>VMBackend</code> 接口（创建/删除/重启虚拟机，推送预配文件）；每个目标一个文件，包含其实现，例如 <code>LibvirtBackend</code></td>
 </tr>
 <tr>
 <td><code>services.py</code></td>
