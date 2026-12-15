@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: install_automation_node_scripts.sh
 # The lab-builder-ctl control script and lab-builder.service systemd unit
 # that install_automation_node_scripts.sh generates for _webui_mode=service
 # — extracted verbatim from the real installer (not reimplemented), so this

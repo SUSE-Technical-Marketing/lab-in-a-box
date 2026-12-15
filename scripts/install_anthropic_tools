@@ -4,10 +4,10 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 2.1
+# Schema version: 2.2
 #
 # JSON section: "anthropic_tools" — Anthropic's client tooling on a node
-#   anthropic_tools_components : [OPTIONAL] list of what to install (default: ["claude_code"]). "claude_code" the
+#   anthropic_tools_components : [OPTIONAL] list of what to install (default: claude_code). "claude_code" the
 #                            Claude Code CLI; "agent_sdk" the Claude Agent SDK for Python and Node; "api_sdk" the
 #                            Anthropic API SDK for Python and Node; "ant_cli" the `ant` Claude Platform CLI, built
 #                            with Go; "settings" Claude Code's own configuration, from the fields below
@@ -15,7 +15,7 @@
 #                            installer and auto-updates, but is per-user by design; "package" installs the signed
 #                            claude-code package from Anthropic's repository, machine-wide for every user and
 #                            without auto-updates (options: native, package) (default: native)
-#   anthropic_tools_users  : [OPTIONAL] list of existing users to install for (default: ["root"]). The "native"
+#   anthropic_tools_users  : [OPTIONAL] list of existing users to install for (default: root). The "native"
 #                            method installs once per user; "package" installs once for everyone, and this is then
 #                            only who gets the SDKs, the settings and the credential
 #   anthropic_tools_release : [OPTIONAL] "latest" or "stable" release channel, or an exact Claude Code version such

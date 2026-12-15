@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: libs/addon_common.py libs/apps.py libs/lab_creation.py libs/lab_schema_base.py libs/primary.py libs/provisioning.py libs/source_utils.py libs/versions.py scripts/lab_schema
 # Unit tests for addon_common.py's --schema dispatch merging in an addon's
 # PLUGIN capabilities (targets/layers/...) via apps.attach_capabilities().
 # Independent container — see tests/run_tests.sh.

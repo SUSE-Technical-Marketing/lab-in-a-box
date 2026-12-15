@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.1
+# Schema version: 1.2
 #
 # JSON section: "mcpo" — MCP-to-OpenAPI proxy, so MCP servers are reachable as ordinary REST tools, on a kcluster or with podman
 #   mcpo_deployment     : [OPTIONAL] how it is installed. Unset follows where the lab places it:
@@ -15,7 +15,7 @@
 #                           starts itself, or {"type": "sse"|"streamable-http", "url": "...",
 #                           "headers": {...}} for one that already runs elsewhere. The image carries
 #                           both uvx and npx, so a command-based entry needs nothing installed
-#                           (default: a "memory" server, npx -y @modelcontextprotocol/server-memory)
+#                           When unset, one "memory" server is served: npx -y @modelcontextprotocol/server-memory
 #   mcpo_ns             : [OPTIONAL] namespace (default: mcpo)
 #   mcpo_image          : [OPTIONAL] container image (default: ghcr.io/open-webui/mcpo)
 #   mcpo_version        : [OPTIONAL] tag of that image (default: main)

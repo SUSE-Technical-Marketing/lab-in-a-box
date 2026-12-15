@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: examples/ libs/apps.py libs/lab_creation.py libs/lab_schema_base.py libs/migrations.py libs/primary.py libs/provisioning.py libs/source_utils.py
 # Every field the shipped example labs use is declared in the base lab schema
 # (libs/lab_schema_base.py). Cross-cutting: it reads every examples/*.json*
 # against every section of the schema, so it carries no Tests-paths line.

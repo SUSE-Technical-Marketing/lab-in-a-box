@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: libs/ mcp/mcp_server.py scripts/destroy_lab.py scripts/destroy_vm.py scripts/setup_lab.py scripts/setup_vm.py templates/images.json webui/lib/admin.py webui/lib/api.py webui/lib/discovery.py
 # Mocked unit tests for mcp/mcp_server.py's mutating tools
 # (deploy_lab/rebuild_lab/destroy_lab_tool/destroy_vm_tool) — setup_lab.py/
 # destroy_lab.py/destroy_vm.py's own functions are monkeypatched (never
