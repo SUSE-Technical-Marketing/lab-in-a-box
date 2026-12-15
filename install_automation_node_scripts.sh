@@ -17,19 +17,48 @@ then
 	cd "$_scripts_path" || exit
 fi
 
-# Let's do a backup first (_backup=off skips it — for callers such as an
-# automated re-install on every deploy, which would otherwise leave one
-# tarball per run in ~).
+# The provisioning templates deployed into the web directory: templates/<name> is served as
+# /srv/www/htdocs/lab_creation/<name with its dots as slashes>.
+_www_root=/srv/www/htdocs/lab_creation
+_www_templates=(combustion.template ignition.template cloud-init.template_meta-data cloud-init.template_network-config
+                cloud-init.template_network-config-dhcp cloud-init.template_network-config-dhcp-nomac
+                cloud-init.template_user-data install_iso.template_autoyast install_iso.template_kickstart
+                install_iso.template_preseed install_iso.template_autoinstall)
+
+# Back up the existing installation first (_backup=off skips it — for callers such as an
+# automated re-install on every deploy, which would otherwise leave one tarball per run in ~).
+# Of the web directory only the files this script overwrites are kept (its templates and Salt
+# states): the provisioning files of labs and the media stored there are never touched by it.
+# Nothing is deployed unless the backup is complete: tar exits 0, or 1 when a file changed
+# while it was read. Anything else, an interruption included, removes the partial archive
+# and stops here.
 if [[ "${_backup:-on}" != "off" ]]
 then
-_timestamp="$(date +%s)"
-tar --ignore-failed-read -cJf ~/"backups-install_automation_node_scripts-${_timestamp}.tar.xz" \
+_backup_file=~/"backups-install_automation_node_scripts-$(date +%s).tar.xz"
+echo "Backing up the existing installation to ${_backup_file} before installing (skip with _backup=off)."
+_backup_www=()
+for i in "${_www_templates[@]/#/templates/}" templates/salt/*
+do
+  i="${i#templates/}"
+  [[ "${i}" == salt/* ]] || i="${i//./\/}"
+  [[ -e "${_www_root}/${i}" ]] && _backup_www+=("${_www_root}/${i}")
+done
+tar --ignore-failed-read -cJf "${_backup_file}" \
   /usr/local/lib/lab_creation/ \
   /usr/local/bin/ \
   /usr/share/lab_creation/templates/addons/ \
   /etc/lab_creation* \
-  /srv/www/htdocs/lab_creation/ \
+  "${_backup_www[@]}" \
   /srv/www/lab-builder/
+_backup_status=$?
+if (( _backup_status > 1 ))
+then
+	rm -f "${_backup_file}"
+	echo "ERROR: the backup did not complete (tar exit status ${_backup_status}), nothing was installed." >&2
+	echo "Free space in ~ or fix the error above and run this again, or skip the backup with _backup=off." >&2
+	exit 1
+fi
+echo "Backup written: ${_backup_file}"
 fi
 
 # scripts/ and libs/ Python files are pinned to python3.11 explicitly (the
@@ -76,7 +105,7 @@ fi
 
 
 # create directories
-mkdir -p /srv/www/htdocs/lab_creation/{combustion,ignition,cloud-init,salt,install_iso} ${_templ_addons_loc} /usr/local/lib/lab_creation/ &>/dev/null
+mkdir -p "${_www_root}"/{combustion,ignition,cloud-init,salt,install_iso} ${_templ_addons_loc} /usr/local/lib/lab_creation/ &>/dev/null
 # Explicit, not left to umask: confirmed live 2026-08-30 that this
 # directory ended up 0700 on a real deployment, silently breaking the
 # webui's Apache-mode CGI (runs as wwwrun, not root) for every request that
@@ -277,13 +306,12 @@ command -v makewhatis >/dev/null 2>&1 && makewhatis /usr/local/share/man 2>/dev/
 for i in templates/salt/*
 do
   deploy_this "${i}" || continue
-  cp "${i}" /srv/www/htdocs/lab_creation/salt/
+  cp "${i}" "${_www_root}/salt/"
 done
 
-for i in combustion.template ignition.template cloud-init.template_meta-data cloud-init.template_network-config cloud-init.template_network-config-dhcp cloud-init.template_network-config-dhcp-nomac cloud-init.template_user-data \
-          install_iso.template_autoyast install_iso.template_kickstart install_iso.template_preseed install_iso.template_autoinstall
+for i in "${_www_templates[@]}"
 do
-  cp templates/${i} /srv/www/htdocs/lab_creation/${i//./\/}
+  cp "templates/${i}" "${_www_root}/${i//./\/}"
 done
 
 

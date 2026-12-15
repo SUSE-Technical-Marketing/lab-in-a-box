@@ -33,6 +33,72 @@ def _cp(rc, stdout="", stderr=""):
     return subprocess.CompletedProcess([], rc, stdout=stdout, stderr=stderr)
 
 
+# ── resolve_image_name(): a SUSE product is the image SUSE publishes on Google Cloud ──
+import suse_catalogue  # noqa: E402
+import image_catalogue  # noqa: E402
+
+_SUSE_IMAGES = [
+    {"name": "sles-16-1-byos-v20260201-x86-64", "project": "suse-byos-cloud", "publishedon": "20260201"},
+    {"name": "sles-16-1-byos-v20260201-arm64", "project": "suse-byos-cloud", "publishedon": "20260201"},
+    {"name": "sles-16-1-v20260201-x86-64", "project": "suse-cloud", "publishedon": "20260201"},
+    {"name": "sles-16-1-chost-byos-v20260301-x86-64", "project": "suse-byos-cloud", "publishedon": "20260301"},
+    {"name": "sle-micro-6-1-byos-v20260101-x86-64", "project": "suse-byos-cloud", "publishedon": "20260101"},
+    {"name": "opensuse-leap-16-1-v20260101-x86-64", "project": "opensuse-cloud", "publishedon": "20260101"},
+]
+
+
+def _gcp(arch=""):
+    backend = backends.GCPBackend.__new__(backends.GCPBackend)
+    backend.arch = arch
+    return backend
+
+
+def _resolve_dies(name, images=None, error=None):
+    died = []
+    listing = mock.patch.object(suse_catalogue, "active_images",
+                                side_effect=error) if error else mock.patch.object(
+                                    suse_catalogue, "active_images", return_value=images)
+    with listing, patch_backends("die", side_effect=lambda msg: died.append(msg) or (_ for _ in ()).throw(SystemExit)):
+        try:
+            _gcp().resolve_image_name(name)
+        except SystemExit:
+            pass
+    return " ".join(died)
+
+
+with mock.patch.object(suse_catalogue, "active_images", return_value=_SUSE_IMAGES) as m_active:
+    check("'sles16' is SUSE's newest bring-your-own-subscription image, by its full resource path",
+          _gcp().resolve_image_name("sles16")
+          == "projects/suse-byos-cloud/global/images/sles-16-1-byos-v20260201-x86-64")
+    check("SUSE's image list is asked for Google Cloud", m_active.call_args[0][0] == "google")
+    check("'sles16-payg' is the pay-as-you-go image, in its own project",
+          _gcp().resolve_image_name("sles16-payg") == "projects/suse-cloud/global/images/sles-16-1-v20260201-x86-64")
+    check("the lab's architecture picks the image",
+          _gcp("arm64").resolve_image_name("sles")
+          == "projects/suse-byos-cloud/global/images/sles-16-1-byos-v20260201-arm64")
+    check("'slmicro6.1' resolves the same way",
+          _gcp().resolve_image_name("slmicro6.1")
+          == "projects/suse-byos-cloud/global/images/sle-micro-6-1-byos-v20260101-x86-64")
+    check("'leap16' resolves to SUSE's openSUSE Leap image",
+          _gcp().resolve_image_name("leap16")
+          == "projects/opensuse-cloud/global/images/opensuse-leap-16-1-v20260101-x86-64")
+    check("a product the catalogue has a Google Cloud image for still comes from the catalogue",
+          _gcp().resolve_image_name("rhel10") == "projects/rhel-cloud/global/images/family/rhel-10")
+    check("an image that is not a product name is returned unchanged",
+          _gcp().resolve_image_name("projects/p/global/images/mine") == "projects/p/global/images/mine")
+    with mock.patch.object(image_catalogue, "cloud_image", return_value="projects/op/global/images/sles"):
+        check("an operator's catalogue entry for a SUSE product wins over SUSE's list",
+              _gcp().resolve_image_name("sles16") == "projects/op/global/images/sles")
+
+check("a SUSE product with no image for the architecture stops the run, naming what is missing",
+      "no bring-your-own-subscription SL Micro 6 x86_64" in _resolve_dies("slmicro6.1", images=[]))
+check("a pay-as-you-go build SUSE does not publish stops the run",
+      "no pay-as-you-go SL Micro" in _resolve_dies("slmicro6.1-payg", images=_SUSE_IMAGES))
+check("'-byos' on openSUSE Leap is refused", "drop '-byos'" in _resolve_dies("leap16-byos", images=_SUSE_IMAGES))
+check("an unreachable image list stops the run and says so",
+      "could not read SUSE's public cloud image list" in _resolve_dies("sles16", error=OSError("no route")))
+
+
 # ── resolve(): GCP_PROJECT + GCP_ZONE are mandatory; the service-account
 #    activation call is optional but attempted when a key path is given ──
 died = []
