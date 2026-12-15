@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: docs/src/index.html tests/examples/
 # Confirms tests/examples/*.json stays in sync with the examples in docs/src/index.html. Pure text/JSON comparison.
 # Independent container — see tests/run_tests.sh.
 set -uo pipefail

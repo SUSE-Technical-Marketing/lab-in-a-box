@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: libs/ scripts/destroy_vm.py scripts/setup_lab.py scripts/setup_vm.py templates/images.json
 # Base image download (a URL in SOURCE_IMAGE + SOURCE_SHA256): field
 # validation, node/common pairing, KVM host candidates, and the real fetch
 # script run locally against file:// URLs (SSH is replaced by a local

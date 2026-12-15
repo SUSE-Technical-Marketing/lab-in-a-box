@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: install_automation_node_scripts.sh
 # The installer deploys what the repository tracks: a leftover file in a checkout is not installed as if it were part
 # of the project, a packaged tree (no git) still deploys everything, and LAB_DEPLOY_UNTRACKED=1 overrides it.
 # Independent container — see tests/run_tests.sh.
