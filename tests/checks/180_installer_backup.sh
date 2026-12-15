@@ -1,7 +1,8 @@
 #!/bin/bash
 # The installer's backup step and the package's removal script: a backup that does not complete stops
 # install_automation_node_scripts.sh before anything is deployed and leaves no partial archive; a completed one is
-# announced and kept; packaging/postremove.sh says "removed" on a removal only, never on an upgrade.
+# announced and kept, and holds of the provisioning web directory only what the installer overwrites;
+# packaging/postremove.sh says "removed" on a removal only, never on an upgrade.
 # Independent container — see tests/run_tests.sh.
 # Tests-paths: install_automation_node_scripts.sh packaging/postremove.sh
 set -uo pipefail
@@ -37,6 +38,28 @@ _webui_mode=off bash install_automation_node_scripts.sh >/tmp/ok.log 2>&1 \
 grep -q "^Backup written: /root/backups-install_automation_node_scripts-" /tmp/ok.log || fail "the finished backup is not reported"
 compgen -G "/root/backups-install_automation_node_scripts-*.tar.xz" >/dev/null || fail "no backup archive was written"
 [[ -e "${_marker}" ]] || fail "nothing was deployed after a completed backup"
+
+# A second run backs up the files the first one deployed, and nothing else of the web directory.
+_www=/srv/www/htdocs/lab_creation
+echo lab-data > "${_www}/cloud-init/node1_user-data"
+echo media > "${_www}/install_iso/big.iso"
+echo other > "${_www}/salt/not_shipped.sls"
+rm -f /root/backups-install_automation_node_scripts-*.tar.xz
+sleep 1
+_webui_mode=off bash install_automation_node_scripts.sh >/tmp/again.log 2>&1 || fail "the second run failed"
+_listing="$(tar -tJf /root/backups-install_automation_node_scripts-*.tar.xz 2>/dev/null)"
+for _kept in srv/www/htdocs/lab_creation/combustion/template srv/www/htdocs/lab_creation/cloud-init/template_user-data \
+             srv/www/htdocs/lab_creation/install_iso/template_autoyast usr/local/lib/lab_creation/lab_creation.py
+do
+    grep -qx "${_kept}" <<<"${_listing}" || fail "the backup lacks ${_kept}"
+done
+_state="$(ls templates/salt | head -1)"
+grep -qx "srv/www/htdocs/lab_creation/salt/${_state}" <<<"${_listing}" || fail "the backup lacks the Salt state ${_state}"
+for _left in node1_user-data big.iso not_shipped.sls
+do
+    grep -q "${_left}" <<<"${_listing}" && fail "the backup holds ${_left}, which the installer never overwrites"
+done
+[[ "$(cat "${_www}/install_iso/big.iso")" == "media" ]] || fail "the installer touched a file it does not own"
 
 _webui_mode=off _backup=off bash install_automation_node_scripts.sh >/tmp/off.log 2>&1 || fail "the installer failed with _backup=off"
 grep -q "Backing up" /tmp/off.log && fail "_backup=off still ran the backup"
