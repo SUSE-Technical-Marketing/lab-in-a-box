@@ -17,19 +17,32 @@ then
 	cd "$_scripts_path" || exit
 fi
 
-# Let's do a backup first (_backup=off skips it — for callers such as an
-# automated re-install on every deploy, which would otherwise leave one
-# tarball per run in ~).
+# Back up the existing installation first (_backup=off skips it — for callers such as an
+# automated re-install on every deploy, which would otherwise leave one tarball per run in ~).
+# Nothing is deployed unless the backup is complete: tar exits 0, or 1 when a file changed
+# while it was read. Anything else, an interruption included, removes the partial archive
+# and stops here.
 if [[ "${_backup:-on}" != "off" ]]
 then
-_timestamp="$(date +%s)"
-tar --ignore-failed-read -cJf ~/"backups-install_automation_node_scripts-${_timestamp}.tar.xz" \
+_backup_file=~/"backups-install_automation_node_scripts-$(date +%s).tar.xz"
+echo "Backing up the existing installation to ${_backup_file} before installing (skip with _backup=off)."
+echo "This can take several minutes when the provisioning web directory holds large files."
+tar --ignore-failed-read -cJf "${_backup_file}" \
   /usr/local/lib/lab_creation/ \
   /usr/local/bin/ \
   /usr/share/lab_creation/templates/addons/ \
   /etc/lab_creation* \
   /srv/www/htdocs/lab_creation/ \
   /srv/www/lab-builder/
+_backup_status=$?
+if (( _backup_status > 1 ))
+then
+	rm -f "${_backup_file}"
+	echo "ERROR: the backup did not complete (tar exit status ${_backup_status}), nothing was installed." >&2
+	echo "Free space in ~ or fix the error above and run this again, or skip the backup with _backup=off." >&2
+	exit 1
+fi
+echo "Backup written: ${_backup_file}"
 fi
 
 # scripts/ and libs/ Python files are pinned to python3.11 explicitly (the
