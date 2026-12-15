@@ -2099,7 +2099,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>オートメーション VM（またはリポジトリをクローンした任意のマシン）上で、リポジトリのルートから実行します。</p>
 <pre><code class="language-shell">./install_automation_node_scripts.sh
 </code></pre>
-<p>既存のインストールをバックアップし（タイムスタンプ付きの独自の tarball と、それとは別に利用者自身のバックアップ手段の両方）、すべてのスクリプト、ライブラリ、テンプレートをシステムのパスにコピーし、インストールした各ファイルにバージョンハッシュを埋め込みます。</p>
+<p>既存のインストールをバックアップし（タイムスタンプ付きの独自の tarball と、それとは別に利用者自身のバックアップ手段の両方）、すべてのスクリプト、ライブラリ、テンプレートをシステムのパスにコピーし、インストールした各ファイルにバージョンハッシュを埋め込みます。 バックアップにはプロビジョニング用の Web ディレクトリが含まれるため、そこに大きなファイルがあると数分かかることがあります。インストーラーは書き込み先を表示します。バックアップが完了しない場合（空き容量不足や中断）、不完全なアーカイブは削除され、何もインストールされません。<code>_backup=off</code> でバックアップを省略できます。</p>
 <h3 id="dependencies">依存関係</h3>
 <p>実行時（オートメーション VM 上）：
 <code>python3.11</code>、<code>jq</code>、<code>ssh</code>、<code>rsync</code>、<code>nc</code>、<code>helm</code>、<code>kubectl</code>、<code>named</code>（BIND）</p>

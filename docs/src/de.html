@@ -2001,7 +2001,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>Aus dem Wurzelverzeichnis des Repositorys auf der Automatisierungs-VM (oder einer anderen Maschine mit geklontem Repository):</p>
 <pre><code class="language-shell">./install_automation_node_scripts.sh
 </code></pre>
-<p>Das sichert die bestehende Installation, sowohl als eigenes Tarball mit Zeitstempel als auch, getrennt davon, alles, was Ihr eigener Backup-Prozess aufbewahrt. Danach kopiert es jedes Skript, jede Bibliothek und jede Vorlage an ihren Systempfad und versieht jede installierte Datei mit ihrem Versions-Hash.</p>
+<p>Das sichert die bestehende Installation, sowohl als eigenes Tarball mit Zeitstempel als auch, getrennt davon, alles, was Ihr eigener Backup-Prozess aufbewahrt. Danach kopiert es jedes Skript, jede Bibliothek und jede Vorlage an ihren Systempfad und versieht jede installierte Datei mit ihrem Versions-Hash. Die Sicherung umfasst das Web-Verzeichnis für die Bereitstellung und kann daher mehrere Minuten dauern, wenn dieses Verzeichnis große Dateien enthält; das Installationsskript nennt den Speicherort. Wird die Sicherung nicht abgeschlossen (kein Speicherplatz oder Abbruch), wird das unvollständige Archiv entfernt und nichts installiert. <code>_backup=off</code> überspringt die Sicherung.</p>
 <h3 id="dependencies">Abhängigkeiten</h3>
 <p>Zur Laufzeit (auf der Automatisierungs-VM):
 <code>python3.11</code>, <code>jq</code>, <code>ssh</code>, <code>rsync</code>, <code>nc</code>, <code>helm</code>, <code>kubectl</code>, <code>named</code> (BIND)</p>
