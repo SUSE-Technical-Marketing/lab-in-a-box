@@ -268,8 +268,49 @@ check("opensuse_image() answers for the architecture it is asked about",
 check("newest_leap() honours an explicit version like the other pickers do",
       suse_catalogue.newest_leap(IMAGES, "-x86_64", major=99) == {})
 check("every SUSE product name maps to a picker and a label",
-      all(callable(picker) and label
-          for picker, label in backends.AWSBackend._SUSE_PRODUCTS.values()))
+      all(callable(picker) and label for picker, label, _licensed in suse_catalogue._PRODUCTS.values()))
+
+# ── suse_catalogue.wanted() and newest(): one reading of a product name for every provider ──
+check("wanted() answers None for anything that is not a SUSE product name",
+      suse_catalogue.wanted("ubuntu24.04") is None and suse_catalogue.wanted("ami-123") is None
+      and suse_catalogue.wanted("") is None)
+_w = suse_catalogue.wanted("SLES15.7")
+check("wanted() reads the version and defaults a licensed product to bring your own subscription",
+      (_w.label, _w.major, _w.minor, _w.suffix, _w.licensed, _w.byos) == ("SLES", 15, 7, "", True, True))
+_w = suse_catalogue.wanted("slmicro6.1-payg")
+check("wanted() reads '-payg' as the pay-as-you-go build",
+      (_w.major, _w.minor, _w.suffix, _w.byos) == (6, 1, "-payg", False))
+_w = suse_catalogue.wanted("leap")
+check("wanted() knows openSUSE Leap has no licensing choice",
+      (_w.major, _w.minor, _w.licensed, _w.byos) == (0, -1, False, False))
+
+GOOGLE = [
+    {"name": "sles-16-0-byos-v20260101-x86-64", "project": "suse-byos-cloud", "publishedon": "20260101"},
+    {"name": "sles-16-1-byos-v20260201-x86-64", "project": "suse-byos-cloud", "publishedon": "20260201"},
+    {"name": "sles-16-1-byos-v20260201-arm64", "project": "suse-byos-cloud", "publishedon": "20260201"},
+    {"name": "sles-16-1-v20260201-x86-64", "project": "suse-cloud", "publishedon": "20260201"},
+    {"name": "sles-16-1-chost-byos-v20260301-x86-64", "project": "suse-byos-cloud", "publishedon": "20260301"},
+    {"name": "sles-16-1-hardened-byos-v20260301-x86-64", "project": "suse-byos-cloud", "publishedon": "20260301"},
+    {"name": "sles-sap-16-1-byos-v20260301-x86-64", "project": "suse-byos-cloud", "publishedon": "20260301"},
+    {"name": "sles-15-sp7-byos-v20260101-x86-64", "project": "suse-byos-cloud", "publishedon": "20260101"},
+    {"name": "sle-micro-6-1-byos-v20260101-x86-64", "project": "suse-byos-cloud", "publishedon": "20260101"},
+    {"name": "opensuse-leap-16-1-v20260101-x86-64", "project": "opensuse-cloud", "publishedon": "20260101"},
+]
+
+
+def _google(name, suffix="-x86-64"):
+    return suse_catalogue.newest(GOOGLE, suse_catalogue.wanted(name), suffix).get("name", "")
+
+
+check("names without the 'suse-' prefix are read: the newest SLES, bring your own subscription",
+      _google("sles") == "sles-16-1-byos-v20260201-x86-64")
+check("a version limits the choice", _google("sles16.0") == "sles-16-0-byos-v20260101-x86-64")
+check("a service pack is read as the minor version", _google("sles15.7") == "sles-15-sp7-byos-v20260101-x86-64")
+check("'-payg' picks the pay-as-you-go build", _google("sles16-payg") == "sles-16-1-v20260201-x86-64")
+check("the architecture suffix is the provider's own", _google("sles16", "-arm64") == "sles-16-1-byos-v20260201-arm64")
+check("SL Micro is read without the prefix too", _google("slmicro6.1") == "sle-micro-6-1-byos-v20260101-x86-64")
+check("no pay-as-you-go SL Micro where SUSE publishes none", _google("slmicro6.1-payg") == "")
+check("openSUSE Leap resolves the same way", _google("leap16") == "opensuse-leap-16-1-v20260101-x86-64")
 
 check("resolve_image_name() takes an instance_type on the base backend too, unchanged",
       backends.HetznerBackend.__new__(backends.HetznerBackend).resolve_image_name(

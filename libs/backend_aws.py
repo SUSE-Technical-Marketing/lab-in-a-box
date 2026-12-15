@@ -686,17 +686,6 @@ class AWSBackend(VMBackend):
     # comes before the digit (g4dn, g6e) are not. a1, the first Graviton family, carries no letter at all.
     _ARM64_FAMILIES = ("a1",)
 
-    # The SUSE product names resolve_image_name() takes, each with the libs/suse_catalogue.py picker that answers it
-    # and what to call the product in an error. "micro" and "slmicro" are the same product, as are "leap" and
-    # "opensuse".
-    _SUSE_PRODUCTS = {
-        "sles": (suse_catalogue.newest_sles, "SLES"),
-        "slmicro": (suse_catalogue.newest_micro, "SL Micro"),
-        "micro": (suse_catalogue.newest_micro, "SL Micro"),
-        "leap": (suse_catalogue.newest_leap, "openSUSE Leap"),
-        "opensuse": (suse_catalogue.newest_leap, "openSUSE Leap"),
-    }
-
     @classmethod
     def instance_arch(cls, instance_type: str) -> str:
         """
@@ -869,34 +858,21 @@ class AWSBackend(VMBackend):
         if vendor_id:
             return self._log_resolved(name, vendor_id, wanted)
 
-        match = re.match(r"^(sles|slmicro|micro|leap|opensuse)(\d+)?(?:[.-](\d+))?(-byos|-payg)?$", wanted)
-        if not match:
+        product = suse_catalogue.wanted(wanted)
+        if not product:
             return name
-        product, major, minor, suffix = match.group(1), match.group(2), match.group(3), match.group(4)
-        major = int(major) if major else 0
-        minor = int(minor) if minor else -1
-        picker, label = self._SUSE_PRODUCTS[product]
-        has_licensing_choice = product in ("sles", "slmicro", "micro")
-        if suffix and not has_licensing_choice:
+        if product.suffix and not product.licensed:
             die("SOURCE_IMAGE '{}': openSUSE Leap is free and always the same image, so drop '{}'".format(
-                name, suffix))
-        # BYOS is the preferred default: no AWS Marketplace subscription charge on top of the instance price.
-        # "-payg" opts back into the pay-as-you-go image (auto-registered, no regcode needed); "-byos" is still
-        # accepted, now a no-op, for a lab file that already names it explicitly.
-        byos = has_licensing_choice and suffix != "-payg"
-        if byos:
-            label += " BYOS"
+                name, product.suffix))
         try:
-            kwargs = {"byos": True} if byos else {}
-            image = picker(suse_catalogue.active_images("amazon", self.region), arch_suffix,
-                           major=major, minor=minor, **kwargs)
+            image = suse_catalogue.newest(suse_catalogue.active_images("amazon", self.region), product, arch_suffix)
         except (OSError, ValueError) as exc:
             die("could not read SUSE's public cloud image list for AWS region '{}' to resolve SOURCE_IMAGE "
                 "'{}': {}".format(self.region, name, exc))
         if not image.get("id"):
             die("SUSE publishes no {}{}{} {} image in AWS region '{}' — name an AMI ID in SOURCE_IMAGE "
-                "instead".format("" if byos else "plain ", label, " " + str(major) if major else "", arch,
-                                 self.region))
+                "instead".format("" if product.byos else "plain ", product.label + (" BYOS" if product.byos else ""),
+                                 " " + str(product.major) if product.major else "", arch, self.region))
         return self._log_resolved(name, image["id"], image.get("name", ""))
 
     def _log_resolved(self, name: str, image_id: str, described: str) -> str:

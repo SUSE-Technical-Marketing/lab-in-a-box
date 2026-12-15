@@ -72,11 +72,11 @@ def aws_product_image(product: str, arch: str, run_aws) -> str:
 # The product names SUSE's own image tracker answers, which libs/suse_catalogue.py resolves rather than this module.
 # A version is optional and may be a service pack: "sles15.7" is SLES 15 SP7, "sles" is the newest SLES there is.
 SUSE_PRODUCTS = {
-    # Bring-your-own-subscription (BYOS) is the default for SLES/SL Micro: no AWS Marketplace
+    # Bring-your-own-subscription (BYOS) is the default for SLES/SL Micro: no provider marketplace
     # per-hour subscription charge on top of the instance price, but no repositories until the
     # node is registered (scc_regcode, or an SMLM server through client_registration). "-payg"
     # after any of these opts back into the pay-as-you-go image instead, auto-registered against
-    # AWS's own update infrastructure, no regcode needed.
+    # the provider's own update infrastructure, no regcode needed.
     "sles": "the newest SUSE Linux Enterprise Server, any version (BYOS)",
     "sles16": "the newest SUSE Linux Enterprise Server 16.x (BYOS)",
     "sles15.7": "SUSE Linux Enterprise Server 15 SP7 (BYOS)",

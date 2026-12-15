@@ -16,7 +16,9 @@ import time
 from pathlib import Path
 
 import cloud_prices
+import image_catalogue
 import provisioning
+import suse_catalogue
 from lab_creation import _RED, _YELLOW, _RESET, log, die
 import lab_creation as _lc
 from backend_base import (
@@ -528,6 +530,43 @@ class GCPBackend(VMBackend):
             self._gcloud("compute", "instances", "delete", vm_name, "--zone", self.zone)
         except RuntimeError as e:
             die(str(e))
+
+    # How the names of the images SUSE publishes on Google Cloud end, per architecture.
+    _SUSE_ARCH_SUFFIX = {"x86_64": "-x86-64", "arm64": "-arm64"}
+
+    def resolve_image_name(self, name: str, instance_type: str = "") -> str:
+        """
+        VMBackend.resolve_image_name() override. A SUSE product name ("sles", "sles16", "sles15.7", "slmicro6.1",
+        "leap16", ...) the image catalogue has no Google Cloud image for becomes the newest image of it SUSE
+        publishes there, read from the SUSE Public Cloud Information Tracker (libs/suse_catalogue.py) and returned
+        as its full resource path, which carries the image's own project.
+
+        SLES and SUSE Linux Micro resolve to the bring-your-own-subscription image, which has no package
+        repositories until the node is registered with a registration code; "-payg" after the name asks for the
+        pay-as-you-go image instead, where SUSE publishes one. Everything else is VMBackend's own resolution.
+        """
+        arch = self.arch or self.DEFAULT_ARCH
+        product = suse_catalogue.wanted(name)
+        if not product or image_catalogue.cloud_image(name, self.NAME, arch):
+            return super().resolve_image_name(name, instance_type)
+        if product.suffix and not product.licensed:
+            die("SOURCE_IMAGE '{}': openSUSE Leap is free and always the same image, so drop '{}'".format(
+                name, product.suffix))
+        try:
+            image = suse_catalogue.newest(suse_catalogue.active_images("google"), product,
+                                          self._SUSE_ARCH_SUFFIX.get(arch, "-" + arch))
+        except (OSError, ValueError) as exc:
+            die("could not read SUSE's public cloud image list for Google Cloud to resolve SOURCE_IMAGE "
+                "'{}': {}".format(name, exc))
+        if not image.get("name") or not image.get("project"):
+            licensing = "" if not product.licensed else " bring-your-own-subscription" if product.byos \
+                else " pay-as-you-go"
+            die("SOURCE_IMAGE '{}': SUSE publishes no{} {}{} {} image on Google Cloud. Name an image in "
+                "SOURCE_IMAGE instead".format(name, licensing, product.label,
+                                              " " + str(product.major) if product.major else "", arch))
+        path = "projects/{}/global/images/{}".format(image["project"], image["name"])
+        _lc.log("- SOURCE_IMAGE '{}' is {} on {}".format(name, path, self.NAME))
+        return path
 
     def public_images(self) -> list:
         """VMBackend.public_images() override: every public image family, as the family's own resource path."""

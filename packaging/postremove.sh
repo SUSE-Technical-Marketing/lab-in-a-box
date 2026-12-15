@@ -8,6 +8,14 @@
 # (destroy_lab.py / rodeo-style clean commands); a package removal is not
 # it. Only /usr/share/lab-in-a-box (this package's own copy of the
 # source tree) is removed by the package manager itself.
+#
+# Silent on an upgrade, where the previous version's copy of this script runs although the
+# package stays installed: rpm passes the number of versions left ("1" or more), dpkg passes
+# "upgrade". A removal passes "0" (rpm) or "remove"/"purge" (dpkg).
+case "${1:-0}" in
+	0|remove|purge) ;;
+	*) exit 0 ;;
+esac
 cat <<'EOF'
 lab-in-a-box package removed. Anything install_automation_node_scripts.sh
 already deployed (/usr/local/bin, /usr/local/lib/lab_creation,
