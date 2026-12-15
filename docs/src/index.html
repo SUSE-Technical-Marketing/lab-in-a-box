@@ -2174,7 +2174,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>From the repo root on the automation VM (or any machine with the repo cloned):</p>
 <pre><code class="language-shell">./install_automation_node_scripts.sh
 </code></pre>
-<p>This backs up the existing installation (both its own timestamped tarball and, separately, whatever your own backup process keeps), copies every script/library/template to its system path, and stamps each installed file with its version hash. The backup includes the provisioning web directory, so it can take several minutes when that directory holds large files; the installer says where it writes it. If the backup does not complete (no space left, or it is interrupted), the partial archive is removed and nothing is installed. <code>_backup=off</code> skips the backup.</p>
+<p>This backs up the existing installation (both its own timestamped tarball and, separately, whatever your own backup process keeps), copies every script/library/template to its system path, and stamps each installed file with its version hash. Of the provisioning web directory the backup holds only the files the installer overwrites (its templates and Salt states), not the provisioning files of labs or the media stored there; the installer says where it writes it. If the backup does not complete (no space left, or it is interrupted), the partial archive is removed and nothing is installed. <code>_backup=off</code> skips the backup.</p>
 <h3 id="dependencies">Dependencies</h3>
 <p>Runtime (on the automation VM):
 <code>python3.11</code>, <code>jq</code>, <code>ssh</code>, <code>rsync</code>, <code>nc</code>, <code>helm</code>, <code>kubectl</code>, <code>named</code> (BIND)</p>

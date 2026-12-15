@@ -2275,7 +2275,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>在自动化虚拟机（或任何克隆了仓库的机器）上，从仓库根目录运行：</p>
 <pre><code class="language-shell">./install_automation_node_scripts.sh
 </code></pre>
-<p>这会备份现有安装（既保存到它自己的带时间戳的 tarball，也另外保留在您自己的备份流程中），把每个脚本、库和模板复制到其系统路径，并为每个已安装文件标记版本哈希。 备份包含置备用的 Web 目录，因此当该目录中有大文件时可能需要几分钟；安装程序会说明写入位置。如果备份未完成（空间不足或被中断），不完整的归档会被删除，且不会安装任何内容。<code>_backup=off</code> 可跳过备份。</p>
+<p>这会备份现有安装（既保存到它自己的带时间戳的 tarball，也另外保留在您自己的备份流程中），把每个脚本、库和模板复制到其系统路径，并为每个已安装文件标记版本哈希。 对于置备用的 Web 目录，备份只包含安装程序会覆盖的文件（其模板和 Salt 状态），不包含实验环境的置备文件或存放在那里的介质；安装程序会说明写入位置。如果备份未完成（空间不足或被中断），不完整的归档会被删除，且不会安装任何内容。<code>_backup=off</code> 可跳过备份。</p>
 <h3 id="dependencies">依赖项</h3>
 <p>运行时（在自动化虚拟机上）：
 <code>python3.11</code>、<code>jq</code>、<code>ssh</code>、<code>rsync</code>、<code>nc</code>、<code>helm</code>、<code>kubectl</code>、<code>named</code>（BIND）</p>
