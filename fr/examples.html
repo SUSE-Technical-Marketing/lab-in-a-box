@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exemples · lab-in-a-box</title>
+<meta name="description" content="Les labs ci-dessous sont écrits intégralement, mais cette installation les fournit aussi sous forme de fichiers et les liste avec leur nombre de VM et de…">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/fr/examples.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/examples.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/examples.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/examples.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/examples.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/examples.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/examples.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/examples.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/examples.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/examples.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="Exemples · lab-in-a-box">
+<meta property="og:description" content="Les labs ci-dessous sont écrits intégralement, mais cette installation les fournit aussi sous forme de fichiers et les liste avec leur nombre de VM et de…">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/fr/examples.html">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta property="og:image:alt" content="lab-in-a-box logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Exemples · lab-in-a-box">
+<meta name="twitter:description" content="Les labs ci-dessous sont écrits intégralement, mais cette installation les fournit aussi sous forme de fichiers et les liste avec leur nombre de VM et de…">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle {
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
+.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--topic { padding-top: 40px; }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { margin: 0 auto; }
+}
+@media (max-width: 760px) {
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../fr/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="Language"><a href="../examples.html" lang="en" hreflang="en">English</a><a href="../ar/examples.html" lang="ar" hreflang="ar">العربية</a><a href="../de/examples.html" lang="de" hreflang="de">Deutsch</a><a href="../es/examples.html" lang="es" hreflang="es">Español</a><a href="../fr/examples.html" lang="fr" hreflang="fr" aria-current="page">Français</a><a href="../ja/examples.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/examples.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/examples.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+</header>
+<nav class="tabs" aria-label="Documentation"><a href="../fr/index.html">Aperçu</a><a href="../fr/architecture.html">Architecture</a><a href="../fr/how-it-works.html">Fonctionnement</a><a href="../fr/quick-start.html">Démarrage rapide</a><a href="../fr/lab-definition-format.html">Format de définition du laboratoire</a><a href="../fr/examples.html" aria-current="page">Exemples</a><a href="../fr/step-by-step-walkthroughs.html">Guides pas à pas</a><a href="../fr/available-commands.html">Commandes disponibles</a><a href="../fr/available-addons.html">Modules disponibles</a><a href="../fr/configuration-reference.html">Référence de configuration</a><a href="../fr/contributing.html">Contribuer / Environnement de développement</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#minimal-single-vm-lab">Laboratoire minimal à une seule VM</a></li><li><a href="#rke2--rancher--longhorn-the-hello-world-cluster">RKE2 + Rancher + Longhorn (le cluster « hello world »)</a></li><li><a href="#spreading-a-cluster-across-two-hosts">Répartir un cluster sur deux hôtes</a></li><li><a href="#suse-multi-linux-manager-uyuni-server--a-registered-client">Serveur SUSE Multi-Linux Manager (Uyuni) + un client enregistré</a></li><li><a href="#harvester--suse-virtualization">Harvester / SUSE Virtualization</a></li><li><a href="#reusable-machine-images">Images machine réutilisables</a></li><li><a href="#deploying-a-legacy-image-centos-7">Déployer une image ancienne (CentOS 7)</a></li></ol></aside>
+<main class="doc">
+<h1 id="examples">Exemples</h1>
+<p>Les labs ci-dessous sont écrits intégralement, mais cette installation les fournit aussi sous forme de fichiers et les liste avec leur nombre de VM et de clusters Kubernetes, leurs add-ons et leur propre description&nbsp;:</p>
+<pre><code class="language-shell">setup_lab.py --list-examples          # un bloc par exemple
+setup_lab.py --list-examples --json   # la même liste, en JSON
+</code></pre>
+<p>Ils viennent de deux répertoires&nbsp;: <code>/usr/share/lab_creation/examples</code>, que lab-in-a-box installe et qu'une mise à jour remplace, et <code>/etc/lab_creation/examples</code> (<code>EXAMPLE_LABS_DIR</code> dans <code>lab_creation.cfg</code>), qui est le vôtre. Déposez-y n'importe quelle définition de lab <code>.json</code>, <code>.yaml</code> ou <code>.yml</code> et elle est listée aussi, ici et dans la boîte de dialogue <em>Examples</em> de l'<a href="index.html#web-ui-lab-builder">interface web</a>, marquée comme la vôtre. Un fichier portant le nom d'un exemple fourni le remplace.</p>
+<p>Chacun d'eux peut être construit directement, sans écrire de fichier à vous. La définition est écrite dans un fichier temporaire pour l'exécution puis supprimée, donc rien ne reste&nbsp;; la même option détruit le lab ensuite, car un exemple est un fichier fixe et une adresse qu'il ne nomme pas se déduit du nom du nœud lui-même. Tout le reste se comporte comme avec votre propre fichier, y compris <code>--keep</code>, <code>--debug</code>, <code>--parallel</code> et <code>--cloud-account</code>.</p>
+<pre><code class="language-shell">setup_lab.py --example k3s-rancher.json.template
+destroy_lab.py --example k3s-rancher.json.template
+</code></pre>
+<h3 id="minimal-single-vm-lab">Laboratoire minimal à une seule VM</h3>
+<p>Le plus petit laboratoire possible : une VM, sans Kubernetes :</p>
+<pre><code class="language-jsonc">{
+  &quot;nodes&quot;: {
+    &quot;standalone.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.50&quot; }
+  },
+  &quot;common&quot;: {
+    &quot;SOURCE_IMAGE&quot;: &quot;SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2&quot;,
+    &quot;VM_MEM&quot;: &quot;4096&quot;, &quot;VM_DSK&quot;: &quot;40&quot;, &quot;VM_CPU&quot;: &quot;2&quot;,
+    &quot;mymask&quot;: &quot;24&quot;, &quot;mygw&quot;: &quot;192.168.88.1&quot;, &quot;mydns&quot;: &quot;192.168.88.73&quot;
+  }
+}
+</code></pre>
+<pre><code class="language-shell">setup_lab.py standalone.json
+</code></pre>
+<h3 id="rke2--rancher--longhorn-the-hello-world-cluster">RKE2 + Rancher + Longhorn (le cluster « hello world »)</h3>
+<p>Un cluster à 2 nœuds avec une plateforme de gestion et un stockage distribué ; voir l'exemple complet du <a href="lab-definition-format.html#lab-definition-format">Format de définition du laboratoire</a> ci-dessus.</p>
+<pre><code class="language-shell">setup_lab.py rancher-cluster.json
+# Re-run later, skipping any VM that's already up and reachable:
+setup_lab.py --keep rancher-cluster.json
+</code></pre>
+<h3 id="spreading-a-cluster-across-two-hosts">Répartir un cluster sur deux hôtes</h3>
+<p>Fixez le serveur sur un hyperviseur et laissez les agents se placer automatiquement sur celui des <a href="how-it-works.html#multi-host-labs">hôtes configurés</a> qui a de la place :</p>
+<pre><code class="language-jsonc">{
+  &quot;nodes&quot;: {
+    &quot;srv1.mydemo.lab&quot;:   { &quot;myip&quot;: &quot;192.168.88.10&quot;, &quot;location&quot;: &quot;hv1.mydemo.lab&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
+    &quot;agent1.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.11&quot;, &quot;kcluster&quot;: &quot;prod&quot; },
+    &quot;agent2.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.12&quot;, &quot;kcluster&quot;: &quot;prod&quot; }
+  },
+  &quot;common&quot;: { &quot;SOURCE_IMAGE&quot;: &quot;SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2&quot;, &quot;VM_MEM&quot;: &quot;8192&quot;, &quot;VM_DSK&quot;: &quot;60&quot;, &quot;VM_CPU&quot;: &quot;4&quot; },
+  &quot;kclusters&quot;: { &quot;prod&quot;: { &quot;clu_type&quot;: &quot;rke2&quot;, &quot;clu_rel&quot;: &quot;stable&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot; } }
+}
+</code></pre>
+<h3 id="suse-multi-linux-manager-uyuni-server--a-registered-client">Serveur SUSE Multi-Linux Manager (Uyuni) + un client enregistré</h3>
+<p>Mettez en place un serveur Uyuni avec une clé d'activation, puis enregistrez une deuxième VM auprès de lui comme client Salt ; voir <a href="available-addons.html#available-addons">Modules disponibles</a> pour l'ensemble des fonctions (<code>orgs</code>, RBAC, Content Lifecycle Management, intégration Ansible, etc.) :</p>
+<pre><code class="language-jsonc">{
+  &quot;nodes&quot;: {
+    &quot;uyuni.mydemo.lab&quot;:  { &quot;myip&quot;: &quot;192.168.88.30&quot;, &quot;addons&quot;: [&quot;uyuni&quot;] },
+    &quot;client1.mydemo.lab&quot;: { &quot;myip&quot;: &quot;192.168.88.31&quot;, &quot;addons&quot;: [&quot;client_registration&quot;] }
+  },
+  &quot;common&quot;: { &quot;SOURCE_IMAGE&quot;: &quot;SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2&quot;, &quot;VM_MEM&quot;: &quot;8192&quot;, &quot;VM_DSK&quot;: &quot;60&quot;, &quot;VM_CPU&quot;: &quot;4&quot; },
+  &quot;uyuni&quot;: {
+    &quot;uyuni_admin&quot;: &quot;admin&quot;, &quot;uyuni_password&quot;: &quot;Uyuni12345&quot;,
+    &quot;uyuni_activation_key&quot;: &quot;1-lab-clients&quot;, &quot;uyuni_activation_key_base_channel&quot;: &quot;sle-micro-6.1-pool&quot;
+  },
+  &quot;client_registration&quot;: {
+    &quot;client_registration_server_type&quot;: &quot;uyuni&quot;,
+    &quot;client_registration_server&quot;: &quot;uyuni.mydemo.lab&quot;,
+    &quot;client_registration_activation_key&quot;: &quot;1-lab-clients&quot;
+  }
+}
+</code></pre>
+<h3 id="harvester--suse-virtualization">Harvester / SUSE Virtualization</h3>
+<p>Une entrée <code>kclusters</code> avec <code>clu_type: &quot;harvester&quot;</code> est un cluster Harvester, où que s'exécutent ses nœuds, et s'écrit de la même façon sur un hyperviseur KVM et sur un cloud. Chaque méthode installe la même appliance à partir des mêmes fichiers de version ; elles ne diffèrent que par la façon dont un nœud atteint l'installateur, qui découle de l'endroit où le nœud s'exécute.</p>
+<table>
+<thead>
+<tr><th>Où s'exécutent les nœuds</th><th>Méthode</th><th>Construit par</th></tr>
+</thead>
+<tbody>
+<tr><td>Un hyperviseur KVM</td><td><code>pxe</code>, la valeur par défaut : démarrage réseau, rien n'est préparé sur l'hyperviseur</td><td>une définition de laboratoire, <code>clu_type: &quot;harvester&quot;</code>, ou <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>Un hyperviseur KVM</td><td><code>iso</code> : l'ISO de la version attachée à chaque nœud, sans service PXE ni DHCP</td><td>une définition de laboratoire, <code>clu_type: &quot;harvester&quot;</code>, ou <code>setup_harvester_cluster.py</code></td></tr>
+<tr><td>Tout backend cloud</td><td><code>image</code> : une image Harvester préconstruite que vous fournissez comme <code>SOURCE_IMAGE</code></td><td>une définition de laboratoire, <code>clu_type: &quot;harvester&quot;</code></td></tr>
+<tr><td>Un cluster Kubernetes existant</td><td>le chart Helm de Harvester</td><td>le module <code>harvester</code></td></tr>
+</tbody>
+</table>
+<p><strong>Sur un hyperviseur KVM.</strong> Les nœuds sont des VM de laboratoire ordinaires, avec <code>myip</code>, <code>mymac</code>, <code>VM_MEM</code>/<code>VM_CPU</code>/<code>VM_DSK</code> et <code>location</code> comme tout autre nœud, et l'installateur propre à Harvester y installe l'appliance avec une adresse statique tirée de <code>myip</code>, <code>mymask</code>, <code>mygw</code> et <code>mydns</code> du nœud ; l'interface de gestion est trouvée par l'adresse MAC du nœud, si bien que le nommage des périphériques de l'hyperviseur n'a pas d'importance. <code>harvester_install_method</code> choisit comment : <code>pxe</code> (la valeur par défaut) sert l'installateur par HTTP depuis ce nœud d'automatisation et configure le service PXE en mode proxy sur le réseau propre au laboratoire, de sorte qu'il ne répond qu'aux requêtes PXE sur un pont qu'un vrai serveur DHCP dessert aussi, puis l'installateur de chaque nœud télécharge l'ISO de la version ; <code>iso</code> place l'ISO, le noyau et l'initrd de la version dans <code>ISO_LOC</code> sur l'hyperviseur du nœud et démarre chaque nœud à partir d'eux, ce qui ne demande aucun service PXE ni DHCP mais transfère plus de 8 Go vers l'hyperviseur une fois par version. Chaque fichier est vérifié avec son sha512 publié, et une copie déjà vérifiée n'est jamais retéléchargée. La VIP est <code>harvester_vip</code>, ou une adresse libre du réseau du laboratoire choisie une seule fois. La virtualisation imbriquée (les nœuds de Harvester en tant que VM) sort du cadre du support de SUSE et correspond à ce que veut un laboratoire de test. <code>setup_harvester_cluster.py</code> construit le même cluster à partir de son propre fichier autonome (<code>templates/harvester-cluster.json.example</code>), pour les clusters déjà mis en place de cette façon.</p>
+<p><strong>D'où viennent les fichiers de version.</strong> Par défaut, des versions communautaires de Harvester sur <code>releases.rancher.com</code>. Pour SUSE Virtualization, téléchargez les fichiers de version depuis le SCC, qui n'a pas d'adresse fixe pour eux, et indiquez le répertoire qui les contient comme <code>harvester_image_source</code> : une URL http(s) ou <code>file://</code>, ou un chemin sur le nœud d'automatisation. Les fichiers y sont cherchés sous leurs noms SUSE Virtualization (<code>suse-virtualization-&lt;version&gt;-amd64.iso</code>, etc.), sinon sous ceux de Harvester, et le répertoire doit contenir le fichier <code>.sha512</code> de la version. Un nœud qui démarre par le réseau télécharge lui-même l'ISO (plus de 8 Go) depuis un emplacement http(s), version communautaire comprise, si bien que ce nœud d'automatisation ne garde que le noyau, l'initrd et l'image racine ; cette ISO n'est protégée que par HTTPS, et chaque nœud télécharge sa propre copie. Depuis une URL <code>file://</code> ou un chemin, ce nœud d'automatisation vérifie l'ISO avec le fichier <code>.sha512</code> et la sert, une seule copie pour tous les nœuds.</p>
+<p><strong>Sur un cloud.</strong> Chaque nœud démarre une image Harvester préconstruite que vous fournissez comme <code>SOURCE_IMAGE</code> (SUSE n'en publie aucune ; <a href="https://github.com/jdreinhardt/harvester-on-aws">jdreinhardt/harvester-on-aws</a> explique comment construire une AMI à partir de l'ISO Harvester) et s'installe au premier démarrage à partir de la configuration Harvester que lab-in-a-box lui passe comme user-data.</p>
+<p>Partout, le premier nœud du cluster dans le fichier crée le cluster ; les autres le rejoignent via la VIP du cluster. La version du cluster va dans <code>clu_rel</code>, le même champ que celui d'où toute autre distribution tire sa version, sous forme d'étiquette de version comme <code>v1.9.1</code> ; vide, la version stable la plus récente est installée, et un nom de canal n'est pas accepté. Un cluster sur un hyperviseur KVM :</p>
+<pre><code class="language-json">{
+  &quot;common&quot;: { &quot;mygw&quot;: &quot;192.168.88.1&quot;, &quot;mymask&quot;: &quot;24&quot;, &quot;mydns&quot;: &quot;192.168.88.73&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;VM_MEM&quot;: 36864, &quot;VM_CPU&quot;: 12, &quot;VM_DSK&quot;: 260 },
+  &quot;nodes&quot;: {
+    &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.143&quot; },
+    &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;myip&quot;: &quot;192.168.88.144&quot; }
+  },
+  &quot;kclusters&quot;: {
+    &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.1&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;harvester_vip&quot;: &quot;192.168.88.142&quot;, &quot;harvester_replica_count&quot;: 1 }
+  }
+}
+</code></pre>
+<p>Le même cluster sur AWS, où la virtualisation imbriquée doit aussi être activée :</p>
+<pre><code class="language-json">{
+  &quot;common&quot;: { &quot;backend&quot;: &quot;aws&quot;, &quot;config_method&quot;: &quot;cloud-init&quot;, &quot;VM_MEM&quot;: 65536, &quot;VM_CPU&quot;: 16, &quot;VM_DSK&quot;: 250,
+              &quot;SOURCE_IMAGE&quot;: &quot;ami-0123456789abcdef0&quot;, &quot;cloud_instance_type&quot;: &quot;m8i.4xlarge&quot; },
+  &quot;nodes&quot;: {
+    &quot;harv1.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot; },
+    &quot;harv2.mydemo.lab&quot;: { &quot;kcluster&quot;: &quot;harv&quot;, &quot;harvester_role&quot;: &quot;worker&quot; }
+  },
+  &quot;kclusters&quot;: {
+    &quot;harv&quot;: { &quot;clu_type&quot;: &quot;harvester&quot;, &quot;clu_rel&quot;: &quot;v1.9.0&quot;, &quot;mydomain&quot;: &quot;mydemo.lab&quot;,
+              &quot;harvester_replica_count&quot;: 1 }
+  }
+}
+</code></pre>
+<ul>
+<li><strong>Les nœuds</strong> sur un backend cloud : sur <code>aws</code> cela veut dire un <code>cloud_instance_type</code> prenant en charge la virtualisation imbriquée, activée d'elle-même pour un nœud Harvester (familles M7i/M8i/C7i/R7i/I7i ; voir <a href="configuration-reference.html#compute-backends_1">Backends de calcul</a>) et l'identifiant de l'AMI Harvester comme <code>SOURCE_IMAGE</code>. 250 Gio est le disque minimal de l'AMI.</li>
+<li><strong>Champs du cluster</strong> : <code>harvester_token</code> (partagé par tous les nœuds ; s'il n'est pas défini, un jeton est généré à chaque création du cluster, et <code>--keep</code> reconstruit alors le cluster entier) ; <code>harvester_password</code> (le mot de passe de l'utilisateur <code>rancher</code> de chaque nœud, haché lors de l'installation du nœud ; par défaut : le <code>ROOT_PWD_HASH</code> du laboratoire) ; <code>harvester_vip</code> (par défaut : sur AWS une adresse libre de <code>AWS_SUBNET_ID</code>, enregistrée comme IP privée secondaire sur le nœud créateur ; sur un hyperviseur KVM une adresse libre du réseau du laboratoire) ; <code>harvester_install_method</code> (<code>pxe</code> ou <code>iso</code>, sur un hyperviseur KVM) ; <code>harvester_image_source</code> (le répertoire des fichiers SCC, voir plus haut) ; <code>harvester_mtu</code> (1500 par défaut, identique sur tous les nœuds) ; <code>harvester_replica_count</code> (mettez 1 en dessous de 3 nœuds) ; <code>harvester_device</code> (<code>/dev/nvme0n1p6</code> par défaut, la disposition de l'AMI communautaire, ou <code>/dev/vda</code> sur un hyperviseur KVM) ; <code>harvester_ntp_servers</code> (par défaut, sur AWS le service de temps AWS, 169.254.169.123, sinon le pool NTP de SUSE) ; <code>harvester_config</code> (fusionné en dernier dans la configuration Harvester de chaque nœud) ; <code>harvester_settings</code> (réglages Harvester appliqués une fois le cluster en route). Par nœud : <code>harvester_role</code> (default, management, worker, witness).</li>
+<li><strong>Accès</strong> : les nœuds acceptent la clé SSH du nœud d'automatisation pour l'utilisateur <code>rancher</code> (Harvester bloque le SSH root) et le <code>ROOT_PWD_HASH</code> du laboratoire comme mot de passe. Sur AWS, le groupe de sécurité reçoit 80, 443, 6443 et 9345 ainsi que tout le trafic entre ses propres instances. Quand le cluster est en route, <code>setup_lab.py</code> affiche l'adresse de l'interface (<code>https://&lt;nœud créateur&gt;/</code>) et conserve le kubeconfig dans <code>/etc/lab_creation/harvester-&lt;cluster&gt;.kubeconfig</code>.</li>
+<li><strong>Limites sur AWS</strong> : la VIP reste sur le nœud créateur (AWS ne déplace pas une IP secondaire, il n'y a donc pas de bascule) ; EC2 rejette les trames portant des adresses MAC étrangères, les VM Harvester ne peuvent donc pas utiliser de réseaux VLAN pontés ; les modules ne sont pas encore installés sur un cluster Harvester ; chaque nœud coûte à peu près le prix horaire de son type d'instance plus 250 Gio d'EBS.</li>
+</ul>
+
+<h3 id="reusable-machine-images">Images machine réutilisables</h3>
+<p>Un produit qui prend des heures à installer mérite d'être installé une seule fois. SUSE Multi-Linux Manager est le cas évident, avec plus d'une journée. Donnez à un nœud <code>keep_image</code> et le laboratoire le construira à partir de l'image de ce produit dès qu'il en existe une, et en conservera une quand il n'en existe pas.</p>
+<pre><code class="language-json">"nodes": {
+  &quot;smlm1.mydemo.lab&quot;: { &quot;keep_image&quot;: &quot;smlm&quot;, &quot;keep_image_version&quot;: &quot;5.2&quot;, &quot;addons&quot;: [&quot;smlm&quot;] }
+}
+</code></pre>
+<p>La première exécution installe le produit comme d'habitude puis, une fois terminés les modules du nœud, son adhésion au cluster et ses <code>post_commands</code>, demande au cloud une image du disque de ce nœud. Chaque exécution suivante trouve cette image et part d'elle : l'installation a lieu une fois et non chaque fois. Les deux champs sont aussi acceptés dans <code>common</code>, pour un laboratoire dont tous les nœuds portent le même produit ; un nœud qui indique son propre <code>keep_image</code> n'hérite pas de la version de <code>common</code>, ce qui donnerait à l'image le nom d'un produit avec la version d'un autre.</p>
+<p>L'image s'appelle <code>lab-in-a-box-&lt;produit&gt;-&lt;version&gt;</code>, ce qui permet à un laboratoire ultérieur de la trouver, et elle est étiquetée comme appartenant à ce projet là où le fournisseur le permet. Une deuxième exécution n'ajoute rien et ne fait rien : l'image est déjà là, le nœud est donc construit à partir d'elle et n'est jamais capturé de nouveau. Un backend qui ne peut pas conserver d'images avertit et réinstalle le produit au lieu de faire échouer l'exécution.</p>
+<p>Il y a deux voies vers une image, et le produit décide laquelle s'applique. <strong>Capturer</strong> est la voie par défaut et fonctionne sur tous les backends cloud : la VM est créée à partir d'une image de système d'exploitation ordinaire, l'installation lente se déroule une fois, et le cloud fait une image du résultat. Rien n'est téléversé et rien n'est converti. <strong>Importer</strong> concerne un produit qui ne peut pas s'installer sur un système d'exploitation en marche, comme une appliance que son propre installateur écrit sur un disque : le disque est construit hors du cloud puis enregistré là. Tous les fournisseurs ne le permettent pas, donc chaque backend le déclare.</p>
+<table>
+<thead>
+<tr><th>Backend</th><th>Capturer une VM</th><th>Importer un disque</th></tr>
+</thead>
+<tbody>
+<tr><td>aws, gcp, alibaba, scaleway, upcloud, exoscale</td><td>oui</td><td>oui</td></tr>
+<tr><td>hetzner, ovhcloud</td><td>oui</td><td><strong>non</strong> : l'API d'aucun des deux n'a l'opération</td></tr>
+<tr><td>libvirt, harvester</td><td>non</td><td>non</td></tr>
+</tbody>
+</table>
+<p><code>lab_image.py</code> fait la même chose à la main contre le backend d'un laboratoire donné : <code>find</code> affiche l'image d'un produit s'il en existe une, <code>capture</code> fait une image d'un nœud tel qu'il est, et <code>import</code> enregistre un disque que le fournisseur lit depuis un stockage objet ou une URL. La capture arrête ou redémarre la VM là où le fournisseur l'exige, sur GCP en l'arrêtant puis en la redémarrant, car une image prise d'un disque en cours d'utilisation peut devoir se réparer au premier démarrage.</p>
+
+<h3 id="deploying-a-legacy-image-centos-7">Déployer une image ancienne (CentOS 7)</h3>
+<p>CentOS 7 (et les autres images <code>.qcow2</code> aussi anciennes) n'intègre ni Ignition/Combustion ni
+cloud-init ; <code>config_method</code> doit donc être <code>virt_customize</code> (voir
+<a href="how-it-works.html#vm-provisioning">Provisionnement des VM</a>), qui modifie directement le système de fichiers du qcow2 au lieu de s'appuyer
+sur un agent dans l'invité. Deux autres surcharges comptent pour une image aussi ancienne :</p>
+<ul>
+<li><code>VM_BOOT: "bios"</code> : le GRUB de CentOS 7 attend un BIOS classique, pas l'UEFI par défaut de ce projet.</li>
+<li><code>VM_MACHINE: "pc"</code> : fonctionne avec une image GenericCloud de CentOS 7 de 2015 (noyau
+  <code>3.10.0-229</code>). Démarrée avec le type de machine par défaut de virt-install (actuellement <code>q35</code>), elle reste
+  bloquée dans un shell d'urgence dracut (<code>Not all disks have been found</code>) : son disque racine virtio-blk
+  n'apparaît jamais à temps avec la topologie PCIe de Q35. Le même disque démarre sans problème
+  avec l'ancien chipset i440fx (<code>"pc"</code>). C'est une incompatibilité entre chipset et noyau ancien, rien
+  de propre à ce projet : la même surcharge s'applique à tout invité suffisamment ancien.</li>
+</ul>
+<pre><code class="language-jsonc">{
+  &quot;nodes&quot;: {
+    &quot;legacy1.mydemo.lab&quot;: {
+      &quot;myip&quot;: &quot;192.168.88.120&quot;,
+      &quot;config_method&quot;: &quot;virt_customize&quot;,
+      &quot;SOURCE_IMAGE&quot;: &quot;CentOS-7-x86_64-GenericCloud-20150628_01.qcow2&quot;,
+      &quot;VM_BOOT&quot;: &quot;bios&quot;,
+      &quot;VM_MACHINE&quot;: &quot;pc&quot;
+    }
+  },
+  &quot;common&quot;: { &quot;VM_MEM&quot;: &quot;2048&quot;, &quot;VM_DSK&quot;: &quot;30&quot;, &quot;VM_CPU&quot;: &quot;1&quot;, &quot;VM_ROOT_PASS&quot;: &quot;12345678&quot; }
+}
+</code></pre>
+<pre><code class="language-shell">setup_lab.py legacy.json
+</code></pre>
+<p><code>VM_ROOT_PASS</code> (dans <code>common</code> ou par nœud) définit le mot de passe root que <code>virt_customize</code> inscrit
+directement dans l'image ; omettez-le pour réutiliser <code>ROOT_PWD_HASH</code> de <code>lab_creation.cfg</code>, la même
+solution de repli que cloud-init et Ignition.</p>
+<p>D'autres distributions (AlmaLinux, Debian, Rocky Linux, Alibaba Cloud Linux et une tentative documentée,
+encore infructueuse, avec Raspberry Pi OS) se trouvent dans <strong><a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/blob/main/EXAMPLES.md">EXAMPLES.md</a></strong>, à part
+pour que cette section ne grossisse pas sans fin.</p>
+<p align="right"><a href="#top">↑ retour en haut</a></p>
+
+<hr />
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? 'Light' : 'Dark';
+    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>

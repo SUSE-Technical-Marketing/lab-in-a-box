@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Available addons · lab-in-a-box</title>
+<meta name="description" content="Addons are referenced by name in the addons array of a kcluster or node. The corresponding install_&lt;name&gt; script must be on PATH.">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/available-addons.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/available-addons.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/available-addons.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/available-addons.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/available-addons.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/available-addons.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/available-addons.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/available-addons.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/available-addons.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/available-addons.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="Available addons · lab-in-a-box">
+<meta property="og:description" content="Addons are referenced by name in the addons array of a kcluster or node. The corresponding install_&lt;name&gt; script must be on PATH.">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/available-addons.html">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta property="og:image:alt" content="lab-in-a-box logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Available addons · lab-in-a-box">
+<meta name="twitter:description" content="Addons are referenced by name in the addons array of a kcluster or node. The corresponding install_&lt;name&gt; script must be on PATH.">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle {
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
+.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--topic { padding-top: 40px; }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { margin: 0 auto; }
+}
+@media (max-width: 760px) {
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="Language"><a href="available-addons.html" lang="en" hreflang="en" aria-current="page">English</a><a href="ar/available-addons.html" lang="ar" hreflang="ar">العربية</a><a href="de/available-addons.html" lang="de" hreflang="de">Deutsch</a><a href="es/available-addons.html" lang="es" hreflang="es">Español</a><a href="fr/available-addons.html" lang="fr" hreflang="fr">Français</a><a href="ja/available-addons.html" lang="ja" hreflang="ja">日本語</a><a href="pt-BR/available-addons.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="zh-CN/available-addons.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+</header>
+<nav class="tabs" aria-label="Documentation"><a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="how-it-works.html">How it works</a><a href="quick-start.html">Quick Start</a><a href="lab-definition-format.html">Lab definition format</a><a href="examples.html">Examples</a><a href="step-by-step-walkthroughs.html">Step-by-Step Walkthroughs</a><a href="available-commands.html">Available commands</a><a href="available-addons.html" aria-current="page">Available addons</a><a href="configuration-reference.html">Configuration reference</a><a href="contributing.html">Contributing / Developer setup</a><a href="webui.html">Web UI Guide</a><a href="addons.html">Add-on Guide</a><a href="lab-builder/">🚀 Try Lab Builder</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#add-on-version-matrix">Add-on version matrix</a></li></ol></aside>
+<main class="doc">
+<h1 id="available-addons">Available addons</h1>
+<p>Addons are referenced by name in the <code>addons</code> array of a kcluster or node. The corresponding <code>install_&lt;name&gt;</code> script must be on <code>PATH</code>.</p>
+<p>An addon that can run either way follows where the lab lists it: in a kcluster's <code>addons</code> it is a Kubernetes workload on that kcluster, in a node's own <code>addons</code> a podman container on that node, reached at the node's own name and the port its <code>&lt;addon&gt;_port</code> field sets. Its <code>&lt;addon&gt;_deployment</code> field (<code>kubernetes</code> or <code>podman</code>) overrides that.</p>
+<p><sub>Jump to: <a href="#addons-k8s">Kubernetes &amp; GitOps</a> · <a href="#addons-security">Security &amp; compliance</a> · <a href="#addons-smlm">SUSE Multi-Linux Manager / Uyuni</a> · <a href="#addons-storage">Storage &amp; databases</a> · <a href="#addons-collaboration">Collaboration &amp; file sharing</a> · <a href="#addons-cicd">CI/CD &amp; tooling</a> · <a href="#addons-ai">AI / ML</a> · <a href="#addons-virt">Virtualization</a> · <a href="#addons-desktop">Desktop</a> · <a href="#addons-demos">Demo applications</a> · <a href="#addons-games">Games</a></sub></p>
+<p><a id="addons-k8s"></a></p>
+<details open>
+<summary><strong>Kubernetes platform &amp; GitOps</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://www.rancher.com/"><code>rancher</code></a></td>
+<td>SUSE Rancher Prime Kubernetes management platform. The install completes Rancher's own first login and sets its server URL, without which nothing can be imported into it, and <code>rancher_import_clusters</code> imports the clusters the lab names, or <code>"all"</code> for every other kcluster of the same lab, which needs nothing else named: another kcluster of the same lab, or an existing cluster reached through a given host</td>
+</tr>
+<tr>
+<td><a href="https://github.com/rancher/local-path-provisioner"><code>local_path</code></a></td>
+<td>local-path-provisioner from Rancher: a default StorageClass whose volumes are directories on the node the pod runs on. Light alternative to <code>longhorn</code> where replication is not needed; a kcluster names either one in <code>clu_storage</code></td>
+</tr>
+<tr>
+<td><a href="https://longhorn.io/"><code>longhorn</code></a></td>
+<td>SUSE Longhorn distributed block storage — from its upstream chart by default, or as SUSE Storage from the SUSE Application Collection with <code>lh_source: "appcollection"</code> (which needs an Application Collection account)</td>
+</tr>
+<tr>
+<td><a href="https://goharbor.io/"><code>harbor</code></a></td>
+<td>Container registry</td>
+</tr>
+<tr>
+<td><a href="https://argo-cd.readthedocs.io/"><code>argocd</code></a></td>
+<td>Argo CD GitOps controller</td>
+</tr>
+<tr>
+<td><a href="https://fleet.rancher.io/"><code>fleet</code></a></td>
+<td>Fleet continuous delivery in Rancher: cluster groups, cluster labels and GitRepo resources, including the documented rancher/fleet-examples repo. Configures the Fleet that ships with Rancher rather than installing it</td>
+</tr>
+<tr>
+<td><a href="https://www.kubewarden.io/"><code>kubewarden</code></a></td>
+<td>Kubernetes policy engine</td>
+</tr>
+<tr>
+<td><a href="https://istio.io/"><code>istio</code></a></td>
+<td>Service mesh</td>
+</tr>
+<tr>
+<td><a href="https://linkerd.io/"><code>linkerd</code></a></td>
+<td>Service mesh</td>
+</tr>
+<tr>
+<td><a href="https://traefik.io/"><code>traefik</code></a></td>
+<td>Ingress controller</td>
+</tr>
+<tr>
+<td><a href="https://nginx.org/"><code>nginx</code></a></td>
+<td>Ingress controller / reverse proxy</td>
+</tr>
+<tr>
+<td><a href="https://coredns.io/"><code>coredns</code></a></td>
+<td>Cluster DNS</td>
+</tr>
+<tr>
+<td><a href="https://fluid-cloudnative.github.io/"><code>fluid</code></a></td>
+<td>Data orchestration/caching for cloud-native workloads</td>
+</tr>
+<tr>
+<td><a href="https://www.suse.com/products/suse-observability/"><code>suse_observability</code></a></td>
+<td>SUSE Observability (StackState-based metrics/traces/topology)</td>
+</tr>
+<tr>
+<td><a href="https://agones.dev/"><code>agones</code></a></td>
+<td>Dedicated game-server hosting/scaling (agones.dev)</td>
+</tr>
+<tr>
+<td><code>kubectl_apply</code></td>
+<td>Applies one or more Kubernetes manifests (a local file, an http(s) or nfs:// URL, or inline YAML/JSON) to a kcluster via <code>kubectl apply</code> — a generic escape hatch for one-off resources that don't warrant their own addon</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-security"></a></p>
+<details open>
+<summary><strong>Security &amp; compliance</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://open-docs.neuvector.com/"><code>neuvector</code></a></td>
+<td>SUSE NeuVector container security platform</td>
+</tr>
+<tr>
+<td><a href="https://open-docs.neuvector.com/testing/testing"><code>nv_testing</code></a></td>
+<td>NeuVector security testing workloads (nginx/node/redis pods)</td>
+</tr>
+<tr>
+<td><a href="https://open-docs.neuvector.com/"><code>nv-demo-helm</code></a></td>
+<td>NeuVector Helm-based demo workloads</td>
+</tr>
+<tr>
+<td><a href="https://github.com/rancher/compliance-operator"><code>complianceascode</code></a></td>
+<td>Rancher's compliance operator: CIS benchmark scans of the RKE2/K3s cluster</td>
+</tr>
+<tr>
+<td><a href="https://github.com/gitleaks/gitleaks"><code>gitleaks</code></a></td>
+<td>Gitleaks secret scanning: a podman container over a directory, or a Kubernetes CronJob over your repositories</td>
+</tr>
+<tr>
+<td><a href="https://github.com/betterleaks/betterleaks"><code>betterleaks</code></a></td>
+<td>Betterleaks secret scanning, the scanner the Gitleaks maintainers now develop: a podman container over a directory, or a Kubernetes CronJob over your repositories</td>
+</tr>
+<tr>
+<td><a href="https://www.keycloak.org/"><code>keycloak</code></a></td>
+<td>Identity and access management</td>
+</tr>
+<tr>
+<td><a href="https://kagent.dev/"><code>kagent</code></a></td>
+<td>Framework for AI agents on Kubernetes, with a web UI; model from OpenAI, Anthropic, Gemini, Azure OpenAI or Ollama</td>
+</tr>
+<tr>
+<td><code>insecure_app</code></td>
+<td>Intentionally vulnerable web application (demo/training)</td>
+</tr>
+<tr>
+<td><a href="https://struts.apache.org/"><code>struts_demo</code></a></td>
+<td>Apache Struts2 vulnerable demo application (CVE-2017-5638)</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-smlm"></a></p>
+<details open>
+<summary><strong>SUSE Multi-Linux Manager / Uyuni</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://www.uyuni-project.org/"><code>uyuni</code></a></td>
+<td>Uyuni server (upstream): activation keys, orgs, RBAC, Content Lifecycle Management, Ansible integration, SCAP/CVE auditing, dev/QA/prod environment topology — see <code>install_uyuni --schema</code> for the full field list. It has every feature of <code>smlm</code>'s podman deployment, under the <code>uyuni_</code> prefix. It also creates channels for clients that need no SCC with <code>spacewalk-common-channels</code> (<code>uyuni_common_channels</code>), and an activation key can read its child channels from the server (<code>uyuni_activation_key_auto_child_channels</code>).</td>
+</tr>
+<tr>
+<td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm</code></a></td>
+<td>SUSE Multi-Linux Manager server — the same feature set as <code>uyuni</code>, deployed with Helm on Kubernetes or, with <code>smlm_deployment: "podman"</code>, by <code>mgradm</code> directly on a host or VM. It can also autoinstall SUSE Linux 16 and openSUSE Leap 16: <code>smlm_kickstart_profiles</code> entries with <code>agama_profile</code> serve an Agama JSON profile, and <code>smlm_distributions</code> entries with <code>iso_url</code> import the install tree from an ISO Both it and <code>uyuni</code> also install your own Salt states and formulas: <code>smlm_salt_states</code>/<code>uyuni_salt_states</code> entries put a tarball, a single <code>.sls</code> or a Salt-formula RPM in the server's persistent <code>/srv/salt</code> (an RPM is unpacked, never installed, because <code>/usr/share/salt-formulas</code> does not survive a server upgrade). Both also run OpenSCAP audits (<code>smlm_scap_content</code>, <code>smlm_scap_policies</code>, <code>smlm_scap_scans</code>): SCAP content from a pinned ComplianceAsCode release or your own URLs, policies and scans through the API of SUSE Multi-Linux Manager 5.2 and later, and the legacy <code>xccdf_path</code> scans on older servers.</td>
+</tr>
+<tr>
+<td><a href="https://www.suse.com/products/multi-linux-manager/"><code>smlm_proxy</code></a></td>
+<td>SMLM proxy</td>
+</tr>
+<tr>
+<td><code>client_registration</code></td>
+<td>Register any VM as a Salt client of an existing <code>uyuni</code>/<code>smlm</code> server (activation key bootstrap + salt-key acceptance)</td>
+</tr>
+<tr>
+<td><a href="https://documentation.suse.com/multi-linux-manager/5.1/en/docs/administration/ansible-setup-control-node.html"><code>ansible_control_node</code></a></td>
+<td>Provisions a real Ansible control node: installs <code>ansible-core</code>, pushes example playbooks + a dynamic inventory script that queries <code>uyuni</code>/<code>smlm</code>'s own system list, sets up SSH access to the rest of the lab. Pairs with <code>uyuni</code>/<code>smlm</code>'s own <code>*_ansible_control_nodes</code> field, which enables the server-side "Ansible Control Node" entitlement</td>
+</tr>
+<tr>
+<td><code>ansible_playbook</code></td>
+<td>Pushes and runs an arbitrary Ansible playbook (a local file, an http(s) or nfs:// URL, or inline YAML) against an already-provisioned <code>ansible_control_node</code>, using its own dynamic inventory</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-storage"></a></p>
+<details open>
+<summary><strong>Storage &amp; databases</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://mariadb.org/"><code>mariadb</code></a></td>
+<td>MariaDB database — Kubernetes (Helm-less manifest) or installed natively on the OS; the OS-native path (<code>libs/db_common.py</code>) is also reused directly by other addons (<code>nextcloud</code>, <code>seafile</code>) that need a companion database on the same host</td>
+</tr>
+<tr>
+<td><a href="https://www.postgresql.org/"><code>postgresql</code></a></td>
+<td>PostgreSQL database — Kubernetes (Helm) or installed natively on the OS; the OS-native path (<code>libs/db_common.py</code>) is also reused directly by other addons (e.g. <code>nextcloud</code>) that need a companion database on the same host</td>
+</tr>
+<tr>
+<td><a href="https://www.openldap.org/"><code>openldap</code></a></td>
+<td>OpenLDAP directory service</td>
+</tr>
+<tr>
+<td><a href="https://www.port389.org/"><code>ds389</code></a></td>
+<td>389 Directory Server (LDAP)</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-collaboration"></a></p>
+<details open>
+<summary><strong>Collaboration &amp; file sharing</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://nextcloud.com/"><code>nextcloud</code></a></td>
+<td>Nextcloud — standalone podman containers (no Kubernetes, the only mode that supports airgapped app installs) by default, or the real community Helm chart on a Kubernetes cluster; optional Talk/Groupware/Flow/Assistant apps and ONLYOFFICE/Euro-Office/Collabora document-editing integration</td>
+</tr>
+<tr>
+<td><a href="https://www.seafile.com/"><code>seafile</code></a></td>
+<td>Seafile — standalone podman containers (no Kubernetes) by default, or the real official Helm chart on a Kubernetes cluster</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-cicd"></a></p>
+<details open>
+<summary><strong>CI/CD &amp; developer tooling</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://www.jenkins.io/"><code>jenkins</code></a></td>
+<td>Jenkins CI</td>
+</tr>
+<tr>
+<td><a href="https://about.gitlab.com/"><code>gitlab</code></a></td>
+<td>GitLab — standalone Omnibus podman container (no Kubernetes) by default, or the real official Helm chart on a Kubernetes cluster</td>
+</tr>
+<tr>
+<td><a href="https://forgejo.org/"><code>forgejo</code></a></td>
+<td>Forgejo self-hosted Git forge (repositories, issues, pull requests), on SQLite or an external PostgreSQL, with an optional Forgejo Actions runner in podman mode. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://apps.rancher.io/"><code>appcollection</code></a></td>
+<td>SUSE Application Collection — logs Helm in, and by default also requires Rancher on the same kcluster and registers the Collection as a real Rancher ClusterRepo (Apps &amp; Marketplace UI), retrying automatically if Rancher hasn't started yet (<code>appcollection_standalone: true</code> skips both, Helm CLI only, no Rancher dependency). The <code>rancher</code> addon's own <code>rancher_install_appcollection</code> can also trigger this with no separate <code>appcollection</code> addon entry at all.</td>
+</tr>
+<tr>
+<td><a href="https://www.stackstate.com/"><code>stackpack</code></a></td>
+<td>StackState monitoring integration</td>
+</tr>
+<tr>
+<td><a href="https://www.trento-project.io/"><code>trento</code></a></td>
+<td>SAP infrastructure monitoring</td>
+</tr>
+<tr>
+<td><a href="https://prometheus.io/"><code>prometheus</code></a></td>
+<td>Standalone Prometheus server (podman container, no Kubernetes) — scrapes an <code>smlm</code>/<code>uyuni</code> server's own bundled exporters (<code>smlm_monitoring_enabled</code>) or any custom <code>prometheus_scrape_configs</code> targets</td>
+</tr>
+<tr>
+<td><a href="https://grafana.com/"><code>grafana</code></a></td>
+<td>Standalone Grafana server (podman container, no Kubernetes) — auto-provisions a Prometheus datasource and, optionally, the real Grafana Labs community dashboard for an <code>smlm</code>/<code>uyuni</code> server's own exporters</td>
+</tr>
+<tr>
+<td><code>run_command</code></td>
+<td>Runs one or more shell commands, in order, on the target node — or a whole script fetched from a local file, an http(s) or nfs:// URL — a generic escape hatch for a one-off provisioning step that doesn't warrant its own addon</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-ai"></a></p>
+<details open>
+<summary><strong>AI / ML</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://ollama.com/"><code>ollama</code></a></td>
+<td>Local LLM runtime. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://docs.vllm.ai/"><code>vllm</code></a></td>
+<td>OpenAI-compatible LLM serving engine, for GPU nodes</td>
+</tr>
+<tr>
+<td><a href="https://github.com/open-webui/mcpo"><code>mcpo</code></a></td>
+<td>Serves MCP servers as OpenAPI tool endpoints. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://studio.ai21.com"><code>ai21</code></a></td>
+<td>AI21 API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://cloud.cerebras.ai"><code>cerebras</code></a></td>
+<td>Cerebras API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://dashboard.cohere.com"><code>cohere</code></a></td>
+<td>Cohere API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://dashscope.console.aliyun.com"><code>dashscope</code></a></td>
+<td>Alibaba Cloud DashScope API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://deepinfra.com/dash/api_keys"><code>deepinfra</code></a></td>
+<td>DeepInfra API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://console.bce.baidu.com"><code>ernie</code></a></td>
+<td>Baidu ERNIE API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://fireworks.ai"><code>fireworks</code></a></td>
+<td>Fireworks AI API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://console.groq.com"><code>groq</code></a></td>
+<td>Groq API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://huggingface.co/settings/tokens"><code>huggingface</code></a></td>
+<td>Hugging Face Inference API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://app.hyperbolic.xyz"><code>hyperbolic</code></a></td>
+<td>Hyperbolic API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://jina.ai"><code>jina</code></a></td>
+<td>Jina AI embeddings API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://studio.nebius.com"><code>nebius</code></a></td>
+<td>Nebius AI Studio API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://novita.ai"><code>novita</code></a></td>
+<td>Novita AI API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://openrouter.ai/keys"><code>openrouter</code></a></td>
+<td>OpenRouter API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://www.perplexity.ai/settings/api"><code>perplexity</code></a></td>
+<td>Perplexity API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://replicate.com/account/api-tokens"><code>replicate</code></a></td>
+<td>Replicate API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://cloud.sambanova.ai"><code>sambanova</code></a></td>
+<td>SambaNova Cloud API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://api.together.ai"><code>together</code></a></td>
+<td>Together AI API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://dash.voyageai.com"><code>voyage</code></a></td>
+<td>Voyage AI embeddings API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://console.x.ai"><code>xai</code></a></td>
+<td>xAI Grok API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://z.ai"><code>zai</code></a></td>
+<td>Z.ai GLM API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://www.deepseek.com/"><code>deepseek</code></a></td>
+<td>DeepSeek model, served via Ollama. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://www.swiss-ai.org/apertus"><code>apertus</code></a></td>
+<td>Apertus (Swiss AI Initiative) model, served via Ollama. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://ai.google.dev/gemini-api"><code>gemini</code></a></td>
+<td>Google Gemini API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://www.anthropic.com/"><code>anthropic</code></a></td>
+<td>Anthropic Claude API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://www.anthropic.com/claude-code"><code>anthropic_tools</code></a></td>
+<td>Installs Anthropic's own client tooling on the node: the Claude Code CLI, the Claude Agent SDK, the Anthropic API SDK and the <code>ant</code> CLI, selected in <code>anthropic_tools_components</code>. <code>anthropic_tools_install_method</code> <code>native</code> runs Anthropic's own installer, which is per-user and auto-updating; <code>package</code> installs the signed <code>claude-code</code> package machine-wide from Anthropic's repository. Credentials are optional: whoever uses the CLI normally logs it in themselves. Unrelated to the <code>anthropic</code> addon above, which is a proxy in front of the API</td>
+</tr>
+<tr>
+<td><a href="https://github.com/Antseed/antseed"><code>antseed</code></a></td>
+<td>Antseed: a peer-to-peer AI inference marketplace on a node — the buyer proxy any tool can use as its base URL, or the seller side, plus Antseed Desktop</td>
+</tr>
+<tr>
+<td><a href="https://buffer.com/"><code>buffer</code></a></td>
+<td>Buffer (buffer.com) for a node's coding agents: its remote MCP server registered with the agents the lab names, and its API key on the node for whatever calls the API directly. Nothing is self-hosted, because Buffer publishes no self-hosted edition. Its tools can create, edit and delete real posts, so no agent is connected unless <code>buffer_agents</code> names one</td>
+</tr>
+<tr>
+<td><a href="https://openai.com/"><code>openai</code></a></td>
+<td>OpenAI API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://www.moonshot.ai/"><code>kimi</code></a></td>
+<td>Moonshot AI Kimi API proxy (LiteLLM). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://openwebui.com/"><code>open_webui</code></a></td>
+<td>Chat frontend for Ollama / OpenAI-compatible endpoints. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://searxng.org/"><code>searxng</code></a></td>
+<td>Self-hosted metasearch engine; the web-search backend of the open_webui addon</td>
+</tr>
+<tr>
+<td><a href="https://github.com/NousResearch/hermes-agent"><code>hermes</code></a></td>
+<td>Hermes Agent — Nous Research's self-improving personal AI agent (Telegram/Discord/Slack bot + web dashboard). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://github.com/NVIDIA/OpenShell"><code>openshell</code></a></td>
+<td>OpenShell — NVIDIA's private runtime that keeps fleets of autonomous AI agents in policy-checked sandboxes. <code>openshell_mode: "kubernetes"</code> (the default) installs the gateway and supervisor on the kcluster from the OCI Helm chart; <code>"host"</code> runs the upstream installer on every node listing <code>openshell</code> in its own <code>addons[]</code>, giving that node the <code>openshell</code> CLI and a local gateway with no Kubernetes involved</td>
+</tr>
+<tr>
+<td><a href="https://www.suse.com/solutions/artificial-intelligence/"><code>suse_ai</code></a></td>
+<td>SUSE's own Ollama + Open WebUI + Milvus AI stack</td>
+</tr>
+<tr>
+<td><a href="https://milvus.io/"><code>milvus</code></a></td>
+<td>Milvus vector database (RAG/embedding search)</td>
+</tr>
+<tr>
+<td><a href="https://ntfy.sh/"><code>ntfy</code></a></td>
+<td>ntfy push-notification server (phones and desktops, over plain HTTP); the lab's odysseus adds it as its ntfy integration. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://github.com/odysseus-dev/odysseus"><code>odysseus</code></a></td>
+<td>Odysseus self-hosted AI workspace (chat, research, memory, notes), wired to the lab's own ollama, searxng and chromadb, and registers the lab's ntfy as its ntfy integration. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://www.trychroma.com/"><code>chromadb</code></a></td>
+<td>Chroma vector database (RAG/embedding search), the one Odysseus uses. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://qdrant.tech/"><code>qdrant</code></a></td>
+<td>Qdrant vector database (RAG/embedding search). On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://weaviate.io/"><code>weaviate</code></a></td>
+<td>Weaviate vector database (RAG/embedding search)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/NVIDIA/gpu-operator"><code>gpu_operator</code></a></td>
+<td>NVIDIA GPU Operator (GPU scheduling for AI workloads)</td>
+</tr>
+<tr>
+<td><a href="https://qwenlm.github.io/"><code>qwen</code></a></td>
+<td>Qwen2.5 model, served via Ollama. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://mistral.ai/"><code>mistral</code></a></td>
+<td>Mistral model, served via Ollama. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://github.com/meta-llama/codellama"><code>codellama</code></a></td>
+<td>Code Llama model, served via Ollama. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://github.com/bigcode-project/starcoder2"><code>starcoder2</code></a></td>
+<td>StarCoder2 model, served via Ollama. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-virt"></a></p>
+<details open>
+<summary><strong>Virtualization</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://harvesterhci.io/"><code>harvester</code></a></td>
+<td>SUSE Virtualization (Harvester/KubeVirt) node provisioning</td>
+</tr>
+<tr>
+<td><a href="https://github.com/avaleror/rodeo-cli"><code>rodeo_cli</code></a></td>
+<td>Installs rodeo-cli, a Terraform-style CLI that deploys nested KVM labs (Harvester HCI, Rancher Prime, or both), ready to use on the target node — rodeo-cli's own plan/secrets files are not this addon's concern. Its Rodeo Builder (port 8678) answers to the node's FQDN and to the address it resolves to (its public IP on a cloud node); list any other name clients use in <code>rodeo_cli_builder_allow</code>. The installer's own options are add-on fields: <code>rodeo_cli_ref</code>, <code>rodeo_cli_repo_url</code>, <code>rodeo_cli_dir</code>, <code>rodeo_cli_mode</code> (<code>kvm-host</code> or <code>control-plane</code>, which needs no <code>/dev/kvm</code>), <code>rodeo_cli_builder</code> and <code>rodeo_cli_builder_host</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box"><code>lab_in_a_box</code></a></td>
+<td>Installs lab-in-a-box itself on the target node — non-destructive by default (installs git+python, clones the repo), with an option to also build a nested KVM hypervisor/automation node unattended</td>
+</tr>
+</tbody>
+</table>
+
+</details>
+
+<p><a id="addons-desktop"></a></p>
+<details open>
+<summary><strong>Desktop</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://xfce.org/"><code>xfce</code></a></td>
+<td>A working XFCE desktop on a lab node, installed from the node's own distribution packages. <code>xfce_access</code> chooses how it is reached: <code>console</code> (the default) serves nothing over the network and is seen on the node's own display, <code>xrdp</code> serves it over RDP, <code>vnc</code> serves the console display over VNC with x11vnc. Which packages each distribution ships is <code>libs/desktop_common.py</code>'s <code>DESKTOPS</code> table, so another desktop environment is an entry there rather than another addon</td>
+</tr>
+</tbody>
+</table>
+</details>
+
+<p><a id="addons-demos"></a></p>
+<details open>
+<summary><strong>Demo applications</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://wordpress.org/"><code>wordpress</code></a></td>
+<td>WordPress + MySQL demo application</td>
+</tr>
+<tr>
+<td><a href="https://www.fluentd.org/"><code>fluentd</code></a></td>
+<td>Log aggregation</td>
+</tr>
+<tr>
+<td><a href="https://www.list.org/"><code>mailman</code></a></td>
+<td>GNU Mailman 3 mailing-list management + web interface</td>
+</tr>
+<tr>
+<td><a href="https://www.mediagoblin.org/"><code>mediagoblin</code></a></td>
+<td>GNU MediaGoblin federated media-publishing platform</td>
+</tr>
+<tr>
+<td><a href="https://gitlab.com/NalaGinrut/colt"><code>colt</code></a></td>
+<td>Colt, a git-backed blog engine on GNU Artanis</td>
+</tr>
+<tr>
+<td><a href="https://codeberg.org/jjba23/wikimusic"><code>wikimusic</code></a></td>
+<td>WikiMusic, a musical-knowledge CMS on GNU Artanis</td>
+</tr>
+<tr>
+<td><a href="https://www.home-assistant.io/"><code>home_assistant</code></a></td>
+<td>Home Assistant home-automation platform</td>
+</tr>
+<tr>
+<td><a href="https://github.com/heygen-com/hyperframes"><code>hyperframes</code></a></td>
+<td>HyperFrames: HeyGen's open-source HTML-to-MP4 video framework on a node, connected to Claude Code, the Copilot CLI, the Gemini CLI, Codex, Cursor or OpenCode</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LibreTranslate/LibreTranslate"><code>libretranslate</code></a></td>
+<td>LibreTranslate: a self-hosted translation API, loading the languages you select or all 49 of them</td>
+</tr>
+<tr>
+<td><a href="https://github.com/jamiepine/voicebox"><code>voicebox</code></a></td>
+<td>Voicebox: local voice cloning, text to speech and transcription, its server and web interface as a podman container built on the node from the release's own Dockerfile (CPU or AMD ROCm), and its desktop app built from source on a node with a desktop, or both</td>
+</tr>
+<tr>
+<td><a href="https://github.com/debpalash/VoiceStudio"><code>voicestudio</code></a></td>
+<td>VoiceStudio: fully local voice cloning, dubbing, dictation and transcription, with an API, a web UI and an MCP endpoint on one port</td>
+</tr>
+</tbody>
+</table>
+
+</details>
+
+<p><a id="addons-games"></a></p>
+<details open>
+<summary><strong>Games</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Addon name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/Alzter/SuperTux-Classic"><code>supertux_classic</code></a></td>
+<td>SuperTux Classic, a self-hosted open-source Godot platformer</td>
+</tr>
+<tr>
+<td><a href="https://github.com/edisgreat/skynet-simulator"><code>skynet_simulator</code></a></td>
+<td>Skynet Simulator, a self-hosted open-source browser puzzle/idle game. On a kcluster or, listed on a node, as a podman container</td>
+</tr>
+<tr>
+<td><a href="https://github.com/leandrodreamer/BeepSaber"><code>open_saber</code></a></td>
+<td>Open Saber, a self-hosted open-source rhythm/block-cutting game</td>
+</tr>
+</tbody>
+</table>
+
+</details>
+
+<p>To add a new addon: create an executable <code>scripts/install_&lt;name&gt;</code> in any language, with or without a file extension (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, a compiled binary), add templates under <code>templates/addons/&lt;name&gt;/</code> if needed, and reference <code>"&lt;name&gt;"</code> in the <code>addons</code> array of your JSON. <code>install_automation_node_scripts.sh</code> deploys it as <code>/usr/local/bin/install_&lt;name&gt;</code>, and <code>setup_lab.py</code> and the web UI use it only through its command-line contract:</p>
+<ul>
+<li><code>install_&lt;name&gt; --schema json</code> prints its schema as JSON, including a <code>capabilities</code> object (<code>targets</code>, <code>layers</code>, <code>requires_kubernetes</code>, <code>aux_services</code>, <code>versions</code>); <code>--schema yaml</code> prints the same as YAML</li>
+<li><code>install_&lt;name&gt; --capabilities</code> prints the same capabilities as JSON</li>
+<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> exits non-zero, printing <code>[ERROR]</code> lines, when its configuration is invalid; <code>[WARNING]</code> lines (version matrix) do not change the exit code</li>
+<li><code>install_&lt;name&gt; --version</code> and <code>--help</code></li>
+<li><code>install_&lt;name&gt; &lt;lab.json&gt;</code> installs it on the VM named in <code>$_vm_name</code> (and the cluster in <code>$clu_name</code> for a cluster add-on)</li>
+</ul>
+<p>A Python add-on gets all of these from <code>addon_common.handle_common_args()</code> and a module-level <code>PLUGIN</code> dict. The <a href="addons.html">Add-on Guide</a> describes the whole contract, the schema, how an add-on reads its configuration and how to test it with <code>check_addon.py</code>; <code>examples/addons/</code> has a Python and a bash example.</p>
+<h3 id="add-on-version-matrix">Add-on version matrix</h3>
+<p>An add-on can declare the versions it can install, as <code>versions</code> in its capabilities (in a Python add-on, a <code>"versions"</code> key in <code>PLUGIN</code>). It is optional, and so is every part of an entry except <code>version</code>; what is not declared is not checked. The key is a version field of the add-on's JSON section; its entries go newest first:</p>
+<pre><code class="language-python">"versions": {
+    "rancher_version": [
+        {"version": "2.13",
+         "kubernetes": {"rke2": {"min": "1.32", "max": "1.34"}, "k3s": {"min": "1.32", "max": "1.34"}},
+         "os": ["sle15sp7"]},
+    ],
+}
+</code></pre>
+<ul>
+<li><code>version</code>: an exact version or a prefix; <code>2.13</code> matches 2.13 and 2.13.x. A leading <code>v</code> or <code>--version </code> is ignored on both sides.</li>
+<li><code>kubernetes</code> (optional): the kcluster types the version supports, each with an optional inclusive Kubernetes range (<code>min</code>, <code>max</code>, as major.minor). The range is checked only when the kcluster's <code>clu_rel</code> is a version (e.g. <code>v1.33.4+rke2r1</code>), not a channel such as <code>stable</code>.</li>
+<li><code>os</code> (optional): the <code>VM_OSVARIANT</code> values of the nodes the add-on runs on (the node's own, else the common one; unset values are not checked).</li>
+</ul>
+<p>A lab outside the matrix still deploys: <code>setup_lab.py</code>'s preflight and the web UI's lab checks show a warning, and <code>--validate</code> prints a <code>[WARNING]</code> line. An empty version field means the latest version and is not checked. In the web UI, a version field with a matrix suggests the declared versions and still accepts any value. Add-ons with a matrix today: <code>rancher</code> (<code>rancher_version</code>, <code>cert_manager_ver</code>), <code>longhorn</code> (<code>lh_version</code>) and <code>neuvector</code> (<code>nv_version</code>).</p>
+<p align="right"><a href="#top">↑ back to top</a></p>
+
+<hr />
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? 'Light' : 'Dark';
+    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>
