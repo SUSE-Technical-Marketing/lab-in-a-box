@@ -149,7 +149,7 @@ def _chart(hostname: str, definition: dict, settings: dict) -> tuple:
     if settings["source"] != appco.SOURCE_APPCOLLECTION:
         helm_repo_add(hostname, settings["rel"], settings["repo_url"])
         return "{}/ollama".format(settings["rel"]), ""
-    user, password = appco.credentials(definition.get(OLLAMA) or {}, "ollama")
+    user, password = appco.credentials(definition.get(OLLAMA) or {})
     if not user or not password:
         die("ollama: ollama_source is \"appcollection\", so appcollection_user and "
             "appcollection_password are needed: set them, set appcollection_account "
