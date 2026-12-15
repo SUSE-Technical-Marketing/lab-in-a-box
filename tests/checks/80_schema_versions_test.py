@@ -140,6 +140,10 @@ changes = migrations.migrate("lab", d, record)
 check("kagent_2_0 removes kagent_rel and kagent_repo_url from the section and an addons[] override",
       d["kagent"] == {"kagent_ns": "k"} and d["kclusters"]["c1"]["addons"][0]["kagent"] == {} and len(changes) == 3)
 check("kagent_2_0 changes nothing on a second run", migrations.migrate("lab", d, record) == [])
+for d in ({"kubectl_apply": {"kubectl_apply_manifests": ["https://example.com/m.yaml"]}}, {"kubectl_apply": {}}):
+    before = json.loads(json.dumps(d))
+    check("kubectl_apply_2_0 changes nothing, with or without a manifest list",
+          migrations.MIGRATIONS["kubectl_apply_2_0"](d) == [] and d == before)
 for name in ("anthropic", "gemini", "kimi", "openai"):
     d = {name: {name + "_rel": "litellm", name + "_repo_url": "https://berriai.github.io/litellm", name + "_api_key": "k"}}
     migrations.migrate("lab", d, record)

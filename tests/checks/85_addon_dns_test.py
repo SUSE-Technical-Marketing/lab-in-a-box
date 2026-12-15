@@ -24,7 +24,9 @@ _REGISTERS = re.compile(r"\b(register_service_dns|add_service_dns|add_dns_to_nam
 # there is no hostname to register.
 _EXEMPT = {"nextcloud"}
 
-for script in sorted((ROOT / "scripts").glob("install_*.py")):
+addons = sorted(p for p in (ROOT / "scripts").glob("install_*") if p.is_file())
+check("there are add-ons to scan", bool(addons))
+for script in addons:
     name = script.stem[len("install_"):]
     if name in _EXEMPT:
         continue

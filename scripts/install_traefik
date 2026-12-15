@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 3.1
+# Schema version: 3.2
 #
 # JSON section: "traefik" — Ingress controller
 #   traefik_version     : Helm chart version (empty = latest, e.g. "28.3.0")
@@ -11,6 +11,7 @@
 #   traefik_rel         : Helm repo alias (default: traefik)
 #   traefik_repo_url    : Helm repo URL (default: https://traefik.github.io/charts)
 #   traefik_ingress_class : [OPTIONAL] IngressClass this release creates and serves; it is not the cluster default, so
+#                         ingresses select it with ingressClassName (default: traefik-standalone)
 #   traefik_source : [OPTIONAL] where the chart comes from: "appcollection" (the default: traefik-proxy from the SUSE Application Collection,
 #                         oci://dp.apps.rancher.io/charts/traefik-proxy) or "upstream" (the project's own chart,
 #                         which needs no account).
@@ -21,7 +22,6 @@
 #   appcollection_user     : (credential: appcollection) [OPTIONAL] Application Collection user
 #   appcollection_password : (credential: appcollection, secret) [OPTIONAL] Application Collection access token
 #   appcollection_account  : [OPTIONAL] name of an "appcollection" credential file to use instead
-#                         ingresses select it with ingressClassName (default: traefik-standalone)
 #   traefik_service_type  : [OPTIONAL] Service type of its entry points; LoadBalancer needs a load balancer whose ports
 #                         80/443 are not taken by the cluster's own ingress (default: NodePort) (options: NodePort, LoadBalancer)
 #

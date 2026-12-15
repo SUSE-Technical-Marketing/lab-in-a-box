@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: webui/htdocs/app.js webui/htdocs/index.html webui/htdocs/style.css webui/htdocs/vendor/js-yaml.min.js
 # node --check syntax on the webui frontend, plus a DOM-free functional smoke
 # test of app.js's pure default-resolution/validation logic
 # (07_webui_js_smoke.js, loaded via node's vm module — no jsdom/npm

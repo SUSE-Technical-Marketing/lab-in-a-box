@@ -3,10 +3,10 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 2.0
 #
 # JSON section: "kubectl_apply" — Applies one or more Kubernetes manifests to a kcluster
-#   kubectl_apply_manifests : [REQUIRED] list of manifest sources, each one of:
+#   kubectl_apply_manifests : [MANDATORY] list of manifest sources, each one of:
 #                             - an http(s):// URL (fetched by kubectl itself, "kubectl apply -f <url>")
 #                             - an nfs://<server>/<path-to-file> URL (mounted read-only on the
 #                               target node, read, then unmounted — see addon_common.fetch_nfs_content)
