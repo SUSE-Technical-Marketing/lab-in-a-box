@@ -524,7 +524,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
-<p>SUSE の製品名（<code>sles</code>、<code>sles16</code>、<code>slmicro</code> など）はデフォルトで BYOS（お手持ちのサブスクリプション）イメージに解決されます。<code>-payg</code> を付けると従量課金イメージを選択できます — 初回起動時に AWS 独自の更新インフラに regcode なしで自動登録されますが、AWS サブスクリプション料金が時間単位で発生します。<code>-byos</code> を明示的に付けることも引き続き有効で、ベース名と同じイメージを選択します。BYOS イメージは登録されるまでリポジトリを持ちません。<code>client_registration</code> で SMLM サーバーに登録されるノードはそこからパッケージを取得し、それより前にパッケージが必要なノード（Kubernetes ノードなど）は common またはノードごとに <code>scc_regcode</code>（必要なら <code>scc_email</code> も）を設定します。cloud-init が初回起動時に <code>SUSEConnect</code> で登録します。</p>
+<p>SUSE の製品名（<code>sles</code>、<code>sles16</code>、<code>slmicro</code> など）はデフォルトで BYOS（お手持ちのサブスクリプション）イメージに解決されます。<code>-payg</code> を付けると従量課金イメージを選択できます — 初回起動時に AWS 独自の更新インフラに regcode なしで自動登録されますが、AWS サブスクリプション料金が時間単位で発生します。<code>-byos</code> を明示的に付けることも引き続き有効で、ベース名と同じイメージを選択します。BYOS イメージは登録されるまでリポジトリを持ちません。<code>client_registration</code> で SMLM サーバーに登録されるノードはそこからパッケージを取得し、それより前にパッケージが必要なノード（Kubernetes ノードなど）は common またはノードごとに <code>scc_regcode</code>（必要なら <code>scc_email</code> も）を設定します。cloud-init が初回起動時に <code>SUSEConnect</code> で登録します。 Google Cloud でも同じ名前が、SUSE がそこで公開しているイメージに解決されます。これは SUSE の公開クラウドイメージ一覧から読み取られます。デフォルトは BYOS で、SUSE が公開している場合は <code>-payg</code> で従量課金イメージを選べます（SUSE Linux Micro には公開されていません）。<code>leap</code> は openSUSE Leap です。その他のクラウドでは、SUSE 製品にはイメージカタログのエントリが必要です。</p>
 <p>SUSE 自身の製品は SUSE の公開イメージトラッカーから、それ以外は各ベンダーの AWS Systems Manager 公開パラメーターまたはそのベンダー自身の AWS アカウントから取得されます。別のアカウントが一致しうる名前検索は決して使いません。製品名でない値は、イメージ ID やイメージファイル名も含めて、そのまま渡されます。</p>
 <p>クラウドラボでは、ノードが互いの名前を解決できることも必要です。クラウドアカウントごとに 1 台の小さな DNS VM がラボのドメインを提供し、アカウントのネットワークはその中のすべてのインスタンスにそのサーバーを配布するよう構成されます。これにより、ゲスト内で何も設定せずに、ノードはホスト名で Kubernetes クラスターに参加できます。AWS では VPC の DHCP オプションセットがこれに当たります。VPC 全体に適用され、以降に起動したインスタンスは直ちに反映され、すでに稼働中のインスタンスは DHCP リースの更新時に取り込みます。</p>
 <h4 id="image-catalogue">イメージカタログ</h4>
@@ -2278,7 +2278,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>オートメーション VM（またはリポジトリをクローンした任意のマシン）上で、リポジトリのルートから実行します。</p>
 <pre><code class="language-shell">./install_automation_node_scripts.sh
 </code></pre>
-<p>既存のインストールをバックアップし（タイムスタンプ付きの独自の tarball と、それとは別に利用者自身のバックアップ手段の両方）、すべてのスクリプト、ライブラリ、テンプレートをシステムのパスにコピーし、インストールした各ファイルにバージョンハッシュを埋め込みます。</p>
+<p>既存のインストールをバックアップし（タイムスタンプ付きの独自の tarball と、それとは別に利用者自身のバックアップ手段の両方）、すべてのスクリプト、ライブラリ、テンプレートをシステムのパスにコピーし、インストールした各ファイルにバージョンハッシュを埋め込みます。 プロビジョニング用の Web ディレクトリについては、インストーラーが上書きするファイル（テンプレートと Salt ステート）だけがバックアップに含まれ、ラボのプロビジョニングファイルやそこに置かれたメディアは含まれません。インストーラーは書き込み先を表示します。バックアップが完了しない場合（空き容量不足や中断）、不完全なアーカイブは削除され、何もインストールされません。<code>_backup=off</code> でバックアップを省略できます。</p>
 <h3 id="dependencies">依存関係</h3>
 <p>実行時（オートメーション VM 上）：
 <code>python3.11</code>、<code>jq</code>、<code>ssh</code>、<code>rsync</code>、<code>nc</code>、<code>helm</code>、<code>kubectl</code>、<code>named</code>（BIND）</p>
