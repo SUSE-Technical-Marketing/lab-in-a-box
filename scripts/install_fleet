@@ -3,12 +3,12 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 1.1
 #
 # JSON section: "fleet" — Fleet continuous delivery in Rancher (cluster groups, labels, GitRepos)
 #   fleet_workspace       : [OPTIONAL] workspace the GitRepos and cluster groups go in
-#                           (default: fleet-default, where Rancher puts downstream clusters;
-#                           fleet-local is the cluster Rancher itself runs on)
+#                           (default: fleet-default). fleet-default is where Rancher puts downstream
+#                           clusters; fleet-local is the cluster Rancher itself runs on
 #   fleet_cluster_labels  : [OPTIONAL] [{"cluster", "labels": {"<key>": "<value>"}}]
 #                           Labels put on a Fleet Cluster so a GitRepo or a cluster group can
 #                           select it. "cluster" is the Fleet Cluster's own name, which for a
@@ -19,8 +19,8 @@
 #   fleet_gitrepos        : [OPTIONAL] [{"name", "repo", "branch", "revision", "paths": [...],
 #                           "service_account", "paused", "targets": [{"name", "cluster_group",
 #                           "cluster_selector": {"<key>": "<value>"}}]}]
-#                           "repo" is the git URL and "paths" the directories in it to deploy
-#                           (default: the repository root). "targets" selects where it deploys:
+#                           "repo" is the git URL and "paths" the directories in it to deploy,
+#                           the repository root when none is named. "targets" selects where it deploys:
 #                           a cluster group, a label selector, or nothing for the workspace's
 #                           default. Idempotent per resource: applied, never recreated.
 #   fleet_examples        : [OPTIONAL] "true" adds the documented example GitRepo,
