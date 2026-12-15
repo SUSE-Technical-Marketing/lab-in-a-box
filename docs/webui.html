@@ -21,19 +21,7 @@
 <meta name="theme-color" content="#12a99d">
 <link rel="icon" href="media/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.184.0/build/three.module.js",
-    "three/addons/controls/OrbitControls.js": "https://unpkg.com/three@0.184.0/examples/jsm/controls/OrbitControls.js"
-  },
-  "integrity": {
-    "https://unpkg.com/three@0.184.0/build/three.module.js": "sha384-8FCZ1eVO6it4+pbec2aDtnTrwjWXZLJRC+MAGCIPDgsYnUrl/E0A2YlF8ioMKI/J",
-    "https://unpkg.com/three@0.184.0/build/three.core.js": "sha384-dw2ooPewaEIrAgl6oFDBmmBWCE9oW9LxRGcfwZ0hLvEprzo202wXl7vCYHRlSnOT",
-    "https://unpkg.com/three@0.184.0/examples/jsm/controls/OrbitControls.js": "sha384-4rziNxOBZKQ69i+w+f89KJ55TCYquwchVbByQwmaOeIOXdOU2PLDn3kOfXHwIJC9"
-  }
-}
-</script>
+
 <style>
 :root {
   --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
@@ -62,7 +50,7 @@
   --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 88px; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
@@ -125,9 +113,17 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
+/* ---- tabs: one per topic, each a page of its own ---- */
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
+.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--topic { padding-top: 40px; }
+
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
-.sidenav { position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 110px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
@@ -224,27 +220,21 @@ footer.site {
 <a id="top" class="anchor-top"></a>
 <div class="topbar-wrap"><header class="topbar">
 <a href="index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
-<div class="topbar-right"><nav aria-label="Documentation"><a href="index.html">English</a><a href="ar.html">العربية</a><a href="de.html">Deutsch</a><a href="es.html">Español</a><a href="fr.html">Français</a><a href="ja.html">日本語</a><a href="pt-BR.html">Português (Brasil)</a><a href="zh-CN.html">简体中文</a><a href="webui.html" aria-current="page">Web UI Guide</a><a href="addons.html">Add-on Guide</a><a href="lab-builder/">🚀 Try Lab Builder</a></nav>
+<div class="topbar-right"><nav aria-label="Language"><a href="index.html" lang="en" hreflang="en" aria-current="page">English</a><a href="ar/index.html" lang="ar" hreflang="ar">العربية</a><a href="de/index.html" lang="de" hreflang="de">Deutsch</a><a href="es/index.html" lang="es" hreflang="es">Español</a><a href="fr/index.html" lang="fr" hreflang="fr">Français</a><a href="ja/index.html" lang="ja" hreflang="ja">日本語</a><a href="pt-BR/index.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="zh-CN/index.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
 <button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
-</header></div>
-<section class="opening">
-<div id="hero" role="img" aria-label="lab-in-a-box logo as a rotating 3D cube"><img src="media/brand/logo-3d-4f.svg" alt="lab-in-a-box logo"></div>
-<div class="opening-text">
-<p class="eyebrow">IT labs, deployed automatically</p>
-<h1><img class="lockup lockup--light" src="media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"> · Web UI Guide</h1>
-<p class="lead">A web interface that builds lab definitions (<code>lab.json</code>) by <strong>introspecting the
+</header>
+<nav class="tabs" aria-label="Documentation"><a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="how-it-works.html">How it works</a><a href="quick-start.html">Quick Start</a><a href="lab-definition-format.html">Lab definition format</a><a href="examples.html">Examples</a><a href="step-by-step-walkthroughs.html">Step-by-Step Walkthroughs</a><a href="available-commands.html">Available commands</a><a href="available-addons.html">Available addons</a><a href="configuration-reference.html">Configuration reference</a><a href="contributing.html">Contributing / Developer setup</a><a href="webui.html" aria-current="page">Web UI Guide</a><a href="addons.html">Add-on Guide</a><a href="lab-builder/">🚀 Try Lab Builder</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#contents">Contents</a></li><li><a href="#what-it-does">What it does</a></li><li><a href="#how-it-stays-100-dynamic">How it stays 100% dynamic</a></li><li><a href="#architecture">Architecture</a></li><li><a href="#setup--everything-from-scratch">Setup — everything, from scratch</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#using-it--build-a-lab">Using it — build a lab</a></li><li><a href="#simplify--the-step-by-step-builder">Simplify — the step-by-step builder</a></li><li><a href="#links-and-embedding">Links and embedding</a></li><li><a href="#login-credentials-and-create-lab">Login, credentials and Create lab</a></li><li><a href="#http-api">HTTP API</a></li><li><a href="#scope">Scope</a></li><li><a href="#troubleshooting">Troubleshooting</a></li></ol></aside>
+<main class="doc">
+<h1>Web UI Guide</h1>
+<p>A web interface that builds lab definitions (<code>lab.json</code>) by <strong>introspecting the
 project's own Python libraries at run time</strong>. It lists every installable
 component, and when you pick one it renders a form from that component's schema.
 Add a new <code>install_*</code> component, or a new field to an existing one, and the UI
 picks it up automatically — there is <strong>no per-component code in the UI</strong>.</p>
-<div class="cta"><a class="btn btn--primary" href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box">View on GitHub</a></div>
-<p class="hint">Drag the cube to rotate it.</p>
-</div>
-</section>
-<div class="layout">
-<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#contents">Contents</a></li><li><a href="#what-it-does">What it does</a></li><li><a href="#how-it-stays-100-dynamic">How it stays 100% dynamic</a></li><li><a href="#architecture">Architecture</a></li><li><a href="#setup--everything-from-scratch">Setup — everything, from scratch</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#using-it--build-a-lab">Using it — build a lab</a></li><li><a href="#simplify--the-step-by-step-builder">Simplify — the step-by-step builder</a></li><li><a href="#links-and-embedding">Links and embedding</a></li><li><a href="#login-credentials-and-create-lab">Login, credentials and Create lab</a></li><li><a href="#http-api">HTTP API</a></li><li><a href="#scope">Scope</a></li><li><a href="#troubleshooting">Troubleshooting</a></li></ol></aside>
-<main class="doc">
-
 <p>Lives in <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/webui/"><code>webui/</code></a>.</p>
 <hr />
 <h2 id="contents">Contents</h2>
@@ -755,7 +745,7 @@ on the static GitHub Pages build they are hidden, and Credentials is greyed out.
 <tr>
 <td>POST</td>
 <td><code>admin?action=validate-credentials</code></td>
-<td><code>{ "config": {…}, "passphrase": "…" }</code> → validate with the lab's cloud account credentials, through <code>lab-builder-helper</code>. A valid lab with cloud nodes is answered with its cost estimate as well: the report's lines at the end of <code>"output"</code>, shown under the validation result, and the estimate itself in <code>"cost"</code> (see <a href="index.html#what-a-lab-costs">What a lab costs on a cloud</a>). The public <code>api?action=validate</code> never estimates a cost, since it reads no credential</td>
+<td><code>{ "config": {…}, "passphrase": "…" }</code> → validate with the lab's cloud account credentials, through <code>lab-builder-helper</code>. A valid lab with cloud nodes is answered with its cost estimate as well: the report's lines at the end of <code>"output"</code>, shown under the validation result, and the estimate itself in <code>"cost"</code> (see <a href="how-it-works.html#what-a-lab-costs">What a lab costs on a cloud</a>). The public <code>api?action=validate</code> never estimates a cost, since it reads no credential</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -842,7 +832,7 @@ not match the new markup. Reload with the cache bypassed (<kbd>Ctrl</kbd>+<kbd>S
   if (!links.length || !('IntersectionObserver' in window)) return;
   var byId = {};
   links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
-  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id]')).filter(function (h) { return byId[h.id]; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
   function activate() {
     var current = heads[0];
     heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
@@ -852,7 +842,8 @@ not match the new markup. Reload with the cache bypassed (<kbd>Ctrl</kbd>+<kbd>S
   activate();
 })();
 </script>
-<script type="module" src="assets/hero.js"></script>
+
+
 
 </body>
 </html>

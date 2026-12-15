@@ -21,19 +21,7 @@
 <meta name="theme-color" content="#12a99d">
 <link rel="icon" href="media/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.184.0/build/three.module.js",
-    "three/addons/controls/OrbitControls.js": "https://unpkg.com/three@0.184.0/examples/jsm/controls/OrbitControls.js"
-  },
-  "integrity": {
-    "https://unpkg.com/three@0.184.0/build/three.module.js": "sha384-8FCZ1eVO6it4+pbec2aDtnTrwjWXZLJRC+MAGCIPDgsYnUrl/E0A2YlF8ioMKI/J",
-    "https://unpkg.com/three@0.184.0/build/three.core.js": "sha384-dw2ooPewaEIrAgl6oFDBmmBWCE9oW9LxRGcfwZ0hLvEprzo202wXl7vCYHRlSnOT",
-    "https://unpkg.com/three@0.184.0/examples/jsm/controls/OrbitControls.js": "sha384-4rziNxOBZKQ69i+w+f89KJ55TCYquwchVbByQwmaOeIOXdOU2PLDn3kOfXHwIJC9"
-  }
-}
-</script>
+
 <style>
 :root {
   --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
@@ -62,7 +50,7 @@
   --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 88px; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
@@ -125,9 +113,17 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
+/* ---- tabs: one per topic, each a page of its own ---- */
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
+.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--topic { padding-top: 40px; }
+
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
-.sidenav { position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 110px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
@@ -224,23 +220,17 @@ footer.site {
 <a id="top" class="anchor-top"></a>
 <div class="topbar-wrap"><header class="topbar">
 <a href="index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
-<div class="topbar-right"><nav aria-label="Documentation"><a href="index.html">English</a><a href="ar.html">العربية</a><a href="de.html">Deutsch</a><a href="es.html">Español</a><a href="fr.html">Français</a><a href="ja.html">日本語</a><a href="pt-BR.html">Português (Brasil)</a><a href="zh-CN.html">简体中文</a><a href="webui.html">Web UI Guide</a><a href="addons.html" aria-current="page">Add-on Guide</a><a href="lab-builder/">🚀 Try Lab Builder</a></nav>
+<div class="topbar-right"><nav aria-label="Language"><a href="index.html" lang="en" hreflang="en" aria-current="page">English</a><a href="ar/index.html" lang="ar" hreflang="ar">العربية</a><a href="de/index.html" lang="de" hreflang="de">Deutsch</a><a href="es/index.html" lang="es" hreflang="es">Español</a><a href="fr/index.html" lang="fr" hreflang="fr">Français</a><a href="ja/index.html" lang="ja" hreflang="ja">日本語</a><a href="pt-BR/index.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="zh-CN/index.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
 <button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
-</header></div>
-<section class="opening">
-<div id="hero" role="img" aria-label="lab-in-a-box logo as a rotating 3D cube"><img src="media/brand/logo-3d-4f.svg" alt="lab-in-a-box logo"></div>
-<div class="opening-text">
-<p class="eyebrow">IT labs, deployed automatically</p>
-<h1><img class="lockup lockup--light" src="media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"> · Add-on Guide</h1>
-<p class="lead">An add-on installs one piece of software into a lab: on a <strong>Kubernetes cluster</strong> (a kcluster), on a <strong>VM</strong> or on an existing machine. It is <strong>one executable, in any language</strong>, and <code>setup_lab.py</code>, the preflight check and the web UI use it only through its command-line contract. This guide is that contract, and what to do to add one.</p>
-<div class="cta"><a class="btn btn--primary" href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box">View on GitHub</a></div>
-<p class="hint">Drag the cube to rotate it.</p>
+</header>
+<nav class="tabs" aria-label="Documentation"><a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="how-it-works.html">How it works</a><a href="quick-start.html">Quick Start</a><a href="lab-definition-format.html">Lab definition format</a><a href="examples.html">Examples</a><a href="step-by-step-walkthroughs.html">Step-by-Step Walkthroughs</a><a href="available-commands.html">Available commands</a><a href="available-addons.html">Available addons</a><a href="configuration-reference.html">Configuration reference</a><a href="contributing.html">Contributing / Developer setup</a><a href="webui.html">Web UI Guide</a><a href="addons.html" aria-current="page">Add-on Guide</a><a href="lab-builder/">🚀 Try Lab Builder</a></nav>
 </div>
-</section>
-<div class="layout">
+
+<div class="layout layout--topic">
 <aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#contents">Contents</a></li><li><a href="#how-a-lab-uses-an-add-on">How a lab uses an add-on</a></li><li><a href="#naming-and-deployment">Naming and deployment</a></li><li><a href="#the-contract">The contract</a></li><li><a href="#the-schema">The schema</a></li><li><a href="#writing-it-in-python">Writing it in Python</a></li><li><a href="#writing-it-in-another-language">Writing it in another language</a></li><li><a href="#reading-its-configuration">Reading its configuration</a></li><li><a href="#schema-versions">Schema versions</a></li><li><a href="#rules">Rules</a></li><li><a href="#dependencies-between-addons">Dependencies between add-ons</a></li><li><a href="#testing">Testing</a></li><li><a href="#what-to-update-with-a-new-add-on">What to update with a new add-on</a></li></ol></aside>
 <main class="doc">
-
+<h1>Add-on Guide</h1>
+<p>An add-on installs one piece of software into a lab: on a <strong>Kubernetes cluster</strong> (a kcluster), on a <strong>VM</strong> or on an existing machine. It is <strong>one executable, in any language</strong>, and <code>setup_lab.py</code>, the preflight check and the web UI use it only through its command-line contract. This guide is that contract, and what to do to add one.</p>
 <p>Two complete examples live in <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/examples/addons/"><code>examples/addons/</code></a>: <code>install_example_chart.py</code> (Python, a Helm chart on a kcluster) and <code>install_example_motd.sh</code> (bash, a file on a VM). Copy one to start.</p>
 <hr />
 <h2 id="contents">Contents</h2>
@@ -334,7 +324,7 @@ footer.site {
 <li><code>provides_cluster</code>: the same values, for an add-on that supplies one — <code>nginx</code> and <code>traefik</code> provide <code>ingress</code>, <code>longhorn</code> and <code>local_path</code> provide <code>storageclass</code>.</li>
 <li><code>aux_services</code>: lab services it needs on the automation VM (e.g. <code>pxe</code>).</li>
 <li><code>server_images</code>: for an add-on that is a server of its own, the systems its node boots, best first, as <code>libs/os_channels.py</code> keys (<code>smlm</code>: SL Micro 6.2, 6.1, then SLES 16 and 15 SP7; <code>uyuni</code>: openSUSE Leap 16, then 15.6). The step builder gives that node the newest reported image of the first one it finds, and asks for an image only when it finds none.</li>
-  <li><code>versions</code>: optional version matrix; see <a href="index.html#add-on-version-matrix">Add-on version matrix</a>.</li>
+  <li><code>versions</code>: optional version matrix; see <a href="available-addons.html#add-on-version-matrix">Add-on version matrix</a>.</li>
   <li><code>status</code>: <code>stable</code> (the default when absent) or <code>under-construction</code>, for an add-on that is known not to work fully yet. An under-construction add-on still runs: <code>--help</code> starts with a <code>STATUS:</code> line, every run and the <code>setup_lab.py</code> preflight print a warning, and the web UI marks it with an "under construction" badge.</li>
   <li><code>status_note</code>: required when <code>status</code> is <code>under-construction</code>: what does not work yet. It is the text of the warning and of the badge's tooltip.</li>
   </ul></li>
@@ -450,7 +440,7 @@ scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sente
 </ul>
 <h2 id="what-to-update-with-a-new-add-on">What to update with a new add-on</h2>
 <ul>
-<li>A row in the <a href="index.html#available-addons">Available addons</a> table, on the English page and every translation.</li>
+<li>A row in the <a href="available-addons.html#available-addons">Available addons</a> table, on the English page and every translation.</li>
 <li>Its fields in the header block or schema, with their descriptions: the web UI, <code>--help</code> and the docs are built from them, and the web UI needs no change of its own.</li>
 <li>Its schema version, 1.0, recorded with <code>scripts/schema_versions.py record addon:&lt;name&gt; "First recorded version."</code>.</li>
 <li>A version matrix when it installs a versioned product.</li>
@@ -484,7 +474,7 @@ scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sente
   if (!links.length || !('IntersectionObserver' in window)) return;
   var byId = {};
   links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
-  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id]')).filter(function (h) { return byId[h.id]; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
   function activate() {
     var current = heads[0];
     heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
@@ -494,7 +484,8 @@ scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sente
   activate();
 })();
 </script>
-<script type="module" src="assets/hero.js"></script>
+
+
 
 </body>
 </html>

@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Referencia de configuración · lab-in-a-box</title>
+<meta name="description" content="Valores predeterminados de todo el sistema que carga cada script. Define rutas, temporizadores de espera predeterminados y listas de paquetes.">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/es/configuration-reference.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/configuration-reference.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/configuration-reference.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/configuration-reference.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/configuration-reference.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/configuration-reference.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/configuration-reference.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/configuration-reference.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/configuration-reference.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/configuration-reference.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="Referencia de configuración · lab-in-a-box">
+<meta property="og:description" content="Valores predeterminados de todo el sistema que carga cada script. Define rutas, temporizadores de espera predeterminados y listas de paquetes.">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/es/configuration-reference.html">
+<meta property="og:locale" content="es_ES">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta property="og:image:alt" content="lab-in-a-box logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Referencia de configuración · lab-in-a-box">
+<meta name="twitter:description" content="Valores predeterminados de todo el sistema que carga cada script. Define rutas, temporizadores de espera predeterminados y listas de paquetes.">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle {
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
+.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--topic { padding-top: 40px; }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { margin: 0 auto; }
+}
+@media (max-width: 760px) {
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../es/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="Language"><a href="../configuration-reference.html" lang="en" hreflang="en">English</a><a href="../ar/configuration-reference.html" lang="ar" hreflang="ar">العربية</a><a href="../de/configuration-reference.html" lang="de" hreflang="de">Deutsch</a><a href="../es/configuration-reference.html" lang="es" hreflang="es" aria-current="page">Español</a><a href="../fr/configuration-reference.html" lang="fr" hreflang="fr">Français</a><a href="../ja/configuration-reference.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/configuration-reference.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/configuration-reference.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+</header>
+<nav class="tabs" aria-label="Documentation"><a href="../es/index.html">Resumen</a><a href="../es/architecture.html">Arquitectura</a><a href="../es/how-it-works.html">Cómo funciona</a><a href="../es/quick-start.html">Inicio rápido</a><a href="../es/lab-definition-format.html">Formato de definición del laboratorio</a><a href="../es/examples.html">Ejemplos</a><a href="../es/step-by-step-walkthroughs.html">Guías paso a paso</a><a href="../es/available-commands.html">Comandos disponibles</a><a href="../es/available-addons.html">Complementos disponibles</a><a href="../es/configuration-reference.html" aria-current="page">Referencia de configuración</a><a href="../es/contributing.html">Contribuir / Entorno de desarrollo</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#etclab_creationdefaults">/etc/lab_creation.defaults</a></li><li><a href="#etclab_creationcfg">/etc/lab_creation.cfg</a></li><li><a href="#compute-backends_1">Backends de cómputo</a></li><li><a href="#usrlocalliblab_creation">/usr/local/lib/lab_creation/</a></li></ol></aside>
+<main class="doc">
+<h1 id="configuration-reference">Referencia de configuración</h1>
+<h3 id="etclab_creationdefaults"><code>/etc/lab_creation.defaults</code></h3>
+<p>Valores predeterminados de todo el sistema que carga cada script. Define rutas, temporizadores de espera predeterminados y listas de paquetes. <strong>No lo edite</strong> salvo que sepa lo que hace.</p>
+<h3 id="etclab_creationcfg"><code>/etc/lab_creation.cfg</code></h3>
+<p>Configuración específica del nodo para la VM de automatización. La configuración del nodo de automatización la escribe a partir de <code>/etc/lab_creation.cfg.example</code>, con los valores del propio nodo, cuando aún no existe; nunca sobrescribe una existente. Variables principales:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Descripción</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REMOTE_HOST</code></td>
+<td>Nombre de host o IP del hipervisor KVM</td>
+</tr>
+<tr>
+<td><code>KVM_HOSTS</code></td>
+<td><em>(opcional)</em> lista separada por espacios de hipervisores para un <a href="how-it-works.html#multi-host-labs">laboratorio en varios hosts</a>; por defecto, solo <code>REMOTE_HOST</code></td>
+</tr>
+<tr>
+<td><code>VIRT_SRV</code></td>
+<td>URI de libvirt del hipervisor remoto</td>
+</tr>
+<tr>
+<td><code>ROOT_SSH_KEY</code></td>
+<td>Contenido de la clave pública SSH que se inyecta en las VMs aprovisionadas</td>
+</tr>
+<tr>
+<td><code>NETWORK</code></td>
+<td>Cadena de red libvirt predeterminada</td>
+</tr>
+<tr>
+<td><code>REMOTE_DNS_SERVERS</code></td>
+<td>Lista separada por espacios de servidores DNS adicionales que se actualizan</td>
+</tr>
+<tr>
+<td><code>delay_min</code></td>
+<td>Minutos de espera entre etapas de aprovisionamiento (auméntelos en hardware lento)</td>
+</tr>
+<tr>
+<td><code>PROVISIONING_BASE_URL</code></td>
+<td><em>(opcional)</em> sustituye <code>https://&lt;automation VM&gt;</code> en las URLs desde las que los instaladores y Helm descargan archivos, p. ej. <code>http://192.168.88.250</code></td>
+</tr>
+<tr>
+<td><code>PROVISIONING_TLS_VERIFY</code></td>
+<td><code>0</code> (predeterminado) acepta el certificado autofirmado de la VM de automatización; <code>1</code> lo verifica</td>
+</tr>
+</tbody>
+</table>
+<h3 id="compute-backends_1">Backends de cómputo</h3>
+<p>Las VMs de un laboratorio usan por defecto <code>libvirt</code> (los hipervisores KVM anteriores). Defina <code>common.backend</code> (o un <code>backend</code> por nodo, que tiene prioridad) para usar otro; consulte el <code>enum</code> del campo <code>backend</code> para la lista completa actual. Cada backend no predeterminado necesita sus propias credenciales en <code>/etc/lab_creation.cfg</code>:</p>
+<p><strong>Gráficos de consola con <code>libvirt</code>:</strong> las VMs del laboratorio reciben una pantalla SPICE (<code>--graphics spice,listen=0.0.0.0</code>) salvo que el QEMU del hipervisor no admita SPICE (SLES 16 es un caso), en cuyo caso reciben VNC. lab-in-a-box lo lee de <code>virsh domcapabilities</code> una vez por ejecución; si la consulta falla, usa SPICE.</p>
+<p><strong>Varias cuentas de nube, igual que <code>KVM_HOSTS</code> le da varios hipervisores:</strong> ponga cada cuenta de nube en su propio archivo bajo <code>/etc/lab_creation/credentials/</code> (ruta configurable con <code>CREDENTIALS_PATH</code> en <code>lab_creation.cfg</code>), como <code>&lt;name&gt;.yaml</code> (o <code>.json</code>/<code>.cfg</code>: la extensión elige el analizador; solo <code>.yaml</code>/<code>.json</code> admiten la forma cifrada descrita más abajo, porque el formato plano <code>KEY=value</code> de un <code>.cfg</code> no puede contenerla). Cada archivo declara <code>cloudtype</code> (<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…) y las claves de conexión habituales de ese proveedor, exactamente las mismas que el backend ya lee de <code>lab_creation.cfg</code> (<code>AWS_REGION</code>, <code>AWS_PROFILE</code>, <code>AWS_SUBNET_ID</code>, …). Un nodo (o <code>common</code>) elige una con <code>"cloud_account": "&lt;name&gt;"</code>, igual que <code>"location": "&lt;host&gt;"</code>:</p>
+<pre><code class="language-jsonc">// /etc/lab_creation/credentials/aws-sandbox.yaml  (built with setup_credentials.py, below)
+&quot;nodes&quot;: {
+  &quot;jupiter.mydemo.lab&quot;: { &quot;cloud_account&quot;: &quot;aws-sandbox&quot; },
+  &quot;saturn.mydemo.lab&quot;:  { &quot;cloud_account&quot;: &quot;aws-prod&quot; }
+}
+</code></pre>
+<p>Cuando se define <code>cloud_account</code>, su <code>cloudtype</code> <strong>es</strong> el backend (así que el campo <code>backend</code> pasa a ser opcional; si define ambos y no coinciden, la comprobación previa da error), y las claves del archivo de la cuenta se superponen a <code>lab_creation.cfg</code> solo para ese nodo. Omita <code>cloud_account</code> en todas partes para mantener el comportamiento actual de una sola cuenta, sin cambios. Cada cuenta es una red aislada, así que la <a href="how-it-works.html#compute-backends">VM de DNS en la nube</a> descrita más abajo pasa a ser por cuenta (<code>lab-dns-aws-sandbox</code>, <code>lab-dns-aws-prod</code>, …); la cuenta predeterminada sin nombre conserva el nombre simple <code>lab-dns-&lt;backend&gt;</code>.</p>
+<p><strong>Los archivos de credenciales se cifran en reposo por defecto.</strong> Cree uno con:</p>
+<pre><code class="language-shell">setup_credentials.py                              # interactive: pick a provider, fill in its fields
+setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-written plaintext file's sensitive fields
+</code></pre>
+<p><strong>Qué cuenta usa una ejecución</strong> también puede decidirse en el punto de ejecución: <code>--cloud-account &lt;nombre&gt;</code> en <code>setup_lab.py</code>, <code>setup_vm.py</code>, <code>destroy_lab.py</code> y <code>destroy_vm.py</code> se aplica a todos los nodos en la nube de esa ejecución y tiene prioridad sobre <code>cloud_account</code> en la definición del laboratorio, de modo que un mismo archivo sigue siendo compartible entre operadores con cuentas propias. Es obligatoria cuando varios archivos de credenciales coinciden con el backend de un nodo: son plataformas distintas, cada una con su región, su red, su grupo de seguridad, sus imágenes y sus direcciones, así que no hay una opción correcta que adivinar y la ejecución se detiene en lugar de elegir. Cuando una sola ejecución selecciona más de una cuenta, se avisa de que los nodos de cuentas distintas no están en la misma red y solo se alcanzan a través de la <a href="how-it-works.html#cross-cloud-wireguard-overlay">red superpuesta</a>.</p>
+<p>Cifrado (consulte <code>libs/crypto_store.py</code>): la frase de contraseña pasa por <strong>Argon2id</strong> (una KDF deliberadamente lenta y exigente en memoria; esta, y no el cifrado, es el verdadero límite de seguridad de un archivo cifrado con frase de contraseña) para derivar un secreto maestro de 512 bits; después <strong>HKDF-SHA512</strong> deriva dos subclaves independientes de 256 bits (separadas por etiqueta, no simplemente partidas por la mitad); los datos se cifran con <strong>AES-256-GCM y después ChaCha20-Poly1305 en cascada</strong>, dos cifrados AEAD estructuralmente distintos y con claves independientes, de modo que romper por completo uno solo de los algoritmos no basta. Toda herramienta que necesite una credencial (<code>setup_lab.py</code>, <code>setup_vm.py</code>, …) pide la frase de contraseña una vez por ejecución (solo se guarda en la memoria del proceso, nunca se escribe en ningún sitio) mediante <code>try_load_cloud_account()</code> de <code>libs/primary.py</code>, la única función por la que pasa todo. Una ejecución a la que no se puede preguntar —<strong>Crear laboratorio</strong> en la interfaz web, una ejecución programada, una canalización— toma la contraseña de <code>LAB_CREDENTIALS_PASSPHRASE</code>, se prueba una sola vez y nunca se escribe en ningún sitio; establecer una contraseña nueva siempre se pregunta, así que la variable nunca puede cifrar un archivo en silencio.</p>
+<p>Un archivo puede renunciar al cifrado con <code>unencrypted: true</code> en el nivel superior (no es lo predeterminado: <code>setup_credentials.py</code> pregunta antes de escribir uno así). <code>--encrypt-existing</code> cifra en el sitio solo los campos que parecen sensibles (nombres con forma de secreto, contraseña o token), deja legibles por ejemplo <code>AWS_REGION</code>/<code>AWS_PROFILE</code> y nunca sobrescribe su entrada: escribe <code>&lt;name&gt;.encrypted.yaml</code> al lado para que lo revise y lo coloque en su sitio. Requiere el paquete Python <code>cryptography</code> (<code>python311-cryptography</code>, o <code>pip install cryptography</code>, ≥41 para Argon2id) en la VM de automatización; se importa solo cuando se toca un archivo realmente cifrado, así que un laboratorio que nunca define <code>cloud_account</code> no necesita ninguna dependencia nueva.</p>
+<p><strong>Credenciales de servicios externos (SCC, SUSE Application Collection, Anthropic, …).</strong> El mismo almacén <code>/etc/lab_creation/credentials/</code>, el mismo cifrado y la misma herramienta <code>setup_credentials.py</code> cubren también credenciales de servicios externos que no son de nube. Un archivo se marca con <code>credential_kind</code> (p. ej. <code>scc</code>, <code>appcollection</code>, <code>anthropic</code>) en lugar de <code>cloudtype</code>, de modo que ambos conceptos comparten directorio y formato sin chocar nunca. Cada complemento que necesita una credencial de un servicio externo documenta su propio campo opcional <code>&lt;kind&gt;_account</code> (p. ej. <code>scc_account</code>, <code>appcollection_account</code>, <code>anthropic_account</code>) para indicarla explícitamente; si no se define, un único archivo con el <code>credential_kind</code> correspondiente se detecta automáticamente, igual que con <code>cloud_account</code>. <strong>Poner las credenciales en texto plano en el JSON del laboratorio sigue siendo totalmente válido</strong>: este almacén es una alternativa opcional, nunca un requisito; los campos en texto plano de cada complemento (<code>scc_user</code>, <code>appcollection_user</code>, <code>anthropic_api_key</code>, …) siguen funcionando igual si nunca usa el almacén de credenciales. <strong>El almacén solo guarda cuentas externas</strong>: los secretos de lo que crea un laboratorio (una contraseña de administrador, una clave que envían sus propios clientes) nunca se leen de él; cada uno se define en el laboratorio o se genera si no se define. Lo que un complemento genera y con lo que se inicia sesión o se le llama (una contraseña de administrador, una clave de API) se muestra al final de la ejecución de <code>setup_lab.py</code> y se guarda en <code>/var/lib/lab_creation/secrets/running_labs/&lt;lab&gt;.yaml</code>, solo para root, hasta que <code>destroy_lab.py</code> elimina el laboratorio. Una ejecución del lab-builder solo lista lo generado, sin los valores, porque su enlace de estado muestra el registro de la ejecución. <strong>Los tipos son los de los complementos</strong>: un complemento marca cada campo que puede tomar de una credencial con <code>(credential: &lt;kind&gt;)</code>, y <code>setup_credentials.py</code> y el formulario Credentials del lab-builder ofrecen cada tipo marcado, con esos campos. Para un servicio que ningún complemento declara, elija <em>other</em> y nombre el tipo y sus campos (<code>&lt;kind&gt;_&lt;field&gt;</code>). Un campo de credencial escrito como <code>"??&lt;field&gt;"</code> (<code>"scc_password": "??scc_password"</code>) pide esa credencial: el complemento usa la del almacén, y la verificación previa informa <code>[NEED-CREDENTIAL] &lt;kind&gt;</code> cuando el almacén no tiene ninguna. Un marcador nunca se usa como valor: en cualquier otro campo se lee como no definido, con un aviso de la verificación previa, y se usa el valor por defecto o uno generado. Cuando rodeo-cli despliega un laboratorio a través de lab-in-a-box, rellena cada marcador <code>??</code> con sus propios archivos de secretos o preguntando. Los que no puede rellenar, o que quedan sin respuesta, llegan a lab-in-a-box tal cual, y el almacén descrito arriba los rellena.</p>
+<pre><code class="language-shell">setup_credentials.py   # interactive — now asks &quot;cloud provider or external service?&quot; first
+</code></pre>
+<p>Un archivo de credenciales por tipo sirve para todos los complementos que necesitan ese tipo (p. ej. un único archivo <code>scc</code> cubre las credenciales SCC de cualquier complemento), sea cual sea el prefijo de los campos JSON de cada uno; consulte <code>resolve_credential()</code>/<code>Validator.vreq_or_credential()</code> en <code>libs/addon_common.py</code> y las funciones <code>*_service_credential*</code> de <code>libs/primary.py</code> para el mecanismo subyacente.</p>
+<p><strong>Nombres de las credenciales.</strong> Todo archivo de credenciales sigue una convención, que <code>setup_credentials.py --schema json</code> también imprime como datos, con cada proveedor y cada tipo y sus campos, para las herramientas que escriben o leen estos archivos:</p>
+<table>
+<thead>
+<tr><th></th><th>Cuenta de nube</th><th>Servicio externo</th></tr>
+</thead>
+<tbody>
+<tr><td>Archivo</td><td><code>&lt;provider&gt;-&lt;account&gt;.yaml</code></td><td><code>&lt;kind&gt;-&lt;account&gt;.yaml</code></td></tr>
+<tr><td>Marca en su interior</td><td><code>cloudtype: &lt;provider&gt;</code></td><td><code>credential_kind: &lt;kind&gt;</code></td></tr>
+<tr><td>Campos</td><td>las claves propias del proveedor, como las nombra <code>lab_creation.cfg</code> (<code>AWS_REGION</code>)</td><td><code>&lt;kind&gt;_&lt;field&gt;</code>, el mismo nombre en el archivo y en el laboratorio (<code>scc_password</code>)</td></tr>
+<tr><td>Se elige en un laboratorio con</td><td><code>cloud_account</code>, o <code>--cloud-account</code></td><td><code>&lt;kind&gt;_account</code> en la sección del complemento</td></tr>
+</tbody>
+</table>
+<p>Un laboratorio nombra un archivo por su nombre sin la extensión: <code>"cloud_account": "aws-sandbox"</code>, <code>"scc_account": "scc-main"</code>. Si el laboratorio no nombra ninguno, se usa el único archivo de ese proveedor o tipo, y varios son un error. Un proveedor o tipo son palabras en minúsculas unidas por guiones bajos simples (<code>azure_openai</code>). Los archivos están en <code>/etc/lab_creation/credentials/</code> (<code>CREDENTIALS_PATH</code>), con modo 0600 y propiedad de root. Un valor que fija el laboratorio siempre prevalece sobre el almacén, campo a campo: el almacén solo rellena los campos que un laboratorio deja sin fijar o escribe como <code>??&lt;field&gt;</code>, y un laboratorio que fija todos los campos nunca lee el almacén.</p>
+<p><strong>Backends de nube (Hetzner/AWS/GCP/Alibaba/Scaleway/UpCloud/OVHcloud/Exoscale) y <code>myip</code>:</strong> deje vacío el <code>myip</code> de un nodo con backend de nube en el JSON del laboratorio: la IP real solo se conoce cuando el proveedor la asigna al crear el nodo, no es algo que se pueda decidir de antemano como una IP estática de libvirt/Harvester. <code>setup_vm.py</code> toma la IP real del valor que devuelve <code>create_vm()</code> y la registra en el DNS <em>después</em> de que el nodo exista, no antes (un fallo real encontrado al probar AWSBackend en vivo, 2026-09-06; consulte TODO). <code>mymac</code> tampoco tiene sentido con un backend de nube: déjelo sin definir; se ignora en lugar de generarse o comprobarse.</p>
+<p><strong>Mantener la dirección de un nodo en la nube tras un reinicio (<code>static_ip</code>):</strong> un proveedor que libera la dirección pública asignada automáticamente a una instancia cuando esta se detiene devuelve otra distinta al arrancarla, lo que deja cada registro que nombra ese nodo apuntando a una dirección que no responde. <code>"static_ip": "true"</code>, en <code>common</code> o en un solo nodo, reserva en su lugar la dirección de ese nodo en el proveedor: una Elastic IP en AWS, la dirección ya asignada promovida a reservada en GCP, una EIP en Alibaba Cloud y una IP flexible en lugar de una dinámica en Scaleway. Hetzner Cloud, UpCloud y OVHcloud conservan la dirección de una instancia durante toda su vida y por tanto no reservan nada, y Exoscale solo ofrece una dirección adicional que el propio huésped debe configurar; en esos cuatro, la opción lo indica en el registro en lugar de fallar. Una dirección reservada se factura mientras la VM está detenida y se libera cuando la VM se destruye. AWS permite 5 Elastic IP por región de forma predeterminada, así que reserve los nodos a cuya dirección apuntan otras cosas, y no todos los nodos de un laboratorio grande. La VM de DNS y el hub del overlay de cada sitio reservan sus propias direcciones diga lo que diga una definición de laboratorio, porque todos los laboratorios de esa cuenta resuelven a través de la primera y enrutan a través del segundo.</p>
+<p><strong>Cuando una dirección cambió de todos modos (<code>reconcile_lab.py</code>):</strong> todo comando que actúa sobre un laboratorio existente pone primero sus registros en consonancia con lo que informan los proveedores — <code>setup_lab.py</code>, <code>vm_power.py start</code> y <code>check_lab.py</code> —, de modo que un nodo reiniciado desde la consola del propio proveedor, o uno que se cayó y volvió, se registra de nuevo con la dirección que tiene ahora. <code>reconcile_lab.py &lt;lab.json&gt;</code> hace lo mismo por sí solo, y <code>--dry-run</code> solo informa de lo que cambió. Una zona que contiene un nodo en la nube queda además limitada a un TTL de 300 segundos en lugar de un día: sin eso, un registro reparado aquí seguiría siendo ignorado por cualquier resolutor que ya hubiera preguntado, mientras su respuesta antigua siguiera en caché.</p>
+<p><strong>El registro de laboratorios desplegados y la comprobación programada (<code>lab_watch.py</code>):</strong> nada en el proyecto sabía qué laboratorios existían, porque cada comando recibe un archivo de definición como argumento. <code>setup_lab.py</code> anota cada laboratorio que despliega como <code>/etc/lab_creation/labs/&lt;lab&gt;.json</code> antes de construir nada, de modo que una ejecución que falla a medias queda igualmente contabilizada, y <code>destroy_lab.py</code> retira la entrada. Cada acción se añade a <code>/var/log/lab-in-a-box/labs.log</code>, una línea de <code>&lt;marca de tiempo&gt; &lt;acción&gt; &lt;lab&gt; &lt;fqdn&gt; ...</code>. <code>lab_watch.py</code> recorre ese registro cada 15 minutos, con un temporizador que el instalador activa, y pregunta al proveedor de cada nodo qué hay ahora: un nodo cuya dirección ha cambiado se registra de nuevo, un nodo que el proveedor ya no tiene fue eliminado fuera de estas herramientas y sale del registro (anotado como <code>vanished</code>, y un laboratorio sin nodos se retira por completo), y un nodo que solo está detenido se informa y se deja así, porque arrancarlo es el paso deliberado de <code>vm_power.py</code>. Un proveedor al que no se puede preguntar en absoluto, una credencial caducada o una API caída, no informa nada en lugar de leerse como una eliminación. <code>LAB_REGISTRY_DIR</code> y <code>LAB_EVENT_LOG</code> en <code>lab_creation.cfg</code> mueven cualquiera de los dos archivos.</p>
+<p><strong>VM de DNS en la nube:</strong> la primera vez que un nodo del laboratorio usa un backend de nube concreto, <code>setup_vm.py</code> también aprovisiona (o reutiliza, si ya existe) una VM pequeña y barata que sirve DNS dentro de esa misma red de nube, <code>lab-dns-&lt;backend&gt;</code>, p. ej. <code>lab-dns-aws</code>, con BIND. Arranca desde la imagen de openSUSE Leap más reciente que publica el proveedor (en AWS, tomada de la lista pública de imágenes de nube de SUSE), o desde la imagen del propio laboratorio en un proveedor que no la tenga; se admiten imágenes Debian/Ubuntu, SUSE y de la familia Fedora (RHEL, Amazon Linux). Defina <code>CLOUD_DNS_IMAGE</code> en la cuenta de nube (o en <code>lab_creation.cfg</code>) para arrancarla desde una imagen concreta en su lugar. Existe porque, en general, los nodos de nube no pueden alcanzar el servidor BIND de <code>automation.mydemo.lab</code> (está detrás del NAT/router del laboratorio doméstico, no es accesible desde Internet); un clúster de nube real con varios nodos necesita su propio servidor DNS dentro de esa red para que sus nodos se resuelvan entre sí. La entrada DNS de cada nodo de nube se registra <em>tanto</em> en esta VM de DNS como en la zona central de <code>automation.mydemo.lab</code>. Cada nodo de nube se dirige a la dirección privada de este servidor desde dentro del huésped en cuanto es accesible, antes de su primer reinicio: NetworkManager recibe una configuración DNS global, wicked una política netconfig estática y systemd-resolved el servidor del laboratorio más un ajuste por enlace que ignora los servidores DNS que entrega el DHCP del proveedor. La red del proveedor no se toca, así que esto funciona igual en todas las nubes. La VM de DNS responde en dos vistas. Un cliente que llega desde una dirección privada, es decir, un nodo de esa red de nube o uno enrutado hacia ella a través del overlay, recibe los nodos del laboratorio de esa red con sus direcciones privadas, de modo que el tráfico entre ellos se queda dentro de la red en lugar de salir por su puerta de enlace a internet y volver desde una dirección pública que las propias reglas de cortafuegos de la red no admiten. Cualquier otro cliente recibe las direcciones públicas con las que responde cualquier otro servidor DNS del laboratorio. A un nodo que <code>setup_lab.py --keep</code> reutiliza se le vuelven a escribir sus registros y su ajuste de DNS, así que un laboratorio existente pasa a este modo en su siguiente ejecución. La VM de DNS resuelve de forma recursiva todo lo que está fuera del dominio del laboratorio. Consulte el docstring de <code>ensure_cloud_dns_vm()</code> en <code>libs/backends.py</code>. Una VM de DNS que existe pero está apagada —el estado normal después de que <code>vm_power.py --with-infra</code> haya detenido el laboratorio— se vuelve a arrancar en lugar de rechazarse. La VM de DNS tiene además su propio registro A en cada zona que sirve, con su dirección pública en la vista externa y la privada en la vista de su propio sitio, de modo que el único host de un laboratorio en la nube al que nada podía llegar por nombre se resuelve ya como cualquier otro. <code>destroy_lab.py --with-infra</code> destruye ese servidor, y con él la pasarela de superposición del sitio, cuando nada más los está usando: un sitio cuyo DNS lo sirve este nodo de automatización, un sitio que también usa otro laboratorio registrado, o un servidor que todavía mantiene la zona de otro laboratorio se informa y se conserva, y el concentrador de la superposición se deja siempre en marcha. Sin la opción, ambos se dejan intactos.</p>
+<p><strong>Tamaño de las instancias en la nube:</strong> cada backend de nube traduce <code>VM_CPU</code>/<code>VM_MEM</code> al tipo de instancia, tipo de servidor, plan o flavor más pequeño suficiente del proveedor a partir de una pequeña tabla integrada (la columna «Notas» de cada uno indica cuál); esa tabla nunca pretendió ser un límite. AWS es la excepción: lee los tipos de instancia que su región ofrece realmente junto con sus precios on-demand y elige el tipo x86_64 más barato que cumpla tanto <code>VM_CPU</code> como <code>VM_MEM</code>, y solo usa la tabla cuando esa consulta no está disponible. Hay dos formas de cambiarla, por orden de prioridad:
+1. <strong><code>cloud_instance_type</code></strong> (en common o por nodo; gana el del nodo): el nombre exacto de un tipo de instancia, tipo de servidor, plan o flavor, que se usa tal cual sin elegir ninguno automáticamente. Funciona igual en todos los backends de nube, incluidos OVHcloud (omite su llamada en vivo a la API de flavors) y GCP (omite crear un tipo personalizado <code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>; indique en su lugar un tipo predefinido real como <code>n2-standard-4</code>).
+2. <strong>Una clave de configuración <code>*_INSTANCE_TYPES</code>/<code>*_SERVER_TYPES</code>/<code>*_PLANS</code></strong> (consulte la fila de cada proveedor más abajo): sustituye por completo la tabla integrada, de modo que la elección automática por <code>VM_CPU</code>/<code>VM_MEM</code> sigue funcionando, pero con su propia lista. Formato: <code>name:cores:mem_gb,name:cores:mem_gb,...</code>, p. ej. <code>HETZNER_SERVER_TYPES=cx22:2:4,cx32:4:8,cx42:8:16</code>. Reemplaza la tabla entera, no se combina con ella: repita las entradas integradas que quiera conservar. GCP y OVHcloud no tienen esta clave: GCP crea un tipo de máquina personalizado real directamente a partir de <code>VM_CPU</code>/<code>VM_MEM</code> (no hay catálogo que sustituir) y OVHcloud ya consulta en vivo su lista real de flavors al crear la instancia (consulte su fila).</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Claves obligatorias de <code>/etc/lab_creation.cfg</code></th>
+<th>Notas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>harvester</code></td>
+<td><code>HARVESTER_KUBECONFIG</code> (obligatoria), <code>HARVESTER_NAMESPACE</code> (opcional, predeterminado <code>default</code>), <code>HARVESTER_NETWORK</code> (opcional, un NetworkAttachmentDefinition de Multus ya existente)</td>
+<td>Solo <code>config_method: cloud-init</code>; un producto que su editor ofrece gratis (openSUSE Leap, Ubuntu, Debian, AlmaLinux, Rocky Linux, CentOS 7, Amazon Linux 2023, Alibaba Cloud Linux 3) se importa en Harvester la primera vez que un laboratorio lo necesita, desde la dirección de la versión actual del editor, como una imagen con el nombre de esa versión y sin suma de verificación (Harvester solo acepta SHA-512); cualquier otro SOURCE_IMAGE (SLES, SL Micro, RHEL, un nombre de archivo) debe ser ya una VirtualMachineImage importada en Harvester con ese nombre</td>
+</tr>
+<tr>
+<td><code>hetzner</code></td>
+<td><code>HETZNER_TOKEN</code> (obligatoria, un token de la API de Hetzner Cloud limitado a un proyecto), <code>HETZNER_LOCATION</code> (opcional, p. ej. <code>nbg1</code>/<code>fsn1</code>/<code>hel1</code>/<code>ash</code>/<code>hil</code>), <code>HETZNER_SERVER_TYPES</code> (opcional, sustituye la tabla integrada de server_type; consulte más arriba)</td>
+<td>Solo <code>config_method: cloud-init</code>; SOURCE_IMAGE debe ser un nombre de imagen real de Hetzner (p. ej. <code>ubuntu-24.04</code>) o el ID de una instantánea propia, no un nombre de archivo qcow2/ISO; VM_CPU/VM_MEM se ajustan al server_type de Hetzner más pequeño que cumpla ambos, y vm_dsk_gb no puede superar el disco incluido en ese server_type. Tipos de servidor actuales: <a href="https://www.hetzner.com/cloud/">hetzner.com/cloud</a> (Hetzner no tiene una página de listado única independiente de la API; la consola o la página de precios es la fuente práctica). Consulte el docstring de la clase <code>HetznerBackend</code> en <code>libs/backend_hetzner.py</code> para la tabla integrada y la lista completa de limitaciones</td>
+</tr>
+<tr>
+<td><code>aws</code></td>
+<td><code>AWS_REGION</code> (obligatoria), además de <code>AWS_PROFILE</code> o <code>AWS_ACCESS_KEY_ID</code>+<code>AWS_SECRET_ACCESS_KEY</code> (obligatorias); <code>AWS_SESSION_TOKEN</code> (obligatoria en la práctica para una clave temporal emitida por STS, que empieza por <code>ASIA</code> en lugar de <code>AKIA</code>, p. ej. de SSO/IAM Identity Center o de un rol asumido; <code>resolve()</code> termina con un mensaje claro si falta para ese tipo de clave); <code>AWS_SUBNET_ID</code>/<code>AWS_SECURITY_GROUP_ID</code>/<code>AWS_KEY_NAME</code> (todas opcionales; si no se definen, se usan la VPC y el grupo de seguridad predeterminados de la cuenta, que muchas cuentas reales no tienen; consulte los hallazgos de las pruebas en vivo en TODO); <code>AWS_INSTANCE_TYPES</code> (opcional, sustituye la tabla integrada de tipos de instancia; consulte más arriba)</td>
+<td>Requiere la CLI <code>aws</code> real en la VM de automatización; solo <code>config_method: cloud-init</code>; SOURCE_IMAGE debe ser un ID de AMI real, no un nombre de archivo qcow2/ISO; VM_CPU/VM_MEM se ajustan al tipo de instancia EC2 x86_64 más barato que resulte suficiente de los que la región ofrece realmente, leído en vivo desde <code>describe-instance-types</code> y la Price List API y guardado en caché por región, con la tabla integrada como alternativa cuando alguna de las dos consultas no está disponible (arm64 nunca se elige automáticamente, aunque sea más barato: indícalo en <code>cloud_instance_type</code> para usarlo), pero vm_dsk_gb SÍ se aplica directamente (a diferencia de Hetzner) mediante el volumen EBS raíz real de la AMI. Tipos de instancia actuales: <a href="https://aws.amazon.com/ec2/instance-types/">aws.amazon.com/ec2/instance-types</a>; <code>nested_virtualization: "true"</code> por nodo o en common (opcional, desactivado por defecto) lanza la instancia con la virtualización KVM anidada real de AWS (<code>--cpu-options "NestedVirtualization=enabled"</code>, documentación: <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nested-virtualization.html">amazon-ec2-nested-virtualization</a>), lo que permite que el flujo kickstart/combustion de este proyecto, incluida una instalación real desde la ISO de Harvester HCI, se ejecute en un nodo «hipervisor» aprovisionado en la nube igual que en hardware físico real; requiere un <code>cloud_instance_type</code> explícito de una familia compatible real (M7i/M8i/M8id/C7i/C8i/C8id/R7i/R8i/R8id/X8i/I7i y sus variantes <code>-flex</code>; termina con un mensaje claro que nombra la lista exacta si el tipo de instancia resuelto no es uno de ellos, ya que ningún tipo burstable lo admite, y un tipo burstable es justo lo que eligen tanto la consulta de precios en vivo como la tabla integrada para un nodo de tamaño de laboratorio). Consulte el docstring de la clase <code>AWSBackend</code> en <code>libs/backend_aws.py</code> para la tabla integrada y la lista completa de limitaciones</td>
+</tr>
+<tr>
+<td><code>gcp</code></td>
+<td><code>GCP_PROJECT</code>/<code>GCP_ZONE</code> (ambas obligatorias), <code>GCP_SERVICE_ACCOUNT_KEY</code> (ruta a un archivo de clave JSON de una cuenta de servicio); <code>GCP_IMAGE_PROJECT</code>/<code>GCP_NETWORK</code>/<code>GCP_SUBNET</code> (todas opcionales)</td>
+<td>Requiere la CLI <code>gcloud</code> real en la VM de automatización; solo <code>config_method: cloud-init</code>; SOURCE_IMAGE debe ser un nombre de imagen GCE real, no un nombre de archivo qcow2/ISO; VM_CPU/VM_MEM crean un tipo de máquina personalizado real (<code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>, el único backend que no elige de una tabla fija de SKU, por lo que no hay clave de sustitución estilo <code>*_INSTANCE_TYPES</code>; use <code>cloud_instance_type</code> para forzar un tipo predefinido real). Tipos de máquina predefinidos: <a href="https://cloud.google.com/compute/docs/general-purpose-machines">cloud.google.com/compute/docs/general-purpose-machines</a>. Consulte el docstring de la clase <code>GCPBackend</code> en <code>libs/backend_gcp.py</code> para las reglas de redondeo de formas personalizadas y la lista completa de limitaciones</td>
+</tr>
+<tr>
+<td><code>alibaba</code></td>
+<td><code>ALIBABA_ACCESS_KEY_ID</code>/<code>ALIBABA_ACCESS_KEY_SECRET</code>/<code>ALIBABA_REGION</code> (todas obligatorias), <code>ALIBABA_SECURITY_GROUP_ID</code>/<code>ALIBABA_VSWITCH_ID</code> (ambas obligatorias: a diferencia de AWS/GCP, no hay VPC predeterminada a la que recurrir), <code>ALIBABA_INSTANCE_TYPES</code> (opcional, sustituye la tabla integrada de tipos de instancia; consulte más arriba)</td>
+<td>Requiere la CLI <code>aliyun</code> real en la VM de automatización; solo <code>config_method: cloud-init</code>; SOURCE_IMAGE debe ser un ImageId real de Alibaba Cloud, no un nombre de archivo qcow2/ISO; VM_CPU/VM_MEM se ajustan al InstanceType de ECS más pequeño suficiente, y vm_dsk_gb se aplica directamente con <code>--SystemDisk.Size</code>. Familias de instancias actuales: <a href="https://www.alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families">alibabacloud.com/help/en/ecs/user-guide/overview-of-instance-families</a>. Consulte el docstring de la clase <code>AlibabaBackend</code> en <code>libs/backend_alibaba.py</code> para la tabla integrada y la lista completa de limitaciones</td>
+</tr>
+<tr>
+<td><code>scaleway</code></td>
+<td><code>SCALEWAY_SECRET_KEY</code>/<code>SCALEWAY_PROJECT_ID</code>/<code>SCALEWAY_ZONE</code> (todas obligatorias), <code>SCALEWAY_SERVER_TYPES</code> (opcional, sustituye la tabla integrada de commercial_type; consulte más arriba)</td>
+<td>REST directo contra <code>api.scaleway.com</code> (no hace falta CLI); solo <code>config_method: cloud-init</code>; SOURCE_IMAGE debe ser un ID de imagen real de Scaleway, no un nombre de archivo qcow2/ISO; VM_CPU/VM_MEM se ajustan al <code>commercial_type</code> más pequeño suficiente (DEV1-S/M/L, GP1-S). Tipos comerciales actuales: <a href="https://www.scaleway.com/en/docs/instances/reference-content/choosing-instance-type/">scaleway.com/en/docs/instances/reference-content/choosing-instance-type</a>; cloud-init se entrega con una llamada separada <code>PATCH .../user_data/cloud-init</code> después de crear el servidor. <strong>Este mecanismo concreto NO se volvió a verificar en vivo de forma independiente en esta sesión</strong>, y el docstring de la clase <code>ScalewayBackend</code> en <code>libs/backend_scaleway.py</code> lo señala como la parte menos verificada de este backend</td>
+</tr>
+<tr>
+<td><code>upcloud</code></td>
+<td><code>UPCLOUD_USERNAME</code>/<code>UPCLOUD_PASSWORD</code>/<code>UPCLOUD_ZONE</code> (todas obligatorias: una subcuenta de UpCloud con acceso a la API activado en el panel de control), <code>UPCLOUD_PLANS</code> (opcional, sustituye la tabla integrada de planes; consulte más arriba)</td>
+<td>REST directo contra <code>api.upcloud.com</code> con autenticación HTTP Basic (no hace falta CLI ni hay autenticación por token); solo <code>config_method: cloud-init</code>; SOURCE_IMAGE debe ser un UUID real de almacenamiento/plantilla de UpCloud, no un nombre de archivo qcow2/ISO; VM_CPU/VM_MEM se ajustan al <code>plan</code> más pequeño suficiente (con la nomenclatura «NxCPU-MGB» de UpCloud). Planes actuales: <a href="https://upcloud.com/docs/products/cloud-servers/plans/">upcloud.com/docs/products/cloud-servers/plans</a>; vm_dsk_gb se aplica directamente mediante el campo <code>size</code> del dispositivo de almacenamiento; la búsqueda de servidores por nombre es un filtro en el cliente sobre la lista completa de servidores (no hay un filtro por nombre en el servidor confirmado). Consulte el docstring de la clase <code>UpCloudBackend</code> en <code>libs/backend_upcloud.py</code> para la tabla integrada y la lista completa de limitaciones, incluido el campo <code>user_data</code> sin confirmar</td>
+</tr>
+<tr>
+<td><code>ovhcloud</code></td>
+<td><code>OVH_APPLICATION_KEY</code>/<code>OVH_APPLICATION_SECRET</code>/<code>OVH_CONSUMER_KEY</code>/<code>OVH_SERVICE_NAME</code>/<code>OVH_REGION</code> (todas obligatorias), <code>OVH_ENDPOINT</code> (opcional, predeterminado <code>https://eu.api.ovh.com/1.0</code>; cámbielo para una cuenta de OVH registrada en <code>ca</code>/<code>us</code>)</td>
+<td>REST directo contra la API de OVHcloud con el esquema de firma de peticiones propio de OVH (ni token bearer simple ni Basic Auth; es el backend menos verificado de este archivo, nada de él se ha probado con una cuenta real de OVHcloud); solo <code>config_method: cloud-init</code>; SOURCE_IMAGE debe ser un imageId real de OVHcloud Public Cloud para la región (UUID); el tamaño del flavor NO es una tabla estática como en los otros backends (así que aquí tampoco hay clave estilo <code>*_INSTANCE_TYPES</code>): los IDs de flavor de OVH son UUID por región, así que <code>_pick_flavor()</code> hace una llamada real a la API al crear la instancia; use <code>cloud_instance_type</code> para omitir esa llamada e indicar directamente un flavorId real. Flavors y precios actuales: <a href="https://www.ovhcloud.com/en/public-cloud/prices/">ovhcloud.com/en/public-cloud/prices</a> (los UUID reales de flavor por región solo se ven en la API o la consola, no en esa página de precios). Consulte el docstring de la clase <code>OVHcloudBackend</code> en <code>libs/backend_ovhcloud.py</code> para la lista completa, señalada explícitamente, de lo que sigue sin confirmar</td>
+</tr>
+<tr>
+<td><code>exoscale</code></td>
+<td><code>EXOSCALE_API_KEY</code>/<code>EXOSCALE_API_SECRET</code>/<code>EXOSCALE_ZONE</code> (todas obligatorias), <code>EXOSCALE_INSTANCE_TYPES</code> (opcional, sustituye la tabla integrada de tipos de instancia; consulte más arriba)</td>
+<td>Requiere la CLI <code>exo</code> real en la VM de automatización; solo <code>config_method: cloud-init</code> (se pasa directamente a la opción <code>--cloud-init &lt;file&gt;</code> de <code>exo</code>, la entrega de cloud-init más sencilla de todos los backends de nube); SOURCE_IMAGE debe ser un ID o nombre de plantilla real de Exoscale, no un nombre de archivo qcow2/ISO; VM_CPU/VM_MEM se ajustan al <code>instance-type</code> más pequeño suficiente (la familia «standard.<size>» de Exoscale). Tipos de instancia actuales: ejecute <code>exo compute instance-type list</code> (la fuente autorizada según <a href="https://community.exoscale.com/product/compute/instances/overview/">community.exoscale.com/product/compute/instances/overview</a>; las cifras exactas de vCPU/RAM de la tabla integrada NO se volvieron a confirmar con ese comando en esta sesión); vm_dsk_gb se aplica directamente con <code>--disk-size</code>. Consulte el docstring de la clase <code>ExoscaleBackend</code> en <code>libs/backend_exoscale.py</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>nested_virtualization: "true"</code>, por nodo o en <code>common</code>, permite que una VM ejecute sus propias máquinas virtuales, sea cual sea el destino del laboratorio. En KVM la VM recibe la CPU del propio host, y el hipervisor debe tener habilitada la virtualización anidada; en <code>aws</code> el tipo de instancia debe ser uno que la admita. Un backend que no puede ofrecerla rechaza el nodo al validar el laboratorio. Un nodo de Harvester la recibe sin que el laboratorio la pida.</p>
+<p><code>VM_ARCH</code>, por nodo o en <code>common</code>, es la arquitectura de procesador de una VM: <code>x86_64</code> (por defecto) o <code>arm64</code>. Un nombre de producto en <code>SOURCE_IMAGE</code> da entonces la imagen de esa arquitectura en cualquier destino. En KVM el nodo se rechaza si el host tiene otra arquitectura. En <code>aws</code> se elige el tipo de instancia más barato de esa arquitectura. En cualquier otro backend de nube <code>arm64</code> requiere nombrar el tipo en <code>cloud_instance_type</code>, y sin él el laboratorio se rechaza en la validación. Un <code>cloud_instance_type</code> de otra arquitectura que <code>VM_ARCH</code> se rechaza donde se conoce la arquitectura del tipo.</p>
+<p><code>VM_GPU</code>, por nodo o en <code>common</code>, es cuántas GPU tiene una VM, y <code>VM_GPU_MODEL</code> opcionalmente el tipo, como parte de su fabricante y modelo (<code>nvidia</code>, <code>T4</code>). En <code>aws</code> se elige el tipo de instancia más barato con al menos esas GPU de ese tipo. En cualquier otro backend de nube hay que nombrar el tipo con GPU en <code>cloud_instance_type</code>, y sin él el laboratorio se rechaza en la validación. En KVM y Harvester se ignora con una advertencia: una GPU del host no se pasa a una VM.</p>
+<p><code>extra_disks</code>, por nodo o en <code>common</code>, da a una VM discos vacíos adicionales además del disco de sistema, una entrada por disco con su tamaño en GiB y, opcionalmente, su clase de almacenamiento (<code>standard</code>, <code>ssd</code> o <code>fast</code>) e IOPS: <code>"extra_disks": [{"size": 200, "type": "fast"}, {"size": 1000, "type": "standard"}]</code>. En KVM cada disco es un archivo de imagen junto al de la VM, se elimina con la VM y cuenta en la comprobación de espacio; la clase y las IOPS no significan nada allí. Los discos se conectan vacíos: formatearlos y montarlos es asunto del laboratorio. Un backend que no crea discos adicionales rechaza el nodo al validar el laboratorio. <code>extra_dsk</code> sigue sirviendo para entregar a una VM un dispositivo existente de un host KVM.</p>
+<p><code>VM_DSK_TYPE</code>, por nodo o en <code>common</code>, es la clase de almacenamiento del disco de sistema: <code>standard</code> (la más barata), <code>ssd</code> o <code>fast</code> (el mayor rendimiento); <code>VM_DSK_IOPS</code> añade IOPS aprovisionadas donde ese almacenamiento permite elegirlas. Cada backend usa su propio almacenamiento de esa clase: en <code>aws</code>, <code>standard</code> y <code>ssd</code> son volúmenes gp3 y <code>fast</code> es io2, con 3000 IOPS si no se indica ninguna. Una nube cuyo disco de sistema viene con el tipo de instancia lo ignora con una advertencia, y KVM lo ignora. Sin él cada backend mantiene su valor por defecto. La estimación de coste calcula el almacenamiento de la clase elegida; en <code>aws</code> también se calculan las IOPS aprovisionadas que se facturan aparte.</p>
+<p>En <code>aws</code> cada entrada de <code>extra_disks</code> es un volumen EBS de su clase (gp3 si no indica ninguna), creado con la instancia y eliminado con ella; una instancia admite 11 como máximo. La estimación de coste suma cada disco adicional a su nodo.</p>
+<p>Las demás nubes traducen las mismas clases a su propio almacenamiento. En <code>gcp</code>, <code>standard</code>, <code>ssd</code> y <code>fast</code> son discos persistentes pd-standard, pd-balanced y pd-ssd; en <code>alibaba</code> son discos cloud_efficiency, cloud_ssd y cloud_essd, con 16 discos adicionales por instancia como máximo; en <code>upcloud</code> son los niveles hdd, standard y maxiops. En estas tres, el disco de sistema y cada disco adicional admiten una clase, y los discos adicionales se crean con la VM y se eliminan con ella. En <code>hetzner</code> y <code>exoscale</code> cada disco adicional es un volumen llamado <code>&lt;vm&gt;-data&lt;N&gt;</code>, creado y conectado cuando la VM ya existe y eliminado con ella; ambas tienen un solo tipo de volumen, así que la clase no se lee. En <code>ovhcloud</code> cada disco adicional es un volumen con el mismo nombre, de tipo classic, high-speed o high-speed-gen2 (high-speed si no indica clase), conectado cuando la VM ya existe y eliminado con ella. <code>scaleway</code> no crea discos adicionales. La estimación de costes muestra como desconocido lo que la lista de precios del proveedor no da: pd-standard y pd-ssd en <code>gcp</code>, y los volúmenes de <code>exoscale</code>.</p>
+<h3 id="usrlocalliblab_creation"><code>/usr/local/lib/lab_creation/</code></h3>
+<p>Módulos de biblioteca Python instalados. Se actualizan ejecutando <code>install_automation_node_scripts.sh</code> desde el repositorio en la VM de automatización.</p>
+<table>
+<thead>
+<tr>
+<th>Archivo</th>
+<th>Contenido</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lab_creation.py</code></td>
+<td>Ciclo de vida de VMs, DNS, resolución de varios hosts y utilidades de orquestación</td>
+</tr>
+<tr>
+<td><code>backends.py</code>, <code>backend_base.py</code>, <code>backend_&lt;name&gt;.py</code></td>
+<td>El registro de backends y <code>get_backend()</code>; la interfaz <code>VMBackend</code> (crear/eliminar/reiniciar una VM, envío de archivos de aprovisionamiento); un archivo por destino con su implementación, como <code>LibvirtBackend</code></td>
+</tr>
+<tr>
+<td><code>services.py</code></td>
+<td>Gestión del servicio DNS</td>
+</tr>
+<tr>
+<td><code>spacecmd_common.py</code></td>
+<td>Automatización compartida de SUSE Multi-Linux Manager/Uyuni (claves de activación, organizaciones, RBAC, CLM, Ansible, SCAP/CVE) usada por <code>install_uyuni</code>/<code>install_smlm</code>/<code>install_client_registration</code></td>
+</tr>
+<tr>
+<td><code>mgr_server.py</code></td>
+<td>Lo que recibe un servidor SUSE Multi-Linux Manager o Uyuni instalado con <code>mgradm</code> una vez en marcha, compartido por <code>install_smlm</code> (podman) e <code>install_uyuni</code>: canales, los monitores de sincronización, cada paso de aprovisionamiento y las opciones de activación</td>
+</tr>
+<tr>
+<td><code>os_channels.py</code></td>
+<td>Qué sistema operativo es una imagen de origen, deducido de su nombre de archivo, y el canal base con el que se registran sus clientes en SUSE Multi-Linux Manager (el árbol de productos de SUSE) o en Uyuni (secciones de <code>spacewalk-common-channels</code>); lo usa el flujo Multi-Linux del asistente por pasos</td>
+</tr>
+<tr>
+<td><code>netinstall.py</code></td>
+<td>Instala en nodos del laboratorio sobre un hipervisor KVM un producto que solo se instala con su propio instalador, por arranque de red (iPXE) o desde su ISO: archivos verificados por suma de comprobación, el script iPXE y la configuración del servicio PXE; lo usan los kclusters de Harvester</td>
+</tr>
+<tr>
+<td><code>primary.py</code></td>
+<td>Validación de entradas y carga de la configuración</td>
+</tr>
+<tr>
+<td><code>k8s.py</code></td>
+<td>Interfaz de distribución de clúster Kubernetes (RKE2/K3s)</td>
+</tr>
+<tr>
+<td><code>addon_common.py</code></td>
+<td>Infraestructura de CLI compartida que usan todos los complementos <code>install_*</code> (gestión de <code>--help</code>/<code>--version</code>/<code>--schema</code>, validación de esquemas)</td>
+</tr>
+</tbody>
+</table>
+<p><code>extensions.sh</code> (vacío, sin uso) también se sigue instalando junto a estos. Los otros tres ayudantes en bash (<code>lab_creation.bash</code>, <code>k8s_functions.bash</code>, <code>primary_functions.bash</code>) se eliminaron; los originales en bash se conservan en <code>legacy_bash/</code>.</p>
+<p align="right"><a href="#top">↑ volver arriba</a></p>
+
+<hr />
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? 'Light' : 'Dark';
+    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>
