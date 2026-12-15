@@ -519,7 +519,8 @@
    {"version": "1.2", "breaking": false, "changes": "A one-line description instead of \"configurable keys\", so the add-on says what it installs wherever it is listed."},
    {"version": "2.0", "breaking": true, "changes": "The chart comes from the SUSE Application Collection unless traefik_source says otherwise, with traefik_appcollection_user/password/account for the account it needs. Breaking: a lab that relied on the upstream chart by saying nothing now needs traefik_source \"upstream\", which the migration writes.", "migration": "traefik_2_0"},
    {"version": "3.0", "breaking": true, "changes": "The Application Collection credential fields carry the credential file's own names: appcollection_user, appcollection_password and appcollection_account, without the add-on's prefix.", "migration": "traefik_3_0"},
-   {"version": "3.1", "breaking": false, "changes": "Its external credential's fields are marked (credential: <kind>), so the credential tools offer that kind with these fields."}
+   {"version": "3.1", "breaking": false, "changes": "Its external credential's fields are marked (credential: <kind>), so the credential tools offer that kind with these fields."},
+   {"version": "3.2", "breaking": false, "changes": "The default traefik-standalone belongs to traefik_ingress_class; appcollection_account has none"}
   ],
   "addon:trento": [
    {"version": "1.0", "breaking": false, "changes": "First recorded version."},
