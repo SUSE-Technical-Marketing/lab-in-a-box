@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验室定义格式 · lab-in-a-box</title>
+<meta name="description" content="实验室用 JSON 或 YAML 文件定义（自动识别，请参阅下面的说明）。当前格式支持每个实验室包含多个 Kubernetes 集群（kclusters）。">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/zh-CN/lab-definition-format.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/lab-definition-format.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/lab-definition-format.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/lab-definition-format.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/lab-definition-format.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/lab-definition-format.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/lab-definition-format.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/lab-definition-format.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/lab-definition-format.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/lab-definition-format.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="实验室定义格式 · lab-in-a-box">
+<meta property="og:description" content="实验室用 JSON 或 YAML 文件定义（自动识别，请参阅下面的说明）。当前格式支持每个实验室包含多个 Kubernetes 集群（kclusters）。">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/zh-CN/lab-definition-format.html">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta property="og:image:alt" content="lab-in-a-box logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="实验室定义格式 · lab-in-a-box">
+<meta name="twitter:description" content="实验室用 JSON 或 YAML 文件定义（自动识别，请参阅下面的说明）。当前格式支持每个实验室包含多个 Kubernetes 集群（kclusters）。">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle {
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
+.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--topic { padding-top: 40px; }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { margin: 0 auto; }
+}
+@media (max-width: 760px) {
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../zh-CN/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="Language"><a href="../lab-definition-format.html" lang="en" hreflang="en">English</a><a href="../ar/lab-definition-format.html" lang="ar" hreflang="ar">العربية</a><a href="../de/lab-definition-format.html" lang="de" hreflang="de">Deutsch</a><a href="../es/lab-definition-format.html" lang="es" hreflang="es">Español</a><a href="../fr/lab-definition-format.html" lang="fr" hreflang="fr">Français</a><a href="../ja/lab-definition-format.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/lab-definition-format.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/lab-definition-format.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+</header>
+<nav class="tabs" aria-label="Documentation"><a href="../zh-CN/index.html">概览</a><a href="../zh-CN/architecture.html">架构</a><a href="../zh-CN/how-it-works.html">工作原理</a><a href="../zh-CN/quick-start.html">快速入门</a><a href="../zh-CN/lab-definition-format.html" aria-current="page">实验室定义格式</a><a href="../zh-CN/examples.html">示例</a><a href="../zh-CN/step-by-step-walkthroughs.html">分步指南</a><a href="../zh-CN/available-commands.html">可用命令</a><a href="../zh-CN/available-addons.html">可用附加组件</a><a href="../zh-CN/configuration-reference.html">配置参考</a><a href="../zh-CN/contributing.html">贡献 / 开发环境</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#schema-versions">模式版本与迁移</a></li></ol></aside>
+<main class="doc">
+<h1 id="lab-definition-format">实验室定义格式</h1>
+<p>实验室用 JSON 或 YAML 文件定义（自动识别，请参阅下面的说明）。当前格式支持每个实验室包含多个 Kubernetes 集群（<code>kclusters</code>）。<code>examples/cluster.json.template</code> 是一个高可用的 RKE2 集群，带有 SUSE Rancher Prime、SUSE Storage 和 SUSE Security。 <code>examples/suse-multiproduct.json.template</code> 是一个多产品的完整示例：在一个 RKE2 集群上，按 SUSE 文档给出的顺序部署 SUSE Rancher Prime、SUSE Storage、来自 SUSE Application Collection 的 SUSE AI 和 SUSE Security。<code>suse-multiproduct-gpu.json.template</code> 是同一个实验室，但 SUSE AI 运行在 NVIDIA GPU 上，使用 <code>existing</code> 节点，因为实验室定义不支持 PCI 直通。</p>
+<p><code>disabled_nodes</code> 接受与 <code>nodes</code> 完全相同形式的条目，用于属于实验室设计但不予部署的节点。没有任何代码读取它们：不会创建虚拟机，不会添加 DNS 记录，也不会运行任何插件。把节点停放在这里而不是删除，这样当它等待的条件得到满足时（后端没有对应的镜像、某个发行版已终止支持、硬件尚未到位），只需把该条目原样移回 <code>nodes</code> 即可。</p>
+<figure class="diagram"><img class="diagram--light" src="../media/diagrams/lab-format.svg" alt="Lab definition format: nodes, common, kclusters and add-on sections that reference each other" loading="lazy"><img class="diagram--dark" src="../media/diagrams/lab-format-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
+<aside class="callout callout-note"><p><code>.yaml</code>/<code>.yml</code> 文件同样可用：格式根据扩展名识别（如果文件不是有效的 JSON，则尝试按 YAML 解析），在 <code>setup_lab.py</code> 的预检、<code>install_&lt;addon&gt; --validate</code> 以及每个附加组件自身的加载过程中都相同。YAML 输入需要在自动化虚拟机上安装 <code>pyyaml</code>（<code>pip install pyyaml</code>）；缺少它时会得到提示安装的明确错误，而不是只接受 JSON 的静默失败。</p></aside>
+<aside class="callout callout-note"><p><code>myip</code> 和 <code>mymac</code> 可以省略。省略时，地址取自 <code>common.mygw</code> 与 <code>common.mymask</code> 已经描述的网络，因此无需另外维护一个要与网关和 DNS 服务器保持一致的地址范围。选择由节点自身的名称决定，所以同一份定义总会解析出相同的地址，重建的实验室也能保留其 DNS 记录、PXE 条目和 kubeconfig。网关、DNS 服务器、本自动化节点自身的地址、实验室中的其他节点、实验室 DNS 中已有记录的地址以及任何响应 ping 的地址，都会被事先排除；运行会把所选地址写在实验室文件旁边，而不是覆盖它。预检在创建任何东西之前就会说明每个节点将获得的地址，lab-builder 的 <em>Addresses automatically</em> 复选框在浏览器中做同样的事。没有地址的实验室定义可以在任何地方运行，这正是 <code>examples/</code> 下的文件能够在不同站点之间迁移的原因。 当节点和 <code>common</code> 都没有提供 <code>mygw</code> 和 <code>mymask</code> 时，<code>setup_lab.py</code>（因此也包括 lab builder 中的 Create lab）会在虚拟机所在的 KVM 主机上，从虚拟机连接的网桥（<code>BRIDGE</code>，默认 <code>br0</code>）读取它们：主机的默认路由经过该网桥时取主机的默认网关，否则取网桥自身的地址，例如 <code>virbr0</code> 这样的 NAT 网桥。所有这类虚拟机位于同一网络时写入 <code>common</code>，否则写入每台虚拟机，保存在 <code>&lt;文件&gt;.system_modified.json</code> 中。Harvester 虚拟机仍需在实验室中提供它们。</p></aside>
+<aside class="callout callout-note"><p><code>mydomain</code> 也可以省略。在任何位置（<code>common</code>、某个节点或 Kubernetes 集群，或 FQDN 节点名）指定了域名的实验室会继续使用该域名。没有指定任何域名的实验室，在 lab builder 中首次保存、下载、发送或创建时，或由 <code>setup_lab.py</code> 运行时（写入 <code>&lt;文件&gt;.system_modified.json</code>），会在 <code>common.mydomain</code> 中获得 <code>&lt;实验室名称&gt;-&lt;6 个随机字符&gt;.lab</code>，此后一直使用该域名。没有自己 <code>mydomain</code> 的 Kubernetes 集群使用 <code>common.mydomain</code>；如果它也为空，则按同样方式填写，节点名共享同一域名时使用该域名。</p></aside>
+<pre><code class="language-jsonc">{
+  &quot;nodes&quot;: {
+    &quot;node101.mydemo.lab&quot;: {
+      &quot;myip&quot;:  &quot;192.168.88.101&quot;,
+      &quot;mymac&quot;: &quot;34:8a:b1:4b:1a:c1&quot;,
+      &quot;KUBERNETES_NODE_TYPE&quot;: &quot;server&quot;,   // &quot;server&quot; or &quot;agent&quot;
+      &quot;kcluster&quot;: &quot;cluster1&quot;           // which kclusters entry this node belongs to
+    },
+    &quot;node102.mydemo.lab&quot;: {
+      &quot;myip&quot;:  &quot;192.168.88.102&quot;,
+      &quot;mymac&quot;: &quot;34:8a:b1:4b:1a:c2&quot;,
+      &quot;KUBERNETES_NODE_TYPE&quot;: &quot;agent&quot;,
+      &quot;kcluster&quot;: &quot;cluster1&quot;
+    }
+  },
+  &quot;common&quot;: {
+    &quot;SOURCE_IMAGE&quot;:  &quot;SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2&quot;,
+    &quot;VM_MEM&quot;:     &quot;24576&quot;,
+    &quot;VM_DSK&quot;:     &quot;80&quot;,
+    &quot;VM_CPU&quot;:     &quot;6&quot;,
+    &quot;VM_BOOT&quot;:    &quot;uefi&quot;,             // uefi (default), firmware=bios, bios, uefi=off
+    &quot;mymask&quot;:     &quot;24&quot;,
+    &quot;mygw&quot;:       &quot;192.168.88.1&quot;,
+    &quot;mydns&quot;:      &quot;192.168.88.73&quot;,
+    &quot;mynet_reverse&quot;: &quot;88.168.192&quot;
+  },
+  &quot;kclusters&quot;: {
+    &quot;cluster1&quot;: {
+      &quot;clu_type&quot;:  &quot;rke2&quot;,             // &quot;rke2&quot;, &quot;k3s&quot;, &quot;vanilla&quot; or &quot;harvester&quot;
+      &quot;clu_rel&quot;:   &quot;stable&quot;,
+      &quot;mydomain&quot;:  &quot;mydemo.lab&quot;,
+      &quot;addons&quot;: [&quot;rancher&quot;, &quot;longhorn&quot;]
+    }
+  },
+  &quot;rancher&quot;: {
+    &quot;rancher_shorthn&quot;:   &quot;rancher&quot;,
+    &quot;rancher_rel&quot;:       &quot;rancher-prime&quot;,
+    &quot;rancher_repo_url&quot;:  &quot;https://charts.rancher.com/server-charts/prime&quot;,
+    &quot;rancher_helm_rel&quot;:  &quot;rancher&quot;,
+    &quot;rancher_helm_chart&quot;: &quot;rancher-prime/rancher&quot;,
+    &quot;rancher_Version&quot;:   &quot;--version 2.13.3&quot;,
+    &quot;cert_manager_ver&quot;:  &quot;--version v1.14.4&quot;
+  }
+}
+</code></pre>
+<details>
+<summary>同一实验室的 YAML 写法</summary>
+
+
+<pre><code class="language-yaml">nodes:
+  node101.mydemo.lab:
+    myip: &quot;192.168.88.101&quot;
+    mymac: &quot;34:8a:b1:4b:1a:c1&quot;
+    KUBERNETES_NODE_TYPE: server   # &quot;server&quot; or &quot;agent&quot;
+    kcluster: cluster1          # which kclusters entry this node belongs to
+  node102.mydemo.lab:
+    myip: &quot;192.168.88.102&quot;
+    mymac: &quot;34:8a:b1:4b:1a:c2&quot;
+    KUBERNETES_NODE_TYPE: agent
+    kcluster: cluster1
+
+common:
+  SOURCE_IMAGE: SL-Micro.x86_64-6.1-Default-qcow-GM.qcow2
+  VM_MEM: &quot;24576&quot;
+  VM_DSK: &quot;80&quot;
+  VM_CPU: &quot;6&quot;
+  VM_BOOT: uefi                # uefi (default), firmware=bios, bios, uefi=off
+  mymask: &quot;24&quot;
+  mygw: &quot;192.168.88.1&quot;
+  mydns: &quot;192.168.88.73&quot;
+  mynet_reverse: &quot;88.168.192&quot;
+
+kclusters:
+  cluster1:
+    clu_type: rke2              # &quot;rke2&quot;, &quot;k3s&quot;, &quot;vanilla&quot; or &quot;harvester&quot;
+    clu_rel: stable
+    mydomain: mydemo.lab
+    addons: [rancher, longhorn]
+
+rancher:
+  rancher_shorthn: rancher
+  rancher_rel: rancher-prime
+  rancher_repo_url: https://charts.rancher.com/server-charts/prime
+  rancher_helm_rel: rancher
+  rancher_helm_chart: rancher-prime/rancher
+  rancher_Version: &quot;--version 2.13.3&quot;
+  cert_manager_ver: &quot;--version v1.14.4&quot;
+</code></pre>
+
+
+</details>
+
+<p>节点级可选字段：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>addons</code></td>
+<td>只为此虚拟机运行的附加组件列表；按节点覆盖配置的方式见下文</td>
+</tr>
+<tr>
+<td><code>config_method</code></td>
+<td>覆盖预配方式（<code>cloud-init</code>、<code>virt_customize</code>、<code>install_iso</code>）</td>
+</tr>
+<tr>
+<td><code>location</code></td>
+<td>在<a href="how-it-works.html#multi-host-labs">多主机实验室</a>中将此虚拟机固定到特定虚拟化主机</td>
+</tr>
+<tr>
+<td><code>pre_commands</code>, <code>post_commands</code></td>
+<td>此 VM 以 root 身份自行运行的 shell 命令：<code>pre_commands</code> 在它启动并可连接之后、任何 Kubernetes 或插件工作之前运行，<code>post_commands</code> 在这些工作全部完成之后运行。也可以写在 <code>common</code> 中以适用于所有 VM；节点自己的列表会替换它，<code>[]</code> 则让该节点不运行任何命令</td>
+</tr>
+<tr>
+<td><code>ssh_authorized_keys</code></td>
+<td>VM 启动后为其添加的额外 SSH 密钥。每个条目是一行公钥、包含密钥的 https URL（例如 <code>https://github.com/&lt;user&gt;.keys</code>）或自动化节点上的文件路径；写成普通字符串则添加给 root，写成 <code>{"key": ..., "user": "alice"}</code> 则添加给其他账户。也可在 <code>common</code> 中设置；节点自身的条目会追加到 common 的条目之后。VM 上不存在的用户或无法读取的密钥来源，会作为警告列入运行摘要</td>
+</tr>
+<tr>
+<td><code>extra_dsk</code></td>
+<td>要挂载的额外磁盘：<code>"/dev/sdb"</code>，或用 <code>"/dev/sdb,bus=scsi"</code> 为单个磁盘覆盖默认总线</td>
+</tr>
+<tr>
+<td><code>salt_states</code></td>
+<td>要应用的 Salt 状态（仅 cloud-init 方式）</td>
+</tr>
+<tr>
+<td><code>VM_MACHINE</code></td>
+<td>覆盖 virt-install 的机器类型：<code>""</code>（默认，由 virt-install 选择，目前为 <code>q35</code>）或 <code>"pc"</code>（旧的 i440fx），适用于在 q35 下内核或 GRUB 找不到根磁盘的旧客户机；请参阅<a href="examples.html#deploying-a-legacy-image-centos-7">部署旧镜像（CentOS 7）</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>按节点覆盖附加组件配置：</strong>每个附加组件都有一个共享的顶层配置部分
+（例如前面 SMLM 示例中的 <code>client_registration</code>），所有在 <code>addons</code> 中列出它的节点都会使用。
+当不同节点确实需要为同一附加组件使用不同的值时（最初的场景：一个实验室把许多不同的操作系统注册到同一台共享的 Uyuni/SMLM 服务器，
+每个节点都需要<em>自己的</em> <code>client_registration_activation_key</code>），请把该节点的
+<code>addons[]</code> 条目写成嵌套覆盖，而不是简单字符串：</p>
+<pre><code class="language-jsonc">&quot;nodes&quot;: {
+  &quot;mercury.mydemo.lab&quot;: {
+    &quot;addons&quot;: [
+      { &quot;client_registration&quot;: { &quot;client_registration_activation_key&quot;: &quot;1-sles15sp7&quot; } }
+    ]
+  },
+  &quot;callisto.mydemo.lab&quot;: {
+    &quot;addons&quot;: [
+      &quot;mariadb&quot;,
+      { &quot;client_registration&quot;: { &quot;client_registration_activation_key&quot;: &quot;1-debian13&quot; } }
+    ]
+  }
+}
+</code></pre>
+<p>简单字符串条目 <code>"mariadb"</code> 的行为与以前完全相同（只应用共享的顶层 <code>mariadb</code> 部分）。
+<code>{"client_registration": {...}}</code> 形式<em>仅针对该节点</em>覆盖<em>这些字段</em>；
+覆盖中未提及的内容（服务器、管理员用户等）仍来自共享的 <code>client_registration</code> 部分。
+这对任何附加组件都同样适用，而不仅仅是 <code>client_registration</code>；每个 <code>install_&lt;addon&gt;.py</code>
+通过 <code>k8s.addon_node_config(definition, "&lt;addon&gt;", vm_name)</code> 读取配置（而不是直接使用 <code>definition.get("&lt;addon&gt;", {})</code>）来支持此功能；
+所有处理 <code>addons[]</code> 列表的代码共用的解析逻辑，请参阅 <code>libs/apps.py</code> 中的 <code>addon_entry_name()</code>/<code>addon_entry_overrides()</code>。</p>
+<p>kcluster 可选字段：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mgm_node</code></td>
+<td>运行集群附加组件安装程序的节点主机名；默认为第一个 server 节点</td>
+</tr>
+<tr>
+<td><code>clu_token</code></td>
+<td>在第一台 RKE2/K3s 服务器上设置的加入令牌（至少 16 个字母、数字、<code>.</code>、<code>_</code> 或 <code>-</code>）；默认使用第一台服务器生成的令牌。当实验室定义之外的机器加入集群时（例如通过 kickstart 配置文件或 Salt 状态）请设置它</td>
+</tr>
+</tbody>
+</table>
+<p>每个附加组件脚本也接受 <code>--schema</code>（<code>--input-definition</code> 的别名），以机器可读的 JSON 或 YAML 输出自己的配置键，这与 <a href="index.html#web-ui-lab-builder">Web 界面</a>构建表单时读取的架构相同：</p>
+<pre><code class="language-shell">install_longhorn --schema
+setup_lab.py --input-definition yaml   # base topology schema (common/nodes/kclusters)
+</code></pre>
+<h3 id="schema-versions">模式版本与迁移</h3>
+<p>每个模式都有一个 <code>MAJOR.MINOR</code> 形式的版本：实验室定义、每个附加组件的部分以及每个配置文件（<code>lab_creation.cfg</code>, <code>lab_creation.defaults</code>, <code>lab.cfg</code>、harvester-cluster JSON 和凭据文件）。新的 <code>MAJOR</code> 表示为上一版本编写的文件可能无法工作，或会产生不同的行为。<a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/blob/main/schemas/compatibility.json"><code>schemas/compatibility.json</code></a> 列出了每个版本及其变更。</p>
+<p>实验室定义在其顶层 <code>schema_versions</code> 对象中记录编写时所针对的版本；Web UI 会写入该对象。未记录任何版本的定义视为每个模式的 1.0 版本。</p>
+<pre><code class="language-json">"schema_versions": {"lab": "1.0", "addon:rancher": "2.0", "addon:longhorn": "1.0"}
+</code></pre>
+<p>当实验室定义仍需迁移时，<code>setup_lab.py</code>、<code>setup_vm.py</code> 和 <code>setup_automation_node.py</code> 会自行完成迁移：每项变更警告一次，将结果保存到 <code>&lt;file&gt;.system_modified.json</code>，并继续使用该文件，本次运行的所有附加组件也读取该文件。用它替换原文件即可不再出现这些警告。<code>migrate_config.py</code> 会在不运行任何内容的情况下执行相同的变更：</p>
+<pre><code class="language-shell">migrate_config.py --check lab.json   # list the changes lab.json needs; exit 1 when there are any
+migrate_config.py lab.json           # write the migrated copy to lab.json.system_modified.json
+</code></pre>
+<p>原始文件永远不会被修改。<code>migrate_config.py</code> 还会迁移 <code>lab_creation.cfg</code>, <code>lab_creation.defaults</code>, <code>lab.cfg</code>、harvester-cluster JSON 文件和凭据文件；这些文件在 <code># Schema version:</code> 行或 <code>schema_version</code> 键中记录其版本。</p>
+<p align="right"><a href="#top">↑ 返回顶部</a></p>
+
+<hr />
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? 'Light' : 'Dark';
+    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>

@@ -195,6 +195,14 @@ def kagent_2_0(definition: dict) -> list:
     return _drop_keys(definition, "kagent", ("kagent_rel", "kagent_repo_url"), "kagent installs from kagent_registry")
 
 
+def kubectl_apply_2_0(definition: dict) -> list:
+    """
+    addon:kubectl_apply 2.0: the schema marks kubectl_apply_manifests as required, which the add-on's own validation
+    already demands. Changes nothing: a lab without the list has no manifest this step could name.
+    """
+    return []
+
+
 def _litellm_2_0(name: str):
     def step(definition: dict) -> list:
         return _drop_keys(definition, name, ("{}_rel".format(name), "{}_repo_url".format(name)),
@@ -567,6 +575,7 @@ MIGRATIONS = {
     "kagent_3_0": kagent_3_0,
     "keycloak_2_0": keycloak_2_0,
     "kimi_2_0": _litellm_2_0("kimi"),
+    "kubectl_apply_2_0": kubectl_apply_2_0,
     "lab_3_0": lab_3_0,
     "lab_4_0": lab_4_0,
     "lab_5_0": lab_5_0,

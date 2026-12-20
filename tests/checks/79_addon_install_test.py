@@ -3,11 +3,12 @@
 Runs the install path (main()) of every Python add-on in scripts/ with every external command faked: subprocess.run,
 check_output, call, check_call and Popen record the command and succeed; time.sleep returns at once and advances the
 clock that time.time and time.monotonic read, so deadline loops end. The lab has one rke2 kcluster "c1" with one server
-node "vm1.mydemo.lab"; the add-on's section holds a placeholder for each required field without a default and the
-add-on's entry in EXTRA_CONFIG. Each add-on runs in its own process, in a work directory holding lab_creation.defaults
-(install paths pointing at the repo and the work directory) and templates/lab_creation.cfg.example as lab_creation.cfg;
-DNS zone files go to the work directory, shutil.which finds every command and socket.create_connection succeeds
-without connecting.
+node "vm1.mydemo.lab"; the add-on's section holds a placeholder for each required field without a default and for
+each field the schema marks as a credential (there is no credential store to read them from), and the add-on's entry
+in EXTRA_CONFIG. Each add-on runs in its own process, in a work directory holding lab_creation.defaults (install paths
+pointing at the repo and the work directory) and templates/lab_creation.cfg.example as lab_creation.cfg; DNS zone
+files, named.conf and the background-retry state go to the work directory, so one run leaves nothing the next one
+finds; shutil.which finds every command and socket.create_connection succeeds without connecting.
 
 Each add-on runs twice: with its other fields unset, so they take the code's own fallbacks, and with every schema
 default filled in. It passes when both runs exit 0, send at least one command and never run `helm install`, and both
@@ -38,8 +39,9 @@ PLACEHOLDERS = {"integer": "1", "port": "8080", "boolean": "true", "url": "https
 
 # Section fields an add-on's code requires beyond its schema's required fields.
 EXTRA_CONFIG = {
+    "install_ansible_playbook": {"ansible_playbook_content": "- hosts: all\n  tasks: []\n"},
     "install_client_registration": {"client_registration_activation_key_base_channel": "sles15-sp7-pool-x86_64"},
-    "install_hermes": {"openrouter_api_key": "key-123"},
+    "install_kubectl_apply": {"kubectl_apply_manifests": ["https://example.com/manifest.yaml"]},
     "install_prometheus": {"prometheus_scrape_configs": [{"job_name": "node", "targets": ["vm1.mydemo.lab:9100"]}]},
     "install_smlm": {"smlm_fqdn": "smlm.mydemo.lab", "scc_user": "scc-user", "scc_password": "Secret-123"},
     "install_smlm_proxy": {"smlm_proxy_server": "smlm.mydemo.lab", "scc_user": "scc-user",
@@ -76,7 +78,7 @@ def lab_for(schema: dict, name: str, with_defaults: bool = False) -> dict:
         if f.get("default") not in (None, ""):
             if with_defaults:
                 section[f["name"]] = f["default"]
-        elif f.get("required"):
+        elif f.get("required") or f.get("credential"):
             section[f["name"]] = PLACEHOLDERS.get(f.get("type"), "value1")
     section.update(EXTRA_CONFIG.get(name, {}))
     sec = schema["section"]
@@ -167,6 +169,10 @@ def run_one(path: str, with_defaults: bool = False) -> dict:
     import services
     services.NAMED_ZONE_DIR = Path("named").resolve()
     services.NAMED_ZONE_DIR.mkdir()
+    services.NAMED_CONF = Path("named.conf").resolve()
+    services.NAMED_CONF.touch()
+    import spacecmd_common
+    spacecmd_common._FOREVER_RETRY_STATE_DIR = str(Path("forever-retry").resolve())
     os.environ.update({"_vm_name": "vm1.mydemo.lab", "clu_name": "c1"})
     sys.argv = [path, "lab.json"]
     loader = SourceFileLoader("addon_under_test", path)
@@ -225,8 +231,11 @@ def main() -> int:
         print(json.dumps(run_one(sys.argv[2], with_defaults=sys.argv[1] == "--one-defaults")))
         return 0
     addons = sorted(str(REPO / p) for p in subprocess.run(
-        ["git", "-c", "safe.directory=*", "-C", str(REPO), "ls-files", "scripts/install_*.py"],
+        ["git", "-c", "safe.directory=*", "-C", str(REPO), "ls-files", "scripts/install_*"],
         stdout=subprocess.PIPE, universal_newlines=True, check=True).stdout.split())
+    if not addons:
+        print("FAIL: no add-on found in scripts/")
+        return 1
     failed = 0
     for path in addons:
         name = Path(path).name

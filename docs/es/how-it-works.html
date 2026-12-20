@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cómo funciona · lab-in-a-box</title>
+<meta name="description" content="setup_lab.py ejecuta una secuencia fija de fases; las dos fases exclusivas de Kubernetes se omiten por completo en un laboratorio solo de VMs (sin sección…">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/es/how-it-works.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/how-it-works.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/how-it-works.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/how-it-works.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/how-it-works.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/how-it-works.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/how-it-works.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/how-it-works.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/how-it-works.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/how-it-works.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="Cómo funciona · lab-in-a-box">
+<meta property="og:description" content="setup_lab.py ejecuta una secuencia fija de fases; las dos fases exclusivas de Kubernetes se omiten por completo en un laboratorio solo de VMs (sin sección…">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/es/how-it-works.html">
+<meta property="og:locale" content="es_ES">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta property="og:image:alt" content="lab-in-a-box logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Cómo funciona · lab-in-a-box">
+<meta name="twitter:description" content="setup_lab.py ejecuta una secuencia fija de fases; las dos fases exclusivas de Kubernetes se omiten por completo en un laboratorio solo de VMs (sin sección…">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle {
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
+.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--topic { padding-top: 40px; }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { margin: 0 auto; }
+}
+@media (max-width: 760px) {
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../es/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="Language"><a href="../how-it-works.html" lang="en" hreflang="en">English</a><a href="../ar/how-it-works.html" lang="ar" hreflang="ar">العربية</a><a href="../de/how-it-works.html" lang="de" hreflang="de">Deutsch</a><a href="../es/how-it-works.html" lang="es" hreflang="es" aria-current="page">Español</a><a href="../fr/how-it-works.html" lang="fr" hreflang="fr">Français</a><a href="../ja/how-it-works.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/how-it-works.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/how-it-works.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+</header>
+<nav class="tabs" aria-label="Documentation"><a href="../es/index.html">Resumen</a><a href="../es/architecture.html">Arquitectura</a><a href="../es/how-it-works.html" aria-current="page">Cómo funciona</a><a href="../es/quick-start.html">Inicio rápido</a><a href="../es/lab-definition-format.html">Formato de definición del laboratorio</a><a href="../es/examples.html">Ejemplos</a><a href="../es/step-by-step-walkthroughs.html">Guías paso a paso</a><a href="../es/available-commands.html">Comandos disponibles</a><a href="../es/available-addons.html">Complementos disponibles</a><a href="../es/configuration-reference.html">Referencia de configuración</a><a href="../es/contributing.html">Contribuir / Entorno de desarrollo</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#deploy-pipeline">Flujo de despliegue</a></li><li><a href="#vm-provisioning">Aprovisionamiento de VMs</a></li><li><a href="#compute-backends">Backends de cómputo</a></li><li><a href="#what-a-lab-costs">Lo que cuesta un laboratorio en una nube</a></li><li><a href="#the-automation-node-in-a-cloud">El nodo de automatización en una nube</a></li><li><a href="#naming-an-image-instead-of-an-id">Nombrar una imagen en lugar de un ID</a></li><li><a href="#kubernetes-setup">Configuración de Kubernetes</a></li><li><a href="#multi-host-labs">Laboratorios en varios hosts</a></li><li><a href="#cross-cloud-wireguard-overlay">Red superpuesta WireGuard entre nubes</a></li><li><a href="#library-loading-order">Orden de carga de bibliotecas</a></li></ol></aside>
+<main class="doc">
+<h1 id="how-it-works">Cómo funciona</h1>
+<h3 id="deploy-pipeline">Flujo de despliegue</h3>
+<p><code>setup_lab.py</code> ejecuta una secuencia fija de fases; las dos fases exclusivas de Kubernetes se omiten por completo en un laboratorio solo de VMs (sin sección <code>kclusters</code>):</p>
+<figure class="diagram"><img class="diagram--light" src="../media/diagrams/pipeline.svg" alt="Deploy pipeline: services, DNS, create VMs, reboot and wait, install Kubernetes, VM add-ons" loading="lazy"><img class="diagram--dark" src="../media/diagrams/pipeline-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
+<h3 id="vm-provisioning">Aprovisionamiento de VMs</h3>
+<p>Cada VM se crea así:
+1. Se determina en qué host KVM va (el campo explícito <code>location</code>, o selección automática según la capacidad libre; consulte <a href="#multi-host-labs">laboratorios en varios hosts</a>)
+2. Se copia y redimensiona una imagen QCOW2 de origen en ese host
+3. Se generan los archivos de aprovisionamiento a partir de plantillas, según su <code>config_method</code>
+4. Se registra una entrada DNS en BIND
+5. Se ejecuta <code>virt-install</code> en el hipervisor por SSH
+6. Se espera a que SSH esté disponible</p>
+<p>El método de aprovisionamiento se controla con <code>config_method</code> en el JSON del laboratorio (por nodo o en <code>common</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Valor</th>
+<th>Método</th>
+<th>Se usa para</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>(vacío, predeterminado)</em></td>
+<td>Ignition + Combustion</td>
+<td>SLE Micro</td>
+</tr>
+<tr>
+<td><code>cloud-init</code></td>
+<td>ISO de cloud-init</td>
+<td>openSUSE Leap, Ubuntu</td>
+</tr>
+<tr>
+<td><code>virt_customize</code></td>
+<td>Modifica el QCOW2 directamente en el hipervisor (<code>virt-customize</code>); el invitado no necesita soporte de Ignition ni cloud-init</td>
+<td>CentOS 7, Debian/RHEL antiguos o cualquier imagen sin Ignition/cloud-init</td>
+</tr>
+<tr>
+<td><code>install_iso</code></td>
+<td>Instalación desatendida desde una ISO de instalación real (AutoYaST, Kickstart, Preseed o AutoInstall, según <code>install_type</code>)</td>
+<td>Distribuciones sin otra vía de aprovisionamiento</td>
+</tr>
+</tbody>
+</table>
+<h3 id="compute-backends">Backends de cómputo</h3>
+<p>Dónde se crea la VM de un nodo lo decide una interfaz <code>VMBackend</code> intercambiable, que se resuelve una vez por nodo a partir de su campo <code>backend</code> (o de <code>cloud_account</code>, que implica el backend). El predeterminado es <code>libvirt</code>. Todos los complementos y scripts de orquestación hablan con el backend resuelto de la misma forma, sea cual sea:</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Dónde se ejecuta la VM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>libvirt</code></td>
+<td>Un hipervisor KVM/QEMU que usted gestiona (predeterminado)</td>
+</tr>
+<tr>
+<td><code>harvester</code></td>
+<td>Un clúster Harvester HCI, como VirtualMachines de KubeVirt</td>
+</tr>
+<tr>
+<td><code>aws</code></td>
+<td>Amazon EC2</td>
+</tr>
+<tr>
+<td><code>gcp</code></td>
+<td>Google Compute Engine</td>
+</tr>
+<tr>
+<td><code>alibaba</code></td>
+<td>Alibaba Cloud ECS</td>
+</tr>
+<tr>
+<td><code>hetzner</code></td>
+<td>Hetzner Cloud</td>
+</tr>
+<tr>
+<td><code>scaleway</code></td>
+<td>Scaleway Instances</td>
+</tr>
+<tr>
+<td><code>upcloud</code></td>
+<td>UpCloud</td>
+</tr>
+<tr>
+<td><code>ovhcloud</code></td>
+<td>OVHcloud Public Cloud</td>
+</tr>
+<tr>
+<td><code>exoscale</code></td>
+<td>Exoscale</td>
+</tr>
+</tbody>
+</table>
+<figure class="diagram"><img class="diagram--light" src="../media/diagrams/backends.svg" alt="Compute backends: get_backend() routes to libvirt, Harvester or one of eight public clouds" loading="lazy"><img class="diagram--dark" src="../media/diagrams/backends-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
+<h3 id="what-a-lab-costs">Lo que cuesta un laboratorio en una nube</h3>
+<p><code>estimate_lab_cost.py &lt;lab-file&gt;</code>, que es <code>check_lab.py --cost &lt;lab-file&gt;</code> con nombre propio, muestra lo que se estima que cuestan los nodos en la nube del laboratorio mientras están en marcha: por nodo su cómputo, su disco y su dirección pública por hora, y después el total del laboratorio por hora, por día y por mes de 730 horas. El laboratorio no tiene que existir todavía. <code>setup_lab.py</code> muestra la misma estimación antes de crear nada y de nuevo en su resumen, y en el lab builder un Validate con sesión iniciada la muestra debajo del informe de validación. <code>--json</code> imprime la estimación como JSON.</p>
+<p>Cada precio se lee de los datos de precios del propio proveedor, con las credenciales de nube del laboratorio, para el tipo de instancia que el backend crearía: no hay ningún precio incorporado. Las monedas nunca se convierten, así que un laboratorio en dos proveedores puede tener un total por moneda. Un precio que el proveedor no da aparece como <em>unknown</em>, y el total es entonces un mínimo. La VM de DNS de la cuenta de nube, el hub del overlay y la VM de gateway del overlay de cada cuenta los comparten todos los laboratorios de esa cuenta, por lo que se listan aparte y no entran en el total del laboratorio. El tráfico, las instantáneas y los cargos de licencia de las imágenes nunca se incluyen, y los nodos en un hipervisor propio se omiten.</p>
+<p><strong>Nota: cada importe es una estimación a partir de los precios de lista del proveedor. Lo que el proveedor factura puede ser distinto: la herramienta no conoce los descuentos, los impuestos, los cambios de precio ni el uso real. Cada informe lo dice en sus primeras líneas.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>De dónde salen los precios</th>
+<th>Aparece como unknown</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>aws</code></td>
+<td>Price List API, que necesita el permiso <code>pricing:GetProducts</code>: instancia Linux bajo demanda, volumen raíz <code>gp3</code>, una dirección IPv4 pública</td>
+<td>nada</td>
+</tr>
+<tr>
+<td><code>hetzner</code></td>
+<td><code>/server_types</code> y <code>/pricing</code>, precios netos; sin <code>HETZNER_LOCATION</code>, el precio más alto de cualquier ubicación</td>
+<td>nada</td>
+</tr>
+<tr>
+<td><code>gcp</code></td>
+<td>Cloud Billing Catalog: vCPU y memoria E2, disco persistente equilibrado, dirección IPv4 externa</td>
+<td>el cómputo de un nodo con <code>cloud_instance_type</code> explícito</td>
+</tr>
+<tr>
+<td><code>alibaba</code></td>
+<td><code>DescribePrice</code>: tipo de instancia y disco de sistema</td>
+<td>nada</td>
+</tr>
+<tr>
+<td><code>scaleway</code></td>
+<td>la lista de productos de la zona</td>
+<td>la dirección pública</td>
+</tr>
+<tr>
+<td><code>upcloud</code></td>
+<td>la lista de precios de la zona; almacenamiento solo por encima de lo que incluye el plan</td>
+<td>la dirección pública</td>
+</tr>
+<tr>
+<td><code>ovhcloud</code></td>
+<td>el catálogo de nube pública de la filial de la cuenta</td>
+<td>todo, cuando la consumer key no puede leer <code>/me</code></td>
+</tr>
+<tr>
+<td><code>exoscale</code></td>
+<td>Exoscale no documenta ninguna API de precios</td>
+<td>todo</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-automation-node-in-a-cloud">El nodo de automatización en una nube</h3>
+<p>El nodo de automatización es la máquina en la que se ejecutan los comandos. Puede ser la VM en un host KVM que construye <code>setup_kvm_node.py</code>, un contenedor o un pod (<code>_automation_node</code> en <code>lab.cfg</code>), o una instancia en la nube. En una nube se construye con <code>setup_automation_node.py &lt;lab.json&gt; &lt;nodo&gt;</code>, donde el nodo es un nodo corriente de una definición de laboratorio en un backend de nube: se crea por la misma vía que cualquier otro nodo, y después se ejecuta sobre él por SSH el mismo <code>automation-node-lib.sh configure</code> que recibe una VM de automatización. Una instancia que ya existe con ese nombre solo se configura, no se vuelve a crear, así que ejecutarlo de nuevo es seguro. Un contenedor en un host sin bridge y no configurado como host KVM comparte la red y la dirección del host: no ejecuta un servidor SSH propio, el host recibe envoltorios para los comandos del laboratorio (<code>setup_lab.py</code>, <code>setup_vm.py</code>, …) que los ejecutan dentro de él, y los archivos de laboratorio que se les pasan deben estar bajo <code>/var/lib/lab-in-a-box/labs</code>, que el contenedor comparte.</p>
+<p>La razón para querer uno es la resolución de nombres. Un laboratorio en una cuenta de nube resuelve sus propios nodos a través del servidor DNS de esa misma cuenta, y un nodo de automatización allí sirve la zona del laboratorio por sí mismo, así que nada del laboratorio depende de que una máquina en casa sea alcanzable. Su BIND responde de forma autoritativa para el dominio del laboratorio desde cualquier sitio y solo resuelve de forma recursiva para los rangos privados, de modo que una instancia con el puerto 53 alcanzable desde internet no es un resolver abierto: resolver una VM del laboratorio por nombre necesita una respuesta autoritativa, nunca recursión. El puerto 53 solo es alcanzable si la lista de puertos del nodo lo dice, por ejemplo <code>"open_ports": ["53", "53/udp", "80", "443"]</code>.</p>
+<p>Apuntar algo a ese servidor queda en sus manos: añada su dirección como nameserver donde quiera que los nombres del laboratorio se resuelvan. El comando imprime la dirección a usar al terminar.</p>
+<h3 id="naming-an-image-instead-of-an-id">Nombrar una imagen en lugar de un ID</h3>
+<p>En un backend en la nube, <code>SOURCE_IMAGE</code> acepta un nombre de producto en lugar del ID de imagen del proveedor. El nombre se resuelve al crear la VM, a la imagen actual de ese producto en ese proveedor para la arquitectura de procesador que ejecuta el tipo de instancia del nodo: así, un tipo de instancia <code>arm64</code> como <code>t4g.nano</code> obtiene la imagen <code>arm64</code> del mismo producto, sin nada más que configurar. Un ID de imagen escrito en una definición de laboratorio es específico de una región y envejece: los proveedores publican una compilación nueva cada pocas semanas, y un ID copiado a mano puede resultar ser un producto completamente distinto.</p>
+<table>
+<thead>
+<tr>
+<th>Nombre de producto</th>
+<th>A qué se resuelve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sles</code></td>
+<td>El SUSE Linux Enterprise Server más reciente, cualquier versión</td>
+</tr>
+<tr>
+<td><code>sles16</code></td>
+<td>El SUSE Linux Enterprise Server 16.x más reciente</td>
+</tr>
+<tr>
+<td><code>sles15.7</code></td>
+<td>SUSE Linux Enterprise Server 15 SP7</td>
+</tr>
+<tr>
+<td><code>slmicro</code></td>
+<td>El SUSE Linux Micro más reciente, cualquier versión</td>
+</tr>
+<tr>
+<td><code>slmicro6.1</code></td>
+<td>SUSE Linux Micro 6.1</td>
+</tr>
+<tr>
+<td><code>slmicro6.1-byos</code></td>
+<td>SUSE Linux Micro 6.1, BYOS explícito (igual que el predeterminado; <code>-byos</code> funciona con cualquier nombre <code>sles</code> o <code>slmicro</code> y se mantiene por compatibilidad). Requiere registro con <code>scc_regcode</code> o mediante <code>client_registration</code></td>
+</tr>
+<tr>
+<td><code>sles16-payg</code></td>
+<td>SUSE Linux Enterprise Server 16.x, pay-as-you-go. Auto-registers via AWS infrastructure at first boot; no regcode needed. Carries a per-hour AWS subscription charge</td>
+</tr>
+<tr>
+<td><code>slmicro6.1-payg</code></td>
+<td>SUSE Linux Micro 6.1, pay-as-you-go. Auto-registers via AWS infrastructure at first boot; no regcode needed. Carries a per-hour AWS subscription charge</td>
+</tr>
+<tr>
+<td><code>leap</code></td>
+<td>El openSUSE Leap más reciente</td>
+</tr>
+<tr>
+<td><code>sles16-byos</code></td>
+<td>SUSE Linux Enterprise Server 16.x, con suscripción propia (BYOS)</td>
+</tr>
+<tr>
+<td><code>sles15.7-byos</code></td>
+<td>SUSE Linux Enterprise Server 15 SP7, con suscripción propia (BYOS)</td>
+</tr>
+<tr>
+<td><code>ubuntu24.04</code></td>
+<td>Ubuntu 24.04 LTS Server, publicado por Canonical</td>
+</tr>
+<tr>
+<td><code>debian13</code></td>
+<td>Debian 13, publicado por el proyecto Debian</td>
+</tr>
+<tr>
+<td><code>amazonlinux2023</code></td>
+<td>Amazon Linux 2023, publicado por AWS</td>
+</tr>
+<tr>
+<td><code>rhel9</code></td>
+<td>El Red Hat Enterprise Linux 9.x más reciente, publicado por Red Hat</td>
+</tr>
+<tr>
+<td><code>rhel10</code></td>
+<td>El Red Hat Enterprise Linux 10.x más reciente, publicado por Red Hat</td>
+</tr>
+<tr>
+<td><code>alma10</code></td>
+<td>El AlmaLinux OS 10.x más reciente, publicado por el proyecto AlmaLinux</td>
+</tr>
+<tr>
+<td><code>rocky10</code></td>
+<td>El Rocky Linux 10 más reciente, publicado por el proyecto Rocky</td>
+</tr>
+<tr>
+<td><code>centos7</code></td>
+<td>El último CentOS Linux 7 (fin de soporte desde junio de 2024), publicado por el proyecto CentOS. Solo x86_64</td>
+</tr>
+</tbody>
+</table>
+<p>Los nombres de productos de SUSE (<code>sles</code>, <code>sles16</code>, <code>slmicro</code>, etc.) se resuelven por defecto a su imagen BYOS (bring-your-own-subscription). Añada <code>-payg</code> para elegir la imagen de pago por uso en su lugar: se registra automáticamente en la infraestructura de actualización propia de AWS en el primer arranque sin necesidad de regcode, pero conlleva un cargo por suscripción de AWS por hora. Añadir <code>-byos</code> explícitamente sigue funcionando y selecciona la misma imagen que el nombre base. Una imagen BYOS no tiene repositorios hasta que se registra: un nodo registrado en un servidor SMLM mediante <code>client_registration</code> obtiene sus paquetes de allí, y un nodo que necesita paquetes antes, como un nodo de Kubernetes, define <code>scc_regcode</code> (y opcionalmente <code>scc_email</code>), en common o por nodo, para que cloud-init lo registre con <code>SUSEConnect</code> en el primer arranque. En Google Cloud los mismos nombres se resuelven a la imagen que SUSE publica allí, leída de la lista pública de imágenes de nube de SUSE: bring-your-own-subscription por defecto, <code>-payg</code> para la imagen de pago por uso donde SUSE publica una (no publica ninguna de SUSE Linux Micro) y <code>leap</code> para openSUSE Leap. En las demás nubes un producto de SUSE necesita una entrada en el catálogo de imágenes.</p>
+<p>Los productos de SUSE provienen del registro público de imágenes de SUSE, y el resto del parámetro público de AWS Systems Manager de cada proveedor o de su propia cuenta de AWS, nunca de una búsqueda por nombre que otra cuenta pudiera satisfacer. Un valor que no sea un nombre de producto, incluido un ID de imagen o un nombre de archivo de imagen, se pasa sin tocar.</p>
+<p>Un laboratorio en la nube también necesita que sus nodos se resuelvan entre sí. Una pequeña VM de DNS por cuenta de nube sirve el dominio del laboratorio, y la red de la cuenta se configura para entregar ese servidor a cada instancia que contiene, de modo que un nodo se une a su clúster de Kubernetes por nombre de host sin configurar nada dentro del huésped. En AWS eso es un conjunto de opciones DHCP de la VPC: se aplica a toda la VPC, una instancia lanzada después lo tiene de inmediato, y una ya en ejecución lo toma cuando renueva su concesión DHCP.</p>
+<h4 id="image-catalogue">El catálogo de imágenes</h4>
+<p>En un hipervisor KVM, un nombre de producto es el archivo de imagen de ese producto. Una imagen que su editor ofrece gratis (openSUSE Leap, Ubuntu, Debian, AlmaLinux, Rocky Linux, CentOS 7, Amazon Linux 2023, Alibaba Cloud Linux 3) se descarga en <code>ISO_LOC</code> del hipervisor la primera vez que un laboratorio la necesita, se comprueba con la suma de verificación del editor y se rechaza si es mayor que el espacio libre. Antes de que un laboratorio cree nada en un hipervisor KVM, se suman las imágenes por descargar y los discos de todas las VM que crea allí y se comparan con el espacio libre, contando el espacio que ocupan las VM del propio laboratorio cuando se recrean; un laboratorio que no cabe se detiene ahí con las cifras. Una imagen que requiere una cuenta (SLES, SL Micro, RHEL) es el archivo más reciente de <code>ISO_LOC</code> que coincide con el patrón de nombres del producto; si no hay ninguno, la ejecución se detiene e indica el archivo que hay que colocar allí. El archivo de imagen de Amazon Linux 2023 y de Alibaba Cloud Linux 3 cambia de nombre con cada versión, por lo que el nodo de automatización lee la página de descargas del editor al crear el laboratorio y se descarga la imagen más reciente que figura allí; si no se puede acceder a esa página, se usa el archivo más reciente de <code>ISO_LOC</code> que coincida. Cuando un editor sustituye una imagen con el mismo nombre de archivo, el siguiente laboratorio que la necesita descarga la nueva en lugar de la copia de <code>ISO_LOC</code>.</p>
+<p>Qué archivo, dirección de descarga o imagen de nube representa un nombre de producto es configuración, no parte del laboratorio. El catálogo incluido es <code>/usr/share/lab_creation/images.json</code>; su propio archivo, <code>/etc/lab_creation/images.yaml</code>, añade productos y sustituye lo que un producto es en los destinos que nombra. <code>/usr/share/lab_creation/images.yaml.example</code> documenta cada clave.</p>
+<p>El catálogo también indica cómo se despliega cada producto en cada destino: la imagen KVM de SL Micro se configura con Ignition, CentOS 7 arranca con BIOS, un invitado Debian o Ubuntu usa systemd-networkd y toda imagen de nube se configura con cloud-init. Un laboratorio que no define <code>config_method</code>, <code>VM_BOOT</code>, <code>VM_MACHINE</code> ni <code>network_renderer</code> recibe el valor del producto para el destino donde se despliega; uno que define alguno lo conserva, y se rechaza si el producto no lo admite allí.</p>
+<p><code>lab_image_catalogue.py</code> trabaja sobre el catálogo. <code>list</code> muestra cada producto con los destinos en los que se conoce. <code>discover --cloud-account NOMBRE</code> pregunta al proveedor de esa cuenta qué imágenes ofrece y muestra, para cada producto del que el catálogo no tiene imagen allí, las que se le parecen; con <code>--write</code> la primera coincidencia se guarda en un archivo junto al suyo, que su propio archivo siempre sustituye. <code>probe HOST IMAGEN</code> examina un archivo de imagen en un host KVM y muestra los ajustes de despliegue que necesita. Un laboratorio desplegado en una nube donde un producto no tiene imagen se detiene con esa misma lista de imágenes parecidas, de modo que la corrección es una línea en su archivo.</p>
+<h3 id="kubernetes-setup">Configuración de Kubernetes</h3>
+<p>Cuando las VMs están en marcha, <code>setup_lab.py</code> instala Kubernetes en cada nodo según la sección <code>kclusters</code> del JSON. Se admiten RKE2 y K3s. Cuando un clúster está listo, sus complementos se ejecutan en secuencia; los complementos de VM (asociados a un nodo y no a un clúster) se ejecutan después de aprovisionar ese nodo. Cada nodo RKE2 y cada nodo servidor K3s recibe <code>/etc/profile.d/rke2.sh</code> o <code>/etc/profile.d/k3s.sh</code>, que define <code>KUBECONFIG</code>, de modo que <code>kubectl</code> y <code>helm</code> funcionan en cualquier shell de root del nodo, incluidos los comandos por SSH. Los complementos que exponen un nombre de host web (por ejemplo <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>) lo registran en el DNS del laboratorio, apuntando a los nodos del kcluster; al destruir un nodo se eliminan los registros que apuntan a él. <code>clu_type: vanilla</code> construye Kubernetes upstream con kubeadm, tomando la versión menor de <code>clu_rel</code> y el complemento de red de <code>clu_cni</code> (flannel por omisión, calico, o none para aportar el tuyo). <code>clu_ingress</code> y <code>clu_storage</code> indican el controlador de entrada (<code>nginx</code>, <code>traefik</code>) y la clase de almacenamiento predeterminada (<code>longhorn</code>, <code>local-path</code>) del clúster. Sin valor se conserva lo que trae la distribución — nginx en RKE2, Traefik y local-path en K3s, ambos en Harvester — y en una distribución que no trae ninguno se instala en cuanto un complemento del clúster lo necesita; indicar otro sustituye al componente incluido y <code>none</code> no instala nada.</p>
+<h3 id="multi-host-labs">Laboratorios en varios hosts</h3>
+<p>Un laboratorio no está limitado a un hipervisor. Defina <code>KVM_HOSTS</code> (separados por espacios) en <code>/etc/lab_creation.cfg</code> en la VM de automatización para disponer de más de un hipervisor:</p>
+<pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
+</code></pre>
+<p>Después, para cada nodo del JSON del laboratorio:
+- <strong>fíjelo explícitamente</strong>, con <code>"location": "hv2.mydemo.lab"</code> en la configuración de ese nodo, o
+- <strong>deje que se elija solo</strong>: omita <code>location</code>; el nodo va al host configurado que tenga en ese momento suficiente CPU/RAM/disco libre (comprobado en vivo por SSH).</p>
+<p>Los nodos que no indican <code>location</code> y las instalaciones con un solo host configurado se comportan exactamente igual que antes de existir esta función: nada cambia para un laboratorio con un único hipervisor.</p>
+<p>El <code>location</code> de un nodo, o el de <code>common</code> para todo el laboratorio, también puede ser una etiqueta propia, como <code>central-europe</code>. <code>/etc/lab_creation/locations.yaml</code> indica qué es cada etiqueta en cada destino: uno o varios hosts KVM (se usa el que tiene más recursos libres) y el nombre que cada proveedor de nube da al lugar. Así el mismo laboratorio se despliega en el mismo lugar en cualquier destino. En Hetzner, Scaleway, UpCloud y Exoscale se usa el lugar de la etiqueta en vez del de la cuenta de nube; en AWS, Google Cloud, Alibaba Cloud y OVHcloud debe ser el lugar de la propia cuenta, porque la red de la cuenta pertenece a él. Un nodo de nube cuya etiqueta no tiene entrada para su proveedor se rechaza al validar el laboratorio. <code>/usr/share/lab_creation/locations.yaml.example</code> documenta el archivo.</p>
+<p>Los lugares de un proveedor cambian con el tiempo, por eso se leen del propio proveedor. Al crear un nodo con una ubicación se pregunta al proveedor qué lugares ofrece ahora, como máximo una vez al día por cuenta de nube, y una etiqueta cuya entrada nombra un lugar que el proveedor ya no ofrece detiene la ejecución con los lugares que sí ofrece. <code>lab_locations.py</code> hace lo mismo a petición: <code>list</code> muestra cada etiqueta con lo que es en cada destino, y <code>places --cloud-account NOMBRE</code> muestra lo que ofrece ahora el proveedor de esa cuenta e informa de cada etiqueta que nombra otro lugar. Scaleway no tiene forma de listar sus lugares, así que sus entradas no se comprueban.</p>
+<h3 id="cross-cloud-wireguard-overlay">Red superpuesta WireGuard entre nubes</h3>
+<p>Por lo general, un nodo de laboratorio en la nube no puede alcanzar por red la red privada de otra cuenta de nube ni el laboratorio libvirt doméstico: cada una es su propia VPC o red aislada. <code>common.overlay: true</code> en el JSON del laboratorio enruta entre sí los SITIOS de este laboratorio, de sitio a sitio, por sus subredes reales, a través de una red superpuesta WireGuard en estrella (<code>libs/overlay.py</code>):</p>
+<figure class="diagram"><img class="diagram--light" src="../media/diagrams/overlay.svg" alt="Cross-cloud WireGuard overlay: site gateways connect to a hub; nodes route through their own gateway" loading="lazy"><img class="diagram--dark" src="../media/diagrams/overlay-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
+<p>Solo la puerta de enlace de cada sitio se une a la red superpuesta, nunca un nodo individual del laboratorio. Un «sitio» es el laboratorio libvirt doméstico o una cuenta de nube; su puerta de enlace es la propia VM de automatización del sitio doméstico (<code>mysource</code> en <code>/etc/lab_creation.cfg</code>) o, en una cuenta de nube, una VM pequeña dedicada que se crea o reutiliza allí automáticamente (<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>, la misma convención de nombres que la VM de DNS en la nube). Todos los DEMÁS nodos solo reciben una ruta local persistente a la subred real de cada otro sitio, a través de la puerta de enlace de su propio sitio: ese es todo el mecanismo, sin pertenencia a WireGuard por nodo. Una VM de puerta de enlace que existe pero está apagada se vuelve a arrancar en lugar de rechazarse, y la creación de nodos en paralelo (<code>--parallel</code>) la crea una sola vez.</p>
+<p><code>OVERLAY_HUB_ACCOUNT</code> (obligatorio, en <code>/etc/lab_creation.cfg</code>) indica la cuenta de nube cuya VM de puerta de enlace es el concentrador, el único sitio con una IP pública estable al que se conectan todos los demás. <code>OVERLAY_CIDR</code> (predeterminado <code>10.99.0.0/16</code>) solo se usa para las direcciones propias de las puertas de enlace en el túnel, no para enrutar el tráfico real; <code>OVERLAY_WG_PORT</code> (predeterminado <code>51820</code>) es el puerto de escucha del concentrador. La entrada, la salida y la distribución de rutas ocurren automáticamente como parte de <code>setup_vm.py</code>; no hay que ejecutar nada más a mano.</p>
+<p><strong>Limitaciones conocidas:</strong> no se modifica el DNS (un nodo es accesible por su nombre real cuando ese nombre resuelve a una subred ya enrutada, no antes); los nodos ya aprovisionados de un sitio no se reenrutan cuando se une más tarde un sitio remoto nuevo, solo se actualizan cuando se aprovisiona cada nodo; AWS necesita desactivar la «comprobación de origen/destino» de la puerta de enlace del sitio para reenviar tráfico (se hace automáticamente), y todavía no existe equivalente para los otros 7 backends de nube.</p>
+<p><strong>Carencias conocidas:</strong> una puerta de enlace de sitio reenvía por los demás nodos de su sitio, algo que descarta cualquier proveedor que filtre por las direcciones propias de la instancia. Solo AWS (comprobación origen/destino) y Google Cloud (reenvío IP) tienen ese filtro y una forma de desactivarlo, y ambos se gestionan automáticamente; en Google Cloud tanto al crear la puerta de enlace como en una que ya existe. Hetzner Cloud, Alibaba Cloud, Scaleway, UpCloud, Exoscale y OVHcloud Public Cloud no publican ningún filtro por instancia, así que allí no hay nada que desactivar. La dirección privada de un nodo y la subred de su sitio ya se obtienen en todos los proveedores: del proveedor cuando las informa, y del propio huésped cuando no. En cambio, los nodos ya aprovisionados de un sitio <em>sí</em> se vuelven a encaminar cuando más tarde se incorpora otro sitio: el concentrador registra cada nodo al que encamina y los actualiza cada vez que un sitio entra o se retira. <code>overlay_ctl.py --hub &lt;host&gt;</code> hace lo mismo a mano con <code>list</code>, <code>refresh</code>, <code>retire &lt;site&gt;</code> y <code>forget &lt;node&gt;</code>. Retirar un sitio quita su puerta de enlace del concentrador, deja de encaminar su subred, limpia los registros de sitios, direcciones y nodos, y borra la ruta de los nodos de los demás sitios; no se toca ninguna VM, porque destruir las máquinas de un sitio es tarea de <code>destroy_lab.py</code>. Al destruir un nodo se borra su línea del registro de nodos, de modo que el concentrador deja de refrescar rutas hacia hosts que ya no existen.</p>
+<p><strong>DNS entre sitios:</strong> todos los servidores DNS de un laboratorio, el BIND de este nodo de automatización y la VM de DNS de cada cuenta de nube, son maestros de la misma zona, y un registro llega escribiéndolo en su archivo de zona. Así, un nodo se vuelve resoluble en los demás sitios escribiendo su registro también en sus servidores: cada sitio registra su servidor DNS en el concentrador y el aprovisionamiento escribe el registro del nodo además en los servidores de todos los demás sitios. Quedan dos tipos de desviación, porque una escritura por registro solo alcanza a los servidores que estaban en marcha: un registro que un sitio perdió mientras su servidor estaba caído y el registro de un nodo destruido después, cuya destrucción solo alcanzó a los servidores que conocía su propia ejecución. <code>overlay_ctl.py --hub &lt;host&gt; dns-sync &lt;domain&gt; [&lt;reverse&gt;]</code> corrige ambas comparando el servidor DNS de cada sitio con este en lugar de sobrescribirlo: la copia de este nodo contiene los registros de todos los sitios solo cuando él gobierna todos los sitios, y si cada sitio tiene su propio nodo de automatización, sustituir sus copias por esta borraría precisamente los registros que este nodo nunca tuvo. <code>dns_sync.py &lt;lab.json&gt;</code> es la misma reconciliación para los maestros que nombra una definición de laboratorio. Ambos informan de lo que a cada uno le falta y de lo que solo él tiene, escribe en cada uno los registros que faltan y nunca elimina nada, porque un registro que solo tiene un maestro es tan probable que aún no se haya escrito en los demás como que se haya borrado de ellos. <code>--check</code> informa sin escribir y <code>--prune</code> toma la otra decisión para un registro que haya leído en el informe. Además, cada maestro pasa a ser maestro de la zona antes de escribir cualquier registro: un registro añadido a una zona que un servidor no declara, o a un archivo sin SOA, nunca se respondía y nadie lo advertía. A cada maestro se le pregunta además, con <code>named-checkzone</code>, si su copia de la zona llega a cargarse: la comparación de registros ignora la cabecera de la zona, así que un servidor con el SOA dañado o ausente coincide perfectamente con los demás y no responde a nada. Un servidor que no responde por SSH se reintenta antes de omitirlo, porque la VM de DNS de un laboratorio en la nube suele estar aún arrancando cuando se escribe el primer registro. La zona de cada maestro va en el directorio del que su propio named puede leer: /etc/bind en Debian y Ubuntu, cuyo perfil de AppArmor niega cualquier otro, y /var/lib/named en el resto. La VM de DNS de un laboratorio en la nube recibe BIND y su política de servicio en el primer arranque y luego obtiene su zona igual que cualquier otro maestro, así que una zona se crea en un solo sitio. Cada zona lleva además un número de serie SOA real, que sube en cada escritura en los maestros a los que esa escritura llegó de verdad. Un maestro al que una escritura no pudo llegar conserva el número menor, y eso separa dos casos que la comparación de registros por sí sola no distingue: un registro que solo tiene un maestro con número atrasado fue eliminado de los demás mientras estaba inaccesible, así que retirarlo es la reparación; uno que solo tiene un maestro al nivel de los demás simplemente no se les ha escrito todavía, y retirarlo lo destruiría. Los informes dicen cuál de los dos es cada uno.</p>
+<h3 id="library-loading-order">Orden de carga de bibliotecas</h3>
+<p>Cada script carga la configuración en este orden:</p>
+<ol>
+<li><code>/etc/lab_creation.defaults</code>: valores predeterminados del sistema, rutas, listas de paquetes</li>
+<li><code>/usr/local/lib/lab_creation/primary.py</code>: validación de entradas, carga de la configuración</li>
+<li><code>/etc/lab_creation.cfg</code>: ajustes específicos del nodo (<code>REMOTE_HOST</code>, <code>ROOT_SSH_KEY</code>, <code>VIRT_SRV</code>, <code>KVM_HOSTS</code>, etc.)</li>
+<li><code>/usr/local/lib/lab_creation/lab_creation.py</code>: funciones de VM, DNS y orquestación</li>
+<li><code>/usr/local/lib/lab_creation/k8s.py</code>: funciones de clúster Kubernetes</li>
+</ol>
+<p align="right"><a href="#top">↑ volver arriba</a></p>
+
+<hr />
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? 'Light' : 'Dark';
+    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: libs/ templates/images.json
 # The four per-backend overlay primitives in libs/backends.py (private IP, subnet CIDR, VM-less port opening,
 # source/dest filter) across all ten backends, and the shared guest-side address helper they fall back to.
 # Independent container — see tests/run_tests.sh.

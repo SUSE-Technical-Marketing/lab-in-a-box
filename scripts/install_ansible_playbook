@@ -3,7 +3,7 @@
 # Author/s: Raul Mahiques
 # License: GPLv3
 #
-# Schema version: 1.0
+# Schema version: 1.1
 #
 # JSON section: "ansible_playbook" — Runs a playbook via an already-provisioned Ansible control node
 #   ansible_playbook_path        : local file path (on the automation node), pushed to the
@@ -13,7 +13,7 @@
 #                                   read-only, read, then unmounted)
 #   ansible_playbook_content     : inline playbook YAML text
 #   ansible_playbook_name        : [OPTIONAL] filename saved on the control node (default: lab_playbook.yml)
-#   ansible_playbook_limit       : [OPTIONAL] --limit pattern (default: unset, every host in the inventory)
+#   ansible_playbook_limit       : [OPTIONAL] --limit pattern; unset runs on every host in the inventory
 #   ansible_playbook_extra_vars  : [OPTIONAL] dict passed as --extra-vars (JSON-encoded)
 #
 # Target node(s): any node listing "ansible_playbook" in its own addons[] list — same dispatch shape as

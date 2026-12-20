@@ -1,4 +1,5 @@
 #!/bin/bash
+# Tests-paths: libs/lab_creation.py libs/mgradm_common.py libs/provisioning.py libs/source_utils.py
 # Regression test for the uyuni-server crash-loop fix:
 # mgradm bakes --health-on-failure=stop with a zero start-period into the
 # generated systemd unit, which can kill the container mid-warm-up before it
