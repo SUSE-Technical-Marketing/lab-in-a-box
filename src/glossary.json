@@ -1,0 +1,218 @@
+{
+ "add-on": {
+  "ar": "إضافة",
+  "de": "Add-on",
+  "es": "complemento",
+  "fr": "module",
+  "ja": "アドオン",
+  "pt-BR": "complemento",
+  "zh-CN": "附加组件"
+ },
+ "automation VM": {
+  "ar": "آلة الأتمتة الافتراضية",
+  "de": "Automatisierungs-VM",
+  "es": "VM de automatización",
+  "fr": "VM d'automatisation",
+  "ja": "オートメーション VM",
+  "pt-BR": "VM de automação",
+  "zh-CN": "自动化虚拟机"
+ },
+ "automation node": {
+  "ar": "عقدة الأتمتة",
+  "de": "Automatisierungsknoten",
+  "es": "nodo de automatización",
+  "fr": "nœud d'automatisation",
+  "ja": "自動化ノード",
+  "pt-BR": "nó de automação",
+  "zh-CN": "自动化节点"
+ },
+ "backend": {
+  "ar": "خلفية",
+  "de": "Backend",
+  "es": "backend",
+  "fr": "backend",
+  "ja": "バックエンド",
+  "pt-BR": "backend",
+  "zh-CN": "后端"
+ },
+ "bridge": {
+  "ar": "جسر",
+  "de": "Bridge",
+  "es": "puente",
+  "fr": "pont",
+  "ja": "ブリッジ",
+  "pt-BR": "bridge",
+  "zh-CN": "网桥"
+ },
+ "cloud account": {
+  "ar": "حساب سحابي",
+  "de": "Cloud-Konto",
+  "es": "cuenta de nube",
+  "fr": "compte cloud",
+  "ja": "クラウドアカウント",
+  "pt-BR": "conta de nuvem",
+  "zh-CN": "云账户"
+ },
+ "cluster": {
+  "ar": "عنقود",
+  "de": "Cluster",
+  "es": "clúster",
+  "fr": "cluster",
+  "ja": "クラスター",
+  "pt-BR": "cluster",
+  "zh-CN": "集群"
+ },
+ "credential": {
+  "ar": "بيانات اعتماد",
+  "de": "Zugangsdaten",
+  "es": "credencial",
+  "fr": "identifiant",
+  "ja": "認証情報",
+  "pt-BR": "credencial",
+  "zh-CN": "凭据"
+ },
+ "deploy": {
+  "ar": "نشر",
+  "de": "bereitstellen",
+  "es": "desplegar",
+  "fr": "déployer",
+  "ja": "デプロイ",
+  "pt-BR": "implantar",
+  "zh-CN": "部署"
+ },
+ "gateway": {
+  "ar": "بوابة",
+  "de": "Gateway",
+  "es": "puerta de enlace",
+  "fr": "passerelle",
+  "ja": "ゲートウェイ",
+  "pt-BR": "gateway",
+  "zh-CN": "网关"
+ },
+ "host": {
+  "ar": "مضيف",
+  "de": "Host",
+  "es": "host",
+  "fr": "hôte",
+  "ja": "ホスト",
+  "pt-BR": "host",
+  "zh-CN": "主机"
+ },
+ "hypervisor": {
+  "ar": "المضيف",
+  "de": "Hypervisor",
+  "es": "hipervisor",
+  "fr": "hyperviseur",
+  "ja": "ハイパーバイザー",
+  "pt-BR": "hipervisor",
+  "zh-CN": "虚拟化主机"
+ },
+ "image": {
+  "ar": "صورة",
+  "de": "Image",
+  "es": "imagen",
+  "fr": "image",
+  "ja": "イメージ",
+  "pt-BR": "imagem",
+  "zh-CN": "镜像"
+ },
+ "lab": {
+  "ar": "مختبر",
+  "de": "Lab",
+  "es": "laboratorio",
+  "fr": "lab",
+  "ja": "ラボ",
+  "pt-BR": "laboratório",
+  "zh-CN": "实验室"
+ },
+ "lab definition": {
+  "ar": "تعريف المختبر",
+  "de": "Lab-Definition",
+  "es": "definición del laboratorio",
+  "fr": "définition de lab",
+  "ja": "ラボ定義",
+  "pt-BR": "definição do laboratório",
+  "zh-CN": "实验室定义"
+ },
+ "namespace": {
+  "ar": "مساحة الأسماء",
+  "de": "Namespace",
+  "es": "espacio de nombres",
+  "fr": "espace de noms",
+  "ja": "名前空間",
+  "pt-BR": "namespace",
+  "zh-CN": "命名空间"
+ },
+ "node": {
+  "ar": "عقدة",
+  "de": "Knoten",
+  "es": "nodo",
+  "fr": "nœud",
+  "ja": "ノード",
+  "pt-BR": "nó",
+  "zh-CN": "节点"
+ },
+ "overlay": {
+  "ar": "متراكبة",
+  "de": "Overlay",
+  "es": "red superpuesta",
+  "fr": "réseau superposé",
+  "ja": "オーバーレイ",
+  "pt-BR": "rede sobreposta",
+  "zh-CN": "覆盖网络"
+ },
+ "passphrase": {
+  "ar": "عبارة المرور",
+  "de": "Passphrase",
+  "es": "frase de contraseña",
+  "fr": "phrase secrète",
+  "ja": "パスフレーズ",
+  "pt-BR": "senha",
+  "zh-CN": "口令"
+ },
+ "preflight": {
+  "ar": "الفحص المسبق",
+  "de": "Vorabprüfung",
+  "es": "comprobación previa",
+  "fr": "vérification préalable",
+  "ja": "事前チェック",
+  "pt-BR": "verificação prévia",
+  "zh-CN": "预检"
+ },
+ "schema": {
+  "ar": "مخطط",
+  "de": "Schema",
+  "es": "esquema",
+  "fr": "schéma",
+  "ja": "スキーマ",
+  "pt-BR": "esquema",
+  "zh-CN": "架构"
+ },
+ "site": {
+  "ar": "موقع",
+  "de": "Standort",
+  "es": "sitio",
+  "fr": "site",
+  "ja": "サイト",
+  "pt-BR": "site",
+  "zh-CN": "站点"
+ },
+ "version matrix": {
+  "ar": "مصفوفة الإصدارات",
+  "de": "Versionsmatrix",
+  "es": "matriz de versiones",
+  "fr": "matrice des versions",
+  "ja": "バージョンマトリックス",
+  "pt-BR": "matriz de versões",
+  "zh-CN": "版本矩阵"
+ },
+ "web UI": {
+  "ar": "واجهة الويب",
+  "de": "Web-UI",
+  "es": "interfaz web",
+  "fr": "interface web",
+  "ja": "Web UI",
+  "pt-BR": "interface web",
+  "zh-CN": "Web 界面"
+ }
+}

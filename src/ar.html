@@ -116,7 +116,7 @@
 <table>
 <thead>
 <tr>
-<th>Backend</th>
+<th>الخلفية</th>
 <th>مكان تشغيل الجهاز الافتراضي</th>
 </tr>
 </thead>
@@ -179,7 +179,7 @@
 <table>
 <thead>
 <tr>
-<th>الـ Backend</th>
+<th>الخلفية</th>
 <th>مصدر الأسعار</th>
 <th>ما يظهر على أنه unknown</th>
 </tr>
@@ -328,14 +328,16 @@
 <p>يحدد الفهرس أيضًا كيف يُنشر كل منتج على كل هدف: صورة SL Micro على KVM تُهيَّأ بـ Ignition، وCentOS 7 يقلع بنظام BIOS، وضيف Debian أو Ubuntu يستخدم systemd-networkd، وكل صورة سحابية تُهيَّأ بـ cloud-init. المختبر الذي لا يحدد أيًّا من <code>config_method</code> أو <code>VM_BOOT</code> أو <code>VM_MACHINE</code> أو <code>network_renderer</code> يأخذ قيمة المنتج للهدف الذي يُنشر عليه؛ والمختبر الذي يحدد قيمة يحتفظ بها، ويُرفض إذا كان المنتج لا يدعمها هناك.</p>
 <p>يعمل <code>lab_image_catalogue.py</code> على الفهرس. يعرض <code>list</code> كل منتج مع الأهداف المعرَّف عليها. يسأل <code>discover --cloud-account NAME</code> مزوّد ذلك الحساب عن الصور التي يقدمها ويعرض، لكل منتج ليس له صورة هناك في الفهرس، الصور التي تشبهه؛ ومع <code>--write</code> يُحفظ أول تطابق في ملف بجوار ملفك، وملفك الخاص يتقدم عليه دائمًا. يفحص <code>probe HOST IMAGE</code> ملف صورة على مضيف KVM ويعرض إعدادات النشر التي يحتاجها. المختبر الذي يُنشر على سحابة لا يملك فيها المنتج صورة يتوقف مع القائمة نفسها من الصور المشابهة، فيكون الإصلاح سطرًا واحدًا في ملفك.</p>
 <h3 id="kubernetes-setup">إعداد Kubernetes</h3>
-<p>بعد تشغيل الأجهزة الافتراضية، يثبّت <code>setup_lab.py</code> نظام Kubernetes على كل عقدة وفق قسم <code>kclusters</code> في ملف JSON. يدعم RKE2 وK3s. عندما يصبح العنقود جاهزًا تعمل إضافاته بالتتابع؛ أما إضافات الأجهزة الافتراضية (المرتبطة بعقدة واحدة لا بعنقود) فتعمل بعد تجهيز تلك العقدة. تحصل كل عقدة RKE2 وكل عقدة خادم K3s على <code>/etc/profile.d/rke2.sh</code> أو <code>/etc/profile.d/k3s.sh</code> الذي يضبط <code>KUBECONFIG</code>، فيعمل <code>kubectl</code> و<code>helm</code> في أي صدفة root على العقدة، بما في ذلك أوامر SSH. تسجّل الإضافات التي تعرض اسم مضيف ويب (مثل <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>) هذا الاسم في DNS المختبر مشيرًا إلى عقد الـ kcluster، ويؤدي حذف عقدة إلى إزالة السجلات التي تشير إليها. أما <code>clu_type: vanilla</code> فيبني Kubernetes الأصلي بأداة kubeadm: الإصدار الفرعي من <code>clu_rel</code>، وملحق الشبكة من <code>clu_cni</code> (flannel افتراضيًا، أو calico، أو none لإحضار ملحقك). يحدّد <code>clu_ingress</code> و<code>clu_storage</code> متحكم الدخول (<code>nginx</code> أو <code>traefik</code>) وفئة التخزين الافتراضية (<code>longhorn</code> أو <code>local-path</code>) للعنقود. وبدون تحديد يبقى ما تأتي به التوزيعة — nginx في RKE2، وTraefik وlocal-path في K3s، وكلاهما في Harvester — أما التوزيعة التي لا تأتي بأيٍّ منهما فيُثبَّت لها واحد بمجرد أن تحتاجه إحدى إضافات العنقود؛ وتحديد غيره يستبدل المكوّن المضمّن، و<code>none</code> لا يثبّت شيئًا.</p>
+<p>بعد تشغيل الأجهزة الافتراضية، يثبّت <code>setup_lab.py</code> Kubernetes على كل عقدة وفق القسم <code>kclusters</code> من ملف JSON. يتم دعم RKE2 وK3s معًا، ويبني <code>clu_type: harvester</code> عنقود Harvester / SUSE Virtualization على خلفية سحابية انطلاقًا من صورة مُعدّة مسبقًا (راجع <a href="#harvester--suse-virtualization">Harvester / SUSE Virtualization</a>). وعندما يصبح العنقود جاهزًا، تعمل إضافاته بالتتابع؛ أما الإضافات على مستوى الجهاز الافتراضي (المرتبطة بعقدة واحدة لا بعنقود) فتعمل بعد تهيئة تلك العقدة. تحصل كل عقدة RKE2 وكل عقدة خادم K3s على <code>/etc/profile.d/rke2.sh</code> أو <code>/etc/profile.d/k3s.sh</code>، وهو يضبط <code>KUBECONFIG</code>، فيعمل <code>kubectl</code> و<code>helm</code> في أي صدفة root على العقدة، بما في ذلك أوامر SSH. وتسجّل الإضافات التي تعرض اسم مضيف ويب (مثل <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>) هذا الاسم في DNS المختبر، موجّهًا إلى عقد الـ kcluster؛ وعند تدمير عقدة تُحذف السجلات التي تشير إليها. ويبني <code>clu_type: vanilla</code> بدلًا من ذلك Kubernetes الأصلي (upstream) باستخدام kubeadm، آخذًا إصدار Kubernetes الفرعي من <code>clu_rel</code> وملحق الشبكة من <code>clu_cni</code> (flannel افتراضيًا، أو calico، أو none لاستخدام ملحقك الخاص). ويحدد <code>clu_ingress</code> و<code>clu_storage</code> وحدة التحكم في ingress للعنقود (<code>nginx</code>، <code>traefik</code>) وفئة التخزين الافتراضية (<code>longhorn</code>، <code>local-path</code>). وإذا لم يُضبط شيء يبقى ما تأتي به التوزيعة: nginx على RKE2، وTraefik وlocal-path على K3s، وكلاهما على Harvester. وعلى توزيعة لا تأتي بأي منهما يُثبَّت أحدهما بمجرد أن تحتاجه إضافة على العنقود. أما تسمية مكوّن مختلف فتستبدل المكوّن المضمَّن، ولا يثبّت <code>none</code> أي شيء.</p>
 <h3 id="multi-host-labs">المختبرات متعددة المضيفات</h3>
 <p>لا يقتصر المختبر على مضيف واحد. اضبط <code>KVM_HOSTS</code> (مفصولة بمسافات) في <code>/etc/lab_creation.cfg</code> على آلة الأتمتة الافتراضية لإتاحة أكثر من مضيف:</p>
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
-<p>ثم اختر لكل عقدة في ملف JSON للمختبر:
-- <strong>تثبيتها صراحةً</strong>: <code>"location": "hv2.mydemo.lab"</code> في إعدادات تلك العقدة، أو
-- <strong>الاختيار التلقائي</strong>: احذف <code>location</code>، فتوضع العقدة على المضيف المضبوط الذي تتوفر لديه حاليًا موارد كافية من المعالج والذاكرة والقرص (يُفحص مباشرة عبر SSH).</p>
+<p>ثم اختر لكل عقدة في ملف JSON للمختبر:</p>
+<ul>
+<li><strong>تثبيتها صراحةً</strong>: <code>"location": "hv2.mydemo.lab"</code> في إعدادات تلك العقدة، أو</li>
+<li><strong>الاختيار التلقائي</strong>: احذف <code>location</code>، فتوضع العقدة على المضيف المضبوط الذي تتوفر لديه حاليًا موارد كافية من المعالج والذاكرة والقرص (يُفحص مباشرة عبر SSH).</li>
+</ul>
 <p>تتصرف العقد التي لا تحدد <code>location</code>، والبيئات التي فيها مضيف واحد فقط، تمامًا كما قبل وجود هذه الميزة: لا يتغير شيء في مختبر بمضيف واحد.</p>
 <p>يمكن أن يكون <code>location</code> لعقدة، أو الخاص بـ <code>common</code> للمختبر كله، تسمية من اختيارك مثل <code>central-europe</code>. يحدد <code>/etc/lab_creation/locations.yaml</code> ما تعنيه كل تسمية على كل هدف: مضيف KVM واحد أو أكثر (يُستخدم الأكثر موارد حرة) والاسم الذي يطلقه كل مزوّد سحابي على المكان. هكذا يُنشر المختبر نفسه في المكان نفسه على أي هدف. على Hetzner و Scaleway و UpCloud و Exoscale يُستخدم مكان التسمية بدل مكان الحساب السحابي؛ وعلى AWS و Google Cloud و Alibaba Cloud و OVHcloud يجب أن يكون مكان الحساب نفسه، لأن شبكة الحساب تابعة له. العقدة السحابية التي لا تملك تسميتها مدخلًا لمزوّدها تُرفض عند التحقق من المختبر. يوثّق <code>/usr/share/lab_creation/locations.yaml.example</code> الملف.</p>
 <p>تتغير أماكن المزوّد مع الوقت، لذلك تُقرأ من المزوّد نفسه. عند إنشاء عقدة لها location يُسأل المزوّد عن الأماكن التي يقدمها الآن، مرة واحدة في اليوم على الأكثر لكل حساب سحابي، والتسمية التي يشير مدخلها إلى مكان لم يعد المزوّد يقدمه توقف التشغيل مع الأماكن التي يقدمها. يقوم <code>lab_locations.py</code> بالأمر نفسه عند الطلب: يعرض <code>list</code> كل تسمية مع ما تعنيه على كل هدف، ويعرض <code>places --cloud-account NAME</code> ما يقدمه مزوّد ذلك الحساب الآن ويبلّغ عن كل تسمية تشير إلى مكان آخر. لا يملك Scaleway وسيلة لسرد أماكنه، لذلك لا تُفحص مداخله.</p>
@@ -354,9 +356,8 @@
     NodeB -. &quot;local route&quot; .-&gt; GWB
     NodeA -. &quot;on the hub's own subnet&quot; .-&gt; Hub
 </pre>
-<p>لا ينضم إلى الشبكة المتراكبة سوى بوابة كل موقع، ولا تنضم إليها أي عقدة مختبر منفردة. "الموقع" هو مختبر libvirt المنزلي أو حساب سحابي واحد؛ وبوابته هي آلة الأتمتة الافتراضية للموقع المنزلي (<code>mysource</code> في <code>/etc/lab_creation.cfg</code>)، أو في الحساب السحابي جهاز افتراضي صغير مخصص يُنشأ أو يُعاد استخدامه تلقائيًا هناك (<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>، بتسمية آلة DNS السحابية نفسها). أما بقية العقد فتحصل فقط على مسار محلي دائم إلى الشبكة الفرعية الحقيقية لكل موقع آخر عبر بوابة موقعها؛ هذه هي الآلية كلها، ولا تنضم أي عقدة إلى WireGuard. تُشغّل من جديد أي آلة بوابة موجودة لكنّها متوقفة بدلاً من رفضها، كما أن إنشاء العُقد على التوازي (<code>--parallel</code>) يُنشئها مرة واحدة فقط.</p>
-<p>يحدد <code>OVERLAY_HUB_ACCOUNT</code> (إلزامي، في <code>/etc/lab_creation.cfg</code>) الحساب السحابي الذي تكون آلة بوابته هي المحور، أي الموقع الوحيد ذا عنوان IP عام ثابت يتصل به الجميع. يُستخدم <code>OVERLAY_CIDR</code> (الافتراضي <code>10.99.0.0/16</code>) لعناوين البوابات على النفق فقط، لا لتوجيه الحركة الفعلية؛ و<code>OVERLAY_WG_PORT</code> (الافتراضي <code>51820</code>) هو منفذ استماع المحور. يتم الانضمام والمغادرة ونشر المسارات تلقائيًا ضمن <code>setup_vm.py</code>، ولا شيء آخر يُشغَّل يدويًا.</p>
-<p><strong>قيود معروفة:</strong> لا تُجرى أي تغييرات على DNS (يمكن الوصول إلى العقدة باسمها الحقيقي حين يُحل ذلك الاسم إلى شبكة فرعية موجَّهة، لا قبل ذلك)؛ ولا يُعاد توجيه عقد الموقع المجهزة سابقًا عند انضمام موقع بعيد جديد لاحقًا، بل تُحدَّث فقط عند تجهيز كل عقدة؛ وتتطلب AWS تعطيل "فحص المصدر/الوجهة" لبوابة الموقع لتمرير الحركة (يتم تلقائيًا)، ولا يوجد مقابل لذلك بعد في خلفيات السحابة السبع الأخرى.</p>
+<p>لا ينضم إلى الشبكة المتراكبة إلا بوابة كل موقع نفسها، ولا تنضم أبدًا عقدة مختبر فردية. «الموقع» هو مختبر libvirt المحلي أو حساب سحابي واحد؛ وبوابته إما آلة الأتمتة الافتراضية الخاصة بالموقع المحلي (<code>mysource</code> في <code>/etc/lab_creation.cfg</code>) أو، في حالة الحساب السحابي، جهاز افتراضي صغير مخصص يُنشأ أو يُعاد استخدامه هناك تلقائيًا (<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>، وبنفس اصطلاح التسمية المستخدم لجهاز DNS السحابي الافتراضي). أما كل العقد الأخرى فتحصل ببساطة على مسار محلي دائم إلى الشبكة الفرعية الفعلية لكل موقع آخر، عبر بوابة موقعها هو؛ وهذه هي الآلية كلها، دون أي عضوية WireGuard لكل عقدة. ويُعاد تشغيل جهاز البوابة الافتراضي الموجود لكنه متوقف بدلًا من رفضه، وعند إنشاء العقد بالتوازي (<code>--parallel</code>) يُشغَّل مرة واحدة فقط.</p>
+<p>يحدد <code>OVERLAY_HUB_ACCOUNT</code> (مطلوب، في <code>/etc/lab_creation.cfg</code>) الحساب السحابي الذي يكون جهاز البوابة الافتراضي فيه هو المحور، أي الموقع الوحيد ذو عنوان IP عام ثابت تتصل به جميع المواقع الأخرى. ويُستخدم <code>OVERLAY_CIDR</code> (الافتراضي <code>10.99.0.0/16</code>) فقط لعناوين نقطة التواجد الخاصة بالبوابات نفسها على النفق، وليس لتوجيه الحركة الفعلية؛ أما <code>OVERLAY_WG_PORT</code> (الافتراضي <code>51820</code>) فهو منفذ الاستماع الخاص بالمحور. ويتم الانضمام والمغادرة ودفع المسارات تلقائيًا ضمن <code>setup_vm.py</code>، ولا يلزم تشغيل أي شيء آخر يدويًا.</p>
 <p><strong>ثغرات معروفة:</strong> تُمرّر بوابة الموقع الحركة عن بقية عقد موقعها، وهو ما يُسقطه أي مزود يُرشّح بحسب عناوين المثيل نفسه. ولا يملك هذا المُرشّح وطريقة تعطيله سوى AWS (فحص المصدر/الهدف) و Google Cloud (تمرير IP)، وكلاهما يُعالَج تلقائيًا، وفي Google Cloud عند إنشاء البوابة وعلى بوابة قائمة بالفعل. أما Hetzner Cloud و Alibaba Cloud و Scaleway و UpCloud و Exoscale و OVHcloud Public Cloud فلا تنشر أي مُرشّح من هذا النوع على مستوى المثيل، فلا شيء لتعطيله. وصار العنوان الخاص للعقدة والشبكة الفرعية لموقعها يُقرأان على كل مزودات السحابة: من المزود حين يبلّغ عنهما، ومن الضيف نفسه حين لا يفعل. أما عقد الموقع التي سبق تجهيزها فتُعاد <em>فعلًا</em> توجيهها عند انضمام موقع آخر لاحقًا: فالمحور يسجّل كل عقدة يوجّه إليها، ويحدّثها جميعًا عند انضمام موقع أو سحبه. ويفعل <code>overlay_ctl.py --hub &lt;host&gt;</code> الأمر نفسه يدويًا عبر <code>list</code> و<code>refresh</code> و<code>retire &lt;site&gt;</code> و<code>forget &lt;node&gt;</code>. وسحب موقع يُخرج بوابته من المحور، ويوقف توجيه شبكته الفرعية، وينظّف سجلات المواقع والعناوين والعقد، ويحذف المسار من عقد كل المواقع الأخرى؛ ولا تُمسّ أي آلة افتراضية، فتدمير آلات الموقع عمل <code>destroy_lab.py</code>. وتدمير عقدة يحذف سطرها من سجل العقد، فيتوقّف المحور عن تحديث المسارات إلى مضيفات لم تعد موجودة.</p>
 <p><strong>DNS بين المواقع:</strong> كل خوادم DNS في المختبر، سواء BIND الخاص بعقدة الأتمتة هذه أو آلة DNS في كل حساب سحابي، هي خوادم رئيسية للمنطقة ذاتها، والسجل يصل إليها بأن يُكتب في ملف منطقتها. ومن ثَمّ تصبح العقدة قابلة للتحليل في المواقع الأخرى بكتابة سجلها في خوادمها أيضًا: فكل موقع يسجّل خادم DNS الخاص به في المحور، ويكتب التجهيز سجل العقدة كذلك في خوادم كل المواقع الأخرى. ويبقى نوعان من الانحراف، لأن الكتابة سجلًا بسجل لا تصل إلا إلى الخوادم العاملة في تلك اللحظة: سجل فاتَ موقعًا كان خادمه متوقفًا، وسجل عقدة دُمّرت لاحقًا، إذ لم يصل تدميرها إلا إلى الخوادم التي عرفها تشغيله. و<code>overlay_ctl.py --hub &lt;host&gt; dns-sync &lt;domain&gt; [&lt;reverse&gt;]</code> يصلح الحالتين بمقارنة خادم DNS كل موقع بهذه العقدة بدلاً من الكتابة فوقه: فنسخة هذه العقدة لا تحمل سجلات كل المواقع إلا حين تقود كل المواقع، وإذا كان لكل موقع عقدة أتمتة خاصة به فإن استبدال نسخها بهذه النسخة سيحذف تحديداً السجلات التي لم تحملها هذه العقدة يوماً. و<code>dns_sync.py &lt;lab.json&gt;</code> هو التوفيق نفسه للخوادم الرئيسية التي تسمّيها تعريفة المختبر. وكلاهما يبلّغ عمّا ينقص كل واحد وعمّا يحمله وحده، ويكتب السجلات الناقصة في كل واحد، ولا يحذف شيئاً أبداً، لأن سجلاً يحمله خادم واحد وحده يحتمل أنه لم يُكتب بعد في الآخرين بقدر ما يحتمل أنه حُذف منهم. يبلّغ <code>--check</code> دون أن يكتب، ويتخذ <code>--prune</code> القرار الآخر لسجل قرأته في التقرير. كما يصبح كل خادم رئيسياً للمنطقة قبل كتابة أي سجل فيها: فالسجل المُلحق بمنطقة لا يعلنها الخادم، أو بملف بلا SOA، لم يكن يُجاب عنه قط دون أن يُنبّه أحد. ويُسأل كل خادم رئيسي أيضاً، عبر <code>named-checkzone</code>، عما إذا كانت نسخته من النطاق تُحمَّل فعلاً: فمقارنة السجلات تتجاهل ترويسة النطاق، لذا يتفق خادم تضرر فيه سجل SOA أو غاب عنه اتفاقاً تاماً مع البقية دون أن يجيب على أي شيء. وأي خادم لا يستجيب عبر SSH تُعاد محاولته قبل تخطيه، لأن آلة DNS الافتراضية في مختبر سحابي تكون غالباً في طور الإقلاع عند كتابة أول سجل. وتوضع منطقة كل خادم رئيسي في المجلد الذي يُسمح لـ named الخاص به بالقراءة منه: /etc/bind على دبيان وأوبنتو، حيث يرفض ملف AppArmor أي موضع آخر، و/var/lib/named فيما عدا ذلك. وتحصل آلة DNS الافتراضية في مختبر سحابي على BIND وسياسة الإجابة عند أول إقلاع، ثم تحصل على منطقتها بالطريقة نفسها التي يحصل بها أي خادم رئيسي آخر، فلا يُنشأ النطاق إلا في مكان واحد. تحمل كل منطقة الآن رقم تسلسل SOA حقيقيًا يُرفع في كل كتابة على الأسياد التي وصلتها تلك الكتابة فعلًا. والسيد الذي لم تتمكن الكتابة من الوصول إليه يحتفظ بالرقم الأدنى، وهذا يفصل حالتين لا تستطيع مقارنة السجلات وحدها التمييز بينهما: سجل يملكه وحده سيدٌ رقمه متأخر قد حُذف من الآخرين أثناء تعذّر الوصول إليه، فإزالته هي الإصلاح؛ وسجل يملكه وحده سيدٌ رقمه مساوٍ للآخرين لم يُكتب إليهم بعد، وإزالته تعني إتلافه. والتقارير تبيّن أيّ الحالتين هي كل حالة.</p>
 <h3 id="library-loading-order">ترتيب تحميل المكتبات</h3>
@@ -386,9 +387,11 @@
 <li>صورة QCOW2 لنظام التشغيل المختار في <code>/var/lib/libvirt/images/sources/</code> على المضيف</li>
 </ul>
 <aside class="callout callout-important"><p>لا يحتاج المضيف إلى تثبيت Python مسبقًا: يثبّت أمر الإعداد <code>python311</code> على openSUSE Leap / SLES 15، و<code>python3</code> الخاص بالتوزيعة (3.9 أو أحدث) في سائر التوزيعات.</p></aside>
-<p>الصور المختبرة:
-- <a href="https://www.suse.com/download/sle-micro/">SLE Micro</a>: موصى بها، تُستخدم مع Ignition+Combustion
-- openSUSE Leap Micro: مدعومة، تُستخدم مع cloud-init</p>
+<p>الصور المختبرة:</p>
+<ul>
+<li><a href="https://www.suse.com/download/sle-micro/">SLE Micro</a>: موصى بها، تُستخدم مع Ignition+Combustion</li>
+<li>openSUSE Leap Micro: مدعومة، تُستخدم مع cloud-init</li>
+</ul>
 <h3 id="step-1--prepare-the-hypervisor-os">الخطوة 1: تثبيت نظام تشغيل المضيف</h3>
 <p>ثبّت أحد هذه الأنظمة على جهازك؛ يكفي تثبيت أدنى أو تثبيت خادم، ولا حاجة إلى جسر شبكي أو حزم إضافية مسبقًا:</p>
 <table>
@@ -436,7 +439,6 @@ diff /tmp/part*
 <pre><code class="language-shell"># Write the ISO (replace sdX with your device):
 dd if=SLE-15-SP6-Online-x86_64-GM-Media1.iso of=/dev/sdX bs=4k &amp;&amp; sync
 </code></pre>
-
 
 </details>
 
@@ -564,7 +566,7 @@ nameserver &lt;AUTOMATION_IP&gt;
 <pre><code class="language-shell"># Fastest way to try it — zero dependencies beyond Python:
 python3.11 webui/run-local.py            # → http://localhost:8677/
 </code></pre>
-<p>للنشر في بيئة الإنتاج (Apache، أو خدمة مستقلة لا تعتمد على systemd/init، مع HTTPS عبر شهادة موقّعة ذاتيًا تُولَّد مرة واحدة)، راجع <strong><a href="webui.html">README.webui.md</a></strong>؛ فهو يغطي أوضاع النشر الثلاثة وواجهة HTTP البرمجية وحل المشكلات.</p>
+<p>للنشر في بيئة الإنتاج (Apache، أو خدمة مستقلة لا تعتمد على systemd أو init، إضافة إلى HTTPS بشهادة موقّعة ذاتيًا تُولَّد بصورة متكافئة)، راجع <strong><a href="webui.html">README.webui.md</a></strong>، فهو يغطي أوضاع النشر الثلاثة وواجهة HTTP البرمجية واستكشاف الأخطاء وإصلاحها. ويمكن لصفحات أخرى فتح منشئ المختبرات مع إضافات أو مختبر كامل معبّأة مسبقًا (<code>?addons=</code>، <code>?lab=</code>) أو تضمينه واستلام المختبر عائدًا (<code>?embed=1&amp;origin=</code>)؛ راجع <a href="webui.html#links-and-embedding">الروابط والتضمين</a>.</p>
 <p align="right"><a href="#top">↑ العودة إلى الأعلى</a></p>
 
 <hr />
@@ -671,7 +673,6 @@ rancher:
   rancher_Version: &quot;--version 2.13.3&quot;
   cert_manager_ver: &quot;--version v1.14.4&quot;
 </code></pre>
-
 
 </details>
 
@@ -894,7 +895,6 @@ setup_lab.py --keep rancher-cluster.json
 <li><strong>الوصول</strong>: تقبل العقد مفتاح SSH الخاص بعقدة الأتمتة للمستخدم <code>rancher</code> (يمنع Harvester دخول root عبر SSH)، وكلمة المرور هي <code>ROOT_PWD_HASH</code> الخاصة بالمختبر. وعلى AWS تحصل مجموعة الأمان على المنافذ 80 و443 و6443 و9345 وعلى كل حركة البيانات بين نسخها. وعندما يعمل العنقود يطبع <code>setup_lab.py</code> عنوان الواجهة (<code>https://&lt;عقدة الإنشاء&gt;/</code>) ويحفظ kubeconfig في <code>/etc/lab_creation/harvester-&lt;العنقود&gt;.kubeconfig</code>.</li>
 <li><strong>الحدود على AWS</strong>: يبقى عنوان VIP على عقدة الإنشاء (لا تنقل AWS عنوانًا ثانويًا، فلا يوجد تحويل عند الفشل)؛ وتُسقط EC2 الإطارات القادمة من عناوين MAC غريبة، فلا تستطيع آلات Harvester الافتراضية استخدام شبكات VLAN مجسورة؛ ولا تُثبَّت الإضافات على عنقود Harvester بعد؛ وتكلفة كل عقدة تقارب سعر نوع نسختها بالساعة زائد 250 غيغابايت من EBS.</li>
 </ul>
-
 <h3 id="reusable-machine-images">صور أجهزة قابلة لإعادة الاستخدام</h3>
 <p>المنتج الذي يستغرق تثبيته ساعات يستحق أن يُثبَّت مرة واحدة. وSUSE Multi-Linux Manager هو المثال الواضح، بأكثر من يوم. أضف إلى العقدة <code>keep_image</code> فيبنيها المختبر من صورة ذلك المنتج كلما كانت موجودة، ويحفظ واحدة إن لم تكن.</p>
 <pre><code class="language-json">"nodes": {
@@ -906,7 +906,7 @@ setup_lab.py --keep rancher-cluster.json
 <p>للوصول إلى صورة طريقان، والمنتج هو ما يحدد أيهما ينطبق. <strong>الالتقاط</strong> هو الافتراضي ويعمل على كل خادمية سحابية: تُنشأ الآلة الافتراضية من صورة نظام تشغيل عادية، ويُجرى التثبيت الطويل مرة واحدة، ثم تصنع السحابة صورة للنتيجة. لا شيء يُرفَع ولا شيء يُحوَّل. و<strong>الاستيراد</strong> للمنتج الذي لا يمكن تثبيته على نظام تشغيل يعمل، مثل جهاز يكتبه مثبّته الخاص على قرص: يُبنى القرص خارج السحابة ثم يُسجَّل فيها. وليس كل مزود قادرًا على ذلك، لذلك تعلن كل خادمية عن ذلك بنفسها.</p>
 <table>
 <thead>
-<tr><th>الخادمية</th><th>التقاط آلة افتراضية</th><th>استيراد قرص</th></tr>
+<tr><th>الخلفية</th><th>التقاط آلة افتراضية</th><th>استيراد قرص</th></tr>
 </thead>
 <tbody>
 <tr><td>aws, gcp, alibaba, scaleway, upcloud, exoscale</td><td>نعم</td><td>نعم</td></tr>
@@ -915,7 +915,6 @@ setup_lab.py --keep rancher-cluster.json
 </tbody>
 </table>
 <p>يفعل <code>lab_image.py</code> الشيء نفسه يدويًا على خادمية مختبر بعينه: يطبع <code>find</code> صورة منتج إن وُجدت، ويصنع <code>capture</code> صورة لعقدة كما هي الآن، ويسجّل <code>import</code> قرصًا يقرؤه المزود من تخزين كائنات أو من رابط. ويوقف الالتقاط الآلة الافتراضية أو يعيد تشغيلها حيث يتطلب المزود ذلك، وعلى GCP بإيقافها ثم تشغيلها مجددًا، لأن صورة مأخوذة من قرص قيد الاستخدام قد تحتاج إلى إصلاح نفسها عند أول إقلاع.</p>
-
 <h3 id="deploying-a-legacy-image-centos-7">نشر صورة قديمة (CentOS 7)</h3>
 <p>لا يتضمن CentOS 7 (ولا صور <code>.qcow2</code> الجاهزة القديمة مثله) أيًّا من Ignition/Combustion أو
 cloud-init، لذا يجب أن تكون قيمة <code>config_method</code> هي <code>virt_customize</code> (راجع
@@ -1258,6 +1257,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-security"></a></p>
@@ -1314,6 +1314,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-smlm"></a></p>
@@ -1354,6 +1355,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-storage"></a></p>
@@ -1386,6 +1388,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-collaboration"></a></p>
@@ -1410,6 +1413,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-cicd"></a></p>
@@ -1438,7 +1442,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://apps.rancher.io/"><code>appcollection</code></a></td>
-<td>SUSE Application Collection</td>
+<td>SUSE Application Collection: تسجّل دخول Helm، وتتطلب افتراضيًا أيضًا وجود Rancher على الـ kcluster نفسه، وتسجّل المجموعة بوصفها ClusterRepo حقيقيًا في Rancher (واجهة Apps &amp; Marketplace)، مع إعادة المحاولة تلقائيًا إذا لم يبدأ Rancher بعد (<code>appcollection_standalone: true</code> يتخطى الأمرين معًا، واجهة Helm CLI فقط، دون اعتماد على Rancher). ويمكن أيضًا لـ <code>rancher_install_appcollection</code> الخاص بالإضافة <code>rancher</code> أن يشغّل ذلك دون أي مدخل منفصل للإضافة <code>appcollection</code>.</td>
 </tr>
 <tr>
 <td><a href="https://www.stackstate.com/"><code>stackpack</code></a></td>
@@ -1462,6 +1466,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-ai"></a></p>
@@ -1674,6 +1679,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-virt"></a></p>
@@ -1723,6 +1729,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-demos"></a></p>
@@ -1817,13 +1824,29 @@ build_man_pages.py --installed      # write them again after an upgrade
 
 <p>لإضافة إضافة جديدة: أنشئ ملفًا تنفيذيًا <code>scripts/install_&lt;name&gt;</code> بأي لغة، بامتداد أو دونه (<code>install_&lt;name&gt;.py</code> أو <code>install_&lt;name&gt;.sh</code> أو ملف ثنائي مترجم)، وأضف قوالب ضمن <code>templates/addons/&lt;name&gt;/</code> عند الحاجة، وأشر إلى <code>"&lt;name&gt;"</code> في مصفوفة <code>addons</code> في ملف JSON. يثبّتها <code>install_automation_node_scripts.sh</code> باسم <code>/usr/local/bin/install_&lt;name&gt;</code>، ولا يستخدمها <code>setup_lab.py</code> وواجهة الويب إلا عبر واجهة سطر الأوامر الخاصة بها:</p>
 <ul>
-<li>يطبع <code>install_&lt;name&gt; --schema json</code> مخططها بصيغة JSON، متضمنًا كائن <code>capabilities</code> (<code>targets</code> و<code>layers</code> و<code>requires_kubernetes</code> و<code>aux_services</code>)؛ ويطبع <code>--schema yaml</code> المحتوى نفسه بصيغة YAML</li>
+<li>يطبع <code>install_&lt;name&gt; --schema json</code> مخططه بصيغة JSON، بما في ذلك كائن <code>capabilities</code> (<code>targets</code>، <code>layers</code>، <code>requires_kubernetes</code>، <code>aux_services</code>، <code>versions</code>)؛ ويطبع <code>--schema yaml</code> المحتوى نفسه بصيغة YAML</li>
 <li>يطبع <code>install_&lt;name&gt; --capabilities</code> القدرات نفسها بصيغة JSON</li>
-<li>ينتهي <code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> برمز غير صفري ويطبع أسطر <code>[ERROR]</code> عندما تكون إعداداتها غير صالحة</li>
+<li>ينتهي <code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> برمز غير صفري ويطبع أسطر <code>[ERROR]</code> عندما تكون إعداداته غير صالحة؛ أما أسطر <code>[WARNING]</code> (مصفوفة الإصدارات) فلا تغيّر رمز الخروج</li>
 <li><code>install_&lt;name&gt; --version</code> و<code>--help</code></li>
 <li>يثبّتها <code>install_&lt;name&gt; &lt;lab.json&gt;</code> على الجهاز الافتراضي المحدد في <code>$_vm_name</code> (وعلى العنقود المحدد في <code>$clu_name</code> لإضافة عنقود)</li>
 </ul>
-<p>تحصل إضافة Python على كل ذلك من <code>addon_common.handle_common_args()</code> ومن قاموس <code>PLUGIN</code> على مستوى الوحدة؛ اتبع نمط إضافة موجودة (حمّل قسم JSON المعني عبر <code>load_definition()</code> ونفّذ العمل عبر SSH).</p>
+<p>تحصل إضافة Python على كل ذلك من <code>addon_common.handle_common_args()</code> ومن قاموس <code>PLUGIN</code> على مستوى الوحدة. ويصف <a href="addons.html">دليل الإضافات</a> العقد كاملًا والمخطط وكيفية قراءة الإضافة لإعداداتها وكيفية اختبارها باستخدام <code>check_addon.py</code>؛ ويتضمن <code>examples/addons/</code> مثالًا بلغة Python وآخر بلغة bash.</p>
+<h3 id="add-on-version-matrix">مصفوفة إصدارات الإضافات</h3>
+<p>يمكن للإضافة أن تعلن الإصدارات التي تستطيع تثبيتها، بصفة <code>versions</code> ضمن قدراتها (في إضافة Python، مفتاح <code>"versions"</code> في <code>PLUGIN</code>). الإعلان اختياري، وكذلك كل جزء من المدخل ما عدا <code>version</code>؛ وما لم يُعلَن لا يُفحص. المفتاح هو حقل إصدار في قسم JSON الخاص بالإضافة، وتُرتَّب مدخلاته من الأحدث إلى الأقدم:</p>
+<pre><code class="language-python">"versions": {
+    "rancher_version": [
+        {"version": "2.13",
+         "kubernetes": {"rke2": {"min": "1.32", "max": "1.34"}, "k3s": {"min": "1.32", "max": "1.34"}},
+         "os": ["sle15sp7"]},
+    ],
+}
+</code></pre>
+<ul>
+<li><code>version</code>: إصدار محدد أو بادئة؛ <code>2.13</code> تطابق 2.13 و2.13.x. يُتجاهَل الحرف <code>v</code> في البداية أو <code>--version </code> في كلا الطرفين.</li>
+<li><code>kubernetes</code> (اختياري): أنواع kcluster التي يدعمها الإصدار، ولكل منها نطاق اختياري من إصدارات Kubernetes يشمل طرفيه (<code>min</code> و<code>max</code> بصيغة major.minor). لا يُفحص النطاق إلا عندما تكون قيمة <code>clu_rel</code> في kcluster إصدارًا (مثل <code>v1.33.4+rke2r1</code>) لا قناة مثل <code>stable</code>.</li>
+<li><code>os</code> (اختياري): قيم <code>VM_OSVARIANT</code> للعقد التي تعمل عليها الإضافة (قيمة العقدة نفسها، وإلا فالقيمة المشتركة؛ ولا تُفحص القيم غير المعيّنة).</li>
+</ul>
+<p>المختبر الخارج عن المصفوفة يُنشَر مع ذلك: يعرض الفحص المسبق في <code>setup_lab.py</code> وفحوص المختبر في واجهة الويب تحذيرًا، ويطبع <code>--validate</code> سطر <code>[WARNING]</code>. حقل الإصدار الفارغ يعني أحدث إصدار ولا يُفحص. في واجهة الويب، يقترح حقل الإصدار ذو المصفوفة الإصدارات المعلنة ويظل يقبل أي قيمة. الإضافات التي لها مصفوفة اليوم: <code>rancher</code> (<code>rancher_version</code> و<code>cert_manager_ver</code>) و<code>longhorn</code> (<code>lh_version</code>) و<code>neuvector</code> (<code>nv_version</code>).</p>
 <p align="right"><a href="#top">↑ العودة إلى الأعلى</a></p>
 
 <hr />
@@ -2056,9 +2079,11 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>بعد استنساخ المستودع، شغّل:</p>
 <pre><code class="language-shell">git config core.hooksPath .githooks
 </code></pre>
-<p>يفعّل هذا الخطافات في <code>.githooks/</code>، والتي:
-- تشغّل <a href="#testing">مجموعة الاختبارات</a> الكاملة قبل كل إيداع
-- تدير ختم الإصدار لكل سكربت (راجع أدناه)</p>
+<p>يفعّل هذا الخطافات في <code>.githooks/</code>، والتي:</p>
+<ul>
+<li>تشغّل <a href="#testing">مجموعة الاختبارات</a> الكاملة قبل كل إيداع</li>
+<li>تدير ختم الإصدار لكل سكربت (راجع أدناه)</li>
+</ul>
 <h3 id="how-versioning-works">كيف يعمل ترقيم الإصدارات</h3>
 <aside class="callout callout-note"><p>تتولى خطافات git أعلاه هذا بالكامل، فلا تعدّل <code>__LABVERSION__</code> يدويًا أبدًا.</p></aside>
 <p>يحتوي كل سكربت على العنصر النائب:</p>

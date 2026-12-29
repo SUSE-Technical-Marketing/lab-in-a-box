@@ -21,12 +21,14 @@
 <meta property="og:description" content="アドオンは、kcluster またはノードの addons 配列で名前によって指定します。対応する install_&lt;name&gt; スクリプトが PATH 上にある必要があります。">
 <meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/ja/available-addons.html">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
-<meta property="og:image:alt" content="lab-in-a-box logo">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="使用できるアドオン · lab-in-a-box">
 <meta name="twitter:description" content="アドオンは、kcluster またはノードの addons 配列で名前によって指定します。対応する install_&lt;name&gt; スクリプトが PATH 上にある必要があります。">
-<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
 <meta name="theme-color" content="#12a99d">
 <link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -91,7 +93,7 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--ink); background: var(--panel); }
 .topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.theme-toggle {
+.theme-toggle { flex: none; white-space: nowrap;
   font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
 }
@@ -123,29 +125,33 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
 /* ---- tabs: one per topic, each a page of its own ---- */
-.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
-.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.layout--plain { grid-template-columns: minmax(0, 1fr); }
-.layout--topic { padding-top: 40px; }
 
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
 .sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
 .sidenav a:hover { color: var(--ink); background: var(--panel); }
 .sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
 
-main.doc { min-width: 0; max-width: 780px; }
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
 main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
-main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
 main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
 main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
-main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
 main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
 main.doc h4 { font-size: 1rem; font-weight: 700; }
 main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
@@ -154,14 +160,16 @@ main.doc li + li { margin-top: .3em; }
 main.doc li::marker { color: var(--accent); }
 main.doc strong { font-weight: 700; }
 main.doc table {
-  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
   font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
 }
-main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
 main.doc tbody tr:last-child td { border-bottom: 0; }
 main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
 main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
 main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
 main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
 main.doc img { max-width: 100%; height: auto; }
 main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
@@ -169,11 +177,11 @@ main.doc details[open] { padding-bottom: 10px; }
 main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
 main.doc summary:hover { color: var(--link); }
 main.doc blockquote, main.doc aside.callout {
-  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
   background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
 }
 main.doc blockquote::before, main.doc aside.callout::before {
-  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
 }
 main.doc aside.callout-warning::before { background: var(--coral); }
 main.doc aside.callout-important::before { background: var(--navy); }
@@ -191,7 +199,7 @@ html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: blo
 }
 pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
 .anchor-top { display: block; height: 0; }
-main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
 main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
 main.doc p[align="right"] a:hover { color: var(--link); }
 
@@ -201,12 +209,20 @@ footer.site {
   font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
 }
 
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sidenav { display: none; }
-  main.doc { margin: 0 auto; }
+  main.doc { justify-self: center; width: 100%; }
 }
 @media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
   .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   #hero { max-width: 340px; margin: 0 auto; }
   .opening-text { text-align: center; }
@@ -229,14 +245,14 @@ footer.site {
 <a id="top" class="anchor-top"></a>
 <div class="topbar-wrap"><header class="topbar">
 <a href="../ja/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
-<div class="topbar-right"><nav aria-label="Language"><a href="../available-addons.html" lang="en" hreflang="en">English</a><a href="../ar/available-addons.html" lang="ar" hreflang="ar">العربية</a><a href="../de/available-addons.html" lang="de" hreflang="de">Deutsch</a><a href="../es/available-addons.html" lang="es" hreflang="es">Español</a><a href="../fr/available-addons.html" lang="fr" hreflang="fr">Français</a><a href="../ja/available-addons.html" lang="ja" hreflang="ja" aria-current="page">日本語</a><a href="../pt-BR/available-addons.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/available-addons.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
-<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+<div class="topbar-right"><nav aria-label="言語"><a href="../available-addons.html" lang="en" hreflang="en">English</a><a href="../ar/available-addons.html" lang="ar" hreflang="ar">العربية</a><a href="../de/available-addons.html" lang="de" hreflang="de">Deutsch</a><a href="../es/available-addons.html" lang="es" hreflang="es">Español</a><a href="../fr/available-addons.html" lang="fr" hreflang="fr">Français</a><a href="../ja/available-addons.html" lang="ja" hreflang="ja" aria-current="page">日本語</a><a href="../pt-BR/available-addons.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/available-addons.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="ダーク" data-light="ライト" data-to-dark="ダークテーマに切り替え" data-to-light="ライトテーマに切り替え">ダーク</button></div>
 </header>
-<nav class="tabs" aria-label="Documentation"><a href="../ja/index.html">概要</a><a href="../ja/architecture.html">アーキテクチャ</a><a href="../ja/how-it-works.html">仕組み</a><a href="../ja/quick-start.html">クイックスタート</a><a href="../ja/lab-definition-format.html">ラボ定義の形式</a><a href="../ja/examples.html">例</a><a href="../ja/step-by-step-walkthroughs.html">ステップバイステップガイド</a><a href="../ja/available-commands.html">使用できるコマンド</a><a href="../ja/available-addons.html" aria-current="page">使用できるアドオン</a><a href="../ja/configuration-reference.html">設定リファレンス</a><a href="../ja/contributing.html">コントリビューション / 開発環境</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+<nav class="tabs" aria-label="ドキュメント"><a href="../ja/index.html">概要</a><a href="../ja/architecture.html">アーキテクチャ</a><a href="../ja/how-it-works.html">仕組み</a><a href="../ja/quick-start.html">クイックスタート</a><a href="../ja/lab-definition-format.html">ラボ定義</a><a href="../ja/examples.html">例</a><a href="../ja/step-by-step-walkthroughs.html">手順ガイド</a><a href="../ja/available-commands.html">コマンド</a><a href="../ja/available-addons.html" aria-current="page">アドオン</a><a href="../ja/configuration-reference.html">設定</a><a href="../ja/contributing.html">貢献</a><a href="../ja/webui.html">Web UI ガイド</a><a href="../ja/addons.html">アドオンガイド</a><a href="../lab-builder/">🚀 試す</a></nav>
 </div>
 
-<div class="layout layout--topic layout--plain">
-
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="このページの内容"><h2>このページの内容</h2><ol><li><a href="#add-on-version-matrix">アドオンのバージョンマトリックス</a></li></ol></aside>
 <main class="doc">
 <h1 id="available-addons">使用できるアドオン</h1>
 <p>アドオンは、kcluster またはノードの <code>addons</code> 配列で名前によって指定します。対応する <code>install_&lt;name&gt;</code> スクリプトが <code>PATH</code> 上にある必要があります。</p>
@@ -320,6 +336,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-security"></a></p>
@@ -376,6 +393,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-smlm"></a></p>
@@ -416,6 +434,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-storage"></a></p>
@@ -448,6 +467,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-collaboration"></a></p>
@@ -472,6 +492,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-cicd"></a></p>
@@ -500,7 +521,7 @@ footer.site {
 </tr>
 <tr>
 <td><a href="https://apps.rancher.io/"><code>appcollection</code></a></td>
-<td>SUSE Application Collection</td>
+<td>SUSE Application Collection: Helm にログインし、デフォルトでは同じ kcluster 上の Rancher も必須とし、Collection を実際の Rancher の ClusterRepo(Apps &amp; Marketplace UI)として登録します。Rancher がまだ起動していない場合は自動的に再試行します(<code>appcollection_standalone: true</code> を指定すると、その両方をスキップし、Helm CLI のみとなり、Rancher への依存はなくなります)。<code>rancher</code> アドオン自身の <code>rancher_install_appcollection</code> でも、別の <code>appcollection</code> アドオンのエントリなしでこれを起動できます。</td>
 </tr>
 <tr>
 <td><a href="https://www.stackstate.com/"><code>stackpack</code></a></td>
@@ -524,6 +545,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-ai"></a></p>
@@ -736,6 +758,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-virt"></a></p>
@@ -785,6 +808,7 @@ footer.site {
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-demos"></a></p>
@@ -879,13 +903,29 @@ footer.site {
 
 <p>新しいアドオンを追加するには：任意の言語で実行可能ファイル <code>scripts/install_&lt;name&gt;</code> を作成し（拡張子の有無は問いません。<code>install_&lt;name&gt;.py</code>、<code>install_&lt;name&gt;.sh</code>、コンパイル済みバイナリなど）、必要に応じて <code>templates/addons/&lt;name&gt;/</code> にテンプレートを置き、JSON の <code>addons</code> 配列で <code>"&lt;name&gt;"</code> を指定します。<code>install_automation_node_scripts.sh</code> がこれを <code>/usr/local/bin/install_&lt;name&gt;</code> としてインストールし、<code>setup_lab.py</code> と Web UI はそのコマンドラインインターフェースだけを通じて利用します。</p>
 <ul>
-<li><code>install_&lt;name&gt; --schema json</code> は、<code>capabilities</code> オブジェクト（<code>targets</code>、<code>layers</code>、<code>requires_kubernetes</code>、<code>aux_services</code>）を含むスキーマを JSON で出力します。<code>--schema yaml</code> は同じ内容を YAML で出力します</li>
+<li><code>install_&lt;name&gt; --schema json</code> はスキーマを JSON で出力し、<code>capabilities</code> オブジェクト(<code>targets</code>、<code>layers</code>、<code>requires_kubernetes</code>、<code>aux_services</code>、<code>versions</code>)も含まれます。<code>--schema yaml</code> は同じ内容を YAML で出力します</li>
 <li><code>install_&lt;name&gt; --capabilities</code> は同じ capabilities を JSON で出力します</li>
-<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> は、設定が無効な場合に <code>[ERROR]</code> 行を出力し、0 以外で終了します</li>
+<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> は、設定が無効な場合に <code>[ERROR]</code> 行を出力して、ゼロ以外のコードで終了します。<code>[WARNING]</code> 行(バージョンマトリックス)は終了コードを変更しません</li>
 <li><code>install_&lt;name&gt; --version</code> と <code>--help</code></li>
 <li><code>install_&lt;name&gt; &lt;lab.json&gt;</code> は、<code>$_vm_name</code> で指定された VM（クラスターアドオンの場合は <code>$clu_name</code> のクラスター）にインストールします</li>
 </ul>
-<p>Python のアドオンは、これらすべてを <code>addon_common.handle_common_args()</code> とモジュールレベルの <code>PLUGIN</code> 辞書から得られます。既存のアドオンのやり方に倣ってください（<code>load_definition()</code> で該当する JSON セクションを読み込み、SSH で処理を行います）。</p>
+<p>Python アドオンは、これらすべてを <code>addon_common.handle_common_args()</code> とモジュールレベルの <code>PLUGIN</code> dict から取得します。<a href="addons.html">アドオンガイド</a>では、契約全体、スキーマ、アドオンが設定を読み取る方法、<code>check_addon.py</code> によるテスト方法を説明しています。<code>examples/addons/</code> には Python と bash の例があります。</p>
+<h3 id="add-on-version-matrix">アドオンのバージョンマトリックス</h3>
+<p>アドオンは、インストールできるバージョンを capabilities の <code>versions</code> として宣言できます（Python のアドオンでは <code>PLUGIN</code> の <code>"versions"</code> キー）。宣言は任意で、エントリの各項目も <code>version</code> 以外は任意です。宣言されていないものは検査されません。キーはアドオンの JSON セクションにあるバージョンフィールドで、エントリは新しい順に並べます。</p>
+<pre><code class="language-python">"versions": {
+    "rancher_version": [
+        {"version": "2.13",
+         "kubernetes": {"rke2": {"min": "1.32", "max": "1.34"}, "k3s": {"min": "1.32", "max": "1.34"}},
+         "os": ["sle15sp7"]},
+    ],
+}
+</code></pre>
+<ul>
+<li><code>version</code>：正確なバージョンまたは接頭辞です。<code>2.13</code> は 2.13 と 2.13.x に一致します。先頭の <code>v</code> や <code>--version </code> は、どちら側でも無視されます。</li>
+<li><code>kubernetes</code>（任意）：そのバージョンが対応する kcluster の種類です。それぞれに、両端を含む Kubernetes の範囲（<code>min</code>、<code>max</code>、major.minor 形式）を任意で指定できます。範囲が検査されるのは、kcluster の <code>clu_rel</code> が <code>v1.33.4+rke2r1</code> のようなバージョンの場合だけで、<code>stable</code> のようなチャネルの場合は検査されません。</li>
+<li><code>os</code>（任意）：アドオンを実行するノードの <code>VM_OSVARIANT</code> の値です（ノード自身の値、なければ共通の値。未設定の値は検査されません）。</li>
+</ul>
+<p>マトリックスから外れたラボもデプロイされます。<code>setup_lab.py</code> の事前チェックと Web UI のラボ検査が警告を表示し、<code>--validate</code> は <code>[WARNING]</code> 行を出力します。バージョンフィールドが空の場合は最新バージョンを意味し、検査されません。Web UI では、マトリックスを持つバージョンフィールドは宣言済みのバージョンを候補として示しますが、任意の値も引き続き入力できます。現在マトリックスを持つアドオンは、<code>rancher</code>（<code>rancher_version</code>、<code>cert_manager_ver</code>）、<code>longhorn</code>（<code>lh_version</code>）、<code>neuvector</code>（<code>nv_version</code>）です。</p>
 <p align="right"><a href="#top">↑ トップへ戻る</a></p>
 
 <hr />
@@ -903,8 +943,8 @@ footer.site {
   }
   function label() {
     var dark = effective() === 'dark';
-    btn.textContent = dark ? 'Light' : 'Dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
   }
   label();
   btn.addEventListener('click', function () {
@@ -912,6 +952,10 @@ footer.site {
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('lab-theme', next); } catch (e) {}
     label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
   });
   var links = [].slice.call(document.querySelectorAll('.sidenav a'));
   if (!links.length || !('IntersectionObserver' in window)) return;

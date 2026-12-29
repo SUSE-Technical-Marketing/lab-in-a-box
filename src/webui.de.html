@@ -1,0 +1,572 @@
+<p>Eine Weboberfläche, die Lab-Definitionen (<code>lab.json</code>) erstellt, indem sie <strong>die eigenen Python-Bibliotheken des Projekts zur Laufzeit auswertet</strong>. Sie listet jede installierbare
+Komponente auf, und wenn Sie eine auswählen, rendert sie ein Formular aus dem Schema dieser Komponente.
+Fügen Sie eine neue <code>install_*</code>-Komponente oder ein neues Feld zu einer bestehenden hinzu, und die UI
+übernimmt es automatisch: Es gibt <strong>keinen komponentenspezifischen Code in der UI</strong>.</p>
+<p>Zu finden in <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/webui/"><code>webui/</code></a>.</p>
+<hr />
+<h2 id="contents">Inhalt</h2>
+<ul>
+<li><a href="#what-it-does">Was sie leistet</a></li>
+<li><a href="#how-it-stays-100-dynamic">Wie sie zu 100 % dynamisch bleibt</a></li>
+<li><a href="#architecture">Architektur</a></li>
+<li><a href="#setup--everything-from-scratch">Einrichtung: alles von Grund auf</a></li>
+<li><a href="#0-prerequisites">0. Voraussetzungen</a></li>
+<li><a href="#1-install-the-automation-node-scripts--libraries">1. Die Skripte und Bibliotheken des Automatisierungsknotens installieren</a></li>
+<li><a href="#2a-run-locally-fastest-no-apache">2a. Lokal ausführen (am schnellsten, ohne Apache)</a></li>
+<li><a href="#2b-deploy-on-apache-production-on-the-automation-vm">2b. Mit Apache bereitstellen (Produktion, auf der Automatisierungs-VM)</a></li>
+<li><a href="#2c-deploy-as-a-standalone-service-no-apache">2c. Als eigenständigen Dienst bereitstellen (ohne Apache)</a></li>
+<li><a href="#configuration">Konfiguration</a></li>
+<li><a href="#using-it--build-a-lab">Verwendung: ein Lab bauen</a></li>
+<li><a href="#simplify--the-step-by-step-builder">Simplify: der schrittweise Builder</a></li>
+<li><a href="#login-credentials-and-create-lab">Anmeldung, Zugangsdaten und Create lab</a></li>
+<li><a href="#http-api">HTTP-API</a></li>
+<li><a href="#scope">Umfang</a></li>
+<li><a href="#troubleshooting">Fehlersuche</a></li>
+</ul>
+<hr />
+<h2 id="what-it-does">Was sie leistet</h2>
+<ul>
+<li>Zeigt eine laufend aktuelle <strong>Anzahl der Add-ons</strong>, die aus den ausführbaren <code>install_*</code>-Dateien ermittelt werden.</li>
+<li>Die <strong>Blocks</strong>-Palette enthält eine VM, einen Kubernetes-Cluster und jedes Add-on, gruppiert danach, wo es platziert werden kann:
+  <strong>Kubernetes cluster add-ons</strong> (nur Kubernetes-Schicht), <strong>VM add-ons</strong>
+  (nur Schichten standalone-container und/oder os-native), <strong>Kubernetes cluster or VM add-ons</strong> (beides) und
+  <strong>Infrastructure</strong> (labweite Dienste auf dem Automatisierungsknoten, z. B. pxe). Ein Schicht-Badge wird
+  nur angezeigt, wenn die Abschnittsüberschrift sie nicht schon nennt. Das Suchfeld grenzt die Palette nach Name und
+  Beschreibung ein, und das Dropdown daneben grenzt sie nach einer Eigenschaft ein, die aus den Capabilities der Add-ons selbst
+  gelesen wird: wie es installiert wird (auf einem Cluster, als Container auf einem Host, im Betriebssystem), was es von einem Cluster
+  braucht (einen Ingress-Controller, eine Storage-Class), was es bereitstellt, ob es an eine Kubernetes-Distribution gebunden ist, ob es
+  einen labweiten Dienst braucht und ob es sich hinterher prüfen lässt. Nichts wird von Hand abgeglichen: Jede
+  Option wird abgeleitet, ein Add-on ist also auffindbar, sobald sein <code>PLUGIN</code> es angibt. Angeboten werden nur die
+  Facetten, die die Add-ons dieser Installation tatsächlich mitbringen.</li>
+<li>Die <strong>Lab</strong>-Arbeitsfläche: Ziehen Sie Blöcke hinein und doppelklicken Sie einen, um ihn mit einem aus seinem
+  Schema erzeugten Formular zu bearbeiten (Pflichtfelder markiert, Standardwerte als Platzhalter, Passwörter maskiert).</li>
+<li>Das <strong>lab.json</strong>-Panel zeigt das Lab als JSON (bearbeitbar) oder als Diagramm, listet auf, was daran nicht stimmt,
+  und lässt Sie es öffnen, validieren, herunterladen oder speichern.</li>
+</ul>
+<h2 id="how-it-stays-100-dynamic">Wie sie zu 100 % dynamisch bleibt</h2>
+<p>Das Frontend enthält kein Wissen über ein bestimmtes Skript. Es durchläuft den Schema-Baum
+mit einem einzigen Regelsatz („Option B“):</p>
+<ul>
+<li>Ein <strong>Feld</strong> ist jedes Objekt mit <code>name</code> + <code>type</code>, wo auch immer es vorkommt.</li>
+<li><code>fields</code> / <code>sections</code> sind <strong>strukturelle Hüllen</strong> (sie werden nie zu Ausgabeschlüsseln).</li>
+<li>Jedes andere benannte Objekt ist eine <strong>Gruppe</strong>, die zu einem Ausgabeschlüssel wird; eine als
+  <code>repeatable</code> markierte Gruppe wird zu einer Map von Instanzen mit Schlüsseln.</li>
+<li>Ein Feld mit <code>enum</code> erhält ein Dropdown; eines mit <code>enum_by</code> erhält ein Dropdown, dessen Optionen
+  von einem anderen Feld im selben Abschnitt abhängen, dazu ein Feld, in das sich ein Wert eintippen lässt, den die Liste nicht enthält.
+  <code>clu_rel</code> ist dieser Fall: Ein Feld bedient vier Kubernetes-Distributionen, die ihre Releases
+  unterschiedlich benennen. Wer einen <code>clu_type</code> wählt, sieht daher nur die Versionen dieser Distribution.</li>
+</ul>
+<p>Diese Release-Listen stammen aus dem Status-Snapshot, den <code>refresh_hypervisor_status.py</code> als
+root schreibt und der die eigenen git-Tags jeder Distribution höchstens einmal täglich liest. Die CGI fragt das Repository einer Distribution
+nie selbst ab, aus demselben Grund, aus dem sie nie einen Hypervisor abfragt: Sie läuft als Benutzer des Webservers und
+erledigt keine langsame oder privilegierte Arbeit. Ein Snapshot, der noch keine Listen enthält, lässt das Feld als freien Text, und eine Version außerhalb der
+Liste wird immer akzeptiert, sodass ein heute Morgen veröffentlichtes Release installierbar ist, bevor eine Aktualisierung es gesehen hat.</p>
+<p>Neue Felder, neue Komponenten und neue verschachtelte Abschnitte werden deshalb ohne jede UI-Änderung
+dargestellt. Die einzige feste Konvention ist dieses kleine Schema-Vokabular, und sie
+liegt in den Definitionen, nicht in der UI.</p>
+<h2 id="architecture">Architektur</h2>
+<p>Eine dünne Webschicht über den bestehenden Python-Bibliotheken: <strong>keine Subprozess-Verzweigung</strong>:</p>
+<pre><code>webui/
+├── htdocs/                 single-page app (vanilla HTML/CSS/JS)
+│   ├── index.html
+│   ├── app.js              generic schema walker + lab assembly
+│   └── style.css           theme-aware (light/dark)
+├── lib/
+│   ├── discovery.py        imports scripts/lab_schema (parse_script,
+│   │                       base_lab_schema) and libs/primary (validate) in-process
+│   └── api.py              transport-agnostic dispatch() — the only routing logic
+├── cgi-bin/labbuilder.py   Apache mod_cgi shim
+├── run-local.py            zero-dependency dev server (stdlib only)
+├── apache/lab-builder.conf Apache drop-in
+└── README.md               short version of this file
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Aufgabe</th>
+<th>Zuständig</th>
+<th>Hinweise</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Komponentenliste + Anzahl</td>
+<td><code>lab_schema.parse_script()</code> über <code>install_*</code></td>
+<td>im selben Prozess</td>
+</tr>
+<tr>
+<td>Basis-Topologie-Schema</td>
+<td><code>lab_schema.base_lab_schema()</code></td>
+<td>eine einzige Quelle; <code>setup_lab.py --schema</code> gibt dasselbe aus</td>
+</tr>
+<tr>
+<td>Validierung</td>
+<td><code>libs/primary.validate_definition()</code></td>
+<td>stderr wird aufgefangen, <code>SystemExit</code> abgefangen</td>
+</tr>
+<tr>
+<td>Speichern</td>
+<td>schreibt nach <code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>Dateiname wird bereinigt</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="setup--everything-from-scratch">Einrichtung: alles von Grund auf</h2>
+<h3 id="0-prerequisites">0. Voraussetzungen</h3>
+<ul>
+<li>Die <strong>Automatisierungs-VM</strong> einer lab-in-a-box-Installation (wie man sie aufsetzt, steht in der Haupt-README
+  des Projekts). Auf ihr läuft bereits Apache für den
+  HTTP-Server der Bereitstellungsdateien, der Webserver ist also vorhanden.</li>
+<li><strong>Python 3.11</strong>: Die Toolchain legt sich ausdrücklich darauf fest (die meisten Distributionen liefern daneben ein älteres Standard-<code>python3</code> mit).</li>
+<li><code>curl</code> und <code>jq</code> sind für die Smoke-Tests unten nützlich.</li>
+</ul>
+<h3 id="1-install-the-automation-node-scripts--libraries">1. Die Skripte und Bibliotheken des Automatisierungsknotens installieren</h3>
+<p>Die Web-App liest die <strong>installierten</strong> Skripte und Bibliotheken. Stellen Sie sicher, dass sie
+vorhanden und aktuell sind (dabei wird mit <code>--base</code> auch <code>lab_schema</code> installiert, das das
+Formular für die Basis-Topologie braucht):</p>
+<pre><code class="language-bash"># on the automation VM, from the repo checkout:
+./install_automation_node_scripts.sh
+</code></pre>
+<p>Das legt <code>install_*</code>, <code>setup_lab.py</code> und <code>lab_schema</code> in <code>/usr/local/bin/</code> und die
+Python-Bibliotheken in <code>/usr/local/lib/lab_creation/</code> ab, genau dort, wo die Web-App sie
+automatisch findet.</p>
+<blockquote>
+<p>Wenn Sie später ein Skript oder eine Definition ändern, führen Sie <code>install_automation_node_scripts.sh</code> erneut aus,
+damit die installierten Kopien (und damit die Web-UI) die Änderung übernehmen. Ein erneuter Lauf aktualisiert die Dateien an Ort und Stelle und berührt
+Apache nur, wenn es nötig ist: Er startet Apache neu, wenn ein Modul aktiviert werden musste, lädt es neu, wenn eine Konfigurationsdatei
+sich geändert hat, und lässt es sonst laufen, sodass die Web-UI auch während einer erneuten Bereitstellung erreichbar bleibt. Er meldet, welche der
+drei Aktionen er ausgeführt hat.</p>
+</blockquote>
+<h3 id="2a-run-locally-fastest-no-apache">2a. Lokal ausführen (am schnellsten, ohne Apache)</h3>
+<p>Keine Abhängigkeiten, nur Python 3:</p>
+<pre><code class="language-bash">python3 webui/run-local.py            # http://localhost:8677/
+python3 webui/run-local.py 9000       # custom port
+</code></pre>
+<p>Sie erkennt die Verzeichnisse für Skripte und Bibliotheken automatisch: die installierten
+<code>/usr/local/bin</code> + <code>/usr/local/lib/lab_creation</code>, falls vorhanden, sonst die
+<code>scripts/</code> und <code>libs/</code> des Repositorys. So erzwingen Sie die Kopien aus dem Repository (z. B. um lokale Änderungen zu testen,
+bevor Sie installieren):</p>
+<pre><code class="language-bash">LABBUILDER_SCRIPTS_DIR=&quot;$PWD/scripts&quot; \
+LABBUILDER_LIBS_DIR=&quot;$PWD/libs&quot; \
+python3 webui/run-local.py
+</code></pre>
+<p>Smoke-Test:</p>
+<pre><code class="language-bash">curl -s &quot;http://localhost:8677/api?action=components&quot; | jq '.count'
+curl -s &quot;http://localhost:8677/api?action=base&quot; | jq '.sections | keys'
+</code></pre>
+<h3 id="2b-deploy-on-apache-production-on-the-automation-vm">2b. Mit Apache bereitstellen (Produktion, auf der Automatisierungs-VM)</h3>
+<p>Die App besteht aus einer statischen Seite und einem CGI-Endpunkt (<code>mod_cgi</code>).</p>
+<pre><code class="language-bash"># 1. Copy the app somewhere Apache can serve it
+sudo cp -r webui /srv/www/lab-builder
+
+# 2. Create a writable output dir for saved labs (owned by the Apache user)
+sudo mkdir -p /srv/www/lab-builder/labs
+sudo chown wwwrun /srv/www/lab-builder/labs      # 'apache' on RHEL family
+
+# 3. Drop in the vhost config
+sudo cp webui/apache/lab-builder.conf /etc/apache2/vhosts.d/    # SLES/openSUSE
+#   RHEL family:  sudo cp webui/apache/lab-builder.conf /etc/httpd/conf.d/
+
+# 4. Make sure CGI and expiry headers are enabled
+#   SLES/openSUSE: add 'cgid' and 'expires' to APACHE_MODULES in /etc/sysconfig/apache2, e.g.
+#     sudo sed -i 's/^APACHE_MODULES=&quot;\(.*\)&quot;/APACHE_MODULES=&quot;\1 cgid expires&quot;/' /etc/sysconfig/apache2
+#   RHEL family:   mod_cgid and mod_expires are on by default
+sudo systemctl restart apache2                    # 'httpd' on RHEL family
+</code></pre>
+<p>Rufen Sie dann im Browser auf:</p>
+<pre><code>http://&lt;automation-vm&gt;/lab-builder/
+</code></pre>
+<p>Die <code>apache/lab-builder.conf</code> setzt <code>LABBUILDER_OUTPUT_DIR=/srv/www/lab-builder/labs</code>
+und lässt Skripte und Bibliotheken automatisch erkennen. Entfernen Sie die Kommentarzeichen der <code>SetEnv</code>-Zeilen darin, um sie
+zu überschreiben.</p>
+<p>Die CGI läuft als Apache-Benutzer. Sie <strong>liest</strong> nur Schemas und <strong>schreibt</strong> Lab-JSON
+unter das Ausgabeverzeichnis. Sie baut nie Labs und führt nichts Privilegiertes aus.</p>
+<h3 id="2c-deploy-as-a-standalone-service-no-apache">2c. Als eigenständigen Dienst bereitstellen (ohne Apache)</h3>
+<p><code>install_automation_node_scripts.sh</code> kann das Ganze für Sie bereitstellen:
+siehe <a href="#1-install-the-automation-node-scripts--libraries">1. Die Skripte und Bibliotheken des Automatisierungsknotens installieren</a>
+oben, und setzen Sie <code>_webui_mode</code>:</p>
+<pre><code class="language-bash">_webui_mode=service _webui_port=8677 ./install_automation_node_scripts.sh
+</code></pre>
+<p>Das startet <code>run-local.py</code> selbst (ganz ohne Apache/mod_cgi) als
+dauerhaften Hintergrundprozess, gebunden an <code>0.0.0.0:${_webui_port}</code> (Standard
+<code>8677</code>). Wie er gestartet und gestoppt wird, ist <strong>nicht an systemd gebunden</strong>: Der Installer
+prüft, ob <code>/run/systemd/system</code> existiert, das übliche Zeichen dafür, dass ein System
+tatsächlich unter systemd läuft und nicht nur eine <code>systemctl</code>-Binärdatei
+vorhanden ist, und verfährt dann so:</p>
+<ul>
+<li><strong>systemd vorhanden</strong>: installiert und aktiviert <code>lab-builder.service</code>
+  (<code>Type=simple</code>, <code>Restart=always</code>), verwaltet auf dem üblichen Weg:
+  <pre><code class="language-bash">systemctl {start|stop|restart|status} lab-builder
+</code></pre></li>
+<li><strong>kein systemd</strong>: greift auf ein kleines, vom Init-System unabhängiges Steuerskript zurück,
+  das dieselbe Aufgabe mit einer einfachen PID-Datei erledigt, ohne Unit-Datei und
+  ohne Dienstverwaltung:
+  <pre><code class="language-bash">lab-builder-ctl {start|stop|restart|status}
+</code></pre>
+  Tragen Sie auf einem solchen Ziel <code>lab-builder-ctl start</code> in den Mechanismus ein,
+  mit dem dieses System beim Booten Dinge startet (es gibt keine einzelne
+  Erkennung samt Einhängepunkt, die jedes Nicht-systemd-Init abdeckt, sodass dies
+  ihn von selbst nur für die aktuelle Sitzung startet).</li>
+</ul>
+<p>In beiden Fällen rufen Sie <code>http://&lt;automation-vm&gt;:&lt;port&gt;/</code> im Browser auf. In diesem Modus gibt es
+kein Pfadpräfix <code>/lab-builder/</code> (es stammt aus der Apache-vhost-Konfiguration, die hier
+nicht im Spiel ist).</p>
+<p>Mit <code>_webui_mode=off</code> wird die Web-UI gar nicht erst bereitgestellt.</p>
+<hr />
+<h2 id="configuration">Konfiguration</h2>
+<p>Alles optional; Umgebungsvariablen (in der Shell für <code>run-local.py</code> gesetzt oder per <code>SetEnv</code> in
+der Apache-Konfiguration):</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Bedeutung</th>
+<th>Standard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LABBUILDER_SCRIPTS_DIR</code></td>
+<td>Verzeichnis mit <code>install_*</code> + <code>lab_schema</code></td>
+<td><code>/usr/local/bin</code>, sonst <code>&lt;repo&gt;/scripts</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_LIBS_DIR</code></td>
+<td>Verzeichnis mit dem Python-Paket <code>libs</code></td>
+<td><code>/usr/local/lib/lab_creation</code>, sonst <code>&lt;repo&gt;/libs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>wohin erzeugte Labs geschrieben werden</td>
+<td><code>~/.lab-builder/labs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_EXAMPLES_DIR</code></td>
+<td>Verzeichnis mit den Beispiel-Labs, die als Ausgangspunkte angeboten werden</td>
+<td><code>/usr/share/lab_creation/examples</code>, sonst <code>&lt;repo&gt;/examples</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="using-it--build-a-lab">Verwendung: ein Lab bauen</h2>
+<ol>
+<li><strong>Common settings</strong>: Doppelklicken Sie darauf und tragen Sie die Standardwerte ein, die jede VM nutzt (Image, RAM, Festplatte,
+   CPU, Netzwerk).</li>
+<li><strong>Kubernetes clusters and VMs</strong>: Ziehen Sie einen Kubernetes-Cluster auf die Arbeitsfläche und dann VMs darauf.
+   Eine VM, die außerhalb eines Kubernetes-Clusters abgelegt wird, ist eine eigenständige VM. Doppelklicken Sie einen Block, um Name und Einstellungen festzulegen.
+   Das Formular einer VM bietet nur die Einstellungen an, die für sie gelten: Die Einstellungen für Kubernetes-Knoten
+   (<code>KUBERNETES_NODE_TYPE</code>, <code>harvester_role</code>) erscheinen, sobald die VM in einem Kubernetes-Cluster ist,
+   und ein Wert, der gesetzt wurde, bevor sie einen verließ, bleibt erhalten und wird nicht verworfen.</li>
+<li><strong>Add-ons</strong>: Ziehen Sie ein Add-on dorthin, wo es installiert wird:
+   <ul>
+   <li>Ein Add-on mit nur der Kubernetes-Schicht kommt auf einen Kubernetes-Cluster (auf eine seiner VMs gezogen, geht es an
+     diesen Kubernetes-Cluster);</li>
+   <li>ein Add-on mit nur den Schichten standalone-container und/oder os-native kommt auf eine VM;</li>
+   <li>Infrastructure (pxe) gilt für das ganze Lab und kommt nur auf Common settings;</li>
+   <li>jedes Add-on kann auf <strong>Common settings</strong> gelegt werden: Das legt seine Einstellungen fest, ohne es
+     irgendwo anzuhängen.</li>
+   </ul>
+   Ein Ort, an den ein Block nicht gehört, wird beim Ziehen nicht hervorgehoben, und ein Klick zum Hinzufügen dort nennt den Grund.</li>
+<li><strong>Mit einem Beispiel beginnen oder es starten</strong>: <strong>Examples…</strong> listet die Beispiel-Labs auf, die diese
+   Installation anbietet, samt dem, was jedes enthält (VMs, Kubernetes-Cluster, Add-ons): die mitgelieferten aus
+   <code>/usr/share/lab_creation/examples</code> und die eigenen des Betreibers aus <code>EXAMPLE_LABS_DIR</code>
+   (standardmäßig <code>/etc/lab_creation/examples</code>), letztere mit „your own“ markiert. <em>Open</em> baut die
+   Arbeitsfläche daraus auf, genau wie das Öffnen einer Datei. <em>Launch</em>, das nach der Anmeldung angeboten wird, erstellt es auf
+   dem Automatisierungsknoten unverändert: Auf dem Server wird nichts gespeichert, denn <code>setup_lab.py --example</code> schreibt
+   die Definition für diesen Lauf in eine temporäre Datei und entfernt sie danach wieder. Der statische GitHub-Pages-Build enthält
+   dieselben Beispiele, nur mit Open.</li>
+<li><strong>lab.json öffnen oder bearbeiten</strong>: <strong>Open…</strong> lädt eine <code>.json</code>- oder <code>.yaml</code>-Lab-Definition
+   von Ihrem Rechner, und die JSON-Ansicht lässt sich direkt bearbeiten. In beiden Fällen wird die Arbeitsfläche aus
+   der Definition neu aufgebaut: VMs treten dem Kubernetes-Cluster bei, den ihr <code>kcluster</code> nennt, jeder <code>addons</code>-Eintrag
+   (einschließlich Überschreibungen pro VM) wird zu einem Add-on-Block, und Schlüssel, die die Arbeitsfläche nicht abbildet, bleiben unverändert erhalten.</li>
+<li><strong>Beheben, was aufgelistet ist</strong>: Das lab.json-Panel listet Fehler und Warnungen auf, während Sie bauen. Solange
+   Fehler vorliegen, sind <strong>Download</strong> und <strong>Save to server</strong> ausgegraut. Fehler sind:
+   <ul>
+   <li>ein Kubernetes-Cluster ohne VM oder eine VM in einem Kubernetes-Cluster, den das Lab nicht definiert;</li>
+   <li>eine erforderliche gemeinsame Einstellung, die nicht gesetzt ist, während eine VM keinen eigenen Wert hat;</li>
+   <li>eine VM ohne <code>myip</code> bei einem libvirt- oder harvester-Backend oder zwei VMs mit derselben IP oder MAC;</li>
+   <li>ein Kubernetes-Cluster oder Add-on, dem eine erforderliche Einstellung fehlt;</li>
+   <li>ein Add-on, das dort angehängt ist, wo seine Schichten es nicht erlauben, oder eines, das dieser Lab-Builder nicht kennt;</li>
+   <li>lab.json-Text, der sich nicht parsen lässt.</li>
+   </ul>
+   Warnung: Ein Add-on hat Einstellungen, aber keine VM und kein Kubernetes-Cluster führt es auf.</li>
+<li><strong>Validate</strong>: führt serverseitig dieselbe Vorabprüfung aus wie <code>setup_lab.py</code>: Strukturfehler
+   und jeden Wert gegen das Schema, das ihn deklariert (eine <code>myip</code>, die keine IP-Adresse ist, ein
+   <code>VM_MEM</code> unter seinem Minimum, ein Wert außerhalb der deklarierten Liste eines Feldes). Die Host-Prüfungen sind abgeschaltet, sodass die Erreichbarkeit eines
+   Knotens und das Quell-Image auf dem KVM-Host hier nicht geprüft werden. Dateien mit Zugangsdaten werden dabei nie gelesen:
+   Ein <code>cloud_account</code> wird nur gesucht, und sein Typ wird aus dem Dateinamen
+   <code>&lt;type&gt;-&lt;account&gt;</code> entnommen, ebenso die Art der Zugangsdaten eines Dienstes. Zugangsdaten, die das Lab
+   braucht und die dem Speicher fehlen (ein Platzhalter <code>"??&lt;field&gt;"</code> oder ein erforderliches Zugangsdatenfeld, das
+   nicht gesetzt ist), werden als <code>[NEED-CREDENTIAL] &lt;kind&gt;</code> gemeldet, mit einer Schaltfläche <em>Add &lt;kind&gt;</em> unter
+   dem Bericht, die Credentials mit dieser Art vorausgewählt öffnet.<br>
+   Verwendet das Lab einen <code>cloud_account</code> und können Sie sich anmelden (HTTPS, eine eingerichtete Anmeldung), führt Validate stattdessen die vollständige
+   Vorabprüfung als root über <code>lab-builder-helper</code> aus, mit gelesenen Zugangsdaten: Host-Prüfungen aktiv und
+   verschlüsselte Zugangsdaten entschlüsselt. Sind sie verschlüsselt, fragt es nach ihrer Passphrase, die nur für diese
+   eine Validierung verwendet und nie gespeichert oder protokolliert wird. Eine falsche Passphrase wird nach 3 Sekunden Wartezeit erneut abgefragt; die dritte
+   falsche beendet die Validierung mit einem Fehler. Bricht man die Anmeldung ab, greift die oben beschriebene Prüfung.</li>
+<li>Laden Sie es mit <strong>Download</strong> herunter oder speichern Sie es mit <strong>Save to server</strong> (schreibt in das Ausgabeverzeichnis). Führen Sie es dann
+   wie gewohnt aus, mit <code>setup_lab.py &lt;lab&gt;.json</code>, oder mit <strong>Create lab</strong>.</li>
+</ol>
+<h2 id="simplify--the-step-by-step-builder">Simplify: der schrittweise Builder</h2>
+<p><strong>Simplify</strong> im Lab-Panel öffnet einen Dialog über der Seite und stellt ein paar Fragen, statt Sie das Lab zeichnen zu lassen. Es ist für Labs mit vertrauter Form gedacht: ein Kubernetes-Cluster, ein Multi-Linux-Manager-Server mit Clients, ein SUSE-Virtualization-Cluster (Harvester), einfache VMs oder eines der Beispiel-Labs, die diese Installation mitbringt. Wählen Sie eines, beantworten Sie die Fragen, und der Server baut die Definition. Die Arbeitsfläche, der Katalog und das Lab-Panel bleiben darunter unverändert, und <strong>für nichts davon ist eine Anmeldung nötig</strong>: Die Fragen und die Definition sind Aufgabe der öffentlichen API, ebenso wie die Schemas und Validate. Eine Anmeldung fügt eines hinzu: die Cloud-Konten des Zugangsdatenspeichers, namentlich in der Frage nach dem „Wo“. Ohne Anmeldung ist dieser Hypervisor das einzige angebotene Backend.</p>
+<p>Was es entscheidet und wonach es fragt:</p>
+<ul>
+<li><strong>Wo gebaut wird, wird immer gefragt</strong>, weil sich das sonst nicht ergibt: dieser Hypervisor oder eines der Cloud-Konten im Zugangsdatenspeicher.</li>
+<li><strong>Die Adressen werden nie gefragt.</strong> Die Definition enthält überhaupt kein <code>myip</code>, sodass der Lauf jede aus dem eigenen Subnetz des Labs vergibt, und das ist das eigene Netzwerk dieses Automatisierungsknotens, abgelesen an dessen Default-Route.</li>
+<li><strong>Die Größen stammen aus der Dokumentation des jeweiligen Produkts</strong> (<code>libs/sizing.py</code>), pro Knoten, für das, was dieser Knoten ausführen wird: ein RKE2-Server, ein K3s-Agent, ein Rancher-Knoten, ein Multi-Linux-Manager-Server mit seinen Volumes, ein Harvester-Knoten.</li>
+<li><strong>Der Name wird zur eigenen DNS-Zone des Labs</strong>, eine Zone pro Lab, was der Rest des Projekts erwartet.</li>
+<li><strong>Angeboten werden nur Add-ons, die keine Konfiguration brauchen.</strong> Jedes wird einmal gefragt und das Ergebnis zwischengespeichert, ob sein eigenes <code>--validate</code> ein Lab akzeptiert, das es gar nicht konfiguriert; etwa die Hälfte tut das. Die übrigen verlangen Zugangsdaten, ein Pflichtfeld oder eine Entscheidung, die nur Sie treffen können, und diese werden auf der Arbeitsfläche ergänzt.</li>
+<li><strong>Eine spätere Frage kann von einer früheren abhängen.</strong> Der Virtualisierungs-Ablauf baut einen SUSE-Virtualization-Cluster (Harvester) aus einem bis drei Knoten und stellt keine Frage zu Add-ons oder Images: Dieses Projekt installiert keine Add-ons auf einem Harvester-Cluster, und seine Knoten führen Harvesters eigenen Installer aus oder booten ein AMI. „Wo“ bietet jeden KVM-Hypervisor, den der Hypervisor-Status meldet, namentlich an, dazu die AWS-Konten. Auf einem Hypervisor wird jeder Knoten auf ihm erstellt, und es folgen zwei Fragen: wie die Knoten installiert werden (Netboot, der Standard, oder die Release-ISO) und woher die Release-Dateien kommen (leer für die Community-Releases von Harvester, oder der Ort der von SCC heruntergeladenen SUSE-Virtualization-Dateien, als http(s)- oder <code>file://</code>-URL oder als Pfad). Bei einem AWS-Konto wird stattdessen nach dem Harvester-AMI gefragt, und die Knoten laufen mit verschachtelter Virtualisierung. Das Join-Token des Clusters und das Passwort seiner Knoten (<code>harvester_password</code>, für den Benutzer <code>rancher</code>) werden erzeugt, und das Passwort wird in der Zusammenfassung angezeigt.</li>
+<li><strong>Die Kubernetes-Distributionen sind die des Lab-Formats selbst.</strong> Sie stammen aus dem Enum <code>clu_type</code> (<code>libs/lab_schema_base.py</code>), sodass RKE2, K3s und Upstream-Kubernetes alle angeboten werden und eine dem Schema hinzugefügte Distribution hier ohne Änderung am Builder erscheint. Upstream installiert eine benannte Minor-Version statt eines Channels, und das Lab wird mit einer gebaut.</li>
+<li><strong>Bei einem Kubernetes-Lab wird gefragt, wie viele Cluster und wie viele Knoten je Cluster</strong>, standardmäßig drei, nie aber, wie viele Server und Agents: Die Rollen ergeben sich aus der Anzahl. Ein Knoten ist ein Server, zwei sind ein Server und ein Agent (zwei Server können bei einem Ausfall kein Quorum halten), drei sind Server, und die Knoten ab dem vierten sind Agents. Die gewählten Add-ons kommen auf den ersten Cluster.</li>
+<li><strong>Der Server eines Multi-Linux-Labs bootet das System, das sein Add-on bevorzugt</strong>, gelesen aus der Capability <code>server_images</code> des Add-ons selbst: SL Micro 6.2 oder 6.1, sonst SLES 16 oder 15 SP7, für SUSE Multi-Linux Manager, den es auf diesem Knoten mit <code>mgradm</code> und podman installiert (<code>smlm_deployment: "podman"</code>); openSUSE Leap 16, sonst 15.6, für Uyuni. Genommen wird das neueste gemeldete Image dieses Systems, und die Frage nach dem Image wird nur gestellt, wenn die Installation keines davon meldet.</li>
+<li><strong>Die Clients eines Multi-Linux-Labs booten die Images, die diese Installation meldet</strong>, zufällig gewählt, aber für denselben Lab-Namen immer gleich, mit mindestens einem SUSE-System darunter. Gefragt wird, wie viele registriert werden sollen, nie nach einem Aktivierungsschlüssel: Der Server erstellt einen Schlüssel pro Client-Betriebssystem, und die zuerst angeforderten Clients registrieren sich mit dem Schlüssel ihres eigenen Systems. <code>libs/os_channels.py</code> enthält nur den Basis-Channel jedes Systems, aus dem Produktbaum von SUSE für SUSE Multi-Linux Manager und aus <code>spacewalk-common-channels.ini</code> von Uyuni; der Schlüssel liest seine Child-Channels, darunter die Client-Tools, beim Erstellen vom Server. SUSE Multi-Linux Manager synchronisiert die Basis-Channels von SCC, Uyuni erstellt sie mit <code>uyuni_common_channels</code>, sodass ein SUSE-Linux-Enterprise-Client nur mit SUSE Multi-Linux Manager angeboten wird. Ein Image eines Systems, das der gewählte Server nicht registrieren kann, wird einem Client nicht angeboten.</li>
+<li><strong>Ein Beispiel-Lab wird so übernommen, wie es geschrieben ist.</strong> Der Beispiel-Ablauf fragt nur, welches Beispiel und wie die Datei heißen soll, sonst nichts: Wo gebaut wird, wie groß seine Knoten sind und was es installiert, sind die eigenen Antworten des Beispiels. Es wird kopiert, sodass eine Änderung auf der Arbeitsfläche das Beispiel nie verändert.</li>
+<li><strong>Was das Lab insgesamt ergibt, wird beim Antworten angezeigt.</strong> Neben den Fragen endet „Your lab so far“ mit der Anzahl der VMs und ihrer gesamten vCPU, ihrem RAM und ihrer Festplatte. Der Server berechnet sie bei jeder Antwort, indem er das Lab baut, das diese Antworten beschreiben (unbeantwortete Fragen erhalten ihre Standardwerte), und die Größen seiner Knoten summiert, dieselben Summen, die <code>setup_lab.py</code> meldet.</li>
+<li><strong>Was der Installation fehlt, wird dort gesagt, wo es darauf ankommt.</strong> Ein SUSE-Multi-Linux-Manager-Server braucht Registrierungs-Zugangsdaten der Art <code>scc</code>; sobald dieser Server gewählt ist und der Speicher keine enthält, sagen das die folgenden Fragen mit einem Link, der Credentials in einem neuen Tab öffnet, statt ein Lab zu bauen, das an seiner eigenen Vorabprüfung scheitert. Uyuni braucht keine.</li>
+</ul>
+<p>Am Ende steht die Zusammenfassung des Labs mit vier Abschlüssen: <strong>Download</strong>, das die Definition als Datei speichert und keine Anmeldung braucht; <strong>Save to server</strong>, das sie unter den gespeicherten Labs ablegt; <strong>Open in the canvas</strong>, das sie genau so lädt wie ein Beispiel oder eine geöffnete Datei, sodass sich jedes Feld weiterhin ändern lässt; und <strong>Create lab</strong>, das das Lab auf die Arbeitsfläche legt, dort sein Validate ausführt (mit den Zugangsdaten über die Anmeldung, bei einem Lab mit Cloud-Konto) und mit dem Bericht anhält, wenn das Lab abgelehnt wird; ein akzeptiertes Lab geht weiter zum Create lab der Arbeitsfläche, mit demselben Speichern und demselben Job, den man verfolgen kann. Das Create lab der Arbeitsfläche validiert zuvor auf dieselbe Weise, und Zugangsdaten, die dem Speicher fehlen, öffnen Credentials mit dieser Art.</p>
+<p>Die Fragen und die Definition, die sie aufbauen, liegen in <code>webui/lib/wizard.py</code>, auf dem Server statt im Browser, aus zwei Gründen: Ein erzeugtes Lab wird durch dieselbe Vorabprüfung geprüft wie ein von Hand geschriebenes, und <code>tests/checks/151_wizard.sh</code> geht jede Antwort jedes Ablaufs durch, baut jedes Lab und validiert es, sodass eine Frage, deren Antwort ein ungültiges Lab ergibt, dort scheitert und nicht vor Ihren Augen.</p>
+
+<h2 id="links-and-embedding">Links und Einbettung</h2>
+<p>Eine andere Seite (zum Beispiel der Rodeo Builder von rodeo-cli) kann den Lab-Builder
+mit einem bereits begonnenen Lab öffnen:</p>
+<ul>
+<li><code>?addons=rancher,longhorn</code> legt diese Add-ons auf die Arbeitsfläche (das Präfix <code>install_</code>
+  ist optional). Namen, auf die kein Add-on passt, werden gemeldet und übersprungen.</li>
+<li><code>?lab=&lt;base64url&gt;</code> öffnet diese Lab-Definition (JSON, base64url-kodiert).</li>
+<li><code>?credentials=&lt;type&gt;</code> öffnet Credentials mit diesem bereits im Formular gewählten Zugangsdatentyp (<code>scc</code>, <code>aws</code>, …). Der schrittweise Builder verlinkt es in einem neuen Tab, wenn das Lab Zugangsdaten braucht, die der Speicher nicht enthält.</li>
+</ul>
+<p><code>?embed=1&amp;origin=&lt;origin&gt;</code> ist für eine Seite gedacht, die den Lab-Builder in einem iframe zeigt;
+<code>&lt;origin&gt;</code> ist der Origin dieser Seite (Protokoll, Host und Port, z. B.
+<code>http://localhost:8000</code>). Der Lab-Builder dann:</p>
+<ul>
+<li>zeigt <strong>Send this lab to &lt;host&gt;</strong>. Beim ersten Mal für jeden Origin fragt er nach einer
+  Bestätigung; danach sendet er <code>{type: "labinabox:lab", lab}</code> an die übergeordnete Seite,
+  und zwar nur an diesen Origin. Jedes Passwortfeld des Labs wird als Platzhalter
+  <code>"??&lt;field name&gt;"</code> gesendet (z. B. <code>"harvester_token": "??harvester_token"</code>), nie mit seinem
+  Wert; <strong>Download</strong> liefert weiterhin das vollständige Lab.</li>
+<li>öffnet ein Lab, das die übergeordnete Seite als <code>{type: "labinabox:load", lab}</code> sendet, nur von diesem
+  Origin.</li>
+<li>blendet Save to server, Saved labs, Credentials und Create lab aus.</li>
+</ul>
+<p>Ohne Frame oder mit einem Origin, der kein schlichtes <code>http(s)://host[:port]</code> ist,
+wird <code>embed</code> ignoriert.</p>
+<h2 id="login-credentials-and-create-lab">Anmeldung, Zugangsdaten und Create lab</h2>
+<p><strong>Was das Lab erzeugt hat, sieht, wer es erstellt hat.</strong> Wenn ein Create-lab-Job endet, listet sein Dialog die Passwörter und Schlüssel auf, die die Add-ons des Labs erzeugt haben, weil das Lab sie nicht gesetzt hat (ein Admin-Passwort, ein API-Schlüssel); <code>lab-builder-helper</code> liest sie aus <code>/var/lib/lab_creation/secrets/running_labs/&lt;lab&gt;.yaml</code>. Der Job hält die angemeldete Identität fest, die ihn gestartet hat, und der Helper antwortet nur dieser Identität; das Protokoll des Jobs und seine öffentliche Statusseite nennen nur, was erzeugt wurde, ohne die Werte. Die Datei verschwindet, wenn <code>destroy_lab.py</code> das Lab entfernt.</p>
+<p><strong>Create lab fragt nur dann nach einer Passphrase für Zugangsdaten, wenn eine nötig ist.</strong> Die Liste der Zugangsdaten meldet die Verschlüsselung jeder Datei, ganz und pro Feld, sodass der Dialog erkennt, ob etwas, das dieses Lab nennt, verschlüsselt ist: Wenn nicht, wird das Feld gar nicht angezeigt; wenn ja, ist es erforderlich und nennt, für welche Zugangsdaten. Wo sich diese Liste nicht lesen lässt, wird das Feld trotzdem angeboten, denn nicht zu fragen ist die einzige Antwort, die sich hinterher nicht mehr korrigieren lässt.</p>
+<p><strong>Save to server</strong>, <strong>Saved labs…</strong>, <strong>Credentials</strong> und <strong>Create lab</strong>
+brauchen eine Anmeldung und HTTPS. Über einfaches HTTP sind sie deaktiviert und zeigen „You must connect via HTTPS to use this UI“;
+im statischen GitHub-Pages-Build sind sie ausgeblendet, und Credentials ist ausgegraut.</p>
+<ul>
+<li><strong>Anmeldungen</strong>: Auf dem Automatisierungsknoten setzt <code>lab-builder-passwd &lt;user&gt;</code> das Passwort eines Benutzers
+  (<code>--delete &lt;user&gt;</code>, <code>--list</code>). Die Benutzer stehen in <code>/etc/lab-builder/htpasswd</code>, die leer beginnt, sodass diese Aktionen gesperrt bleiben, bis Sie einen hinzufügen. Der Browser fragt beim ersten Mal, wenn Sie eine
+  davon verwenden, nach der Anmeldung.</li>
+<li><strong>Was eine Anmeldung erlaubt</strong>: Zugangsdaten und Create lab laufen als root über
+  <code>/usr/local/sbin/lab-builder-helper</code>, den der Webserver über sudo ausführen darf und sonst nichts. Eine
+  Anmeldung kann daher Labs erstellen und Zugangsdaten auf dem Automatisierungsknoten verwalten: Geben Sie sie nur an
+  Administratoren weiter.</li>
+<li><strong>Single Sign-on</strong>: Die UI selbst authentifiziert niemanden. Das übernimmt Apache und setzt
+  <code>REMOTE_USER</code>, den die CGI weiterreicht; jedes Apache-Modul, das ihn setzt, funktioniert also, und OpenID Connect
+  (SUSE ID, Keycloak, Entra ID, Okta, …) oder SAML ist eine Konfigurationsänderung und keine Codeänderung.
+  <code>/etc/lab-builder/lab-builder-sso.conf.example</code> enthält einen auskommentierten <code>mod_auth_openidc</code>-Block
+  und einen auskommentierten <code>mod_auth_mellon</code>-Block; der Installer liefert die Datei aus und aktiviert nichts. Tragen Sie also
+  die Werte Ihres Anbieters ein und installieren Sie einen der Blöcke anstelle des Basic-Auth-Blocks. Legen Sie das Client-Secret in eine
+  Include-Datei, die nur root lesen kann, da die Apache-Konfiguration auf den meisten Distributionen für alle lesbar ist.</li>
+<li><strong>Wer berechtigt ist, im Unterschied zu wem sich anmelden kann</strong>: Authentifiziert zu sein heißt nicht, berechtigt zu sein. Ein
+  Identitätsanbieter authentifiziert sein gesamtes Verzeichnis, daher erfolgt die Freigabe in
+  <code>/etc/lab-builder/authorized</code>: eine Identität pro Zeile, <code>#</code> für Kommentare, <code>*</code> für
+  jede authentifizierte Identität. Legen Sie die Datei als root an; <code>/etc/lab-builder</code> ist für den
+  Webserver bereits gruppenlesbar, sodass die Standardrechte <code>0644</code> genügen und nichts weiter geändert werden muss. Die Identität muss
+  dem entsprechen, was Ihr Modul in <code>REMOTE_USER</code> einträgt (bei OIDC der
+  Claim, den <code>OIDCRemoteUserClaim</code> nennt, bei SAML das Attribut, das <code>MellonUser</code> nennt). Fehlt
+  die Datei, ist ein lokales <code>lab-builder-passwd</code>-Konto berechtigt und sonst nichts, sodass eine bestehende
+  Installation unverändert bleibt, und wer einen Anbieter konfiguriert, ohne die Freigabeliste zu schreiben, weist jede Verzeichnisidentität ab,
+  statt alle zuzulassen. Eine authentifizierte Identität, die nicht berechtigt ist, erhält 403 mit dem Namen der Datei, und
+  es läuft keine privilegierte Arbeit.</li>
+<li><strong>Wer was getan hat</strong>: Jeder Versuch einer dieser Aktionen wird ins Syslog geschrieben
+  (<code>LOG_AUTH</code>, Tag <code>lab-builder</code>), mit Benutzer, Aktion und Ergebnis, auch bei
+  Abweisungen und Fehlern. Der Helper läuft als root und sieht nur, dass der Webserver ihn aufgerufen hat, sodass dies
+  der einzige Nachweis dafür ist, welche Identität angefragt hat.</li>
+<li><strong>Credentials</strong>: listet die Cloud-Konten (<code>cloud_account</code>) und Dienst-Zugangsdaten (SCC, SUSE
+  Application Collection, …) auf, die auf dem Automatisierungsknoten gespeichert sind, nie ihre Werte. <em>Add a credential</em> schreibt
+  <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>, mit einer Passphrase verschlüsselt, es sei denn, Sie entfernen den Haken. Die
+  aufgeführten Dienste sind die Zugangsdatenarten, die die installierten Add-ons deklarieren; <em>Other</em> nimmt eine, die keines deklariert, mit
+  der Art und jedem Feld (<code>&lt;kind&gt;_&lt;field&gt;</code>), die im Formular benannt werden, und jeder eingegebene Wert wird maskiert.
+  <em>Encrypt…</em> schreibt eine <code>.encrypted.yaml</code>-Kopie einer Datei mit Klartext-Geheimnissen und behält das Original,
+  bis Sie es löschen. <em>Delete</em> entfernt eine Datei.</li>
+<li><strong>Ein Lab anhalten oder starten</strong>: Jede Zeile von <strong>Saved labs…</strong> trägt <em>Status</em>,
+  <em>Start</em> und <em>Stop</em>, und ein Beispiel trägt <em>Status</em> und <em>Stop</em> (sein Start ist
+  <em>Launch</em>). Sie führen <code>vm_power.py</code> als root aus und geben pro VM eine Zeile unter der Zeile aus, dazu, was
+  die Backends des Labs darüber sagen, wie sich das Anhalten auf die Rechnung auswirkt: bei Hetzner Cloud zum Beispiel gar nicht, da ein Server
+  bis zu seiner Löschung berechnet wird. Anhalten ist nicht Zerstören: Die VMs und ihre Festplatten bleiben, und beim Starten wird
+  das DNS des Labs erneut registriert, weil ein Anbieter eine andere öffentliche Adresse vergibt. Ein ganzes Lab braucht Minuten, und die
+  Schaltfläche sagt das, solange es läuft.</li>
+<li><strong>Create lab</strong>: zeigt, was das Lab erstellt, speichert es auf dem Server und führt dann <code>setup_lab.py</code>
+  als root im Hintergrund aus und zeigt sein Protokoll live. Ein Beispiel, das aus <strong>Examples…</strong> gestartet wird, läuft
+  durch denselben Dialog, nur ohne das Speichern: Der Server baut es nach Namen. <em>Keep VMs that already exist</em> (<code>--keep</code>) ist
+  standardmäßig angehakt; ohne Haken werden vorhandene VMs des Labs zerstört und neu erstellt. Ein Lab mit verschlüsselten Zugangsdaten
+  nimmt seine Passphrase im Dialog entgegen: Sie wird an die Umgebung dieses einen Laufs übergeben
+  (<code>LAB_CREDENTIALS_PASSPHRASE</code>) und nirgends sonst, nicht in den Job-Eintrag, nicht in sein Protokoll, nicht zurück an den
+  Browser. Lassen Sie sie bei einem Lab ohne verschlüsselte Zugangsdaten leer. Dieselbe Variable lässt jeden Lauf ohne Terminal
+  (einen zeitgesteuerten Lauf, eine Pipeline) sie entschlüsseln; eine neue Passphrase wird weiterhin nur interaktiv gesetzt.</li>
+</ul>
+<h2 id="http-api">HTTP-API</h2>
+<p>JSON mit gleichem Origin. Unter Apache lautet die Basis <code>/lab-builder/api</code> (offen) und <code>/lab-builder/admin</code>
+(Anmeldung, HTTPS); unter <code>run-local</code> sind es <code>/api</code> und <code>/admin</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Methode</th>
+<th>Pfad</th>
+<th>Zweck</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>api?action=components</code></td>
+<td>alles, was ein Lab verwenden kann: <code>name</code>, <code>kind</code> (<code>addon</code>, <code>infrastructure</code> oder <code>kcluster</code>), <code>targets</code>, Titel und Beschreibung jedes Eintrags; <code>count</code> ist die Anzahl der Einträge</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=schema&amp;name=install_longhorn</code></td>
+<td>das Schema eines Add-ons</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=base</code></td>
+<td>Schema der Basis-Lab-Definition (common/nodes/kclusters)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=validate</code></td>
+<td><code>{ "config": {…} }</code> → validieren über <code>libs/primary</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=wizard</code>, <code>api?action=wizard-steps&amp;name=WORKFLOW</code></td>
+<td>Simplify: die angebotenen Abläufe und die Fragen eines Ablaufs mit den Summen (<code>vms</code>, <code>vcpu</code>, <code>ram_mib</code>, <code>disk_gib</code>) des Labs, das die bisherigen Antworten beschreiben. Keine Anmeldung; mit einer, über HTTPS, nennt die „Wo“-Frage auch die Kontonamen des Zugangsdatenspeichers.</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=wizard-build</code></td>
+<td><code>{ "workflow": "…", "answers": {…} }</code> → die Lab-Definition, die diese Antworten beschreiben</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=auth</code></td>
+<td>ob eine Anmeldung existiert</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=save</code></td>
+<td><code>{ "filename": "mylab", "config": {…} }</code> → Datei schreiben</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=labs</code></td>
+<td>die gespeicherten Labs</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=lab&amp;name=mylab.json</code></td>
+<td>ein gespeichertes Lab</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=credentials</code></td>
+<td>Zugangsdatendateien (Namen und Arten, nie Werte)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-add</code></td>
+<td>eine Zugangsdatendatei schreiben</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-encrypt</code></td>
+<td>eine verschlüsselte Kopie einer Zugangsdatendatei schreiben</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-delete</code></td>
+<td>eine Zugangsdatendatei löschen</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=create</code></td>
+<td><code>{ "filename": "mylab.json", "keep": true }</code> oder <code>{ "example": "k3s-rancher.json.template" }</code>
+    für ein Beispiel-Lab, mit optionalem <code>"cloud_account"</code> → <code>setup_lab.py</code> als Job ausführen</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=power</code></td>
+<td><code>{ "filename": "mylab.json", "action": "stop" }</code> oder <code>"example"</code> anstelle von
+    <code>"filename"</code> → <code>vm_power.py</code> ausführen und mit <code>{ "result": { vm: state }, "note": … }</code> antworten.
+    <code>"action"</code> ist <code>status</code>, <code>start</code> oder <code>stop</code>; <code>"note"</code> ist das, was
+    die Backends dazu sagen, wie sich das Anhalten auf die Rechnung auswirkt</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=validate-credentials</code></td>
+<td><code>{ "config": {…}, "passphrase": "…" }</code> → mit den Cloud-Konto-Zugangsdaten des Labs über <code>lab-builder-helper</code> validieren. Ein gültiges Lab mit Cloud-Knoten wird zusätzlich mit seiner Kostenschätzung beantwortet: die Zeilen des Berichts am Ende von <code>"output"</code>, unter dem Validierungsergebnis angezeigt, und die Schätzung selbst in <code>"cost"</code> (siehe <a href="index.html#what-a-lab-costs">Was ein Lab in einer Cloud kostet</a>). Das öffentliche <code>api?action=validate</code> schätzt nie Kosten, da es keine Zugangsdaten liest</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=job&amp;id=JOB</code></td>
+<td>Zustand, Exit-Code und Protokoll eines Jobs</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=jobs</code></td>
+<td>alle Jobs</td>
+</tr>
+</tbody>
+</table>
+<h2 id="scope">Umfang</h2>
+<p>Baut eine <strong>vollständige <code>lab.json</code></strong>: Basis-Topologie (<code>common</code>/<code>nodes</code>/<code>kclusters</code>)
+plus jeden Konfigurationsabschnitt der Add-ons. Create lab führt ein gespeichertes Lab mit <code>setup_lab.py</code> aus.</p>
+<h2 id="troubleshooting">Fehlersuche</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Ursache / Abhilfe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>action=base</code> liefert HTTP 500 (<code>AttributeError: base_lab_schema</code>)</td>
+<td>Das installierte <code>/usr/local/bin/lab_schema</code> ist älter als <code>--base</code>. Führen Sie <code>install_automation_node_scripts.sh</code> erneut aus oder verweisen Sie mit <code>LABBUILDER_SCRIPTS_DIR=$PWD/scripts</code> auf die Kopie im Repository.</td>
+</tr>
+<tr>
+<td><code>setup_lab.py --schema</code> meldet den Fehler <code>lab_schema: command not found</code></td>
+<td><code>lab_schema</code> liegt nicht im <code>PATH</code>. Nach der Installation liegt es in <code>/usr/local/bin</code>; im Repository führen Sie es aus <code>scripts/</code> aus oder nehmen dieses Verzeichnis in den <code>PATH</code> auf.</td>
+</tr>
+<tr>
+<td><code>ImportError: cannot import name 'ThreadingHTTPServer'</code></td>
+<td>Altes Python. <code>run-local.py</code> bringt bereits eine zu 3.6 kompatible Shim mit; achten Sie darauf, die aktuelle Datei zu verwenden.</td>
+</tr>
+<tr>
+<td>Apache liefert die Seite aus, aber <code>/lab-builder/api</code> antwortet mit 404/500</td>
+<td>CGI nicht aktiviert oder <code>cgi-bin/labbuilder.py</code> nicht ausführbar. Aktivieren Sie <code>cgid</code> (siehe Einrichtung 2b) und führen Sie <code>chmod +x webui/cgi-bin/labbuilder.py</code> aus.</td>
+</tr>
+<tr>
+<td>Die Seite ist nach einem Update ohne Formatierung oder sieht ganz anders aus als der gehostete statische Builder</td>
+<td>Der Browser verwendet noch ein zwischengespeichertes <code>style.css</code> oder <code>app.js</code> von vor dem Update, das
+nicht zum neuen Markup passt. Laden Sie die Seite mit umgangenem Cache neu (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Die mitgelieferte
+<code>apache/lab-builder.conf</code> verhindert das, indem Browser diese Dateien neu validieren müssen, wofür
+<code>mod_expires</code> nötig ist (Einrichtung 4).</td>
+</tr>
+<tr>
+<td><code>Save</code> schlägt mit einem Berechtigungsfehler fehl</td>
+<td>Das Ausgabeverzeichnis ist für den Apache-Benutzer nicht beschreibbar. Ändern Sie den Besitzer mit <code>chown</code> (Einrichtung 2b).</td>
+</tr>
+<tr>
+<td>Die Komponentenanzahl im Header ist <code>!</code></td>
+<td>Der API-Aufruf ist fehlgeschlagen. Prüfen Sie die Browser-Konsole und das Server-Protokoll; meist ist das Verzeichnis für Skripte oder Bibliotheken falsch.</td>
+</tr>
+</tbody>
+</table>

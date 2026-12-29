@@ -45,6 +45,7 @@
 <ul>
 <li>The file is <code>scripts/install_&lt;name&gt;</code>, with or without an extension (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, a compiled binary), and executable. <code>&lt;name&gt;</code> is what labs write in <code>addons</code>; use the software's name, lower case, with <code>_</code> between words.</li>
 <li><code>install_automation_node_scripts.sh</code> deploys it as <code>/usr/local/bin/install_&lt;name&gt;</code>, without the extension, and replaces <code>__LABVERSION__</code> in a text file with the lab-in-a-box version.</li>
+<li>A file git does not track is left out, both by that deployment and by a program run from a checkout: <code>setup_lab.py</code>, <code>check_lab.py</code> and the web UI do not offer it, and say so when a lab asks for it. <code>git add</code> the new file, or set <code>LAB_DEPLOY_UNTRACKED=1</code>, to use an add-on before committing it.</li>
 <li>Files it needs at run time (manifests, configuration templates) go in <code>templates/addons/&lt;name&gt;/</code>; they are deployed to <code>/usr/share/lab_creation/templates/addons/&lt;name&gt;/</code> (<code>_templ_addons_loc</code> in <code>/etc/lab_creation.defaults</code>).</li>
 </ul>
 <h2 id="the-contract">The contract</h2>

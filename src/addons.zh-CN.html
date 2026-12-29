@@ -1,0 +1,216 @@
+<p>附加组件把一款软件安装到实验室中：安装在 <strong>Kubernetes 集群</strong>（即 kcluster）上、<strong>虚拟机</strong>上，或者一台已有的机器上。它是<strong>一个可执行文件，可以用任何语言编写</strong>，<code>setup_lab.py</code>、预检和 Web 界面只通过它的命令行契约来使用它。本指南就是这份契约，以及添加一个附加组件需要做什么。</p>
+<p>两个完整的示例位于 <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/examples/addons/"><code>examples/addons/</code></a>：<code>install_example_chart.py</code>（Python，kcluster 上的一个 Helm chart）和 <code>install_example_motd.sh</code>（bash，虚拟机上的一个文件）。复制其中一个即可开始。</p>
+<hr />
+<h2 id="contents">目录</h2>
+<ul>
+<li><a href="#how-a-lab-uses-an-add-on">实验室如何使用附加组件</a></li>
+<li><a href="#naming-and-deployment">命名与部署</a></li>
+<li><a href="#the-contract">契约</a></li>
+<li><a href="#the-schema">架构</a></li>
+<li><a href="#writing-it-in-python">用 Python 编写</a></li>
+<li><a href="#writing-it-in-another-language">用其他语言编写</a></li>
+<li><a href="#reading-its-configuration">读取配置</a></li>
+<li><a href="#schema-versions">架构版本</a></li>
+<li><a href="#rules">规则</a></li>
+<li><a href="#dependencies-between-addons">附加组件之间的依赖</a></li>
+<li><a href="#testing">测试</a></li>
+<li><a href="#what-to-update-with-a-new-add-on">新增附加组件时要更新什么</a></li>
+</ul>
+<hr />
+<h2 id="how-a-lab-uses-an-add-on">实验室如何使用附加组件</h2>
+<p>实验室定义在 <code>addons</code> 数组中按名称列出附加组件，并在同名的顶层部分中对它进行配置：</p>
+<pre><code class="language-json">{
+  "kclusters": { "k1": { "clu_type": "rke2", "clu_rel": "stable", "mydomain": "lab", "addons": ["example_chart"] } },
+  "nodes": {
+    "vm1.lab": { "kcluster": "k1", "addons": ["example_motd"] },
+    "vm2.lab": { "addons": [{ "example_motd": { "example_motd_message": "vm2's own message" } }] }
+  },
+  "example_chart": { "example_chart_replicas": 2 },
+  "example_motd":  { "example_motd_message": "Welcome to the lab" }
+}
+</code></pre>
+<p>附加组件会在以下几个时点被调用：</p>
+<ol>
+<li><strong>发现。</strong>Web 界面和预检运行 <code>install_&lt;name&gt; --schema json</code> 来了解它的字段和能力。输出按文件缓存（缓存在 <code>$LAB_ADDON_CACHE</code> 中，否则缓存在 <code>~/.cache/lab_creation/addons.json</code> 中），并在文件变化时刷新。它必须在 120 秒内给出应答。</li>
+<li><strong>预检。</strong>在创建任何虚拟机之前，<code>setup_lab.py</code> 会根据每个附加组件的能力检查它被放置的位置，并运行 <code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code>。退出码非零会使实验室停止，并以该附加组件的 <code>[ERROR]</code> 行作为原因。</li>
+<li><strong>安装。</strong>虚拟机和 Kubernetes 集群启动之后，<code>setup_lab.py</code> 运行 <code>install_&lt;name&gt; &lt;lab.json&gt;</code>：
+   <ul>
+   <li>对于 kcluster 附加组件，列出它的每个 kcluster 运行一次，<code>$clu_name</code> 设为该 kcluster，<code>$_vm_name</code> 设为它的某个节点（其 <code>mgm_node</code>，否则是它的第一个节点）；</li>
+   <li>对于虚拟机附加组件，列出它的每个节点运行一次，<code>$_vm_name</code> 设为该节点。</li>
+   </ul>
+   实验室定义是第一个参数。非零退出会在实验室摘要中报告为 <code>FAILED (exit N)</code>；其他附加组件仍会继续运行。</li>
+</ol>
+<p>附加组件以 root 身份通过 SSH 连接到它的节点（<code>ssh root@$_vm_name</code>）；自动化虚拟机的密钥已在那里获得授权。</p>
+<h2 id="naming-and-deployment">命名与部署</h2>
+<ul>
+<li>文件是 <code>scripts/install_&lt;name&gt;</code>，可以带扩展名也可以不带（<code>install_&lt;name&gt;.py</code>、<code>install_&lt;name&gt;.sh</code>、编译后的二进制文件），并且必须可执行。<code>&lt;name&gt;</code> 就是实验室在 <code>addons</code> 中写的名称；请使用软件的名称，小写，单词之间用 <code>_</code> 连接。</li>
+<li><code>install_automation_node_scripts.sh</code> 把它部署为 <code>/usr/local/bin/install_&lt;name&gt;</code>（不带扩展名），并把文本文件中的 <code>__LABVERSION__</code> 替换为 lab-in-a-box 的版本。</li>
+<li>git 不跟踪的文件会被排除在外，无论是该部署还是从检出目录运行的程序：<code>setup_lab.py</code>、<code>check_lab.py</code> 和 Web 界面都不会提供它，并在实验室要求使用它时说明这一点。要在提交之前使用某个附加组件，请对新文件执行 <code>git add</code>，或者设置 <code>LAB_DEPLOY_UNTRACKED=1</code>。</li>
+<li>它在运行时需要的文件（清单、配置模板）放在 <code>templates/addons/&lt;name&gt;/</code> 中；它们会被部署到 <code>/usr/share/lab_creation/templates/addons/&lt;name&gt;/</code>（即 <code>/etc/lab_creation.defaults</code> 中的 <code>_templ_addons_loc</code>）。</li>
+</ul>
+<h2 id="the-contract">契约</h2>
+<table>
+<thead><tr><th>命令</th><th>必须</th></tr></thead>
+<tbody>
+<tr><td><code>install_&lt;name&gt; --schema json</code></td><td>退出码为 0，并输出一个 JSON 对象：架构（见下文）。<code>--schema yaml</code> 以 YAML 输出同样的内容；JSON 本身就是有效的 YAML，因此输出 JSON 就足够了。<code>--input-definition</code> 是 <code>--schema</code> 的别名。</td></tr>
+<tr><td><code>install_&lt;name&gt; --capabilities</code></td><td>退出码为 0，并以 JSON 输出架构中的 <code>capabilities</code> 对象。</td></tr>
+<tr><td><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code></td><td>检查实验室中属于它自己的部分；每个问题输出一行 <code>[ERROR] …</code>，有问题时以非零退出码退出，否则退出码为 0。<code>[WARNING] …</code> 行不会改变退出码。不要输出其他任何内容。</td></tr>
+<tr><td><code>install_&lt;name&gt; --check &lt;lab.json&gt;</code></td><td>在安装所用的目标上（<code>$_vm_name</code>、<code>$clu_name</code>），把<strong>已部署</strong>的内容与实验室中属于它的部分进行比较：一致时退出码为 0，不一致时为 1（每处差异输出一行 <code>[FAIL] …</code>），附加组件没有实现检查时为 2。对检查过的内容输出 <code>[OK] …</code> 行。不安装该附加组件的实验室没有可检查的内容：此时退出码为 0。</td></tr>
+<tr><td><code>install_&lt;name&gt; --version</code></td><td>退出码为 0，并输出 <code>install_&lt;name&gt; &lt;version&gt;</code>。</td></tr>
+<tr><td><code>install_&lt;name&gt; --help</code></td><td>退出码为 0，并输出它的用法和字段。</td></tr>
+<tr><td><code>install_&lt;name&gt; &lt;lab.json&gt;</code></td><td>安装它（见<a href="#how-a-lab-uses-an-add-on">上文</a>）；成功时退出码为 0，失败时非零。</td></tr>
+</tbody>
+</table>
+<h2 id="the-schema">架构</h2>
+<pre><code class="language-json">{
+  "schema_version": "1.0",
+  "addon": "example_chart",
+  "section": "example_chart",
+  "description": "podinfo web application installed with Helm",
+  "fields": [
+    {"name": "example_chart_ns", "type": "namespace", "required": false, "default": "podinfo",
+     "description": "Namespace"},
+    {"name": "example_chart_replicas", "type": "integer", "required": false, "default": "1", "min": 1, "max": 5,
+     "description": "Number of replicas"}
+  ],
+  "capabilities": {
+    "targets": ["container"], "layers": ["kubernetes"], "requires_kubernetes": null,
+    "aux_services": [], "server_images": [], "versions": {}
+  }
+}
+</code></pre>
+<ul>
+<li><code>schema_version</code>：该架构的版本，<code>MAJOR.MINOR</code>（参见<a href="#schema-versions">架构版本</a>）。</li>
+<li><code>section</code>：它的配置在实验室中的顶层键。<code>description</code>：一行文字，显示在 Web 界面中。</li>
+<li>每个字段都有 <code>name</code>、<code>type</code>、<code>required</code>（true 或 false），以及可选的 <code>default</code>、<code>description</code>、<code>enum</code>（允许的值；Web 界面显示为列表）、<code>pattern</code>（正则表达式）、<code>min</code> 和 <code>max</code>（数字）。</li>
+<li><code>type</code> 是 <code>string</code>、<code>integer</code>、<code>boolean</code>、<code>password</code>、<code>port</code>、<code>url</code>、<code>namespace</code>、<code>version</code>、<code>array</code>、<code>object</code> 之一。Web 界面对 <code>integer</code> 和 <code>port</code> 显示数字框，对 <code>boolean</code> 显示 true/false，并对 <code>password</code> 做掩码；lab-builder 把实验室交给另一个页面时，绝不会发送 <code>password</code> 的值。</li>
+<li><code>capabilities</code>：
+  <ul>
+  <li><code>targets</code>：它可以放置的位置：<code>container</code>（在 kcluster 上）、<code>vm</code>（本实验室创建的虚拟机）、<code>baremetal</code>（一台已有的机器，即 <code>existing</code> 节点）。预检会拒绝任何其他放置方式。</li>
+  <li><code>layers</code>：它如何安装：<code>kubernetes</code>、<code>standalone-container</code>（主机上的 podman）、<code>os-native</code>（软件包和文件）。Web 界面据此对附加组件分组。</li>
+  <li><code>requires_kubernetes</code>：对于 <code>container</code> 附加组件，它<em>要求</em>的 kcluster 类型。<code>null</code>（通常如此）表示任何 Kubernetes 发行版；列表则指明它唯一能运行的那些发行版，<code>install_fluid</code> 就是这样，因为它的 CSI 插件会读取 <code>/var/lib/rancher/&lt;rke2|k3s&gt;</code> 路径。</li>
+  <li><code>requires_cluster</code>：kcluster 必须已经具备什么，它才能工作：<code>ingress</code>（Ingress 控制器）、<code>storageclass</code>（默认存储类）。kcluster 的 <code>clu_ingress</code> 和 <code>clu_storage</code> 会在需要它们的附加组件之前，补上其发行版没有带来的内容；把附加组件放到两者都没有的集群上，会被预检拒绝，并指明可以修复问题的字段。</li>
+<li><code>provides_cluster</code>：同样的取值，用于提供其中之一的附加组件：<code>nginx</code> 和 <code>traefik</code> 提供 <code>ingress</code>，<code>longhorn</code> 和 <code>local_path</code> 提供 <code>storageclass</code>。</li>
+<li><code>aux_services</code>：它需要的、位于自动化虚拟机上的实验室服务（例如 <code>pxe</code>）。</li>
+<li><code>server_images</code>：对于本身就是服务器的附加组件，它的节点所启动的系统，最优的在前，以 <code>libs/os_channels.py</code> 的键表示（<code>smlm</code>：SL Micro 6.2、6.1，然后是 SLES 16 和 15 SP7；<code>uyuni</code>：openSUSE Leap 16，然后是 15.6）。分步构建器会给该节点第一个找到的系统的最新已报告镜像，只有一个也找不到时才会询问镜像。</li>
+  <li><code>versions</code>：可选的版本矩阵；参见<a href="index.html#add-on-version-matrix">附加组件版本矩阵</a>。</li>
+  <li><code>status</code>：<code>stable</code>（缺省时的默认值）或 <code>under-construction</code>，用于已知尚不能完全工作的附加组件。处于 under-construction 的附加组件仍会运行：<code>--help</code> 以一行 <code>STATUS:</code> 开头，每次运行以及 <code>setup_lab.py</code> 预检都会输出警告，Web 界面会用 "under construction" 徽章标记它。</li>
+  <li><code>status_note</code>：当 <code>status</code> 为 <code>under-construction</code> 时必填：说明什么还不能工作。它是警告以及徽章提示文字的内容。</li>
+  </ul></li>
+</ul>
+<h2 id="writing-it-in-python">用 Python 编写</h2>
+<p>Python 附加组件从 <code>libs/addon_common.py</code> 获得整个契约。它只需写三样东西：一个头部注释块（字段）、一个 <code>PLUGIN</code> 字典（能力），以及一个首先调用 <code>handle_common_args()</code> 的 <code>main()</code>。参见 <code>examples/addons/install_example_chart.py</code>。</p>
+<pre><code class="language-python">#!/usr/bin/env python3.11
+# Schema version: 1.0
+#
+# JSON section: "example_chart" — podinfo web application installed with Helm
+#
+#   example_chart_ns       : [OPTIONAL] Namespace            (default: podinfo)
+#   example_chart_version  : [OPTIONAL] Helm chart version   (empty = latest, e.g. 6.15.0)
+#   example_chart_replicas : [OPTIONAL] Number of replicas   (default: 1) (min: 1) (max: 5)
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "example_chart",
+    "targets": ["container"],
+    "layers": ["kubernetes"],
+    "requires_kubernetes": None,
+    "aux_services": [],
+}
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN)
+    ...
+</code></pre>
+<p>头部块上方的 <code># Schema version: MAJOR.MINOR</code> 一行就是架构的 <code>schema_version</code>。头部块从 <code>JSON section: "&lt;section&gt;" — &lt;description&gt;</code> 这一行开始，到第一行非注释的行结束。每个字段是一行 <code>#   &lt;name&gt; : &lt;description&gt;</code>；后面紧跟的注释行是它的续行。字段内部：</p>
+<ul>
+<li><code>[MANDATORY]</code> 或 <code>[OPTIONAL]</code>；一行 <code># MANDATORY</code> 会使后面的每个字段都成为必填，直到出现一行 <code># OPTIONAL</code>。</li>
+<li><code>(default: value)</code>、<code>(options: a, b, c)</code>（即 <code>enum</code>）、<code>(pattern: regex)</code>、<code>(min: N)</code>、<code>(max: N)</code>。</li>
+<li><code>(credential: &lt;kind&gt;)</code>，或者对永不回显的值使用 <code>(credential: &lt;kind&gt;, secret)</code>，用于属于某个<strong>外部</strong>凭据自身字段的字段：即实验室之外某个服务上的账户，绝不是实验室所创建之物的密钥。该字段命名为 <code>&lt;kind&gt;_&lt;field&gt;</code>，附加组件还要声明 <code>&lt;kind&gt;_account</code> 来指明凭据文件，并通过 <code>addon_common.with_credential(cfg, "&lt;kind&gt;", fields)</code> 读取两者。这些标记是凭据种类的唯一清单：<code>setup_credentials.py</code> 和 lab-builder 的 Credentials 表单会提供它们所指名的每个种类及其字段，因此需要新服务的附加组件只要声明自己的字段，其他一概无需改动。<code>tests/checks/161_credential_field_names.sh</code> 会检查这些名称。</li>
+<li>默认值是字段未设置时附加组件所使用的字面值；两侧的引号会被去掉。它必须对该字段的类型有效（<code>check_addon.py</code> 会检查 integer、port、boolean、namespace、url 和 version）。解释写在描述中，放在括号之外。附加组件自己计算的默认值，例如生成的密码或取自另一个字段的值，在文字中说明（“when unset, …”），不使用 <code>(default: …)</code>。在保存 JSON 对象或列表的字段中，请把子键的默认值写成“(X when unset)”：那里的 <code>(default: …)</code> 会变成整个字段的默认值。</li>
+<li>类型由名称的后缀决定，例如：<code>_ns</code>/<code>_namespace</code> 为 namespace，<code>_version</code>/<code>_ver</code> 为 version，<code>_url</code> 为 url，<code>_port</code> 为 port，<code>_pass</code>/<code>_pwd</code>/<code>_password</code> 为 password，<code>_enabled</code> 为 boolean，<code>_replicas</code> 为 integer；其他都是 string。</li>
+</ul>
+<p><code>validate_fn</code> 接收一个 <code>addon_common.Validator</code>：<code>vreq(section, field)</code>、<code>vns(section)</code>、<code>vver(section)</code>、<code>vurl(section)</code>、<code>vbool(section, field)</code> 会添加相应的 <code>[ERROR]</code> 行，您也可以把自己的行追加到 <code>v.errors</code>。版本矩阵的警告会自动为您加上。</p>
+<p><code>check_fn</code> 接收一个 <code>addon_common.Checker</code>，用于 <code>--check</code>：<code>get(section, field, default)</code> 是实验室所要求的值，<code>expect(what, expected, found)</code> 记录一次一致或一处差异，<code>ok(what)</code>/<code>fail(what, expected, found)</code> 则各自单独完成其中一种。<code>checker.vm_name</code> 和 <code>checker.clu_name</code> 是目标。请在 <code>PLUGIN</code> 中声明 <code>"check": True</code>，让调用方知道该附加组件有检查，并把 <code>check_fn=</code> 传给 <code>handle_common_args()</code>。检查内部的异常会被报告为一处差异，绝不会崩溃。<code>scripts/install_longhorn</code> 是一个现成的示例：Helm release 的状态、它的 chart 版本与 <code>lh_version</code> 的比较，以及每个 pod 都在运行。</p>
+<p><strong>从 SUSE Application Collection 安装。</strong>对于 Collection 提供的产品
+（<a href="https://apps.rancher.io">apps.rancher.io</a>），附加组件可以把它作为第二个来源提供：声明一个
+<code>&lt;prefix&gt;_source</code> 字段，取值为 <code>"upstream"</code>（默认值，因此没有账户的实验室
+不受影响）和 <code>"appcollection"</code>，然后调用 <code>appco_common.from_appcollection(cfg, prefix)</code>
+询问，当结果为 true 时，调用 <code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code>
+：它会创建镜像拉取密钥，让 Helm 登录，并返回 OCI chart 引用，以及要传给 <code>helm upgrade -i</code> 的
+<code>--set global.imagePullSecrets[0]=</code> 标志。账户来自
+<code>appco_common.credentials(cfg)</code>，与其他所有外部服务凭据一样：字段
+<code>appcollection_user</code>/<code>appcollection_password</code>，或者用 <code>appcollection_account</code> 指明
+种类为 <code>appcollection</code> 的凭据文件。<strong>凭据字段使用凭据文件自己的名称，
+不加附加组件前缀</strong>（<code>&lt;kind&gt;_&lt;field&gt;</code>，文件用 <code>&lt;kind&gt;_account</code>），
+因此同样的名称适用于每个附加组件的部分，凭据文件也无需映射到它们。
+<code>scripts/install_longhorn</code> 是现成的示例（SUSE Storage，slug 为 <code>suse-storage</code>）。</p>
+<p>有九个附加组件<strong>默认</strong>从 Collection 安装：<code>argocd</code>、
+<code>coredns</code>、<code>fluentd</code>、<code>harbor</code>、<code>longhorn</code>、<code>milvus</code>、
+<code>ollama</code>、<code>open_webui</code> 和 <code>traefik</code>。这些实验室需要一个 Application Collection
+账户，除非它们设置 <code>&lt;prefix&gt;_source: "upstream"</code>，并且这些附加组件都处于架构 2.0，
+带有一个迁移步骤，会把该设置写入依赖旧默认值的实验室。<code>install_milvus</code>
+展示了第二个来源可能带来的代价：两个 chart 对独立模式的配置方式不同，
+因为 Collection 的 chart 自带消息队列（<code>standalone.messageQueue</code>），并且既没有
+<code>pulsarv3</code> 也没有 <code>minio.mode</code>，所以附加组件为两者传入不同的标志集合。</p>
+<p>在改变某个附加组件的默认值之前，请确认 Collection 的 chart 确实接受该附加组件传入的 <code>--set</code>
+路径：在 <code>helm registry login</code> 之后运行 <code>helm show values oci://dp.apps.rancher.io/charts/&lt;slug&gt;</code>。这些 chart 不带 <code>values.schema.json</code>，因此不再
+匹配的标志会被默默接受，而不是失败。有两个产品因为形态而不是取值被排除：
+<code>istio</code> 在上游安装三个 chart，而 Collection 里只有一个，而且那里唯一的
+可观测性条目是 SUSE AI 可观测性扩展，而不是 SUSE Observability 本身。</p>
+<p>请使用 <code>libs/lab_creation.py</code> 中的辅助函数来操作节点：<code>ssh_run(host, cmd)</code>、<code>setup_helm(host, clu_name)</code>、<code>helm_repo_add(host, name, url)</code>、<code>die(msg)</code>；chart 版本字段使用 <code>versions.helm_version_flag(value)</code>。</p>
+<h2 id="writing-it-in-another-language">用其他语言编写</h2>
+<p>任何可执行文件都可以：它自己实现<a href="#the-contract">契约</a>中的命令，并输出架构 JSON。参见 <code>examples/addons/install_example_motd.sh</code>，它使用 <code>jq</code>（自动化虚拟机的依赖项）来读取实验室定义。</p>
+<h2 id="reading-its-configuration">读取配置</h2>
+<ul>
+<li>它的配置就是实验室顶层的 <code>&lt;section&gt;</code> 对象。字段缺失表示取默认值。</li>
+<li>节点可以覆盖它：<code>addons</code> 条目可以写成 <code>{"&lt;name&gt;": {...}}</code> 而不是 <code>"&lt;name&gt;"</code>，这些键会替换该节点上部分的同名键。在 Python 中，<code>k8s.addon_node_config(definition, "&lt;name&gt;", vm_name)</code> 返回合并后的结果；在 jq 中：<code>(.&lt;section&gt; // {}) + ([.nodes[$vm].addons[]? | objects | .&lt;section&gt; // empty] | add // {})</code>。</li>
+<li>Kubernetes 集群设置：<code>k8s.load_kclu_vars(definition, clu_name)</code>（<code>clu_type</code>、<code>clu_rel</code>、<code>mydomain</code> 等）。服务的主机名通常是 <code>&lt;short name&gt;.&lt;clu_name&gt;.&lt;mydomain&gt;</code>。</li>
+<li>外部服务（SCC、镜像仓库）的凭据通过 <code>addon_common.resolve_credential()</code> 从凭据存储中获取；实验室自己的字段是后备。</li>
+</ul>
+<h2 id="schema-versions">架构版本</h2>
+<p>附加组件的架构有一个版本 <code>MAJOR.MINOR</code>，与 lab-in-a-box 读取的每个架构一样；<code>check_addon.py</code> 会判定没有版本的附加组件失败。新的附加组件从 1.0 开始。对其字段的任何改动都会提升它：</p>
+<ul>
+<li><strong>破坏性</strong>：为前一个版本编写的实验室可能无法工作，或者会做出不同的事：字段被移除或重命名、类型改变、字段变成必填、某个选项不再被接受、默认值或未设置字段的行为发生变化。它提升 <code>MAJOR</code> 并重置 <code>MINOR</code>（1.4 到 2.0），并在同一次改动中附带它的<strong>迁移</strong>：<code>libs/migrations.py</code> 中的一个步骤，把实验室从旧形式改写为新形式，只改动仍处于旧形式的部分。<code>migrate_config.py</code> 把它应用到用户的实验室，而 <code>setup_lab.py</code> 遇到仍需要它的实验室会停止。</li>
+<li><strong>兼容</strong>：其他一切，例如新增可选字段或新增选项。它把 <code>MINOR</code> 加一（1.4 到 1.5）。</li>
+</ul>
+<p>对于 <code>scripts/</code> 中的附加组件，提升版本之后，请在 <code>schemas/compatibility.json</code> 中记录每个版本：</p>
+<pre><code class="language-shell">scripts/schema_versions.py diff addon:&lt;name&gt;      # what changed since the last recorded version
+scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sentence." [--migration &lt;step&gt;]
+</code></pre>
+<p>检查 80 会在以下情况失败：架构变了却没有新的已记录版本；兼容版本移除了字段、改变了字段类型或把字段变成必填；破坏性版本没有迁移。完整规则见 <code>CONTRIBUTING.md</code> 的 Schema versions 一节。</p>
+<h2 id="rules">规则</h2>
+<ul>
+<li><strong>幂等。</strong>运行两次结果相同：使用 <code>helm upgrade --install</code>，绝不使用 <code>helm install</code>；使用 <code>kubectl apply</code>；只创建缺少的东西。</li>
+<li><strong>等待条件，而不是等待一段时间。</strong>使用 <code>kubectl rollout status</code>、<code>kubectl wait</code>，或者带超时的轮询循环，而不是固定的 <code>sleep</code>。</li>
+<li><strong>密钥</strong>是 <code>password</code> 字段或凭据存储中的条目；绝不作为默认值，绝不打印。</li>
+<li><strong>放置位置</strong>要声明，而不是猜测：预检会强制检查 <code>targets</code> 和 <code>requires_kubernetes</code>，因此安装运行可以依赖它们。</li>
+<li><strong>注册它所暴露的主机名。</strong>设置了 Ingress 主机或者输出了实验室域名下的 URL 的附加组件，要自己在 DNS 中注册该名称：<code>addon_common.register_service_dns(definition, clu_name, fqdn)</code> 把它指向 kcluster 的节点，注册到自动化虚拟机的 BIND 以及每个 <code>REMOTE_DNS_SERVERS</code> 服务器上。销毁节点会删除指向它的记录。检查 85 会判定设置了 Ingress 主机却没有注册它的附加组件失败。</li>
+<li><strong>引用</strong>每个进入 shell 命令的实验室值（Python 中使用 <code>shlex.quote</code>）。</li>
+<li>注释和帮助文字说明附加组件做什么、需要什么，而不是它的历史。</li>
+</ul>
+<h2 id="dependencies-between-addons">附加组件之间的依赖</h2>
+<p>同一个 kcluster 或节点上的附加组件，按其实验室自己的 <code>addons</code> 数组列出的顺序运行，不存在自动重排或依赖图。当某个附加组件确实需要另一个附加组件已经运行过时（不包括可自动配置的集群能力，如 Ingress 控制器或存储类，那些改走 <code>requires_cluster</code>/<code>provides_cluster</code>，参见<a href="#the-schema">架构</a>），它会自己检查该依赖的真实、实时状态，并按两种方式之一作出反应：</p>
+<ul>
+<li><strong>该依赖在这里永远不会存在</strong>（真正的配置问题，此实验室中没有任何东西能提供它）：调用 <code>die()</code>，与其他任何致命错误相同。</li>
+<li><strong>该依赖目前还没有就绪，但很可能会就绪</strong>，一旦此 kcluster/节点自己的 <code>addons</code> 列表的其余部分运行完毕（例如该附加组件被列在它所依赖的附加组件之前）：改为调用 <code>addon_common.die_not_ready(msg)</code>。它会输出 <code>msg</code>，并以 <code>addon_common.DEPENDENCY_NOT_READY_EXIT_CODE</code>（75，即 sysexits.h 的 <code>EX_TEMPFAIL</code>）退出，而不是普通的 1。<code>setup_lab.py</code> 自己的调度循环（<code>_install_cluster_addons</code>/<code>phase_vm_addons</code>）把这个退出码，而且只把这一个，当作“推迟该附加组件，等同一列表中其他每个附加组件都轮过一次之后再试”，并不断重复，直到全部解决，或者完整的一轮没有进一步进展，这时仍卡住的内容会被报告为真正的失败（“dependency never became ready”），而不会永远重试。这意味着实验室作者无需为这种依赖把数组顺序排得恰到好处：把 <code>appcollection</code> 列在 <code>rancher</code> 之前放在同一个 kcluster 上仍然可行，因为 <code>appcollection</code> 只会在 <code>rancher</code> 运行之后被重试。</li>
+</ul>
+<p><strong>任何使用 <code>die_not_ready()</code> 的附加组件的强制规则：</strong>决定是否调用它的检查，必须是附加组件做的第一件事，先于任何会修改状态的动作，并且只能是只读探测（例如 <code>kubectl get namespace</code>，或仅为查看状态的 <code>ssh_run(..., check=False)</code>）。编排器可能在之后的一轮中从头再次运行同一个附加组件；在 <code>die_not_ready()</code> 调用之前已经做的任何修改性工作，否则会在重试时被悄悄重复，或者只应用一半。<code>tests/checks/119_dependency_check_first.sh</code> 会尽力对每个 <code>die_not_ready()</code> 的调用者做静态检查，看同一函数中是否有排在它之前的直接 <code>ssh_run()</code> 调用：这是一种启发式，而不是证明（它看不透本身做修改性工作的辅助函数），因此它不能替代真正遵守这条规则。</p>
+<p>真实示例请参见 <code>scripts/install_appcollection</code>：默认情况下它要求同一个 kcluster 上有 Rancher（<code>appco_common.rancher_is_present()</code>，只读检查，最先调用），如果 Rancher 还没有启动，就调用 <code>die_not_ready()</code>，而不是直接失败。</p>
+<h2 id="testing">测试</h2>
+<ul>
+<li><code>check_lab.py &lt;lab.json&gt; [&lt;addon&gt;…]</code>（位于 <code>scripts/</code>，部署到 <code>/usr/local/bin</code>）对实验室中每个附加组件运行它的 <code>--check</code>，每个都在它被安装的目标上运行：kcluster 的附加组件在其管理节点上运行（<code>mgm_node</code>，否则是第一个节点），并设置 <code>$clu_name</code>；节点自己的附加组件在该节点上运行。它为每个附加组件输出一行，带有它自己的 <code>[OK]</code>/<code>[FAIL]</code> 详情（<code>--quiet</code>：只输出这些行），然后输出一份摘要，统计一致的、不一致的、没有实现检查的，以及缺少安装程序的。没有实现检查的附加组件会在该摘要中点名，因此没有人验证过的实验室绝不会被误读为干净的实验室。当有内容不一致或安装程序不见了时它以非零退出，而绝不会仅仅因为某个附加组件自己没有检查而非零退出。</li>
+<li><code>check_addon.py &lt;install_&lt;name&gt;&gt;</code>（位于 <code>scripts/</code>，部署到 <code>/usr/local/bin</code>）检查契约：名称、<code>--schema json</code> 及其架构版本、字段和能力（包括版本矩阵）、<code>--capabilities</code>、<code>--version</code>、<code>--help</code>、<code>--validate</code> 和 <code>--check</code>（它的退出码，以及它是否恰好在能力声明有检查时才实现）。它为每项检查输出 PASS 或 FAIL（<code>--quiet</code>：只输出失败项），有任何失败就以 1 退出。测试套件对 <code>scripts/</code> 中的每个附加组件运行它。在仓库检出目录中，请先把 <code>scripts/</code> 放到 <code>PATH</code> 上（<code>PATH=$PWD/scripts:$PATH</code>），因为 Python 附加组件会从它旁边或从 <code>PATH</code> 读取 <code>lab_schema</code>。</li>
+<li>检查 79（<code>tests/checks/79_addon_install_test.py</code>）针对单 kcluster 实验室运行每个 Python 附加组件的安装路径，所有命令都是模拟的：它必须以退出码 0 结束，至少发出一条命令，并且绝不运行 <code>helm install</code>。它对每个附加组件运行两次：一次只设置必填字段，因此其他每个字段都取代码自己的后备值，另一次填入每个架构默认值。两次运行必须发出相同的命令，因此公布的默认值必须是代码真正使用的值。当附加组件需要更多内容才能运行时（其代码要求的字段，或者它读取或轮询的某条命令的应答），请把它加到那里的 <code>EXTRA_CONFIG</code> 或 <code>RESPONSES</code> 中。</li>
+<li>在 <code>tests/checks/NN_&lt;name&gt;.sh</code> 中为它所安装的内容添加一项检查（像现有的那些一样，把 SSH 和它调用的工具模拟掉），并运行 <code>bash tests/run_tests.sh</code>；每项检查都在自己的 podman 容器中运行。</li>
+<li>在实验室上试用：把它列入一个测试实验室并运行 <code>setup_lab.py &lt;lab.json&gt;</code>；<code>setup_lab.py --debug</code> 会实时显示它的输出，包括 ssh 自己的连接错误。要在手动运行附加组件时得到同样的效果，请设置 <code>LAB_DEBUG=1</code>：<code>LAB_DEBUG=1 install_&lt;name&gt; &lt;lab.json&gt;</code>。</li>
+</ul>
+<h2 id="what-to-update-with-a-new-add-on">新增附加组件时要更新什么</h2>
+<ul>
+<li><a href="index.html#available-addons">可用附加组件</a> 表中的一行，英文页面和每种译文都要更新。</li>
+<li>头部块或架构中的字段及其描述：Web 界面、<code>--help</code> 和文档都由它们生成，而 Web 界面自身无需任何改动。</li>
+<li>它的架构版本 1.0，用 <code>scripts/schema_versions.py record addon:&lt;name&gt; "First recorded version."</code> 记录。</li>
+<li>如果它安装有版本的产品，则需要版本矩阵。</li>
+<li><code>templates/addons/&lt;name&gt;/</code> 中的模板，以及 <code>tests/checks/</code> 中的一项检查。</li>
+</ul>

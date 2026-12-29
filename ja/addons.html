@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>アドオンガイド · lab-in-a-box</title>
+<meta name="description" content="アドオンは、ラボに 1 つのソフトウェアをインストールします。インストール先は、Kubernetes クラスター（kcluster）、VM、または既存のマシンです。">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/ja/addons.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/addons.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/addons.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/addons.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/addons.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/addons.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/addons.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/addons.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/addons.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/addons.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="アドオンガイド · lab-in-a-box">
+<meta property="og:description" content="アドオンは、ラボに 1 つのソフトウェアをインストールします。インストール先は、Kubernetes クラスター（kcluster）、VM、または既存のマシンです。">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/ja/addons.html">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="アドオンガイド · lab-in-a-box">
+<meta name="twitter:description" content="アドオンは、ラボに 1 つのソフトウェアをインストールします。インストール先は、Kubernetes クラスター（kcluster）、VM、または既存のマシンです。">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle { flex: none; white-space: nowrap;
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { justify-self: center; width: 100%; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../ja/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="言語"><a href="../addons.html" lang="en" hreflang="en">English</a><a href="../ar/addons.html" lang="ar" hreflang="ar">العربية</a><a href="../de/addons.html" lang="de" hreflang="de">Deutsch</a><a href="../es/addons.html" lang="es" hreflang="es">Español</a><a href="../fr/addons.html" lang="fr" hreflang="fr">Français</a><a href="../ja/addons.html" lang="ja" hreflang="ja" aria-current="page">日本語</a><a href="../pt-BR/addons.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/addons.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="ダーク" data-light="ライト" data-to-dark="ダークテーマに切り替え" data-to-light="ライトテーマに切り替え">ダーク</button></div>
+</header>
+<nav class="tabs" aria-label="ドキュメント"><a href="../ja/index.html">概要</a><a href="../ja/architecture.html">アーキテクチャ</a><a href="../ja/how-it-works.html">仕組み</a><a href="../ja/quick-start.html">クイックスタート</a><a href="../ja/lab-definition-format.html">ラボ定義</a><a href="../ja/examples.html">例</a><a href="../ja/step-by-step-walkthroughs.html">手順ガイド</a><a href="../ja/available-commands.html">コマンド</a><a href="../ja/available-addons.html">アドオン</a><a href="../ja/configuration-reference.html">設定</a><a href="../ja/contributing.html">貢献</a><a href="../ja/webui.html">Web UI ガイド</a><a href="../ja/addons.html" aria-current="page">アドオンガイド</a><a href="../lab-builder/">🚀 試す</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="このページの内容"><h2>このページの内容</h2><ol><li><a href="#contents">目次</a></li><li><a href="#how-a-lab-uses-an-add-on">ラボがアドオンを使う方法</a></li><li><a href="#naming-and-deployment">命名とデプロイ</a></li><li><a href="#the-contract">規約</a></li><li><a href="#the-schema">スキーマ</a></li><li><a href="#writing-it-in-python">Python で書く</a></li><li><a href="#writing-it-in-another-language">別の言語で書く</a></li><li><a href="#reading-its-configuration">設定を読み取る</a></li><li><a href="#schema-versions">スキーマバージョン</a></li><li><a href="#rules">ルール</a></li><li><a href="#dependencies-between-addons">アドオン間の依存関係</a></li><li><a href="#testing">テスト</a></li><li><a href="#what-to-update-with-a-new-add-on">新しいアドオンで更新するもの</a></li></ol></aside>
+<main class="doc">
+<h1>アドオンガイド</h1>
+<p>アドオンは、ラボに 1 つのソフトウェアをインストールします。インストール先は、<strong>Kubernetes クラスター</strong>（kcluster）、<strong>VM</strong>、または既存のマシンです。アドオンは<strong>任意の言語で書かれた 1 つの実行ファイル</strong>で、<code>setup_lab.py</code>、事前チェック、Web UI は、コマンドラインの規約を通じてのみそれを使います。このガイドはその規約と、アドオンを追加するために必要な作業を説明します。</p>
+<p>完全なサンプルが 2 つ、<a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/examples/addons/"><code>examples/addons/</code></a> にあります。<code>install_example_chart.py</code>（Python。kcluster 上の Helm チャート）と <code>install_example_motd.sh</code>（bash。VM 上のファイル）です。どちらかをコピーして始めてください。</p>
+<hr />
+<h2 id="contents">目次</h2>
+<ul>
+<li><a href="#how-a-lab-uses-an-add-on">ラボがアドオンを使う方法</a></li>
+<li><a href="#naming-and-deployment">命名とデプロイ</a></li>
+<li><a href="#the-contract">規約</a></li>
+<li><a href="#the-schema">スキーマ</a></li>
+<li><a href="#writing-it-in-python">Python で書く</a></li>
+<li><a href="#writing-it-in-another-language">別の言語で書く</a></li>
+<li><a href="#reading-its-configuration">設定を読み取る</a></li>
+<li><a href="lab-definition-format.html#schema-versions">スキーマバージョン</a></li>
+<li><a href="#rules">ルール</a></li>
+<li><a href="#dependencies-between-addons">アドオン間の依存関係</a></li>
+<li><a href="contributing.html#testing">テスト</a></li>
+<li><a href="#what-to-update-with-a-new-add-on">新しいアドオンで更新するもの</a></li>
+</ul>
+<hr />
+<h2 id="how-a-lab-uses-an-add-on">ラボがアドオンを使う方法</h2>
+<p>ラボ定義は、アドオンを <code>addons</code> 配列に名前で列挙し、同じ名前のトップレベルセクションでその設定を行います。</p>
+<pre><code class="language-json">{
+  "kclusters": { "k1": { "clu_type": "rke2", "clu_rel": "stable", "mydomain": "lab", "addons": ["example_chart"] } },
+  "nodes": {
+    "vm1.lab": { "kcluster": "k1", "addons": ["example_motd"] },
+    "vm2.lab": { "addons": [{ "example_motd": { "example_motd_message": "vm2's own message" } }] }
+  },
+  "example_chart": { "example_chart_replicas": 2 },
+  "example_motd":  { "example_motd_message": "Welcome to the lab" }
+}
+</code></pre>
+<p>アドオンは次の場面で呼び出されます。</p>
+<ol>
+<li><strong>検出。</strong>Web UI と事前チェックは <code>install_&lt;name&gt; --schema json</code> を実行して、フィールドと機能を調べます。出力はファイルごとにキャッシュされ（<code>$LAB_ADDON_CACHE</code>、なければ <code>~/.cache/lab_creation/addons.json</code>）、ファイルが変わると更新されます。120 秒以内に応答する必要があります。</li>
+<li><strong>事前チェック。</strong>VM が作成される前に、<code>setup_lab.py</code> は各アドオンの配置先をその機能に照らして確認し、<code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> を実行します。終了コードが 0 以外ならラボは停止し、アドオンの <code>[ERROR]</code> 行が理由として表示されます。</li>
+<li><strong>インストール。</strong>VM と Kubernetes クラスターが起動した後、<code>setup_lab.py</code> は <code>install_&lt;name&gt; &lt;lab.json&gt;</code> を実行します。
+   <ul>
+   <li>kcluster アドオンの場合は、それを列挙している kcluster ごとに 1 回、<code>$clu_name</code> にその kcluster を、<code>$_vm_name</code> にそのノードの 1 つ（<code>mgm_node</code>、なければ最初のノード）を設定して実行します。</li>
+   <li>VM アドオンの場合は、それを列挙しているノードごとに 1 回、<code>$_vm_name</code> にそのノードを設定して実行します。</li>
+   </ul>
+   ラボ定義は最初の引数です。終了コードが 0 以外の場合は、ラボのサマリーに <code>FAILED (exit N)</code> と報告されますが、ほかのアドオンは引き続き実行されます。</li>
+</ol>
+<p>アドオンは、root として SSH（<code>ssh root@$_vm_name</code>）でノードに接続します。オートメーション VM の鍵は、そこですでに承認されています。</p>
+<h2 id="naming-and-deployment">命名とデプロイ</h2>
+<ul>
+<li>ファイルは <code>scripts/install_&lt;name&gt;</code> で、拡張子は付けても付けなくても構いません（<code>install_&lt;name&gt;.py</code>、<code>install_&lt;name&gt;.sh</code>、コンパイル済みバイナリ）。実行可能である必要があります。<code>&lt;name&gt;</code> はラボが <code>addons</code> に書く名前です。ソフトウェアの名前を小文字で、単語の間は <code>_</code> でつないで使ってください。</li>
+<li><code>install_automation_node_scripts.sh</code> は、これを拡張子なしの <code>/usr/local/bin/install_&lt;name&gt;</code> としてデプロイし、テキストファイル内の <code>__LABVERSION__</code> を lab-in-a-box のバージョンに置き換えます。</li>
+<li>git が追跡していないファイルは、そのデプロイからも、チェックアウトから実行されるプログラムからも除外されます。<code>setup_lab.py</code>、<code>check_lab.py</code>、Web UI はそれを提示せず、ラボが要求したときにその旨を伝えます。コミットする前にアドオンを使うには、新しいファイルを <code>git add</code> するか、<code>LAB_DEPLOY_UNTRACKED=1</code> を設定してください。</li>
+<li>実行時に必要なファイル（マニフェスト、設定テンプレート）は <code>templates/addons/&lt;name&gt;/</code> に置きます。これらは <code>/usr/share/lab_creation/templates/addons/&lt;name&gt;/</code> にデプロイされます（<code>/etc/lab_creation.defaults</code> の <code>_templ_addons_loc</code>）。</li>
+</ul>
+<h2 id="the-contract">規約</h2>
+<table>
+<thead><tr><th>コマンド</th><th>要件</th></tr></thead>
+<tbody>
+<tr><td><code>install_&lt;name&gt; --schema json</code></td><td>終了コード 0 で終了し、JSON オブジェクトを 1 つ出力します。スキーマ（後述）です。<code>--schema yaml</code> は同じものを YAML で出力します。JSON は有効な YAML なので、JSON を出力すれば十分です。<code>--input-definition</code> は <code>--schema</code> の別名です。</td></tr>
+<tr><td><code>install_&lt;name&gt; --capabilities</code></td><td>終了コード 0 で終了し、スキーマの <code>capabilities</code> オブジェクトを JSON として出力します。</td></tr>
+<tr><td><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code></td><td>ラボのうち自分のセクションを検査します。問題ごとに <code>[ERROR] …</code> 行を 1 行出力し、問題がある場合は 0 以外のコードで終了し、なければ 0 で終了します。<code>[WARNING] …</code> 行は終了コードに影響しません。それ以外は何も出力しません。</td></tr>
+<tr><td><code>install_&lt;name&gt; --check &lt;lab.json&gt;</code></td><td>インストールが使ったターゲット（<code>$_vm_name</code>、<code>$clu_name</code>）上で、<strong>デプロイ済み</strong>のものをラボの自分のセクションと比較します。一致する場合は 0、一致しない場合は 1（相違ごとに <code>[FAIL] …</code> 行を 1 行出力）、アドオンがチェックを実装していない場合は 2 で終了します。確認した内容について <code>[OK] …</code> 行を出力します。そのアドオンをインストールしないラボには確認するものがないため、終了コードは 0 です。</td></tr>
+<tr><td><code>install_&lt;name&gt; --version</code></td><td>終了コード 0 で終了し、<code>install_&lt;name&gt; &lt;version&gt;</code> を出力します。</td></tr>
+<tr><td><code>install_&lt;name&gt; --help</code></td><td>終了コード 0 で終了し、使い方とフィールドを出力します。</td></tr>
+<tr><td><code>install_&lt;name&gt; &lt;lab.json&gt;</code></td><td>インストールします（<a href="#how-a-lab-uses-an-add-on">上記</a>を参照）。成功時は 0、失敗時は 0 以外で終了します。</td></tr>
+</tbody>
+</table>
+<h2 id="the-schema">スキーマ</h2>
+<pre><code class="language-json">{
+  "schema_version": "1.0",
+  "addon": "example_chart",
+  "section": "example_chart",
+  "description": "podinfo web application installed with Helm",
+  "fields": [
+    {"name": "example_chart_ns", "type": "namespace", "required": false, "default": "podinfo",
+     "description": "Namespace"},
+    {"name": "example_chart_replicas", "type": "integer", "required": false, "default": "1", "min": 1, "max": 5,
+     "description": "Number of replicas"}
+  ],
+  "capabilities": {
+    "targets": ["container"], "layers": ["kubernetes"], "requires_kubernetes": null,
+    "aux_services": [], "server_images": [], "versions": {}
+  }
+}
+</code></pre>
+<ul>
+<li><code>schema_version</code>: このスキーマのバージョンで、<code>MAJOR.MINOR</code> の形式です（<a href="lab-definition-format.html#schema-versions">スキーマバージョン</a>を参照）。</li>
+<li><code>section</code>: ラボ内でそのアドオンの設定を置くトップレベルのキーです。<code>description</code>: Web UI に表示される 1 行の説明です。</li>
+<li>各フィールドには <code>name</code>、<code>type</code>、<code>required</code>（true または false）があり、任意で <code>default</code>、<code>description</code>、<code>enum</code>（許可される値。Web UI は一覧を表示します）、<code>pattern</code>（正規表現）、<code>min</code> と <code>max</code>（数値）を持てます。</li>
+<li><code>type</code> は <code>string</code>、<code>integer</code>、<code>boolean</code>、<code>password</code>、<code>port</code>、<code>url</code>、<code>namespace</code>、<code>version</code>、<code>array</code>、<code>object</code> のいずれかです。Web UI は <code>integer</code> と <code>port</code> には数値ボックスを、<code>boolean</code> には true/false を表示し、<code>password</code> は伏せ字にします。lab-builder がラボを別のページに渡すとき、<code>password</code> の値は送信されません。</li>
+<li><code>capabilities</code>:
+  <ul>
+  <li><code>targets</code>: 配置できる場所です。<code>container</code>（kcluster 上）、<code>vm</code>（このラボが作成する VM）、<code>baremetal</code>（既存のマシン、<code>existing</code> ノード）があります。事前チェックは、それ以外の配置を拒否します。</li>
+  <li><code>layers</code>: インストール方法です。<code>kubernetes</code>、<code>standalone-container</code>（ホスト上の podman）、<code>os-native</code>（パッケージとファイル）があります。Web UI はこれでアドオンをグループ化します。</li>
+  <li><code>requires_kubernetes</code>: <code>container</code> アドオンについて、それが<em>必要とする</em> kcluster のタイプです。通常は <code>null</code> で、どの Kubernetes ディストリビューションでもよいことを意味します。リストにした場合は、動作するものだけを指定します。たとえば <code>install_fluid</code> は、CSI プラグインが <code>/var/lib/rancher/&lt;rke2|k3s&gt;</code> のパスを読むため、そうしています。</li>
+  <li><code>requires_cluster</code>: 動作のために kcluster にすでに備わっている必要があるものです。<code>ingress</code>（Ingress コントローラー）、<code>storageclass</code>（デフォルトのストレージクラス）があります。kcluster の <code>clu_ingress</code> と <code>clu_storage</code> は、ディストリビューションが提供しないものを、それを必要とするアドオンより先に供給します。どちらも持たないクラスターに配置されたアドオンは、事前チェックによって、解決するフィールドの名前とともに拒否されます。</li>
+<li><code>provides_cluster</code>: 同じ値を、それを供給するアドオン向けに指定します。<code>nginx</code> と <code>traefik</code> は <code>ingress</code> を、<code>longhorn</code> と <code>local_path</code> は <code>storageclass</code> を提供します。</li>
+<li><code>aux_services</code>: オートメーション VM 上で必要とするラボのサービスです（例: <code>pxe</code>）。</li>
+<li><code>server_images</code>: それ自体がサーバーであるアドオンについて、そのノードが起動するシステムを、<code>libs/os_channels.py</code> のキーとして、優先順に並べたものです（<code>smlm</code>: SL Micro 6.2、6.1、次に SLES 16 と 15 SP7。<code>uyuni</code>: openSUSE Leap 16、次に 15.6）。ステップビルダーは、最初に見つかったシステムの、報告された最新のイメージをそのノードに割り当て、何も見つからない場合にだけイメージを尋ねます。</li>
+  <li><code>versions</code>: 省略可能なバージョンマトリクスです。<a href="available-addons.html#add-on-version-matrix">アドオンのバージョンマトリックス</a>を参照してください。</li>
+  <li><code>status</code>: <code>stable</code>（指定がない場合のデフォルト）または <code>under-construction</code> です。後者は、まだ完全には動作しないことが分かっているアドオン向けです。under-construction のアドオンも実行はされます。<code>--help</code> は <code>STATUS:</code> 行で始まり、すべての実行と <code>setup_lab.py</code> の事前チェックが警告を出力し、Web UI は「under construction」バッジを付けます。</li>
+  <li><code>status_note</code>: <code>status</code> が <code>under-construction</code> の場合は必須です。まだ動作しない点を書きます。これが警告とバッジのツールチップのテキストになります。</li>
+  </ul></li>
+</ul>
+<h2 id="writing-it-in-python">Python で書く</h2>
+<p>Python アドオンは、規約のすべてを <code>libs/addon_common.py</code> から得ます。書くのは 3 つです。ヘッダーのコメントブロック（フィールド）、<code>PLUGIN</code> 辞書（機能）、そして最初に <code>handle_common_args()</code> を呼び出す <code>main()</code> です。<code>examples/addons/install_example_chart.py</code> を参照してください。</p>
+<pre><code class="language-python">#!/usr/bin/env python3.11
+# Schema version: 1.0
+#
+# JSON section: "example_chart" — podinfo web application installed with Helm
+#
+#   example_chart_ns       : [OPTIONAL] Namespace            (default: podinfo)
+#   example_chart_version  : [OPTIONAL] Helm chart version   (empty = latest, e.g. 6.15.0)
+#   example_chart_replicas : [OPTIONAL] Number of replicas   (default: 1) (min: 1) (max: 5)
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "example_chart",
+    "targets": ["container"],
+    "layers": ["kubernetes"],
+    "requires_kubernetes": None,
+    "aux_services": [],
+}
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN)
+    ...
+</code></pre>
+<p>ヘッダーブロックの上にある <code># Schema version: MAJOR.MINOR</code> の行が、スキーマの <code>schema_version</code> です。ヘッダーブロックは <code>JSON section: "&lt;section&gt;" — &lt;description&gt;</code> の行で始まり、コメントではない最初の行で終わります。各フィールドは <code>#   &lt;name&gt; : &lt;description&gt;</code> という 1 行で、続くコメント行はその続きとして扱われます。フィールド内では次のように書きます。</p>
+<ul>
+<li><code>[MANDATORY]</code> または <code>[OPTIONAL]</code>。<code># MANDATORY</code> の行は、次の <code># OPTIONAL</code> の行までのすべてのフィールドを必須にします。</li>
+<li><code>(default: value)</code>、<code>(options: a, b, c)</code>（<code>enum</code>）、<code>(pattern: regex)</code>、<code>(min: N)</code>、<code>(max: N)</code>。</li>
+<li><code>(credential: &lt;kind&gt;)</code>、または、二度と表示されない値には <code>(credential: &lt;kind&gt;, secret)</code>。これは、<strong>外部</strong>の認証情報自身のフィールドの 1 つであるフィールドに付けます。つまり、ラボの外にあるサービスのアカウントであり、ラボが作成するものの秘密情報ではありません。フィールド名は <code>&lt;kind&gt;_&lt;field&gt;</code> とし、アドオンは認証情報ファイルを指す <code>&lt;kind&gt;_account</code> も宣言し、両方を <code>addon_common.with_credential(cfg, "&lt;kind&gt;", fields)</code> で読み取ります。これらの指定が認証情報の種類の唯一の一覧です。<code>setup_credentials.py</code> と lab-builder の Credentials フォームは、そこに挙げられたすべての種類を、それらのフィールドとともに提示します。そのため、新しいサービスを必要とするアドオンはフィールドを宣言するだけで、ほかに変更は要りません。<code>tests/checks/161_credential_field_names.sh</code> が名前を検査します。</li>
+<li>デフォルトは、フィールドが未設定のときにアドオンが使うリテラル値で、前後の引用符は取り除かれます。フィールドの型に対して有効な値でなければなりません（<code>check_addon.py</code> は integer、port、boolean、namespace、url、version を検査します）。説明は、括弧の外の description に書きます。生成されたパスワードや別のフィールドから取った値のように、アドオンが計算するデフォルトは、本文（「when unset, …」）で説明し、<code>(default: …)</code> は付けません。JSON オブジェクトやリストを保持するフィールドでは、サブキーのデフォルトを「(X when unset)」と書いてください。そこに <code>(default: …)</code> を書くと、フィールド全体のデフォルトになってしまいます。</li>
+<li>型は名前の接尾辞から決まります。たとえば、<code>_ns</code>/<code>_namespace</code> は namespace、<code>_version</code>/<code>_ver</code> は version、<code>_url</code> は url、<code>_port</code> は port、<code>_pass</code>/<code>_pwd</code>/<code>_password</code> は password、<code>_enabled</code> は boolean、<code>_replicas</code> は integer で、それ以外は string です。</li>
+</ul>
+<p><code>validate_fn</code> は <code>addon_common.Validator</code> を受け取ります。<code>vreq(section, field)</code>、<code>vns(section)</code>、<code>vver(section)</code>、<code>vurl(section)</code>、<code>vbool(section, field)</code> は、対応する <code>[ERROR]</code> 行を追加します。独自の行を <code>v.errors</code> に追加することもできます。バージョンマトリクスの警告は自動的に追加されます。</p>
+<p><code>check_fn</code> は、<code>--check</code> のための <code>addon_common.Checker</code> を受け取ります。<code>get(section, field, default)</code> はラボが要求した値、<code>expect(what, expected, found)</code> は一致または相違を記録し、<code>ok(what)</code>/<code>fail(what, expected, found)</code> はそのどちらかを単独で記録します。<code>checker.vm_name</code> と <code>checker.clu_name</code> がターゲットです。呼び出し側がアドオンにチェックがあることを分かるように、<code>PLUGIN</code> に <code>"check": True</code> を宣言し、<code>handle_common_args()</code> に <code>check_fn=</code> を渡します。チェック内の例外は、クラッシュではなく相違として報告されます。<code>scripts/install_longhorn</code> が実例です。Helm リリースのステータス、そのチャートバージョンと <code>lh_version</code> の比較、すべての Pod が実行中であることを確認します。</p>
+<p><strong>SUSE Application Collection からのインストール。</strong>Collection が扱う製品（<a href="https://apps.rancher.io">apps.rancher.io</a>）については、アドオンが 2 番目のソースとしてそれを提供できます。<code>&lt;prefix&gt;_source</code> フィールドを、<code>"upstream"</code>（デフォルトなので、アカウントのないラボは影響を受けません）と <code>"appcollection"</code> で宣言し、<code>appco_common.from_appcollection(cfg, prefix)</code> を呼び出し、それが true のときは
+<code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code> を呼び出します。
+これはイメージプルシークレットを作成し、Helm にログインして、OCI チャートの参照と、<code>helm upgrade -i</code> に渡す
+<code>--set global.imagePullSecrets[0]=</code> フラグを返します。アカウントは、ほかの外部サービスの認証情報と同様に
+<code>appco_common.credentials(cfg)</code> から取得されます。フィールド
+<code>appcollection_user</code>/<code>appcollection_password</code>、または <code>appcollection</code> 種類の認証情報ファイルを指す <code>appcollection_account</code> です。<strong>認証情報フィールドは、認証情報ファイル自身の名前をそのまま使い、
+アドオンのプレフィックスは付けません</strong>（<code>&lt;kind&gt;_&lt;field&gt;</code>。ファイルには <code>&lt;kind&gt;_account</code>）。そのため、同じ名前がすべてのアドオンのセクションで使え、認証情報ファイルにマッピングは不要です。
+<code>scripts/install_longhorn</code> が実例です（SUSE Storage、スラッグ <code>suse-storage</code>）。</p>
+<p>9 つのアドオンは、<strong>デフォルトで</strong> Collection からインストールします。<code>argocd</code>、
+<code>coredns</code>、<code>fluentd</code>、<code>harbor</code>、<code>longhorn</code>、<code>milvus</code>、
+<code>ollama</code>、<code>open_webui</code>、<code>traefik</code> です。これらのラボは、<code>&lt;prefix&gt;_source: "upstream"</code> を設定しない限り、Application Collection のアカウントが必要です。また、これらの各アドオンはスキーマ 2.0 で、古いデフォルトに依存していたラボにその設定を書き込むマイグレーションを備えています。<code>install_milvus</code> は、2 番目のソースにどんなコストがかかり得るかを示しています。スタンドアロンモードの設定は 2 つのチャートで異なり、Collection のチャートは独自のメッセージキュー（<code>standalone.messageQueue</code>）を持ち、<code>pulsarv3</code> も <code>minio.mode</code> も持たないため、アドオンはそれぞれに異なるフラグのセットを渡します。</p>
+<p>アドオンのデフォルトを切り替える前に、Collection のチャートが、アドオンの渡す <code>--set</code> のパスを実際に受け付けることを確認してください。<code>helm registry login</code> の後で <code>helm show values oci://dp.apps.rancher.io/charts/&lt;slug&gt;</code> を実行します。これらのチャートには <code>values.schema.json</code> がないため、もう一致しないフラグは、失敗せずに黙って受け入れられます。2 つの製品は、値ではなく構造を理由に除外されました。<code>istio</code> はアップストリームでは 3 つのチャートをインストールしますが、Collection では 1 つしかなく、そこにある唯一のオブザーバビリティ関連のエントリーは SUSE AI の observability 拡張であり、SUSE Observability 自体ではありません。</p>
+<p>ノード上の作業には <code>libs/lab_creation.py</code> のヘルパーを使います。<code>ssh_run(host, cmd)</code>、<code>setup_helm(host, clu_name)</code>、<code>helm_repo_add(host, name, url)</code>、<code>die(msg)</code> です。チャートバージョンのフィールドには <code>versions.helm_version_flag(value)</code> を使います。</p>
+<h2 id="writing-it-in-another-language">別の言語で書く</h2>
+<p>実行可能であればどんなものでも動作します。<a href="#the-contract">規約</a>のコマンドを自分で実装し、スキーマの JSON を出力します。<code>examples/addons/install_example_motd.sh</code> を参照してください。これはラボ定義の読み取りに <code>jq</code>（オートメーション VM の依存関係）を使います。</p>
+<h2 id="reading-its-configuration">設定を読み取る</h2>
+<ul>
+<li>アドオンの設定は、ラボのトップレベルの <code>&lt;section&gt;</code> オブジェクトです。フィールドがなければ、そのデフォルトを意味します。</li>
+<li>ノードはそれを上書きできます。<code>addons</code> のエントリーは <code>"&lt;name&gt;"</code> の代わりに <code>{"&lt;name&gt;": {...}}</code> にでき、そのノードでは、これらのキーがセクションのキーを置き換えます。Python では、<code>k8s.addon_node_config(definition, "&lt;name&gt;", vm_name)</code> がマージ結果を返します。jq では、<code>(.&lt;section&gt; // {}) + ([.nodes[$vm].addons[]? | objects | .&lt;section&gt; // empty] | add // {})</code> です。</li>
+<li>Kubernetes クラスターの設定は <code>k8s.load_kclu_vars(definition, clu_name)</code> で得られます（<code>clu_type</code>、<code>clu_rel</code>、<code>mydomain</code>、…）。サービスのホスト名は、通常 <code>&lt;short name&gt;.&lt;clu_name&gt;.&lt;mydomain&gt;</code> です。</li>
+<li>外部サービス（SCC、レジストリ）の認証情報は、<code>addon_common.resolve_credential()</code> で認証情報ストアから取得します。ラボ自身のフィールドはフォールバックです。</li>
+</ul>
+<h2 id="schema-versions">スキーマバージョン</h2>
+<p>アドオンのスキーマには、lab-in-a-box が読み取るすべてのスキーマと同様に、<code>MAJOR.MINOR</code> 形式のバージョンがあります。<code>check_addon.py</code> は、バージョンのないアドオンを失敗にします。新しいアドオンは 1.0 から始まります。フィールドを変更すると、バージョンが上がります。</p>
+<ul>
+<li><strong>互換性を壊す変更</strong>: 前のバージョン向けに書かれたラボが動作しなくなる、または別の動作をするようになり得る場合です。フィールドの削除や名前変更、型の変更、必須になったフィールド、受け付けなくなったオプション、デフォルトや未設定フィールドの動作の変更が該当します。<code>MAJOR</code> を上げて <code>MINOR</code> をリセットし（1.4 から 2.0）、同じ変更の中に<strong>マイグレーション</strong>を含めます。これは <code>libs/migrations.py</code> のステップで、ラボを古い形式から新しい形式に書き換え、まだ古い形式のままの部分だけを変更します。<code>migrate_config.py</code> がそれをユーザーのラボに適用し、<code>setup_lab.py</code> は、まだそれを必要とするラボでは停止します。</li>
+<li><strong>互換性のある変更</strong>: それ以外のすべてで、たとえば新しい省略可能なフィールドや新しいオプションです。<code>MINOR</code> を 1 つ上げます（1.4 から 1.5）。</li>
+</ul>
+<p><code>scripts/</code> にあるアドオンでは、バージョンを上げた後で、各バージョンを <code>schemas/compatibility.json</code> に記録します。</p>
+<pre><code class="language-shell">scripts/schema_versions.py diff addon:&lt;name&gt;      # what changed since the last recorded version
+scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sentence." [--migration &lt;step&gt;]
+</code></pre>
+<p>チェック 80 は、記録された新しいバージョンなしにスキーマが変更された場合、互換性のあるバージョンがフィールドを削除、型変更、または必須化した場合、あるいは互換性を壊すバージョンにマイグレーションがない場合に失敗します。完全なルールは <code>CONTRIBUTING.md</code> の Schema versions にあります。</p>
+<h2 id="rules">ルール</h2>
+<ul>
+<li><strong>冪等であること。</strong>2 回実行しても同じ結果になります。<code>helm upgrade --install</code> を使い、<code>helm install</code> は使いません。<code>kubectl apply</code> を使い、足りないものだけを作成します。</li>
+<li><strong>遅延ではなく条件を待つ。</strong><code>kubectl rollout status</code>、<code>kubectl wait</code>、またはタイムアウト付きのポーリングループを使い、固定の <code>sleep</code> は使いません。</li>
+<li><strong>シークレット</strong>は <code>password</code> フィールドまたは認証情報ストアのエントリーにします。デフォルト値にせず、出力もしません。</li>
+<li><strong>配置</strong>は推測せず宣言します。事前チェックが <code>targets</code> と <code>requires_kubernetes</code> を強制するので、インストールの実行はそれらを前提にできます。</li>
+<li><strong>公開するホスト名を登録する。</strong>Ingress ホストを設定する、またはラボドメイン配下の URL を出力するアドオンは、その名前を自分で DNS に登録します。<code>addon_common.register_service_dns(definition, clu_name, fqdn)</code> は、それを kcluster のノードに向け、オートメーション VM の BIND と、すべての <code>REMOTE_DNS_SERVERS</code> サーバーに登録します。ノードを破棄すると、そのノードを指すレコードが削除されます。チェック 85 は、Ingress ホストを設定しながら登録しないアドオンを失敗にします。</li>
+<li>シェルコマンドに入るラボの値はすべて<strong>クォート</strong>します（Python では <code>shlex.quote</code>）。</li>
+<li>コメントとヘルプのテキストには、アドオンが何をし、何を必要とするかを書き、その経緯は書きません。</li>
+</ul>
+<h2 id="dependencies-between-addons">アドオン間の依存関係</h2>
+<p>同じ kcluster またはノード上のアドオンは、ラボ自身の <code>addons</code> 配列に列挙された順に実行されます。自動的な並べ替えや依存関係グラフはありません。あるアドオンが、別のアドオンがすでに実行されていることを本当に必要とする場合（Ingress コントローラーやストレージクラスのような、自動で用意できるクラスターの機能ではありません。それらは代わりに <code>requires_cluster</code>/<code>provides_cluster</code> を通ります。<a href="#the-schema">スキーマ</a>を参照）、そのアドオンは依存先の実際の稼働状態を自分で確認し、2 通りのどちらかで対応します。</p>
+<ul>
+<li><strong>依存先がここには存在し得ない場合</strong>（本当の設定上の問題で、このラボには、それを提供できるものがありません）: ほかの致命的なエラーと同様に <code>die()</code> を呼びます。</li>
+<li><strong>依存先がまだ起動していないが、この kcluster やノード自身の <code>addons</code> リストの実行が終われば起動すると見込まれる場合</strong>（たとえば、このアドオンが依存先より前に列挙されている場合）: 代わりに <code>addon_common.die_not_ready(msg)</code> を呼びます。これは <code>msg</code> を出力し、通常の 1 ではなく <code>addon_common.DEPENDENCY_NOT_READY_EXIT_CODE</code>（75、sysexits.h の <code>EX_TEMPFAIL</code>）で終了します。<code>setup_lab.py</code> 自身のディスパッチループ（<code>_install_cluster_addons</code>/<code>phase_vm_addons</code>）は、この終了コードだけを、「このアドオンを保留し、同じリストのほかのすべてのアドオンが順番を終えた後に、もう一度試す」という意味に扱います。すべてが解決するか、1 回のパスで進展がなくなるまで繰り返し、それでも残ったものは、永遠に再試行されるのではなく、本当の失敗（「dependency never became ready」）として報告されます。つまり、この種の依存関係については、ラボの作成者が配列の順序を正確に合わせる必要はありません。同じ kcluster で <code>appcollection</code> を <code>rancher</code> より前に列挙しても、<code>rancher</code> の実行後に <code>appcollection</code> が再試行されるだけなので、問題なく動作します。</li>
+</ul>
+<p><strong><code>die_not_ready()</code> を使うすべてのアドオンの必須ルール:</strong> 呼び出すかどうかを判断するチェックは、アドオンが最初に行うことでなければならず、状態を変更するどの操作よりも前に、読み取り専用の確認（たとえば <code>kubectl get namespace</code>、状態を調べるだけの <code>ssh_run(..., check=False)</code>）だけで行います。オーケストレーターは、後のパスで、この同じアドオンを最初からもう一度実行することがあります。<code>die_not_ready()</code> の呼び出しより前に状態を変更する処理を行っていると、再試行時にそれが黙って繰り返されたり、中途半端に適用されたりします。<code>tests/checks/119_dependency_check_first.sh</code> は、<code>die_not_ready()</code> のすべての呼び出し元について、同じ関数内でそれより前に直接 <code>ssh_run()</code> が呼ばれていないかを、ベストエフォートで lint します。これは証明ではなくヒューリスティックです（状態を変更する処理を自分で行うヘルパー関数の中までは見通せません）。したがって、ルールを実際に守ることの代わりにはなりません。</p>
+<p>実例は <code>scripts/install_appcollection</code> を参照してください。デフォルトでは、同じ kcluster に Rancher があることを要求し（<code>appco_common.rancher_is_present()</code>、読み取り専用のチェックで、最初に呼ばれます）、Rancher がまだ起動していない場合は、すぐに失敗せず <code>die_not_ready()</code> を呼びます。</p>
+<h2 id="testing">テスト</h2>
+<ul>
+<li><code>check_lab.py &lt;lab.json&gt; [&lt;addon&gt;…]</code>（<code>scripts/</code> にあり、<code>/usr/local/bin</code> にデプロイされます）は、ラボ内のすべてのアドオンの <code>--check</code> を、それぞれがインストールされたターゲット上で実行します。kcluster のアドオンはその管理ノード（<code>mgm_node</code>、なければ最初のノード）で <code>$clu_name</code> を設定して、ノード自身のアドオンはそのノードで実行されます。アドオンごとに、その <code>[OK]</code>/<code>[FAIL]</code> の詳細とともに 1 行を出力し（<code>--quiet</code>: その行だけ）、続いて、一致したもの、一致しなかったもの、チェックを実装していないもの、インストーラーが見つからないものを数えたサマリーを出力します。チェックを実装していないアドオンはそのサマリーで名前が挙げられるため、誰も検証していないラボが、問題のないラボに見えることはありません。一致しないものがある、またはインストーラーがない場合は 0 以外で終了し、アドオン自体にチェックがないことだけを理由に 0 以外で終了することはありません。</li>
+<li><code>check_addon.py &lt;install_&lt;name&gt;&gt;</code>（<code>scripts/</code> にあり、<code>/usr/local/bin</code> にデプロイされます）は規約を検査します。名前、<code>--schema json</code> とそのスキーマバージョン、フィールドと機能（バージョンマトリクスを含む）、<code>--capabilities</code>、<code>--version</code>、<code>--help</code>、<code>--validate</code>、<code>--check</code>（その終了コード、および機能がそう宣言しているときに限って実装されていること）です。チェックごとに PASS または FAIL を出力し（<code>--quiet</code>: 失敗だけ）、失敗が 1 つでもあれば 1 で終了します。テストスイートは、<code>scripts/</code> のすべてのアドオンに対してこれを実行します。リポジトリのチェックアウトでは、Python アドオンが <code>lab_schema</code> を自分の隣または <code>PATH</code> から読み取るため、先に <code>scripts/</code> を <code>PATH</code> に追加してください（<code>PATH=$PWD/scripts:$PATH</code>）。</li>
+<li>チェック 79（<code>tests/checks/79_addon_install_test.py</code>）は、すべての Python アドオンのインストール経路を、1 つの kcluster を持つラボに対して、すべてのコマンドを偽装して実行します。終了コード 0 で完了し、少なくとも 1 つのコマンドを送信し、<code>helm install</code> を決して実行しないことが求められます。各アドオンを 2 回実行します。1 回は必須フィールドだけを設定して、ほかのすべてのフィールドがコード自身のフォールバックを使うようにし、もう 1 回はスキーマのデフォルトをすべて埋めて実行します。両方の実行が同じコマンドを送信しなければならないため、公開されたデフォルトは、コードが実際に使う値でなければなりません。アドオンが実行のためにそれ以上のものを必要とする場合（コードが必要とするフィールド、またはコードが読み取ったりポーリングしたりするコマンドへの応答）は、そこの <code>EXTRA_CONFIG</code> または <code>RESPONSES</code> に追加します。</li>
+<li>インストールするものに対するチェックを <code>tests/checks/NN_&lt;name&gt;.sh</code> に追加し（既存のものと同様に、SSH と呼び出すツールをモックします）、<code>bash tests/run_tests.sh</code> を実行します。すべてのチェックは、それぞれ専用の podman コンテナで実行されます。</li>
+<li>ラボで試します。テスト用のラボにそのアドオンを列挙し、<code>setup_lab.py &lt;lab.json&gt;</code> を実行します。<code>setup_lab.py --debug</code> は、ssh 自身の接続エラーも含めて、その出力をリアルタイムで表示します。アドオンを手動で実行するときに同じ出力を得るには、<code>LAB_DEBUG=1</code> を設定します: <code>LAB_DEBUG=1 install_&lt;name&gt; &lt;lab.json&gt;</code>。</li>
+</ul>
+<h2 id="what-to-update-with-a-new-add-on">新しいアドオンで更新するもの</h2>
+<ul>
+<li><a href="available-addons.html#available-addons">使用できるアドオン</a>の表の 1 行を、英語のページとすべての翻訳に追加します。</li>
+<li>ヘッダーブロックまたはスキーマのフィールドと、その説明。Web UI、<code>--help</code>、ドキュメントはこれらから作られ、Web UI 自体には変更が不要です。</li>
+<li>スキーマバージョン 1.0 を、<code>scripts/schema_versions.py record addon:&lt;name&gt; "First recorded version."</code> で記録します。</li>
+<li>バージョン付きの製品をインストールする場合は、バージョンマトリクス。</li>
+<li><code>templates/addons/&lt;name&gt;/</code> のテンプレートと、<code>tests/checks/</code> のチェック。</li>
+</ul>
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>

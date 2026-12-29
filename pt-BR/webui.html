@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guia da interface web · lab-in-a-box</title>
+<meta name="description" content="Uma interface web que monta definições de laboratório (lab.json) examinando as bibliotecas Python do próprio projeto em tempo de execução.">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/pt-BR/webui.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/webui.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/webui.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/webui.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/webui.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/webui.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/webui.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/webui.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/webui.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/webui.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="Guia da interface web · lab-in-a-box">
+<meta property="og:description" content="Uma interface web que monta definições de laboratório (lab.json) examinando as bibliotecas Python do próprio projeto em tempo de execução.">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/pt-BR/webui.html">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Guia da interface web · lab-in-a-box">
+<meta name="twitter:description" content="Uma interface web que monta definições de laboratório (lab.json) examinando as bibliotecas Python do próprio projeto em tempo de execução.">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle { flex: none; white-space: nowrap;
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { justify-self: center; width: 100%; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../pt-BR/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="Idioma"><a href="../webui.html" lang="en" hreflang="en">English</a><a href="../ar/webui.html" lang="ar" hreflang="ar">العربية</a><a href="../de/webui.html" lang="de" hreflang="de">Deutsch</a><a href="../es/webui.html" lang="es" hreflang="es">Español</a><a href="../fr/webui.html" lang="fr" hreflang="fr">Français</a><a href="../ja/webui.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/webui.html" lang="pt-BR" hreflang="pt-BR" aria-current="page">Português (Brasil)</a><a href="../zh-CN/webui.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="Escuro" data-light="Claro" data-to-dark="Mudar para o tema escuro" data-to-light="Mudar para o tema claro">Escuro</button></div>
+</header>
+<nav class="tabs" aria-label="Documentação"><a href="../pt-BR/index.html">Visão geral</a><a href="../pt-BR/architecture.html">Arquitetura</a><a href="../pt-BR/how-it-works.html">Como funciona</a><a href="../pt-BR/quick-start.html">Início rápido</a><a href="../pt-BR/lab-definition-format.html">Definição</a><a href="../pt-BR/examples.html">Exemplos</a><a href="../pt-BR/step-by-step-walkthroughs.html">Passo a passo</a><a href="../pt-BR/available-commands.html">Comandos</a><a href="../pt-BR/available-addons.html">Complementos</a><a href="../pt-BR/configuration-reference.html">Configuração</a><a href="../pt-BR/contributing.html">Contribuir</a><a href="../pt-BR/webui.html" aria-current="page">Guia da interface</a><a href="../pt-BR/addons.html">Guia de complementos</a><a href="../lab-builder/">🚀 Experimente</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="Nesta página"><h2>Nesta página</h2><ol><li><a href="#contents">Sumário</a></li><li><a href="#what-it-does">O que ela faz</a></li><li><a href="#how-it-stays-100-dynamic">Como ela se mantém 100% dinâmica</a></li><li><a href="#architecture">Arquitetura</a></li><li><a href="#setup--everything-from-scratch">Configuração: tudo, do zero</a></li><li><a href="#configuration">Configuração</a></li><li><a href="#using-it--build-a-lab">Como usar: montar um laboratório</a></li><li><a href="#simplify--the-step-by-step-builder">Simplify: o construtor passo a passo</a></li><li><a href="#links-and-embedding">Links e incorporação</a></li><li><a href="#login-credentials-and-create-lab">Login, credenciais e Create lab</a></li><li><a href="#http-api">API HTTP</a></li><li><a href="#scope">Escopo</a></li><li><a href="#troubleshooting">Solução de problemas</a></li></ol></aside>
+<main class="doc">
+<h1>Guia da interface web</h1>
+<p>Uma interface web que monta definições de laboratório (<code>lab.json</code>) <strong>examinando as
+bibliotecas Python do próprio projeto em tempo de execução</strong>. Ela lista todo componente instalável
+e, quando você escolhe um, gera um formulário a partir do esquema desse componente.
+Adicione um novo componente <code>install_*</code>, ou um campo novo a um existente, e a interface
+o incorpora automaticamente: <strong>não há código por componente na interface</strong>.</p>
+<p>Fica em <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/webui/"><code>webui/</code></a>.</p>
+<hr />
+<h2 id="contents">Sumário</h2>
+<ul>
+<li><a href="#what-it-does">O que ela faz</a></li>
+<li><a href="#how-it-stays-100-dynamic">Como ela se mantém 100% dinâmica</a></li>
+<li><a href="architecture.html#architecture">Arquitetura</a></li>
+<li><a href="#setup--everything-from-scratch">Configuração: tudo, do zero</a></li>
+<li><a href="#0-prerequisites">0. Pré-requisitos</a></li>
+<li><a href="#1-install-the-automation-node-scripts--libraries">1. Instalar os scripts e as bibliotecas do nó de automação</a></li>
+<li><a href="#2a-run-locally-fastest-no-apache">2a. Executar localmente (o mais rápido, sem Apache)</a></li>
+<li><a href="#2b-deploy-on-apache-production-on-the-automation-vm">2b. Implantar no Apache (produção, na VM de automação)</a></li>
+<li><a href="#2c-deploy-as-a-standalone-service-no-apache">2c. Implantar como serviço independente (sem Apache)</a></li>
+<li><a href="#configuration">Configuração</a></li>
+<li><a href="#using-it--build-a-lab">Como usar: montar um laboratório</a></li>
+<li><a href="#simplify--the-step-by-step-builder">Simplify: o construtor passo a passo</a></li>
+<li><a href="#login-credentials-and-create-lab">Login, credenciais e Create lab</a></li>
+<li><a href="#http-api">API HTTP</a></li>
+<li><a href="#scope">Escopo</a></li>
+<li><a href="#troubleshooting">Solução de problemas</a></li>
+</ul>
+<hr />
+<h2 id="what-it-does">O que ela faz</h2>
+<ul>
+<li>Mostra uma <strong>contagem ao vivo de complementos</strong> descobertos a partir dos executáveis <code>install_*</code>.</li>
+<li>A paleta <strong>Blocks</strong> reúne uma VM, um cluster Kubernetes e todos os complementos, agrupados pelo lugar onde podem ser colocados:
+  <strong>complementos de cluster Kubernetes</strong> (somente a camada kubernetes), <strong>complementos de VM</strong>
+  (somente as camadas standalone-container e/ou os-native), <strong>complementos de cluster Kubernetes ou de VM</strong> (ambos) e
+  <strong>Infrastructure</strong> (serviços de todo o laboratório no nó de automação, por exemplo pxe). Um selo de camada só aparece
+  quando o título da seção ainda não a indica. A caixa de busca filtra a paleta por nome e
+  descrição, e a lista suspensa ao lado a filtra por um fato lido das próprias capacidades dos complementos: como ele
+  se instala (em um cluster, como contêiner em um host, no sistema operacional), o que ele exige de um cluster (um controlador
+  de ingress, uma storage class), o que ele fornece, se está vinculado a uma distribuição Kubernetes, se
+  precisa de um serviço de todo o laboratório e se pode ser verificado depois. Nada é mantido em sincronia à mão: cada
+  opção é derivada, de modo que um complemento pode ser encontrado assim que o seu <code>PLUGIN</code> o declara. Ela oferece somente as
+  facetas que os complementos desta instalação realmente têm.</li>
+<li>O canvas <strong>Lab</strong>: arraste blocos para dentro dele e dê um duplo clique em um para editá-lo com um formulário gerado a partir do seu
+  esquema (campos obrigatórios sinalizados, padrões como texto de exemplo, senhas ocultas).</li>
+<li>O painel <strong>lab.json</strong> mostra o laboratório como JSON (editável) ou como um diagrama, lista o que está errado
+  nele e permite abri-lo, validá-lo, baixá-lo ou salvá-lo.</li>
+</ul>
+<h2 id="how-it-stays-100-dynamic">Como ela se mantém 100% dinâmica</h2>
+<p>O frontend não contém conhecimento de nenhum script específico. Ele percorre a árvore
+do esquema com um único conjunto de regras ("Opção B"):</p>
+<ul>
+<li>Um <strong>campo</strong> é qualquer objeto com <code>name</code> + <code>type</code>, onde quer que apareça.</li>
+<li><code>fields</code> / <code>sections</code> são <strong>invólucros estruturais</strong> (nunca viram chaves de saída).</li>
+<li>Qualquer outro objeto nomeado é um <strong>grupo</strong> que vira uma chave de saída; um grupo
+  marcado como <code>repeatable</code> vira um mapa, indexado por nome, de instâncias.</li>
+<li>Um campo com <code>enum</code> recebe uma lista suspensa; um com <code>enum_by</code> recebe uma lista suspensa cujas opções
+  dependem de outro campo da mesma seção, mais uma caixa para digitar um valor que a lista não traz.
+  <code>clu_rel</code> é o caso: um campo serve a quatro distribuições Kubernetes que nomeiam seus releases
+  de formas diferentes, então escolher um <code>clu_type</code> restringe as versões oferecidas às da própria distribuição.</li>
+</ul>
+<p>Essas listas de releases saem do instantâneo de status que o <code>refresh_hypervisor_status.py</code> grava como
+root, o qual lê as tags git de cada distribuição no máximo uma vez por dia. O CGI nunca consulta o repositório
+de uma distribuição por conta própria, pelo mesmo motivo que nunca consulta um hipervisor: ele roda como usuário do servidor web e não
+faz trabalho lento nem privilegiado. Um instantâneo que ainda não tem nenhuma lista deixa o campo como texto livre, e uma versão fora da
+lista é sempre aceita, de modo que um release publicado hoje de manhã pode ser instalado antes de qualquer atualização tê-lo visto.</p>
+<p>Assim, novos campos, novos componentes e novas seções aninhadas são todos exibidos sem nenhuma mudança
+na interface. A única convenção fixa é esse pequeno vocabulário do esquema, e
+ele vive nas definições, não na interface.</p>
+<h2 id="architecture">Arquitetura</h2>
+<p>Uma camada web fina sobre as bibliotecas Python existentes: <strong>sem criar uma cascata de subprocessos</strong>:</p>
+<pre><code>webui/
+├── htdocs/                 single-page app (vanilla HTML/CSS/JS)
+│   ├── index.html
+│   ├── app.js              generic schema walker + lab assembly
+│   └── style.css           theme-aware (light/dark)
+├── lib/
+│   ├── discovery.py        imports scripts/lab_schema (parse_script,
+│   │                       base_lab_schema) and libs/primary (validate) in-process
+│   └── api.py              transport-agnostic dispatch() — the only routing logic
+├── cgi-bin/labbuilder.py   Apache mod_cgi shim
+├── run-local.py            zero-dependency dev server (stdlib only)
+├── apache/lab-builder.conf Apache drop-in
+└── README.md               short version of this file
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Aspecto</th>
+<th>Tratado por</th>
+<th>Observações</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lista de componentes + contagem</td>
+<td><code>lab_schema.parse_script()</code> sobre <code>install_*</code></td>
+<td>no mesmo processo</td>
+</tr>
+<tr>
+<td>Esquema da topologia base</td>
+<td><code>lab_schema.base_lab_schema()</code></td>
+<td>fonte única; <code>setup_lab.py --schema</code> emite o mesmo</td>
+</tr>
+<tr>
+<td>Validação</td>
+<td><code>libs/primary.validate_definition()</code></td>
+<td>stderr capturado, <code>SystemExit</code> interceptado</td>
+</tr>
+<tr>
+<td>Salvar</td>
+<td>grava em <code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>nome de arquivo sanitizado</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="setup--everything-from-scratch">Configuração: tudo, do zero</h2>
+<h3 id="0-prerequisites">0. Pré-requisitos</h3>
+<ul>
+<li>A <strong>VM de automação</strong> de uma implantação do lab-in-a-box (veja o README principal do projeto
+  para saber como colocá-la no ar). Ela já executa o Apache para o
+  servidor HTTP de provisionamento, portanto o servidor web está presente.</li>
+<li><strong>Python 3.11</strong>: a cadeia de ferramentas o fixa explicitamente (a maioria das distribuições traz um <code>python3</code> padrão mais antigo ao lado dele).</li>
+<li><code>curl</code> e <code>jq</code> são úteis para os testes rápidos abaixo.</li>
+</ul>
+<h3 id="1-install-the-automation-node-scripts--libraries">1. Instalar os scripts e as bibliotecas do nó de automação</h3>
+<p>O aplicativo web lê os scripts e as bibliotecas <strong>instalados</strong>. Confirme que estão
+presentes e atualizados (isso também instala o <code>lab_schema</code> com <code>--base</code>, de que o
+formulário da topologia base precisa):</p>
+<pre><code class="language-bash"># on the automation VM, from the repo checkout:
+./install_automation_node_scripts.sh
+</code></pre>
+<p>Isso coloca <code>install_*</code>, <code>setup_lab.py</code> e <code>lab_schema</code> em <code>/usr/local/bin/</code> e as
+bibliotecas Python em <code>/usr/local/lib/lab_creation/</code>, exatamente onde o aplicativo web
+os detecta automaticamente.</p>
+<blockquote>
+<p>Se você mudar um script ou uma definição depois, execute de novo o <code>install_automation_node_scripts.sh</code>
+para que as cópias instaladas (e, portanto, a interface web) as incorporem. Uma nova execução atualiza os arquivos no próprio lugar e só mexe
+no Apache quando precisa: ele é reiniciado quando um módulo teve de ser habilitado, recarregado quando um arquivo de configuração
+mudou e deixado em execução nos demais casos, de modo que a interface web continua respondendo durante uma reimplantação. O script informa qual das
+três ações realizou.</p>
+</blockquote>
+<h3 id="2a-run-locally-fastest-no-apache">2a. Executar localmente (o mais rápido, sem Apache)</h3>
+<p>Sem dependências, apenas Python 3:</p>
+<pre><code class="language-bash">python3 webui/run-local.py            # http://localhost:8677/
+python3 webui/run-local.py 9000       # custom port
+</code></pre>
+<p>Ele detecta automaticamente os diretórios de scripts e bibliotecas: os instalados,
+<code>/usr/local/bin</code> + <code>/usr/local/lib/lab_creation</code>, se existirem, e senão
+<code>scripts/</code> e <code>libs/</code> do repositório. Para forçar as cópias do repositório (por exemplo, para testar edições locais
+antes de instalar):</p>
+<pre><code class="language-bash">LABBUILDER_SCRIPTS_DIR=&quot;$PWD/scripts&quot; \
+LABBUILDER_LIBS_DIR=&quot;$PWD/libs&quot; \
+python3 webui/run-local.py
+</code></pre>
+<p>Faça um teste rápido:</p>
+<pre><code class="language-bash">curl -s &quot;http://localhost:8677/api?action=components&quot; | jq '.count'
+curl -s &quot;http://localhost:8677/api?action=base&quot; | jq '.sections | keys'
+</code></pre>
+<h3 id="2b-deploy-on-apache-production-on-the-automation-vm">2b. Implantar no Apache (produção, na VM de automação)</h3>
+<p>O aplicativo é uma página estática mais um endpoint CGI (<code>mod_cgi</code>).</p>
+<pre><code class="language-bash"># 1. Copy the app somewhere Apache can serve it
+sudo cp -r webui /srv/www/lab-builder
+
+# 2. Create a writable output dir for saved labs (owned by the Apache user)
+sudo mkdir -p /srv/www/lab-builder/labs
+sudo chown wwwrun /srv/www/lab-builder/labs      # 'apache' on RHEL family
+
+# 3. Drop in the vhost config
+sudo cp webui/apache/lab-builder.conf /etc/apache2/vhosts.d/    # SLES/openSUSE
+#   RHEL family:  sudo cp webui/apache/lab-builder.conf /etc/httpd/conf.d/
+
+# 4. Make sure CGI and expiry headers are enabled
+#   SLES/openSUSE: add 'cgid' and 'expires' to APACHE_MODULES in /etc/sysconfig/apache2, e.g.
+#     sudo sed -i 's/^APACHE_MODULES=&quot;\(.*\)&quot;/APACHE_MODULES=&quot;\1 cgid expires&quot;/' /etc/sysconfig/apache2
+#   RHEL family:   mod_cgid and mod_expires are on by default
+sudo systemctl restart apache2                    # 'httpd' on RHEL family
+</code></pre>
+<p>Depois, acesse:</p>
+<pre><code>http://&lt;automation-vm&gt;/lab-builder/
+</code></pre>
+<p>O <code>apache/lab-builder.conf</code> define <code>LABBUILDER_OUTPUT_DIR=/srv/www/lab-builder/labs</code>
+e deixa scripts e bibliotecas na detecção automática. Remova o comentário das linhas <code>SetEnv</code> dele para
+substituir esses valores.</p>
+<p>O CGI roda como o usuário do Apache. Ele apenas <strong>lê</strong> esquemas e <strong>grava</strong> o JSON do laboratório
+no diretório de saída: nunca monta laboratórios nem executa nada privilegiado.</p>
+<h3 id="2c-deploy-as-a-standalone-service-no-apache">2c. Implantar como serviço independente (sem Apache)</h3>
+<p>O <code>install_automation_node_scripts.sh</code> pode implantar tudo isso para você:
+veja <a href="#1-install-the-automation-node-scripts--libraries">1. Instalar os scripts e as bibliotecas do nó de automação</a>
+acima e defina <code>_webui_mode</code>:</p>
+<pre><code class="language-bash">_webui_mode=service _webui_port=8677 ./install_automation_node_scripts.sh
+</code></pre>
+<p>Isso executa o próprio <code>run-local.py</code> (sem Apache nem mod_cgi) como um
+processo persistente em segundo plano, associado a <code>0.0.0.0:${_webui_port}</code> (o padrão é
+<code>8677</code>). A forma de iniciá-lo e pará-lo <strong>não depende do systemd</strong>: o instalador
+verifica se existe <code>/run/systemd/system</code>, o sinal padrão de que um sistema está
+de fato rodando sob o systemd, e não apenas de que existe um binário <code>systemctl</code>, e então:</p>
+<ul>
+<li><strong>com systemd</strong>: instala e habilita o <code>lab-builder.service</code>
+  (<code>Type=simple</code>, <code>Restart=always</code>), gerenciado da forma habitual:
+  <pre><code class="language-bash">systemctl {start|stop|restart|status} lab-builder
+</code></pre></li>
+<li><strong>sem systemd</strong>: recorre a um pequeno script de controle independente do sistema de init,
+  que faz o mesmo trabalho com um simples arquivo de PID, sem arquivo de unidade e sem
+  gerenciador de serviços:
+  <pre><code class="language-bash">lab-builder-ctl {start|stop|restart|status}
+</code></pre>
+  Em um alvo assim, acrescente <code>lab-builder-ctl start</code> ao mecanismo que
+  esse sistema realmente usa para executar coisas na inicialização (não existe uma única
+  detecção com gancho que cubra todo init sem systemd, de modo que isso apenas
+  o inicia na sessão atual).</li>
+</ul>
+<p>De qualquer forma, acesse <code>http://&lt;automation-vm&gt;:&lt;port&gt;/</code>: neste modo não há
+prefixo de caminho <code>/lab-builder/</code> (esse prefixo vem da configuração do vhost
+do Apache, que não participa aqui).</p>
+<p>Use <code>_webui_mode=off</code> para não implantar a interface web.</p>
+<hr />
+<h2 id="configuration">Configuração</h2>
+<p>Tudo é opcional; variáveis de ambiente (definidas no shell para o <code>run-local.py</code> ou por meio de <code>SetEnv</code> na
+configuração do Apache):</p>
+<table>
+<thead>
+<tr>
+<th>variável</th>
+<th>significado</th>
+<th>padrão</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LABBUILDER_SCRIPTS_DIR</code></td>
+<td>diretório com <code>install_*</code> + <code>lab_schema</code></td>
+<td><code>/usr/local/bin</code>, senão <code>&lt;repo&gt;/scripts</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_LIBS_DIR</code></td>
+<td>diretório com o pacote Python <code>libs</code></td>
+<td><code>/usr/local/lib/lab_creation</code>, senão <code>&lt;repo&gt;/libs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>onde os laboratórios gerados são gravados</td>
+<td><code>~/.lab-builder/labs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_EXAMPLES_DIR</code></td>
+<td>diretório com os laboratórios de exemplo oferecidos como ponto de partida</td>
+<td><code>/usr/share/lab_creation/examples</code>, senão <code>&lt;repo&gt;/examples</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="using-it--build-a-lab">Como usar: montar um laboratório</h2>
+<ol>
+<li><strong>Common settings</strong>: dê um duplo clique nele e preencha os padrões que toda VM usa (imagem, RAM, disco,
+   CPU, rede).</li>
+<li><strong>Clusters Kubernetes e VMs</strong>: arraste um cluster Kubernetes para o canvas e depois arraste VMs para dentro dele.
+   Uma VM solta fora de um cluster Kubernetes é uma VM independente. Dê um duplo clique em um bloco para definir seu nome e suas configurações.
+   O formulário de uma VM oferece somente as configurações que se aplicam a ela: as configurações de nó Kubernetes
+   (<code>KUBERNETES_NODE_TYPE</code>, <code>harvester_role</code>) aparecem quando a VM está em um cluster Kubernetes,
+   e um valor definido antes de ela sair de um cluster é mantido, não descartado.</li>
+<li><strong>Complementos</strong>: arraste um complemento para o lugar onde ele se instala:
+   <ul>
+   <li>um complemento somente com a camada kubernetes vai em um cluster Kubernetes (solto sobre uma de suas VMs, vai para
+     esse cluster Kubernetes);</li>
+   <li>um complemento somente com as camadas standalone-container e/ou os-native vai em uma VM;</li>
+   <li>Infrastructure (pxe) vale para todo o laboratório e vai somente em Common settings;</li>
+   <li>qualquer complemento pode ir em <strong>Common settings</strong>: isso define as configurações dele sem anexá-lo
+     a lugar nenhum.</li>
+   </ul>
+   Um lugar onde um bloco não pode ficar não é destacado enquanto você arrasta, e um clique para adicionar ali explica o motivo.</li>
+<li><strong>Comece de um exemplo ou execute-o</strong>: <strong>Examples…</strong> lista os laboratórios de exemplo que esta
+   instalação oferece, com o que cada um contém (VMs, clusters Kubernetes, complementos): os que ela traz em
+   <code>/usr/share/lab_creation/examples</code> e os do próprio operador, em <code>EXAMPLE_LABS_DIR</code>
+   (<code>/etc/lab_creation/examples</code> por padrão), estes marcados como "your own". <em>Open</em> monta o
+   canvas a partir de um, exatamente como abrir um arquivo. <em>Launch</em>, oferecido depois que você faz login, o cria no
+   nó de automação como está: nada é salvo no servidor, porque o <code>setup_lab.py --example</code> grava
+   a definição em um arquivo temporário para aquela execução e o remove depois. A versão estática do GitHub Pages traz
+   os mesmos exemplos, apenas com Open.</li>
+<li><strong>Abrir ou editar o lab.json</strong>: <strong>Open…</strong> carrega uma definição de laboratório <code>.json</code> ou <code>.yaml</code>
+   do seu computador, e a visualização JSON pode ser editada diretamente. Em ambos os casos o canvas é reconstruído a partir
+   da definição: as VMs entram no cluster Kubernetes que o seu <code>kcluster</code> nomeia, cada entrada de <code>addons</code>
+   (inclusive as substituições por VM) vira um bloco de complemento, e as chaves que o canvas não modela são mantidas sem alteração.</li>
+<li><strong>Corrija o que estiver listado</strong>: o painel lab.json lista erros e avisos conforme você monta o laboratório. Enquanto houver
+   erros, <strong>Download</strong> e <strong>Save to server</strong> ficam desabilitados. Erros:
+   <ul>
+   <li>um cluster Kubernetes sem VM, ou uma VM em um cluster Kubernetes que o laboratório não define;</li>
+   <li>uma configuração comum obrigatória sem valor enquanto alguma VM não tem valor próprio;</li>
+   <li>uma VM sem <code>myip</code> em um backend libvirt ou harvester, ou duas VMs com o mesmo IP ou MAC;</li>
+   <li>um cluster Kubernetes ou complemento sem uma configuração obrigatória;</li>
+   <li>um complemento anexado onde as suas camadas não permitem, ou um que este lab-builder não tem;</li>
+   <li>texto de lab.json que não pode ser interpretado.</li>
+   </ul>
+   Aviso: um complemento tem configurações, mas nenhuma VM nem cluster Kubernetes o lista.</li>
+<li><strong>Validate</strong>: executa, no servidor, a mesma verificação prévia que o <code>setup_lab.py</code> executa: erros
+   estruturais e cada valor conferido com o esquema que o declara (um <code>myip</code> que não é um endereço IP, um
+   <code>VM_MEM</code> abaixo do mínimo, um valor fora da lista declarada de um campo). As verificações de host ficam desligadas, de modo que a
+   acessibilidade de um nó e a imagem de origem no host KVM não são verificadas aqui. Os arquivos de credenciais nunca são lidos
+   por ela: uma <code>cloud_account</code> é apenas procurada, e o seu tipo é tirado do nome de arquivo
+   <code>&lt;type&gt;-&lt;account&gt;</code>, e o mesmo vale para o tipo de uma credencial de serviço. Uma credencial de que o laboratório
+   precisa e que o armazenamento não tem (um espaço reservado <code>"??&lt;field&gt;"</code>, ou um campo de credencial obrigatório deixado
+   sem definir) é informada como <code>[NEED-CREDENTIAL] &lt;kind&gt;</code>, com um botão <em>Add &lt;kind&gt;</em> sob
+   o relatório que abre Credentials com esse tipo escolhido.<br>
+   Quando o laboratório usa uma <code>cloud_account</code> e você pode fazer login (HTTPS, um login configurado), o Validate executa a verificação
+   prévia completa como root, por meio do <code>lab-builder-helper</code>, com as credenciais lidas: verificações de host ligadas e
+   credenciais criptografadas descriptografadas. Se elas estiverem criptografadas, ele pede a passphrase, que é usada somente para essa
+   validação e nunca é salva nem registrada em log. Uma passphrase errada é pedida de novo após 3 segundos de espera; a terceira
+   errada encerra a validação com uma falha. Cancelar o login volta à verificação acima.</li>
+<li>Faça o <strong>Download</strong> dele ou use <strong>Save to server</strong> (grava no diretório de saída). Depois execute-o
+   da forma habitual, <code>setup_lab.py &lt;lab&gt;.json</code>, ou com <strong>Create lab</strong>.</li>
+</ol>
+<h2 id="simplify--the-step-by-step-builder">Simplify: o construtor passo a passo</h2>
+<p>O <strong>Simplify</strong>, no painel Lab, abre uma janela sobre a página e faz algumas perguntas em vez de pedir que você desenhe o laboratório. Ele serve para o laboratório de um formato conhecido: um cluster Kubernetes, um servidor Multi-Linux Manager com clientes, um cluster SUSE Virtualization (Harvester), VMs simples ou um dos laboratórios de exemplo que esta instalação traz. Escolha um, responda, e o servidor monta a definição. O canvas, o catálogo e o painel do laboratório continuam onde estão, por baixo, e <strong>nenhum login é necessário para chegar a qualquer parte disso</strong>: as perguntas e a definição são trabalho da API pública, como os esquemas e o Validate. Um login acrescenta uma coisa, as contas de nuvem do armazenamento de credenciais, por nome, na pergunta "where"; sem ele, este hipervisor é o único backend oferecido.</p>
+<p>O que ele decide e o que ele pergunta:</p>
+<ul>
+<li><strong>Onde construir é sempre perguntado</strong>, porque nada mais o implica: este hipervisor ou uma das contas de nuvem do armazenamento de credenciais.</li>
+<li><strong>Os endereços nunca são perguntados.</strong> A definição não traz nenhum <code>myip</code>, de modo que a execução aloca cada um a partir da sub-rede do próprio laboratório, que é a rede deste nó de automação, lida a partir da sua rota padrão.</li>
+<li><strong>Os tamanhos vêm da documentação de cada produto</strong> (<code>libs/sizing.py</code>), por nó, para o que esse nó vai executar: um servidor RKE2, um agente K3s, um nó Rancher, um servidor Multi-Linux Manager com seus volumes, um nó Harvester.</li>
+<li><strong>O nome vira a zona DNS do próprio laboratório</strong>, uma zona por laboratório, que é o que o restante do projeto espera.</li>
+<li><strong>Somente os complementos que não precisam de configuração são oferecidos.</strong> A cada um se pergunta, uma vez e com o resultado em cache, se o seu próprio <code>--validate</code> aceita um laboratório que não o configura de forma alguma; cerca de metade aceita. Os demais querem uma credencial, um campo obrigatório ou uma escolha que só você pode fazer, e o canvas é onde isso é acrescentado.</li>
+<li><strong>Uma pergunta posterior pode depender de uma anterior.</strong> O fluxo de virtualização monta um cluster SUSE Virtualization (Harvester) de um a três nós e não faz perguntas sobre complementos nem imagens: este projeto não instala complementos em um cluster Harvester, e seus nós executam o instalador do próprio Harvester ou iniciam uma AMI. A pergunta sobre onde construir oferece, pelo nome, cada hipervisor KVM que o status dos hipervisores informa, e as contas AWS. Em um hipervisor todos os nós são criados nele, e duas perguntas se seguem: como os nós são instalados (netboot, o padrão, ou a ISO do release) e de onde vêm os arquivos do release (vazio para os releases da comunidade do Harvester, ou o local dos arquivos do SUSE Virtualization baixados do SCC, como uma URL http(s) ou <code>file://</code> ou um caminho). Em uma conta AWS ele pergunta, em vez disso, pela AMI do Harvester, e os nós rodam com virtualização aninhada. O token de ingresso do cluster e a senha dos seus nós (<code>harvester_password</code>, para o usuário <code>rancher</code>) são gerados, e a senha é mostrada no resumo.</li>
+<li><strong>As distribuições Kubernetes são as do próprio formato do laboratório.</strong> Elas vêm do enum <code>clu_type</code> (<code>libs/lab_schema_base.py</code>), então RKE2, K3s e o Kubernetes upstream são todos oferecidos, e uma distribuição acrescentada ao esquema aparece aqui sem nenhuma mudança no construtor. O upstream instala uma versão minor nomeada em vez de um canal, e o laboratório é montado com uma.</li>
+<li><strong>Um laboratório Kubernetes é perguntado quantos clusters e quantos nós cada um</strong>, três por padrão, e nunca quantos servidores e agentes: os papéis decorrem da quantidade. Um nó é um servidor, dois são um servidor e um agente (dois servidores não mantêm o quórum quando um é perdido), três são servidores, e os nós além de três são agentes. Os complementos escolhidos vão no primeiro cluster.</li>
+<li><strong>O servidor de um laboratório Multi-Linux inicia o sistema que o seu complemento prefere</strong>, lido da capacidade <code>server_images</code> do próprio complemento: SL Micro 6.2 ou 6.1, senão SLES 16 ou 15 SP7, para o SUSE Multi-Linux Manager, que ele instala com <code>mgradm</code> e podman nesse nó (<code>smlm_deployment: "podman"</code>); openSUSE Leap 16, senão 15.6, para o Uyuni. A imagem mais recente informada desse sistema é a escolhida, e a pergunta sobre a imagem só é feita quando a instalação não informa nenhuma delas.</li>
+<li><strong>Os clientes de um laboratório Multi-Linux iniciam as imagens que esta instalação informa</strong>, escolhidas ao acaso mas iguais para o mesmo nome de laboratório, com ao menos um sistema SUSE entre elas. Ele pergunta quantos registrar, nunca uma chave de ativação: o servidor cria uma chave por sistema operacional de cliente, e os primeiros clientes pedidos se registram com a chave do seu próprio sistema. O <code>libs/os_channels.py</code> guarda apenas o canal base de cada sistema, da árvore de produtos da SUSE para o SUSE Multi-Linux Manager e do <code>spacewalk-common-channels.ini</code> do Uyuni; a chave lê os seus canais filhos, entre eles as ferramentas de cliente, do servidor quando é criada. O SUSE Multi-Linux Manager sincroniza os canais base a partir do SCC, e o Uyuni os cria com <code>uyuni_common_channels</code>, de modo que um cliente SUSE Linux Enterprise só é oferecido com o SUSE Multi-Linux Manager. Uma imagem de um sistema que o servidor escolhido não consegue registrar não é oferecida a um cliente.</li>
+<li><strong>Um laboratório de exemplo é usado como está escrito.</strong> O fluxo de exemplo pergunta qual exemplo e como chamar o arquivo, nada mais: onde ele é construído, o tamanho dos seus nós e o que ele instala são as respostas do próprio exemplo. Ele é copiado, de modo que alterá-lo no canvas nunca altera o exemplo.</li>
+<li><strong>O total do laboratório é mostrado conforme você responde.</strong> Ao lado das perguntas, "Your lab so far" termina com o número de VMs e o total de vCPU, RAM e disco delas, que o servidor calcula a cada resposta montando o laboratório que essas respostas descrevem (as perguntas sem resposta assumem seus padrões) e somando os tamanhos dos seus nós, as mesmas somas que o <code>setup_lab.py</code> informa.</li>
+<li><strong>O que falta à instalação é dito onde importa.</strong> Um servidor SUSE Multi-Linux Manager precisa de uma credencial de registro do tipo <code>scc</code>; quando esse servidor é escolhido e o armazenamento não tem nenhuma, as perguntas seguintes avisam, com um link que abre Credentials em uma nova aba, em vez de montar um laboratório que falha na própria verificação prévia. O Uyuni não precisa de nenhuma.</li>
+</ul>
+<p>Ele termina com o laboratório resumido e quatro finais: <strong>Download</strong>, que salva a definição como um arquivo e não exige login; <strong>Save to server</strong>, que a mantém entre os laboratórios salvos; <strong>Open in the canvas</strong>, que a carrega exatamente como um exemplo ou um arquivo aberto o faria, de modo que todos os campos ainda podem ser alterados; e <strong>Create lab</strong>, que coloca o laboratório no canvas, executa ali o seu Validate (com as credenciais, por meio do login, para um laboratório com uma conta de nuvem) e para com o relatório quando o laboratório é recusado; um laboratório que ele aceita segue para o Create lab do próprio canvas, com o mesmo salvamento e o mesmo job a acompanhar. O Create lab do canvas valida da mesma forma antes, e uma credencial que o armazenamento não tem abre Credentials naquele tipo.</p>
+<p>As perguntas e a definição que elas montam vivem em <code>webui/lib/wizard.py</code>, no servidor e não no navegador, por dois motivos: um laboratório gerado é verificado pela mesma verificação prévia pela qual passa um escrito à mão, e o <code>tests/checks/151_wizard.sh</code> percorre cada resposta de cada fluxo, monta cada laboratório e o valida, de modo que uma pergunta cuja resposta produz um laboratório inválido falha ali e não diante de você.</p>
+
+<h2 id="links-and-embedding">Links e incorporação</h2>
+<p>Outra página (por exemplo, o Rodeo Builder do rodeo-cli) pode abrir o lab-builder
+com um laboratório já iniciado:</p>
+<ul>
+<li><code>?addons=rancher,longhorn</code> coloca esses complementos no canvas (o prefixo <code>install_</code>
+  é opcional). Os nomes que nenhum complemento reconhece são informados e ignorados.</li>
+<li><code>?lab=&lt;base64url&gt;</code> abre essa definição de laboratório (JSON, codificado em base64url).</li>
+<li><code>?credentials=&lt;type&gt;</code> abre Credentials com esse tipo de credencial (<code>scc</code>, <code>aws</code>, …) já escolhido no formulário. O construtor passo a passo aponta para ele, em uma nova aba, quando o laboratório precisa de uma credencial que o armazenamento não tem.</li>
+</ul>
+<p><code>?embed=1&amp;origin=&lt;origin&gt;</code> é para uma página que mostra o lab-builder em um iframe;
+<code>&lt;origin&gt;</code> é a origem dessa página (esquema, host e porta, por exemplo
+<code>http://localhost:8000</code>). O lab-builder então:</p>
+<ul>
+<li>mostra <strong>Send this lab to &lt;host&gt;</strong>. Na primeira vez para cada origem ele pede
+  confirmação; depois envia <code>{type: "labinabox:lab", lab}</code> à página pai,
+  somente a essa origem. Todo campo de senha do laboratório é enviado como o espaço reservado
+  <code>"??&lt;field name&gt;"</code> (por exemplo, <code>"harvester_token": "??harvester_token"</code>), nunca com o seu
+  valor; <strong>Download</strong> continua entregando o laboratório completo.</li>
+<li>abre um laboratório que a página pai envia como <code>{type: "labinabox:load", lab}</code>, somente dessa
+  origem.</li>
+<li>oculta Save to server, Saved labs, Credentials e Create lab.</li>
+</ul>
+<p>Sem um frame, ou com uma origem que não seja um simples <code>http(s)://host[:port]</code>,
+<code>embed</code> é ignorado.</p>
+<h2 id="login-credentials-and-create-lab">Login, credenciais e Create lab</h2>
+<p><strong>O que o laboratório gerou é mostrado a quem o criou.</strong> Quando um job do Create lab termina, a sua janela lista as senhas e chaves que os complementos do laboratório geraram porque o laboratório as deixou sem definir (uma senha de administrador, uma chave de API), lidas pelo <code>lab-builder-helper</code> em <code>/var/lib/lab_creation/secrets/running_labs/&lt;lab&gt;.yaml</code>. O job registra a identidade logada que o iniciou, e o helper responde somente a essa identidade; o log do job e a sua página pública de status listam apenas o que foi gerado, sem os valores. O arquivo some quando o <code>destroy_lab.py</code> remove o laboratório.</p>
+<p><strong>O Create lab pede uma passphrase de credencial somente quando ela é necessária.</strong> A lista de credenciais informa a criptografia de cada arquivo, do arquivo inteiro e por campo, de modo que a janela verifica se algo que este laboratório nomeia está criptografado: se nada estiver, o campo nem é exibido; se algo estiver, ele é obrigatório e diz a qual credencial se destina. Onde essa lista não pode ser lida, o campo é oferecido mesmo assim, já que não perguntar é a única resposta que não pode ser corrigida depois.</p>
+<p><strong>Save to server</strong>, <strong>Saved labs…</strong>, <strong>Credentials</strong> e <strong>Create lab</strong>
+exigem um login e HTTPS. Em HTTP simples ficam desabilitados e dizem "You must connect via HTTPS to use this UI";
+na versão estática do GitHub Pages ficam ocultos, e Credentials fica desabilitado.</p>
+<ul>
+<li><strong>Logins</strong>: no nó de automação, <code>lab-builder-passwd &lt;user&gt;</code> define a senha de um usuário
+  (<code>--delete &lt;user&gt;</code>, <code>--list</code>). Os usuários ficam em <code>/etc/lab-builder/htpasswd</code>, que começa
+  vazio, de modo que essas ações permanecem bloqueadas até você adicionar um. O navegador pede o login na primeira vez que você usa uma
+  delas.</li>
+<li><strong>O que um login permite</strong>: credenciais e Create lab são executados como root por meio de
+  <code>/usr/local/sbin/lab-builder-helper</code>, que o servidor web pode executar via sudo, e nada mais. Um
+  login pode, portanto, criar laboratórios e gerenciar credenciais no nó de automação: dê um somente a
+  administradores.</li>
+<li><strong>Single sign-on</strong>: a própria interface nunca autentica ninguém. Quem o faz é o Apache, que define
+  <code>REMOTE_USER</code>, repassado pelo CGI; assim, qualquer módulo do Apache que o defina funciona, e o OpenID Connect
+  (SUSE ID, Keycloak, Entra ID, Okta, …) ou o SAML é uma mudança de configuração e não de código.
+  O <code>/etc/lab-builder/lab-builder-sso.conf.example</code> traz um bloco <code>mod_auth_openidc</code> comentado
+  e um <code>mod_auth_mellon</code> comentado; o instalador o entrega e não ativa nada, então preencha
+  os valores do seu provedor e instale um deles no lugar do bloco de autenticação Basic. Mantenha o segredo do cliente em um
+  include somente do root, já que a configuração do Apache é legível por todos na maioria das distribuições.</li>
+<li><strong>Quem é autorizado, em oposição a quem pode fazer login</strong>: estar autenticado não é estar autorizado. Um
+  provedor de identidade autentica o seu diretório inteiro, então a concessão é feita em
+  <code>/etc/lab-builder/authorized</code>: uma identidade por linha, <code>#</code> para comentários, <code>*</code> para
+  qualquer identidade autenticada. Crie-o como root; o <code>/etc/lab-builder</code> já tem leitura de grupo para o
+  servidor web, de modo que o padrão <code>0644</code> basta e nada mais precisa mudar. A identidade deve ser
+  o que o seu módulo coloca em <code>REMOTE_USER</code> (para OIDC, a
+  claim nomeada por <code>OIDCRemoteUserClaim</code>; para SAML, o atributo nomeado por <code>MellonUser</code>). Com
+  o arquivo ausente, uma conta local do <code>lab-builder-passwd</code> é permitida e nenhuma outra é, de modo que uma instalação
+  existente não muda, e configurar um provedor sem escrever a lista de permissões recusa toda identidade do diretório
+  em vez de admitir todas. Uma identidade autenticada que não é permitida recebe 403 nomeando o arquivo, e
+  nenhum trabalho privilegiado é executado.</li>
+<li><strong>Quem fez o quê</strong>: toda tentativa de uma dessas ações é gravada no syslog
+  (<code>LOG_AUTH</code>, tag <code>lab-builder</code>) com o usuário, a ação e o resultado, inclusive as
+  recusas e as falhas. O helper roda como root e só consegue ver que o servidor web o chamou, de modo que esse é
+  o único registro de qual identidade o pediu.</li>
+<li><strong>Credentials</strong>: lista as contas de nuvem (<code>cloud_account</code>) e as credenciais de serviço (SCC, SUSE
+  Application Collection, …) guardadas no nó de automação, nunca os seus valores. <em>Add a credential</em> grava
+  <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>, criptografado com uma passphrase, a menos que você desmarque a opção. Os
+  serviços listados são os tipos de credencial que os complementos instalados declaram; <em>Other</em> aceita um que nenhum declara, com
+  o tipo e cada campo (<code>&lt;kind&gt;_&lt;field&gt;</code>) nomeados no formulário e todo valor digitado ocultado.
+  <em>Encrypt…</em> grava uma cópia <code>.encrypted.yaml</code> de um arquivo com segredos em texto simples e mantém o original
+  até você excluí-lo. <em>Delete</em> remove um arquivo.</li>
+<li><strong>Parar ou iniciar um laboratório</strong>: cada linha de <strong>Saved labs…</strong> traz <em>Status</em>,
+  <em>Start</em> e <em>Stop</em>, e um exemplo traz <em>Status</em> e <em>Stop</em> (o seu início é
+  <em>Launch</em>). Eles executam o <code>vm_power.py</code> como root e imprimem uma linha por VM sob a linha, com o que
+  os backends do laboratório dizem que parar faz com a fatura: no Hetzner Cloud, por exemplo, nada, já que um servidor
+  é cobrado até ser excluído. Parar não é destruir: as VMs e seus discos permanecem, e iniciar registra
+  o DNS do laboratório de novo, porque um provedor devolve outro endereço público. Um laboratório inteiro leva minutos, e o
+  botão avisa isso enquanto executa.</li>
+<li><strong>Create lab</strong>: mostra o que o laboratório cria, salva-o no servidor e depois executa o <code>setup_lab.py</code>
+  como root em segundo plano, mostrando o seu log conforme ele roda. Um exemplo iniciado em <strong>Examples…</strong> passa
+  por esta mesma janela, sem o salvamento: o servidor o monta pelo nome. <em>Keep VMs that already exist</em> (<code>--keep</code>) vem
+  marcada por padrão; desmarcada, as VMs existentes do laboratório são destruídas e criadas de novo. Um laboratório cujas credenciais estão
+  criptografadas recebe a passphrase na janela: ela é entregue ao ambiente daquela única execução
+  (<code>LAB_CREDENTIALS_PASSPHRASE</code>) e a mais nenhum lugar, nem ao registro do job, nem ao seu log, nem de volta ao
+  navegador. Deixe-a vazia para um laboratório sem credenciais criptografadas. A mesma variável permite que qualquer execução sem terminal
+  (uma execução agendada, um pipeline) as descriptografe; uma nova passphrase continua sendo definida somente de forma interativa.</li>
+</ul>
+<h2 id="http-api">API HTTP</h2>
+<p>JSON de mesma origem. Sob o Apache, a base é <code>/lab-builder/api</code> (aberta) e <code>/lab-builder/admin</code>
+(login, HTTPS); sob o <code>run-local</code> são <code>/api</code> e <code>/admin</code>.</p>
+<table>
+<thead>
+<tr>
+<th>método</th>
+<th>caminho</th>
+<th>finalidade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>api?action=components</code></td>
+<td>tudo o que um laboratório pode usar: <code>name</code>, <code>kind</code> (<code>addon</code>, <code>infrastructure</code> ou <code>kcluster</code>), <code>targets</code>, título e descrição de cada item; <code>count</code> é o número de itens</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=schema&amp;name=install_longhorn</code></td>
+<td>o esquema de um complemento</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=base</code></td>
+<td>esquema base da definição de laboratório (common/nodes/kclusters)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=validate</code></td>
+<td><code>{ "config": {…} }</code> → valida por meio de <code>libs/primary</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=wizard</code>, <code>api?action=wizard-steps&amp;name=WORKFLOW</code></td>
+<td>Simplify: os fluxos que ele oferece e as perguntas de um fluxo, com os totais (<code>vms</code>, <code>vcpu</code>, <code>ram_mib</code>, <code>disk_gib</code>) do laboratório que as respostas até agora descrevem. Sem login; com um, por HTTPS, a pergunta "where" traz também os nomes de conta do armazenamento de credenciais.</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=wizard-build</code></td>
+<td><code>{ "workflow": "…", "answers": {…} }</code> → a definição de laboratório que essas respostas descrevem</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=auth</code></td>
+<td>se existe um login</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=save</code></td>
+<td><code>{ "filename": "mylab", "config": {…} }</code> → grava o arquivo</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=labs</code></td>
+<td>os laboratórios salvos</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=lab&amp;name=mylab.json</code></td>
+<td>um laboratório salvo</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=credentials</code></td>
+<td>arquivos de credenciais (nomes e tipos, nunca valores)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-add</code></td>
+<td>grava um arquivo de credenciais</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-encrypt</code></td>
+<td>grava uma cópia criptografada de um arquivo de credenciais</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-delete</code></td>
+<td>exclui um arquivo de credenciais</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=create</code></td>
+<td><code>{ "filename": "mylab.json", "keep": true }</code> ou <code>{ "example": "k3s-rancher.json.template" }</code>
+    para um laboratório de exemplo, com um <code>"cloud_account"</code> opcional → executa o <code>setup_lab.py</code> como um job</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=power</code></td>
+<td><code>{ "filename": "mylab.json", "action": "stop" }</code> ou <code>"example"</code> no lugar de
+    <code>"filename"</code> → executa o <code>vm_power.py</code> e responde <code>{ "result": { vm: state }, "note": … }</code>.
+    <code>"action"</code> é <code>status</code>, <code>start</code> ou <code>stop</code>; <code>"note"</code> é o que
+    os backends dizem que parar faz com a fatura</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=validate-credentials</code></td>
+<td><code>{ "config": {…}, "passphrase": "…" }</code> → valida com as credenciais da conta de nuvem do laboratório, por meio do <code>lab-builder-helper</code>. Um laboratório válido com nós de nuvem é respondido também com a sua estimativa de custo: as linhas do relatório no fim de <code>"output"</code>, mostradas sob o resultado da validação, e a própria estimativa em <code>"cost"</code> (veja <a href="how-it-works.html#what-a-lab-costs">Quanto custa um laboratório em uma nuvem</a>). O <code>api?action=validate</code> público nunca estima um custo, já que não lê nenhuma credencial</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=job&amp;id=JOB</code></td>
+<td>o estado, o código de saída e o log de um job</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=jobs</code></td>
+<td>todos os jobs</td>
+</tr>
+</tbody>
+</table>
+<h2 id="scope">Escopo</h2>
+<p>Monta um <strong><code>lab.json</code> completo</strong>: topologia base (<code>common</code>/<code>nodes</code>/<code>kclusters</code>)
+mais cada seção de configuração de complemento. O Create lab executa um laboratório salvo com o <code>setup_lab.py</code>.</p>
+<h2 id="troubleshooting">Solução de problemas</h2>
+<table>
+<thead>
+<tr>
+<th>Sintoma</th>
+<th>Causa / correção</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>action=base</code> retorna HTTP 500 (<code>AttributeError: base_lab_schema</code>)</td>
+<td>O <code>/usr/local/bin/lab_schema</code> instalado é mais antigo que o <code>--base</code>. Execute de novo o <code>install_automation_node_scripts.sh</code> ou aponte para a cópia do repositório com <code>LABBUILDER_SCRIPTS_DIR=$PWD/scripts</code>.</td>
+</tr>
+<tr>
+<td><code>setup_lab.py --schema</code> falha com <code>lab_schema: command not found</code></td>
+<td>O <code>lab_schema</code> não está no <code>PATH</code>. Ele fica em <code>/usr/local/bin</code> depois da instalação; no repositório, execute-o a partir de <code>scripts/</code> ou adicione esse diretório ao <code>PATH</code>.</td>
+</tr>
+<tr>
+<td><code>ImportError: cannot import name 'ThreadingHTTPServer'</code></td>
+<td>Python antigo. O <code>run-local.py</code> já traz uma camada de compatibilidade com o 3.6; confirme que você está executando o arquivo atual.</td>
+</tr>
+<tr>
+<td>O Apache serve a página, mas <code>/lab-builder/api</code> dá 404/500</td>
+<td>O CGI não está habilitado ou o <code>cgi-bin/labbuilder.py</code> não é executável. Habilite o <code>cgid</code> (veja a configuração 2b) e execute <code>chmod +x webui/cgi-bin/labbuilder.py</code>.</td>
+</tr>
+<tr>
+<td>A página aparece sem estilo, ou diferente do construtor estático hospedado, depois de uma atualização</td>
+<td>O navegador ainda usa um <code>style.css</code> ou <code>app.js</code> em cache de antes da atualização, que não
+corresponde à nova marcação. Recarregue ignorando o cache (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). O
+<code>apache/lab-builder.conf</code> fornecido evita isso fazendo os navegadores revalidarem esses arquivos, o que exige o
+<code>mod_expires</code> (configuração 4).</td>
+</tr>
+<tr>
+<td><code>Save</code> falha com um erro de permissões</td>
+<td>O diretório de saída não é gravável pelo usuário do Apache. Use <code>chown</code> nele (configuração 2b).</td>
+</tr>
+<tr>
+<td>A contagem de componentes é <code>!</code> no cabeçalho</td>
+<td>A chamada à API falhou: verifique o console do navegador e o log do servidor; em geral é um diretório de scripts/bibliotecas errado.</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>

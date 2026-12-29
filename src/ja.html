@@ -116,7 +116,7 @@
 <table>
 <thead>
 <tr>
-<th>Backend</th>
+<th>バックエンド</th>
 <th>VM の実行場所</th>
 </tr>
 </thead>
@@ -326,19 +326,21 @@
 <p>KVM ハイパーバイザーでは、プロダクト名はそのプロダクトのイメージファイルを指します。発行元が無償で公開しているイメージ（openSUSE Leap、Ubuntu、Debian、AlmaLinux、Rocky Linux、CentOS 7、Amazon Linux 2023、Alibaba Cloud Linux 3）は、ラボが最初に必要としたときにハイパーバイザーの <code>ISO_LOC</code> にダウンロードされ、発行元のチェックサムで検証されます。空き容量より大きい場合は拒否されます。ラボが KVM ハイパーバイザー上に何かを作成する前に、これからダウンロードするイメージと、そこに作成するすべての VM のディスクの合計を空き容量と比較します。再作成されるこのラボ自身の VM が占めている容量は空きとして数えます。収まらないラボは、その数値を示してそこで停止します。アカウントが必要なイメージ（SLES、SL Micro、RHEL）は、<code>ISO_LOC</code> 内でプロダクトの命名パターンに一致する最新のファイルが使われます。該当するファイルがない場合、実行は停止し、配置すべきファイル名を示します。Amazon Linux 2023 と Alibaba Cloud Linux 3 のイメージファイルはリリースごとに名前が変わるため、ラボの作成時に自動化ノードが発行元のダウンロードページを読み取り、そこに掲載されている最新のイメージをダウンロードします。そのページに到達できない場合は、<code>ISO_LOC</code> に既にある、パターンに一致する最新のファイルを使用します。発行元が同じファイル名でイメージを差し替えた場合、次にそれを必要とするラボが、<code>ISO_LOC</code> にあるコピーの代わりに新しいイメージをダウンロードします。</p>
 <p>プロダクト名がどのファイル、ダウンロード先、クラウドイメージを指すかは設定であり、ラボ定義の一部ではありません。同梱のカタログは <code>/usr/share/lab_creation/images.json</code> です。独自のファイル <code>/etc/lab_creation/images.yaml</code> でプロダクトを追加し、指定したターゲットでのプロダクトの内容を置き換えられます。<code>/usr/share/lab_creation/images.yaml.example</code> にすべてのキーの説明があります。</p>
 <p>カタログは、各プロダクトを各ターゲットにどうデプロイするかも定めます。SL Micro の KVM イメージは Ignition で構成され、CentOS 7 は BIOS で起動し、Debian や Ubuntu のゲストは systemd-networkd を使い、クラウドのイメージはすべて cloud-init で構成されます。<code>config_method</code>、<code>VM_BOOT</code>、<code>VM_MACHINE</code>、<code>network_renderer</code> のいずれも設定していないラボには、デプロイ先のターゲットに対するプロダクトの値が使われます。値を設定したラボではその値が保持され、プロダクトがそのターゲットでサポートしていない値の場合は拒否されます。</p>
-<p><code>lab_image_catalogue.py</code> はカタログを扱うコマンドです。<code>list</code> は各プロダクトと、それが定義されているターゲットを表示します。<code>discover --cloud-account 名前</code> はそのアカウントのプロバイダーに提供イメージを問い合わせ、カタログにそのプロバイダー用のイメージがないプロダクトごとに、それらしいイメージを表示します。<code>--write</code> を付けると最初の一致が利用者のファイルの隣のファイルに保存されますが、利用者自身のファイルが常に優先されます。<code>probe ホスト イメージ</code> は KVM ホスト上のイメージファイルの中身を調べ、必要なデプロイ設定を表示します。プロダクトのイメージがないクラウドにデプロイしたラボは、同じ候補イメージの一覧を示して停止するので、修正は利用者のファイルに 1 行追加するだけです。</p>
+<p><code>lab_image_catalogue.py</code> はカタログを対象に動作します。<code>list</code> は、すべての製品を、その製品が知られているターゲットとともに表示します。<code>discover --cloud-account NAME</code> は、そのアカウントのプロバイダーに提供されているイメージを問い合わせ、カタログにそこでのイメージがない製品ごとに、似ているイメージを表示します。<code>--write</code> を指定すると、最初に一致したものがお客様のファイルの隣にあるファイルに保存され、お客様自身のファイルが常に優先されます。<code>probe HOST IMAGE</code> は、KVM ホスト上のイメージファイルの中身を調べ、必要なデプロイ設定を表示します。製品にイメージがないクラウドにラボをデプロイすると、似たイメージの同じ一覧が表示されて停止するため、修正はお客様のファイルの 1 行で済みます。</p>
 <h3 id="kubernetes-setup">Kubernetes のセットアップ</h3>
-<p>VM が起動すると、<code>setup_lab.py</code> は JSON の <code>kclusters</code> セクションに従って各ノードに Kubernetes をインストールします。RKE2 と K3s の両方に対応しています。クラスターの準備ができると、そのアドオンが順に実行されます。VM レベルのアドオン（クラスターではなく単一ノードに紐づくもの）は、そのノードのプロビジョニング後に実行されます。すべての RKE2 ノードとすべての K3s サーバーノードには <code>KUBECONFIG</code> を設定する <code>/etc/profile.d/rke2.sh</code> または <code>/etc/profile.d/k3s.sh</code> が置かれるため、SSH 経由のコマンドを含め、ノード上のどの root シェルでも <code>kubectl</code> と <code>helm</code> が動作します。Web ホスト名を公開するアドオン（例: <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>）は、そのホスト名を kcluster のノードを指すようにラボの DNS に登録します。ノードを削除すると、そのノードを指すレコードも削除されます。 <code>clu_type: vanilla</code> は kubeadm でアップストリームの Kubernetes を構築します。マイナーバージョンは <code>clu_rel</code>、ネットワークプラグインは <code>clu_cni</code>（既定は flannel、calico、独自のものを使う場合は none）で指定します。 <code>clu_ingress</code> と <code>clu_storage</code> は、クラスターの Ingress コントローラー（<code>nginx</code>、<code>traefik</code>）と既定のストレージクラス（<code>longhorn</code>、<code>local-path</code>）を指定します。未設定ならディストリビューションが備えるもの（RKE2 は nginx、K3s は Traefik と local-path、Harvester は両方）がそのまま使われ、どちらも備えないディストリビューションでは、クラスターのアドオンが必要とした時点で導入されます。別のものを指定すると同梱のコンポーネントを置き換え、<code>none</code> は何も導入しません。</p>
+<p>VM が起動すると、<code>setup_lab.py</code> は JSON の <code>kclusters</code> セクションに従って各ノードに Kubernetes をインストールします。RKE2 と K3s の両方がサポートされており、<code>clu_type: harvester</code> は事前構築済みのイメージからクラウドバックエンド上に Harvester / SUSE Virtualization クラスターを構築します(<a href="#harvester--suse-virtualization">Harvester / SUSE Virtualization</a> を参照してください)。クラスターの準備ができると、そのアドオンが順番に実行されます。VM レベルのアドオン(クラスターではなく単一のノードに関連付けられたもの)は、そのノードのプロビジョニング後に実行されます。すべての RKE2 ノードとすべての K3s サーバーノードには <code>/etc/profile.d/rke2.sh</code> または <code>/etc/profile.d/k3s.sh</code> が配置され、<code>KUBECONFIG</code> を設定するため、<code>kubectl</code> と <code>helm</code> は、SSH コマンドを含め、ノード上のどの root シェルでも動作します。Web ホスト名を公開するアドオン(たとえば <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>)は、kcluster のノードを指す形でラボ DNS にそれを登録します。ノードを破棄すると、そのノードを指すレコードも削除されます。<code>clu_type: vanilla</code> は代わりに kubeadm でアップストリームの Kubernetes を構築し、Kubernetes のマイナーバージョンを <code>clu_rel</code> から、ネットワークプラグインを <code>clu_cni</code> から取得します(デフォルトは flannel で、calico、または独自のものを持ち込むための none も指定できます)。<code>clu_ingress</code> と <code>clu_storage</code> は、クラスターの ingress コントローラー(<code>nginx</code>、<code>traefik</code>)とデフォルトのストレージクラス(<code>longhorn</code>、<code>local-path</code>)を指定します。未設定の場合はディストリビューションが提供するものがそのまま使われます。RKE2 では nginx、K3s では Traefik と local-path、Harvester ではその両方です。何も提供しないディストリビューションでは、クラスター上のアドオンが必要とした時点で 1 つがインストールされます。別のものを指定すると、同梱のコンポーネントが置き換えられ、<code>none</code> では何もインストールされません。</p>
 <h3 id="multi-host-labs">マルチホストラボ</h3>
 <p>ラボは 1 台のハイパーバイザーに限定されません。オートメーション VM の <code>/etc/lab_creation.cfg</code> に <code>KVM_HOSTS</code>（スペース区切り）を設定すると、複数のハイパーバイザーを使えます。</p>
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
-<p>そのうえで、ラボ JSON の各ノードについて次のどちらかを選びます。
-- <strong>明示的に固定する</strong>：そのノードの設定に <code>"location": "hv2.mydemo.lab"</code> を記述する
-- <strong>自動選択に任せる</strong>：<code>location</code> を省略すると、その時点で CPU、RAM、ディスクの空きが十分な設定済みホストに配置されます（SSH でその場で確認）。</p>
+<p>そのうえで、ラボ JSON の各ノードについて次のどちらかを選びます。</p>
+<ul>
+<li><strong>明示的に固定する</strong>：そのノードの設定に <code>"location": "hv2.mydemo.lab"</code> を記述する</li>
+<li><strong>自動選択に任せる</strong>：<code>location</code> を省略すると、その時点で CPU、RAM、ディスクの空きが十分な設定済みホストに配置されます（SSH でその場で確認）。</li>
+</ul>
 <p><code>location</code> を指定しないノードや、ホストが 1 台だけの構成は、この機能が導入される前とまったく同じように動作します。ハイパーバイザーが 1 台のラボでは何も変わりません。</p>
-<p>ノードの <code>location</code>（ラボ全体には <code>common</code> の <code>location</code>）には、<code>central-europe</code> のような独自のラベルも指定できます。<code>/etc/lab_creation/locations.yaml</code> が、各ラベルがそれぞれのターゲットで何を指すかを定めます。1 台以上の KVM ホスト（空きリソースが最も多いものが使われます）と、各クラウドプロバイダーにおけるその場所の名前です。これにより、同じラボをどのターゲットでも同じ場所にデプロイできます。Hetzner、Scaleway、UpCloud、Exoscale ではクラウドアカウントの場所の代わりにラベルの場所が使われます。AWS、Google Cloud、Alibaba Cloud、OVHcloud ではアカウントのネットワークがその場所に属するため、アカウント自身の場所でなければなりません。ラベルにプロバイダー用のエントリがないクラウドノードは、ラボの検証時に拒否されます。ファイルの書式は <code>/usr/share/lab_creation/locations.yaml.example</code> に記載されています。</p>
-<p>プロバイダーの場所は時間とともに変わるため、プロバイダー自身から取得します。location を持つノードを作成するとき、プロバイダーが現在提供している場所を問い合わせます（クラウドアカウントごとに 1 日 1 回まで）。エントリがもう提供されていない場所を指しているラベルは、提供されている場所の一覧を示して実行を停止します。<code>lab_locations.py</code> は同じことを必要なときに行います。<code>list</code> は各ラベルと各ターゲットでの内容を表示し、<code>places --cloud-account 名前</code> はそのアカウントのプロバイダーが現在提供している場所を表示して、別の場所を指すラベルを報告します。Scaleway には場所を一覧する手段がないため、そのエントリは検査されません。</p>
+<p>ノードの <code>location</code>、またはラボ全体の <code>common</code> のものには、<code>central-europe</code> のような独自のラベルも指定できます。<code>/etc/lab_creation/locations.yaml</code> は、各ラベルがすべてのターゲットで何であるかを示します。ターゲットは 1 つ以上の KVM ホスト(空きリソースが最も多いものが使われます)と、各クラウドプロバイダー固有の場所の名前です。これにより、同じラボがどのターゲットでも同じ場所にデプロイされます。Hetzner、Scaleway、UpCloud、Exoscale では、クラウドアカウントの場所の代わりにラベルの場所が使われます。AWS、Google Cloud、Alibaba Cloud、OVHcloud では、アカウントのネットワークがその場所に属しているため、アカウント自身の場所でなければなりません。ラベルにプロバイダー用のエントリがないクラウドノードは、ラボの検証時に拒否されます。<code>/usr/share/lab_creation/locations.yaml.example</code> にこのファイルの説明があります。</p>
+<p>プロバイダーの場所は時間とともに変わるため、プロバイダー自身から読み取られます。場所を指定したノードが作成されるとき、プロバイダーが現在提供している場所が、クラウドアカウントごとに 1 日 1 回までの頻度で問い合わせられ、プロバイダーがもう提供していない場所をエントリが指しているラベルがあると、実行は、提供されている場所の一覧を示して停止します。<code>lab_locations.py</code> は同じことをオンデマンドで行います。<code>list</code> は各ラベルがターゲットごとに何であるかを表示し、<code>places --cloud-account NAME</code> はそのアカウントのプロバイダーが現在提供しているものを表示して、別の場所を指しているラベルをすべて報告します。Scaleway には場所を一覧する手段がないため、そのエントリは確認されません。</p>
 <h3 id="cross-cloud-wireguard-overlay">クラウド間 WireGuard オーバーレイ</h3>
 <p>クラウド上のラボノードは通常、別のクラウドアカウントのプライベートネットワークや自宅の libvirt ラボにネットワーク経由で到達できません。それぞれが独立した VPC やネットワークだからです。ラボ JSON に <code>common.overlay: true</code> を設定すると、このラボの各サイトを実際のサブネット単位でサイト間接続し、ハブアンドスポーク型の WireGuard オーバーレイ（<code>libs/overlay.py</code>）で相互にルーティングします。</p>
 <pre class="mermaid">graph TD
@@ -354,9 +356,8 @@
     NodeB -. &quot;local route&quot; .-&gt; GWB
     NodeA -. &quot;on the hub's own subnet&quot; .-&gt; Hub
 </pre>
-<p>オーバーレイに参加するのは各サイトのゲートウェイだけで、個々のラボノードは参加しません。「サイト」とは自宅の libvirt ラボ、または 1 つのクラウドアカウントです。ゲートウェイは、自宅サイトではそのオートメーション VM（<code>/etc/lab_creation.cfg</code> の <code>mysource</code>）、クラウドアカウントではそこに自動作成または再利用される小さな専用 VM（<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>、クラウド DNS VM と同じ命名規則）です。それ以外のノードは、自サイトのゲートウェイ経由で他の各サイトの実サブネットへの永続的なローカルルートを受け取るだけです。仕組みはこれだけで、ノード単位の WireGuard 参加はありません。存在するが停止しているゲートウェイ VM は拒否されるのではなく再起動され、並列でのノード作成（<code>--parallel</code>）でも 1 台だけ作成されます。</p>
-<p><code>OVERLAY_HUB_ACCOUNT</code>（必須、<code>/etc/lab_creation.cfg</code>）は、ゲートウェイ VM がハブになるクラウドアカウントを指定します。ハブは、他のすべてのサイトが接続する固定パブリック IP を持つ唯一のサイトです。<code>OVERLAY_CIDR</code>（デフォルト <code>10.99.0.0/16</code>）はトンネル上のゲートウェイ自身のアドレスにのみ使われ、実際のトラフィックのルーティングには使われません。<code>OVERLAY_WG_PORT</code>（デフォルト <code>51820</code>）はハブの待ち受けポートです。参加、離脱、ルートの配布は <code>setup_vm.py</code> の中で自動的に行われ、手動で実行するものはありません。</p>
-<p><strong>既知の制限：</strong>DNS は変更されません（ノードの実ホスト名で到達できるのは、その名前がルーティング済みのサブネットに解決されるようになってからです）。後から新しいリモートサイトが参加しても、サイト内の既存ノードのルートはさかのぼって更新されず、各ノードのプロビジョニング時にのみ更新されます。AWS ではトラフィックを転送するためにサイトゲートウェイの「送信元/送信先チェック」を無効にする必要があり（自動で処理されます）、他の 7 つのクラウドバックエンドにはまだ同等の処理がありません。</p>
+<p>オーバーレイに参加するのは各サイト自身のゲートウェイだけで、個々のラボノードが参加することはありません。「サイト」とは、ローカルの libvirt ラボまたは 1 つのクラウドアカウントのことです。そのゲートウェイは、ローカルサイトの場合はサイト自身のオートメーション VM(<code>/etc/lab_creation.cfg</code> の <code>mysource</code>)、クラウドアカウントの場合はそこに自動作成または再利用される小さな専用 VM(<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>、クラウド DNS VM と同じ命名規則)です。それ以外のすべてのノードには、他の各サイトの実際のサブネットへの永続的な通常のローカルルートが、自サイトのゲートウェイ経由で設定されるだけです。これが仕組みのすべてであり、ノードごとの WireGuard メンバーシップはありません。存在していても電源がオフのゲートウェイ VM は、拒否されることなく再び起動され、ノードを並列に作成する場合(<code>--parallel</code>)でも、起動されるのは 1 回だけです。</p>
+<p><code>OVERLAY_HUB_ACCOUNT</code>(<code>/etc/lab_creation.cfg</code> に必須)は、ゲートウェイ VM がハブとなるクラウドアカウントを指定します。ハブは、他のすべてがそこに接続する、安定したパブリック IP を持つ唯一のサイトです。<code>OVERLAY_CIDR</code>(デフォルトは <code>10.99.0.0/16</code>)は、トンネル上のゲートウェイ自身のポイントオブプレゼンスアドレスにのみ使われ、実際のトラフィックのルーティングには使われません。<code>OVERLAY_WG_PORT</code>(デフォルトは <code>51820</code>)はハブの待ち受けポートです。参加、離脱、ルートの配布は <code>setup_vm.py</code> の一部として自動的に行われるため、手動で実行するものは他にありません。</p>
 <p><strong>既知のギャップ:</strong> サイトゲートウェイは同じサイトの他のノードのために転送しますが、インスタンス自身のアドレスでフィルタするプロバイダーはそれを破棄します。そのようなフィルタと解除手段を持つのは AWS（source/dest チェック）と Google Cloud（IP 転送）だけで、どちらも自動で処理されます。Google Cloud ではゲートウェイの作成時にも、既存のゲートウェイにも適用されます。Hetzner Cloud、Alibaba Cloud、Scaleway、UpCloud、Exoscale、OVHcloud Public Cloud はインスタンス単位のそうしたフィルタを公開していないため、解除するものはありません。ノードのプライベートアドレスとサイトのサブネットは、すべてのクラウドバックエンドで取得されるようになりました。プロバイダーが報告する場合はそこから、報告しない場合はゲスト自身から取得します。一方で、先に用意されていたサイトのノードは、あとから別のサイトが参加したときに<em>再び</em>経路が設定されます。ハブは経路を向けているノードをすべて記録しており、サイトの参加時と撤去時にそれぞれを更新します。<code>overlay_ctl.py --hub &lt;host&gt;</code> は同じことを手動で行い、<code>list</code>、<code>refresh</code>、<code>retire &lt;site&gt;</code>、<code>forget &lt;node&gt;</code> を備えます。サイトを撤去すると、そのゲートウェイはハブのピアから外れ、ハブはその subnet への経路をやめ、サイト・アドレス・ノードの各台帳が整理され、他のすべてのサイトのノードから当該経路が削除されます。VM には触れません。サイトのマシンを破棄するのは <code>destroy_lab.py</code> の仕事です。ノードを破棄するとノード台帳から当該行が削除されるため、ハブは存在しないホストへの経路更新を試みなくなります。</p>
 <p><strong>サイト間の DNS:</strong> ラボの DNS サーバーはどれも、この自動化ノード自身の BIND も各クラウドアカウントの DNS VM も、同じゾーンのマスターであり、レコードはそのゾーンファイルに書き込まれることで届きます。したがってノードは、そのレコードを他サイトのサーバーにも書き込むことで、そこから名前解決できるようになります。各サイトは自分の DNS サーバーをハブに登録し、プロビジョニングはノードのレコードを他のすべてのサイトのサーバーにも書き込みます。レコード単位の書き込みはその時点で稼働していたサーバーにしか届かないため、ずれが二種類残ります。サーバーが停止している間にそのサイトが取りこぼしたレコードと、あとで破棄されたノードのレコード（撤去処理は自分の実行が知っているサーバーにしか届きません）です。<code>overlay_ctl.py --hub &lt;host&gt; dns-sync &lt;domain&gt; [&lt;reverse&gt;]</code> は、各サイトの DNS サーバーを上書きするのではなく、このノードと比較することでどちらも解消します。このノードのコピーが全サイトのレコードを持つのは、このノードが全サイトを運用している場合だけであり、各サイトが独自の自動化ノードを持つ場合、そのコピーを本ノードのもので置き換えると、本ノードが一度も持たなかったレコードを削除してしまいます。<code>dns_sync.py &lt;lab.json&gt;</code> は、ラボ定義が指定するマスターに対する同じ照合です。どちらも、各マスターに不足しているレコードと、そのマスターだけが持つレコードを報告し、不足分を各マスターに書き込み、削除は一切行いません。1 つのマスターだけが持つレコードは、他へまだ書かれていないものである可能性と、他から削除されたものである可能性が同じだからです。<code>--check</code> は書き込まずに報告し、<code>--prune</code> は報告を読んだうえでもう一方の判断を下します。また、レコードを書き込む前に各マスターをそのゾーンのマスターにします。サーバーが宣言していないゾーンや SOA のないファイルに追記されたレコードは、何も告げずに応答されないままでした。 各マスターには <code>named-checkzone</code> でゾーンのコピーが実際に読み込めるかどうかも確認します。レコードの比較ではゾーンのヘッダーを無視するため、SOA が壊れていたり欠けていたりするサーバーは他のマスターと完全に一致しているように見えながら、何も応答しません。SSH に応答しないサーバーはスキップする前に再試行します。クラウドラボの DNS VM は最初のレコードが書き込まれる時点でまだ起動中であることが多いためです。 各マスターのゾーンは、そのマスター自身の named が読み取りを許可されているディレクトリに置かれます。Debian と Ubuntu では AppArmor プロファイルがそれ以外を拒否するため /etc/bind、それ以外では /var/lib/named です。クラウドラボの DNS VM は初回起動時に BIND と配信ポリシーを受け取り、ゾーンは他のマスターとまったく同じ方法で作成されます。つまりゾーンを作る場所は 1 か所だけです。 各ゾーンは実際に機能する SOA シリアルを持ち、書き込みが実際に到達したマスターでその都度引き上げられます。書き込みが到達できなかったマスターは低いシリアルのままになり、これがレコードの比較だけでは区別できない2つのケースを分けます。シリアルが遅れているマスターだけが持つレコードは、そのマスターが到達不能な間に他から削除されたものなので、削除（prune）が正しい修復です。一方、他と同じシリアルのマスターだけが持つレコードは、まだ他へ書き込まれていないだけであり、削除すれば失われます。レポートはどちらであるかを示します。</p>
 <h3 id="library-loading-order">ライブラリの読み込み順序</h3>
@@ -386,9 +387,11 @@
 <li>使用する OS の QCOW2 イメージを、ハイパーバイザーの <code>/var/lib/libvirt/images/sources/</code> に配置</li>
 </ul>
 <aside class="callout callout-important"><p>ハイパーバイザーに事前に Python をインストールしておく必要はありません。セットアップコマンドは、openSUSE Leap / SLES 15 では <code>python311</code> を、それ以外ではディストリビューション標準の <code>python3</code>（3.9 以降）をインストールします。</p></aside>
-<p>動作確認済みのイメージ：
-- <a href="https://www.suse.com/download/sle-micro/">SLE Micro</a>：推奨。Ignition+Combustion で使用
-- openSUSE Leap Micro：サポート対象。cloud-init で使用</p>
+<p>動作確認済みのイメージ：</p>
+<ul>
+<li><a href="https://www.suse.com/download/sle-micro/">SLE Micro</a>：推奨。Ignition+Combustion で使用</li>
+<li>openSUSE Leap Micro：サポート対象。cloud-init で使用</li>
+</ul>
 <h3 id="step-1--prepare-the-hypervisor-os">ステップ 1：ハイパーバイザーの OS をインストールする</h3>
 <p>次のいずれかをハードウェアにインストールします。最小構成またはサーバー構成で十分で、ブリッジや追加パッケージを事前に用意する必要はありません。</p>
 <table>
@@ -436,7 +439,6 @@ diff /tmp/part*
 <pre><code class="language-shell"># Write the ISO (replace sdX with your device):
 dd if=SLE-15-SP6-Online-x86_64-GM-Media1.iso of=/dev/sdX bs=4k &amp;&amp; sync
 </code></pre>
-
 
 </details>
 
@@ -564,7 +566,7 @@ nameserver &lt;AUTOMATION_IP&gt;
 <pre><code class="language-shell"># Fastest way to try it — zero dependencies beyond Python:
 python3.11 webui/run-local.py            # → http://localhost:8677/
 </code></pre>
-<p>本番環境へのデプロイ（Apache、または systemd/init に依存しない単独サービス、冪等に生成される自己署名証明書による HTTPS）については、<strong><a href="webui.html">README.webui.md</a></strong> を参照してください。3 つのデプロイ方式、HTTP API、トラブルシューティングを扱っています。</p>
+<p>本番環境へのデプロイ(Apache、または systemd や init に依存しないスタンドアロンサービス、および冪等に生成される自己署名証明書による HTTPS)については、<strong><a href="webui.html">README.webui.md</a></strong> を参照してください。3 つのデプロイモード、HTTP API、トラブルシューティングをすべて扱っています。他のページは、アドオンまたはラボ全体をあらかじめ入力した状態でラボビルダーを開く(<code>?addons=</code>、<code>?lab=</code>)か、ラボビルダーを埋め込んでラボを受け取る(<code>?embed=1&amp;origin=</code>)ことができます。<a href="webui.html#links-and-embedding">リンクと埋め込み</a>を参照してください。</p>
 <p align="right"><a href="#top">↑ トップへ戻る</a></p>
 
 <hr />
@@ -671,7 +673,6 @@ rancher:
   rancher_Version: &quot;--version 2.13.3&quot;
   cert_manager_ver: &quot;--version v1.14.4&quot;
 </code></pre>
-
 
 </details>
 
@@ -892,7 +893,6 @@ setup_lab.py --keep rancher-cluster.json
 <li><strong>アクセス</strong>: ノードは <code>rancher</code> ユーザー向けに自動化ノードの SSH 鍵を受け付け（Harvester は root の SSH を禁止しています）、パスワードはラボの <code>ROOT_PWD_HASH</code> です。AWS ではセキュリティグループに 80、443、6443、9345 と自身のインスタンス間の全通信が許可されます。クラスタが起動すると <code>setup_lab.py</code> が UI のアドレス（<code>https://&lt;作成ノード&gt;/</code>）を表示し、kubeconfig を <code>/etc/lab_creation/harvester-&lt;クラスタ&gt;.kubeconfig</code> に保持します。</li>
 <li><strong>AWS での制限</strong>: VIP は作成ノードに留まります（AWS はセカンダリ IP を移動しないため、フェイルオーバーしません）。EC2 は他の MAC アドレスのフレームを破棄するため、Harvester の VM はブリッジした VLAN ネットワークを使えません。Harvester クラスタにはまだアドオンをインストールしません。各ノードの費用は、そのインスタンスタイプの時間単価に 250 GiB の EBS を加えたおおよその額です。</li>
 </ul>
-
 <h3 id="reusable-machine-images">再利用できるマシンイメージ</h3>
 <p>インストールに何時間もかかる製品は、一度だけインストールする価値があります。SUSE Multi-Linux Manager は 1 日以上かかる明確な例です。ノードに <code>keep_image</code> を与えると、その製品のイメージが既にあればそれからノードを構築し、なければ 1 つ保存します。</p>
 <pre><code class="language-json">"nodes": {
@@ -913,7 +913,6 @@ setup_lab.py --keep rancher-cluster.json
 </tbody>
 </table>
 <p><code>lab_image.py</code> は同じことを特定のラボのバックエンドに対して手で行います。<code>find</code> は製品のイメージがあればそれを表示し、<code>capture</code> はノードを現状のままイメージにし、<code>import</code> はプロバイダーがオブジェクトストレージや URL から読むディスクを登録します。取得はプロバイダーが必要とする場合に VM を停止または再起動します。GCP では停止してから再び起動します。使用中のディスクから取ったイメージは、初回起動時に自分を修復しなければならないことがあるためです。</p>
-
 <h3 id="deploying-a-legacy-image-centos-7">古いイメージのデプロイ（CentOS 7）</h3>
 <p>CentOS 7（および同程度に古い既製の <code>.qcow2</code> イメージ）には Ignition/Combustion も
 cloud-init も組み込まれていないため、<code>config_method</code> は <code>virt_customize</code> にする必要があります
@@ -1256,6 +1255,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-security"></a></p>
@@ -1312,6 +1312,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-smlm"></a></p>
@@ -1352,6 +1353,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-storage"></a></p>
@@ -1384,6 +1386,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-collaboration"></a></p>
@@ -1408,6 +1411,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-cicd"></a></p>
@@ -1436,7 +1440,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://apps.rancher.io/"><code>appcollection</code></a></td>
-<td>SUSE Application Collection</td>
+<td>SUSE Application Collection: Helm にログインし、デフォルトでは同じ kcluster 上の Rancher も必須とし、Collection を実際の Rancher の ClusterRepo(Apps &amp; Marketplace UI)として登録します。Rancher がまだ起動していない場合は自動的に再試行します(<code>appcollection_standalone: true</code> を指定すると、その両方をスキップし、Helm CLI のみとなり、Rancher への依存はなくなります)。<code>rancher</code> アドオン自身の <code>rancher_install_appcollection</code> でも、別の <code>appcollection</code> アドオンのエントリなしでこれを起動できます。</td>
 </tr>
 <tr>
 <td><a href="https://www.stackstate.com/"><code>stackpack</code></a></td>
@@ -1460,6 +1464,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-ai"></a></p>
@@ -1672,6 +1677,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-virt"></a></p>
@@ -1721,6 +1727,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-demos"></a></p>
@@ -1815,13 +1822,29 @@ build_man_pages.py --installed      # write them again after an upgrade
 
 <p>新しいアドオンを追加するには：任意の言語で実行可能ファイル <code>scripts/install_&lt;name&gt;</code> を作成し（拡張子の有無は問いません。<code>install_&lt;name&gt;.py</code>、<code>install_&lt;name&gt;.sh</code>、コンパイル済みバイナリなど）、必要に応じて <code>templates/addons/&lt;name&gt;/</code> にテンプレートを置き、JSON の <code>addons</code> 配列で <code>"&lt;name&gt;"</code> を指定します。<code>install_automation_node_scripts.sh</code> がこれを <code>/usr/local/bin/install_&lt;name&gt;</code> としてインストールし、<code>setup_lab.py</code> と Web UI はそのコマンドラインインターフェースだけを通じて利用します。</p>
 <ul>
-<li><code>install_&lt;name&gt; --schema json</code> は、<code>capabilities</code> オブジェクト（<code>targets</code>、<code>layers</code>、<code>requires_kubernetes</code>、<code>aux_services</code>）を含むスキーマを JSON で出力します。<code>--schema yaml</code> は同じ内容を YAML で出力します</li>
+<li><code>install_&lt;name&gt; --schema json</code> はスキーマを JSON で出力し、<code>capabilities</code> オブジェクト(<code>targets</code>、<code>layers</code>、<code>requires_kubernetes</code>、<code>aux_services</code>、<code>versions</code>)も含まれます。<code>--schema yaml</code> は同じ内容を YAML で出力します</li>
 <li><code>install_&lt;name&gt; --capabilities</code> は同じ capabilities を JSON で出力します</li>
-<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> は、設定が無効な場合に <code>[ERROR]</code> 行を出力し、0 以外で終了します</li>
+<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> は、設定が無効な場合に <code>[ERROR]</code> 行を出力して、ゼロ以外のコードで終了します。<code>[WARNING]</code> 行(バージョンマトリックス)は終了コードを変更しません</li>
 <li><code>install_&lt;name&gt; --version</code> と <code>--help</code></li>
 <li><code>install_&lt;name&gt; &lt;lab.json&gt;</code> は、<code>$_vm_name</code> で指定された VM（クラスターアドオンの場合は <code>$clu_name</code> のクラスター）にインストールします</li>
 </ul>
-<p>Python のアドオンは、これらすべてを <code>addon_common.handle_common_args()</code> とモジュールレベルの <code>PLUGIN</code> 辞書から得られます。既存のアドオンのやり方に倣ってください（<code>load_definition()</code> で該当する JSON セクションを読み込み、SSH で処理を行います）。</p>
+<p>Python アドオンは、これらすべてを <code>addon_common.handle_common_args()</code> とモジュールレベルの <code>PLUGIN</code> dict から取得します。<a href="addons.html">アドオンガイド</a>では、契約全体、スキーマ、アドオンが設定を読み取る方法、<code>check_addon.py</code> によるテスト方法を説明しています。<code>examples/addons/</code> には Python と bash の例があります。</p>
+<h3 id="add-on-version-matrix">アドオンのバージョンマトリックス</h3>
+<p>アドオンは、インストールできるバージョンを capabilities の <code>versions</code> として宣言できます（Python のアドオンでは <code>PLUGIN</code> の <code>"versions"</code> キー）。宣言は任意で、エントリの各項目も <code>version</code> 以外は任意です。宣言されていないものは検査されません。キーはアドオンの JSON セクションにあるバージョンフィールドで、エントリは新しい順に並べます。</p>
+<pre><code class="language-python">"versions": {
+    "rancher_version": [
+        {"version": "2.13",
+         "kubernetes": {"rke2": {"min": "1.32", "max": "1.34"}, "k3s": {"min": "1.32", "max": "1.34"}},
+         "os": ["sle15sp7"]},
+    ],
+}
+</code></pre>
+<ul>
+<li><code>version</code>：正確なバージョンまたは接頭辞です。<code>2.13</code> は 2.13 と 2.13.x に一致します。先頭の <code>v</code> や <code>--version </code> は、どちら側でも無視されます。</li>
+<li><code>kubernetes</code>（任意）：そのバージョンが対応する kcluster の種類です。それぞれに、両端を含む Kubernetes の範囲（<code>min</code>、<code>max</code>、major.minor 形式）を任意で指定できます。範囲が検査されるのは、kcluster の <code>clu_rel</code> が <code>v1.33.4+rke2r1</code> のようなバージョンの場合だけで、<code>stable</code> のようなチャネルの場合は検査されません。</li>
+<li><code>os</code>（任意）：アドオンを実行するノードの <code>VM_OSVARIANT</code> の値です（ノード自身の値、なければ共通の値。未設定の値は検査されません）。</li>
+</ul>
+<p>マトリックスから外れたラボもデプロイされます。<code>setup_lab.py</code> の事前チェックと Web UI のラボ検査が警告を表示し、<code>--validate</code> は <code>[WARNING]</code> 行を出力します。バージョンフィールドが空の場合は最新バージョンを意味し、検査されません。Web UI では、マトリックスを持つバージョンフィールドは宣言済みのバージョンを候補として示しますが、任意の値も引き続き入力できます。現在マトリックスを持つアドオンは、<code>rancher</code>（<code>rancher_version</code>、<code>cert_manager_ver</code>）、<code>longhorn</code>（<code>lh_version</code>）、<code>neuvector</code>（<code>nv_version</code>）です。</p>
 <p align="right"><a href="#top">↑ トップへ戻る</a></p>
 
 <hr />
@@ -2054,9 +2077,11 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>リポジトリをクローンした後、次を実行します。</p>
 <pre><code class="language-shell">git config core.hooksPath .githooks
 </code></pre>
-<p>これにより <code>.githooks/</code> のフックが有効になり、次のことを行います。
-- 毎回のコミット前に<a href="#testing">テストスイート</a>全体を実行する
-- スクリプトごとのバージョン埋め込みを管理する（後述）</p>
+<p>これにより <code>.githooks/</code> のフックが有効になり、次のことを行います。</p>
+<ul>
+<li>毎回のコミット前に<a href="#testing">テストスイート</a>全体を実行する</li>
+<li>スクリプトごとのバージョン埋め込みを管理する（後述）</li>
+</ul>
 <h3 id="how-versioning-works">バージョン管理の仕組み</h3>
 <aside class="callout callout-note"><p>これは上記の git フックがすべて処理します。<code>__LABVERSION__</code> を手で編集することはありません。</p></aside>
 <p>すべてのスクリプトには次のプレースホルダーが含まれています。</p>

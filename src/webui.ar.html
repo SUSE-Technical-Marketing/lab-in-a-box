@@ -1,0 +1,569 @@
+<p>واجهة ويب تبني تعريفات المختبر (<code>lab.json</code>) عن طريق <strong>فحص مكتبات Python الخاصة بالمشروع أثناء التشغيل</strong>. تعرض كل مكوّن قابل للتثبيت، وعند اختيار أحدها تبني نموذجًا من مخطط ذلك المكوّن.
+أضف مكوّنًا جديدًا من نوع <code>install_*</code>، أو حقلًا جديدًا إلى مكوّن موجود، تلتقطه الواجهة
+تلقائيًا: لا يوجد <strong>أي برمجة خاصة بمكوّن بعينه في الواجهة</strong>.</p>
+<p>موجودة في <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/webui/"><code>webui/</code></a>.</p>
+<hr />
+<h2 id="contents">المحتويات</h2>
+<ul>
+<li><a href="#what-it-does">ماذا تفعل</a></li>
+<li><a href="#how-it-stays-100-dynamic">كيف تبقى ديناميكية بالكامل</a></li>
+<li><a href="#architecture">البنية</a></li>
+<li><a href="#setup--everything-from-scratch">الإعداد: كل شيء من الصفر</a></li>
+<li><a href="#0-prerequisites">0. المتطلبات المسبقة</a></li>
+<li><a href="#1-install-the-automation-node-scripts--libraries">1. تثبيت سكربتات عقدة الأتمتة ومكتباتها</a></li>
+<li><a href="#2a-run-locally-fastest-no-apache">2a. التشغيل محليًا (الأسرع، دون Apache)</a></li>
+<li><a href="#2b-deploy-on-apache-production-on-the-automation-vm">2b. النشر على Apache (للإنتاج، على آلة الأتمتة الافتراضية)</a></li>
+<li><a href="#2c-deploy-as-a-standalone-service-no-apache">2c. النشر كخدمة مستقلة (دون Apache)</a></li>
+<li><a href="#configuration">الإعدادات</a></li>
+<li><a href="#using-it--build-a-lab">الاستخدام: بناء مختبر</a></li>
+<li><a href="#simplify--the-step-by-step-builder">Simplify: المُنشئ خطوة بخطوة</a></li>
+<li><a href="#login-credentials-and-create-lab">تسجيل الدخول وبيانات الاعتماد وCreate lab</a></li>
+<li><a href="#http-api">واجهة HTTP البرمجية</a></li>
+<li><a href="#scope">النطاق</a></li>
+<li><a href="#troubleshooting">حل المشكلات</a></li>
+</ul>
+<hr />
+<h2 id="what-it-does">ماذا تفعل</h2>
+<ul>
+<li>تعرض <strong>عدد الإضافات</strong> المكتشفة من الملفات التنفيذية <code>install_*</code> بشكل حي.</li>
+<li>تضم لوحة <strong>Blocks</strong> جهازًا افتراضيًا وعنقود Kubernetes وكل إضافة، مجمّعة بحسب المكان الذي يمكن وضعها فيه:
+  <strong>Kubernetes cluster add-ons</strong> (طبقة kubernetes فقط)، و<strong>VM add-ons</strong>
+  (طبقتا standalone-container و/أو os-native فقط)، و<strong>Kubernetes cluster or VM add-ons</strong> (كلتاهما)، و
+  <strong>Infrastructure</strong> (خدمات على مستوى المختبر تعمل على عقدة الأتمتة، مثل pxe). لا تظهر شارة الطبقة
+  إلا إذا كان عنوان القسم لا يذكرها أصلًا. يضيّق مربع البحث اللوحة بحسب الاسم
+  والوصف، وتضيّقها القائمة المنسدلة بجانبه بحسب معلومة واحدة مقروءة من قدرات الإضافات نفسها: طريقة
+  تثبيتها (على عنقود، أو كحاوية على مضيف، أو على نظام التشغيل)، وما تحتاجه من العنقود (وحدة تحكم
+  ingress، وصنف تخزين)، وما توفّره، وهل هي مرتبطة بتوزيعة Kubernetes معيّنة، وهل
+  تحتاج إلى خدمة على مستوى المختبر، وهل يمكن فحصها بعد التثبيت. لا شيء يُحدَّث يدويًا: كل
+  خيار مشتق، فتصبح الإضافة قابلة للعثور عليها بمجرد أن يقول <code>PLUGIN</code> الخاص بها ذلك. ولا تعرض
+  إلا الجوانب التي تحملها إضافات هذا التثبيت فعلًا.</li>
+<li>لوحة <strong>Lab</strong> هي سطح العمل: اسحب الكتل إليه، وانقر على إحداها نقرًا مزدوجًا لتحريرها بنموذج مولَّد من
+  مخططها (الحقول المطلوبة معلَّمة، والقيم الافتراضية تظهر كنص إرشادي، وكلمات المرور مخفية).</li>
+<li>تعرض لوحة <strong>lab.json</strong> المختبر بصيغة JSON (قابلة للتحرير) أو كمخطط، وتسرد ما فيه من
+  أخطاء، وتتيح فتحه والتحقق منه وتنزيله وحفظه.</li>
+</ul>
+<h2 id="how-it-stays-100-dynamic">كيف تبقى ديناميكية بالكامل</h2>
+<p>لا تحتوي الواجهة الأمامية على أي معرفة بسكربت بعينه. تتنقل في شجرة المخطط
+بمجموعة قواعد واحدة ("الخيار B"):</p>
+<ul>
+<li>الـ<strong>حقل</strong> هو أي كائن فيه <code>name</code> و<code>type</code>، أينما ظهر.</li>
+<li>العنصران <code>fields</code> و<code>sections</code> <strong>غلافان بنيويان</strong> (لا يصبحان أبدًا مفاتيح في الناتج).</li>
+<li>أي كائن مسمّى آخر هو <strong>مجموعة</strong> تصبح مفتاحًا في الناتج؛ والمجموعة
+  الموسومة بـ <code>repeatable</code> تصبح خريطة من النسخ مفهرسة بالمفاتيح.</li>
+<li>الحقل الذي فيه <code>enum</code> يحصل على قائمة منسدلة؛ والذي فيه <code>enum_by</code> يحصل على قائمة منسدلة تعتمد خياراتها
+  على حقل آخر في القسم نفسه، إضافةً إلى مربع لكتابة قيمة لا تحتويها القائمة.
+  <code>clu_rel</code> مثال على ذلك: حقل واحد يخدم أربع توزيعات Kubernetes تسمّي إصداراتها
+  بطرق مختلفة، فاختيار <code>clu_type</code> يضيّق الإصدارات المعروضة إلى إصدارات تلك التوزيعة نفسها.</li>
+</ul>
+<p>تأتي قوائم الإصدارات هذه من لقطة الحالة التي يكتبها <code>refresh_hypervisor_status.py</code> بصلاحيات
+root، وهو يقرأ وسوم git الخاصة بكل توزيعة مرة واحدة في اليوم على الأكثر. لا يستعلم CGI مستودع التوزيعة
+بنفسه أبدًا، للسبب نفسه الذي يمنعه من الاستعلام عن مضيف افتراضي: فهو يعمل بصفة مستخدم خادم الويب ولا
+يؤدي عملًا بطيئًا أو ذا صلاحيات. فإذا لم تحتوِ اللقطة على شيء بعد، بقي الحقل نصًا حرًا، وتُقبل دائمًا
+أي نسخة خارج القائمة، فيمكن تثبيت إصدار نُشر هذا الصباح قبل أن يراه أي تحديث.</p>
+<p>لذلك تُعرَض الحقول الجديدة والمكوّنات الجديدة والأقسام المتداخلة الجديدة دون أي
+تعديل في الواجهة. والاصطلاح الثابت الوحيد هو مفردات المخطط الصغيرة تلك، وهي
+موجودة في التعريفات لا في الواجهة.</p>
+<h2 id="architecture">البنية</h2>
+<p>طبقة ويب رقيقة فوق مكتبات Python الموجودة: <strong>دون تشعّب عمليات فرعية</strong>:</p>
+<pre><code>webui/
+├── htdocs/                 single-page app (vanilla HTML/CSS/JS)
+│   ├── index.html
+│   ├── app.js              generic schema walker + lab assembly
+│   └── style.css           theme-aware (light/dark)
+├── lib/
+│   ├── discovery.py        imports scripts/lab_schema (parse_script,
+│   │                       base_lab_schema) and libs/primary (validate) in-process
+│   └── api.py              transport-agnostic dispatch() — the only routing logic
+├── cgi-bin/labbuilder.py   Apache mod_cgi shim
+├── run-local.py            zero-dependency dev server (stdlib only)
+├── apache/lab-builder.conf Apache drop-in
+└── README.md               short version of this file
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>المهمة</th>
+<th>المسؤول عنها</th>
+<th>ملاحظات</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>قائمة المكوّنات وعددها</td>
+<td><code>lab_schema.parse_script()</code> على <code>install_*</code></td>
+<td>داخل العملية نفسها</td>
+</tr>
+<tr>
+<td>مخطط الطوبولوجيا الأساسية</td>
+<td><code>lab_schema.base_lab_schema()</code></td>
+<td>مصدر واحد؛ ويُخرج <code>setup_lab.py --schema</code> المخطط نفسه</td>
+</tr>
+<tr>
+<td>التحقق</td>
+<td><code>libs/primary.validate_definition()</code></td>
+<td>يُلتقط stderr، ويُعترض <code>SystemExit</code></td>
+</tr>
+<tr>
+<td>الحفظ</td>
+<td>يكتب في <code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>يُنقّى اسم الملف</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="setup--everything-from-scratch">الإعداد: كل شيء من الصفر</h2>
+<h3 id="0-prerequisites">0. المتطلبات المسبقة</h3>
+<ul>
+<li><strong>آلة الأتمتة الافتراضية</strong> في نشر lab-in-a-box (راجع ملف README الرئيسي
+  للمشروع لمعرفة كيفية إقامتها). تشغّل هذه الآلة Apache أصلًا لخادم HTTP الخاص
+  بالتجهيز، فخادم الويب موجود.</li>
+<li><strong>Python 3.11</strong>: سلسلة الأدوات مثبّتة عليه صراحةً (تأتي معظم التوزيعات بإصدار أقدم افتراضي من <code>python3</code> إلى جانبه).</li>
+<li><code>curl</code> و<code>jq</code> مفيدان لاختبارات الفحص السريع أدناه.</li>
+</ul>
+<h3 id="1-install-the-automation-node-scripts--libraries">1. تثبيت سكربتات عقدة الأتمتة ومكتباتها</h3>
+<p>يقرأ تطبيق الويب السكربتات والمكتبات <strong>المثبّتة</strong>. تأكد من أنها
+موجودة وحديثة (يثبّت هذا الأمر أيضًا <code>lab_schema</code> مع <code>--base</code>، الذي يحتاجه
+نموذج الطوبولوجيا الأساسية):</p>
+<pre><code class="language-bash"># on the automation VM, from the repo checkout:
+./install_automation_node_scripts.sh
+</code></pre>
+<p>يضع هذا الأمر <code>install_*</code> و<code>setup_lab.py</code> و<code>lab_schema</code> في <code>/usr/local/bin/</code> ومكتبات
+Python في <code>/usr/local/lib/lab_creation/</code>، وهو المكان نفسه الذي يكتشفها فيه تطبيق الويب
+تلقائيًا.</p>
+<blockquote>
+<p>إذا غيّرت سكربتًا أو تعريفًا لاحقًا، فأعد تشغيل <code>install_automation_node_scripts.sh</code>
+لتلتقط النسخ المثبّتة (وبالتالي واجهة الويب) التغيير. تحدّث إعادة التشغيل الملفات في مكانها ولا تمسّ
+Apache إلا عند الضرورة: تعيد تشغيله إذا لزم تفعيل وحدة، وتعيد تحميله إذا تغيّر ملف إعدادات، وتتركه
+يعمل فيما عدا ذلك، فتبقى واجهة الويب تجيب أثناء إعادة النشر. وتذكر أيًّا من الثلاثة فعلت.</p>
+</blockquote>
+<h3 id="2a-run-locally-fastest-no-apache">2a. التشغيل محليًا (الأسرع، دون Apache)</h3>
+<p>دون أي اعتماديات، يكفي Python 3:</p>
+<pre><code class="language-bash">python3 webui/run-local.py            # http://localhost:8677/
+python3 webui/run-local.py 9000       # custom port
+</code></pre>
+<p>يكتشف تلقائيًا أدلة السكربتات والمكتبات: المسارين المثبّتين
+<code>/usr/local/bin</code> و<code>/usr/local/lib/lab_creation</code> إن وُجدا، وإلا
+<code>scripts/</code> و<code>libs/</code> في المستودع. لفرض نسخ المستودع (مثلًا لاختبار تعديلات محلية
+قبل تثبيتها):</p>
+<pre><code class="language-bash">LABBUILDER_SCRIPTS_DIR=&quot;$PWD/scripts&quot; \
+LABBUILDER_LIBS_DIR=&quot;$PWD/libs&quot; \
+python3 webui/run-local.py
+</code></pre>
+<p>اختبره اختبارًا سريعًا:</p>
+<pre><code class="language-bash">curl -s &quot;http://localhost:8677/api?action=components&quot; | jq '.count'
+curl -s &quot;http://localhost:8677/api?action=base&quot; | jq '.sections | keys'
+</code></pre>
+<h3 id="2b-deploy-on-apache-production-on-the-automation-vm">2b. النشر على Apache (للإنتاج، على آلة الأتمتة الافتراضية)</h3>
+<p>التطبيق صفحة ثابتة ونقطة نهاية CGI واحدة (<code>mod_cgi</code>).</p>
+<pre><code class="language-bash"># 1. Copy the app somewhere Apache can serve it
+sudo cp -r webui /srv/www/lab-builder
+
+# 2. Create a writable output dir for saved labs (owned by the Apache user)
+sudo mkdir -p /srv/www/lab-builder/labs
+sudo chown wwwrun /srv/www/lab-builder/labs      # 'apache' on RHEL family
+
+# 3. Drop in the vhost config
+sudo cp webui/apache/lab-builder.conf /etc/apache2/vhosts.d/    # SLES/openSUSE
+#   RHEL family:  sudo cp webui/apache/lab-builder.conf /etc/httpd/conf.d/
+
+# 4. Make sure CGI and expiry headers are enabled
+#   SLES/openSUSE: add 'cgid' and 'expires' to APACHE_MODULES in /etc/sysconfig/apache2, e.g.
+#     sudo sed -i 's/^APACHE_MODULES=&quot;\(.*\)&quot;/APACHE_MODULES=&quot;\1 cgid expires&quot;/' /etc/sysconfig/apache2
+#   RHEL family:   mod_cgid and mod_expires are on by default
+sudo systemctl restart apache2                    # 'httpd' on RHEL family
+</code></pre>
+<p>ثم تصفّح إلى:</p>
+<pre><code>http://&lt;automation-vm&gt;/lab-builder/
+</code></pre>
+<p>يضبط <code>apache/lab-builder.conf</code> القيمة <code>LABBUILDER_OUTPUT_DIR=/srv/www/lab-builder/labs</code>
+ويترك السكربتات والمكتبات تُكتشف تلقائيًا. أزل التعليق عن أسطر <code>SetEnv</code> فيه
+لتجاوز ذلك.</p>
+<p>يعمل CGI بصفة مستخدم Apache. هو <strong>يقرأ</strong> المخططات فقط و<strong>يكتب</strong> JSON المختبر
+تحت دليل الإخراج فقط: لا يبني مختبرات أبدًا ولا يشغّل أي شيء بصلاحيات مرتفعة.</p>
+<h3 id="2c-deploy-as-a-standalone-service-no-apache">2c. النشر كخدمة مستقلة (دون Apache)</h3>
+<p>يستطيع <code>install_automation_node_scripts.sh</code> نشر كل شيء نيابةً عنك:
+راجع <a href="#1-install-the-automation-node-scripts--libraries">1. تثبيت سكربتات عقدة الأتمتة ومكتباتها</a>
+أعلاه، واضبط <code>_webui_mode</code>:</p>
+<pre><code class="language-bash">_webui_mode=service _webui_port=8677 ./install_automation_node_scripts.sh
+</code></pre>
+<p>يشغّل هذا الأمر <code>run-local.py</code> نفسه (دون أي استخدام لـ Apache/mod_cgi) كعملية خلفية
+دائمة، مربوطة بالعنوان <code>0.0.0.0:${_webui_port}</code> (الافتراضي
+<code>8677</code>). أما طريقة بدئها وإيقافها فهي <strong>غير مرتبطة بـ systemd</strong>: يفحص المثبّت
+وجود <code>/run/systemd/system</code>، وهي العلامة المعتمدة على أن النظام
+يعمل فعلًا تحت systemd، لا مجرد وجود ملف <code>systemctl</code> التنفيذي،
+ثم:</p>
+<ul>
+<li><strong>إذا كان systemd موجودًا</strong>: يثبّت <code>lab-builder.service</code> ويفعّله
+  (<code>Type=simple</code> و<code>Restart=always</code>)، وتُدار بالطريقة المعتادة:
+  <pre><code class="language-bash">systemctl {start|stop|restart|status} lab-builder
+</code></pre></li>
+<li><strong>إذا لم يكن systemd موجودًا</strong>: يعود إلى سكربت تحكم صغير مستقل عن نظام init
+  يؤدي المهمة نفسها بملف PID بسيط، دون ملف وحدة ولا مدير
+  خدمات:
+  <pre><code class="language-bash">lab-builder-ctl {start|stop|restart|status}
+</code></pre>
+  على هدف كهذا، أضف <code>lab-builder-ctl start</code> إلى الآلية التي يستخدمها ذلك النظام
+  فعلًا لتشغيل الأشياء عند الإقلاع (لا توجد آلية اكتشاف وربط واحدة تغطي كل أنظمة init
+  غير systemd، لذا لا يبدأ هذا الأمر الخدمة إلا للجلسة الحالية وحدها).</li>
+</ul>
+<p>في الحالتين، تصفّح إلى <code>http://&lt;automation-vm&gt;:&lt;port&gt;/</code>: لا توجد
+بادئة المسار <code>/lab-builder/</code> في هذا الوضع (تأتي تلك البادئة من إعدادات vhost الخاصة بـ
+Apache، وهي غير مستخدمة هنا).</p>
+<p>استخدم <code>_webui_mode=off</code> لتخطي نشر واجهة الويب كليًا.</p>
+<hr />
+<h2 id="configuration">الإعدادات</h2>
+<p>كلها اختيارية؛ متغيرات بيئة (تُضبط في الصدفة لـ <code>run-local.py</code>، أو عبر <code>SetEnv</code> في
+إعدادات Apache):</p>
+<table>
+<thead>
+<tr>
+<th>المتغير</th>
+<th>المعنى</th>
+<th>الافتراضي</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LABBUILDER_SCRIPTS_DIR</code></td>
+<td>الدليل الذي فيه <code>install_*</code> و<code>lab_schema</code></td>
+<td><code>/usr/local/bin</code>، وإلا <code>&lt;repo&gt;/scripts</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_LIBS_DIR</code></td>
+<td>الدليل الذي فيه حزمة Python المسماة <code>libs</code></td>
+<td><code>/usr/local/lib/lab_creation</code>، وإلا <code>&lt;repo&gt;/libs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>المكان الذي تُكتب فيه المختبرات المولَّدة</td>
+<td><code>~/.lab-builder/labs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_EXAMPLES_DIR</code></td>
+<td>الدليل الذي فيه المختبرات النموذجية المعروضة كنقاط بداية</td>
+<td><code>/usr/share/lab_creation/examples</code>، وإلا <code>&lt;repo&gt;/examples</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="using-it--build-a-lab">الاستخدام: بناء مختبر</h2>
+<ol>
+<li><strong>Common settings</strong>: انقر عليها نقرًا مزدوجًا واملأ القيم الافتراضية التي يستخدمها كل جهاز افتراضي (الصورة والذاكرة والقرص
+   والمعالج والشبكة).</li>
+<li><strong>عناقيد Kubernetes والأجهزة الافتراضية</strong>: اسحب عنقود Kubernetes إلى سطح العمل، ثم اسحب الأجهزة الافتراضية إليه.
+   الجهاز الافتراضي الذي يُسقَط خارج عنقود Kubernetes جهاز مستقل. انقر على كتلة نقرًا مزدوجًا لضبط اسمها وإعداداتها.
+   يعرض نموذج الجهاز الافتراضي الإعدادات التي تنطبق عليه فقط: إعدادات عقدة Kubernetes
+   (<code>KUBERNETES_NODE_TYPE</code> و<code>harvester_role</code>) تظهر متى صار الجهاز في عنقود Kubernetes،
+   وتُحفظ القيمة التي ضُبطت قبل أن يغادر عنقودًا ولا تُهمل.</li>
+<li><strong>الإضافات</strong>: اسحب الإضافة إلى المكان الذي تُثبَّت فيه:
+   <ul>
+   <li>الإضافة التي لها طبقة kubernetes فقط توضع على عنقود Kubernetes (وإذا أُسقطت على أحد أجهزته الافتراضية
+     ذهبت إلى عنقود Kubernetes ذاك)؛</li>
+   <li>الإضافة التي لها طبقتا standalone-container و/أو os-native فقط توضع على جهاز افتراضي؛</li>
+   <li>Infrastructure (pxe) على مستوى المختبر كله، وتوضع على Common settings فقط؛</li>
+   <li>يمكن وضع أي إضافة على <strong>Common settings</strong>: يعرّف ذلك إعداداتها دون ربطها
+     بأي مكان.</li>
+   </ul>
+   المكان الذي لا تصلح له الكتلة لا يُبرَز أثناء السحب، والإضافة بالنقر هناك تبيّن السبب.</li>
+<li><strong>ابدأ من مثال، أو أطلقه</strong>: تسرد <strong>Examples…</strong> المختبرات النموذجية التي
+   يوفّرها هذا التثبيت، مع ما يضمه كل منها (أجهزة افتراضية وعناقيد Kubernetes وإضافات): تلك التي يشحنها في
+   <code>/usr/share/lab_creation/examples</code> وتلك الخاصة بهذا المشغّل من <code>EXAMPLE_LABS_DIR</code>
+   (<code>/etc/lab_creation/examples</code> افتراضيًا)، وتُوسَم الأخيرة بـ "your own". يبني <em>Open</em>
+   سطح العمل من أحدها، تمامًا كما يفعل فتح ملف. أما <em>Launch</em>، الذي يظهر بعد تسجيل الدخول، فينشئه
+   على عقدة الأتمتة كما هو: لا يُحفظ شيء على الخادم، لأن <code>setup_lab.py --example</code> يكتب
+   التعريف في ملف مؤقت لتلك المرة ثم يزيله بعدها. وتحمل نسخة GitHub Pages الثابتة
+   الأمثلة نفسها، مع Open فقط.</li>
+<li><strong>افتح lab.json أو حرّره</strong>: يحمّل <strong>Open…</strong> تعريف مختبر <code>.json</code> أو <code>.yaml</code>
+   من حاسوبك، ويمكن تحرير عرض JSON مباشرة. وفي الحالتين يُعاد بناء سطح العمل من
+   التعريف: تنضم الأجهزة الافتراضية إلى عنقود Kubernetes الذي يسمّيه <code>kcluster</code> الخاص بها، وكل مُدخل في <code>addons</code>
+   (بما في ذلك التجاوزات الخاصة بجهاز بعينه) يصبح كتلة إضافة، وتبقى المفاتيح التي لا يمثّلها سطح العمل دون تغيير.</li>
+<li><strong>أصلح ما هو مسرود</strong>: تسرد لوحة lab.json الأخطاء والتحذيرات أثناء البناء. وما دامت هناك
+   أخطاء، يكون <strong>Download</strong> و<strong>Save to server</strong> معطّلين. الأخطاء:
+   <ul>
+   <li>عنقود Kubernetes بلا أي جهاز افتراضي، أو جهاز افتراضي في عنقود Kubernetes لا يعرّفه المختبر؛</li>
+   <li>إعداد مشترك مطلوب غير مضبوط بينما لا تحمل بعض الأجهزة الافتراضية قيمة خاصة بها؛</li>
+   <li>جهاز افتراضي بلا <code>myip</code> على خلفية libvirt أو harvester، أو جهازان افتراضيان لهما العنوان IP أو MAC نفسه؛</li>
+   <li>عنقود Kubernetes أو إضافة ينقصها إعداد مطلوب؛</li>
+   <li>إضافة مرفقة حيث لا تسمح طبقاتها، أو إضافة لا يملكها lab-builder هذا؛</li>
+   <li>نص lab.json الذي لا يمكن تحليله.</li>
+   </ul>
+   التحذير: إضافة لها إعدادات، لكن لا جهاز افتراضي ولا عنقود Kubernetes يسردها.</li>
+<li><strong>Validate</strong>: يشغّل على الخادم الفحص المسبق نفسه الذي يشغّله <code>setup_lab.py</code>: الأخطاء
+   البنيوية، وكل قيمة مقابل المخطط الذي يعرّفها (<code>myip</code> ليس عنوان IP، أو
+   <code>VM_MEM</code> دون حدّه الأدنى، أو قيمة خارج القائمة المعلنة للحقل). فحوص المضيف
+   فيه معطّلة، فلا تُفحص هنا إمكانية الوصول إلى عقدة ولا صورة المصدر على مضيف KVM. ولا يقرأ ملفات
+   بيانات الاعتماد أبدًا: يُبحث عن <code>cloud_account</code> فقط، ويؤخذ نوعه من اسم الملف
+   <code>&lt;type&gt;-&lt;account&gt;</code>، وكذلك نوع بيانات اعتماد الخدمة. وإذا احتاج المختبر إلى بيانات اعتماد
+   ليست في المخزن (عنصر نائب <code>"??&lt;field&gt;"</code>، أو حقل اعتماد مطلوب تُرك
+   دون ضبط) فيُبلَّغ عنها بالصيغة <code>[NEED-CREDENTIAL] &lt;kind&gt;</code>، مع زر <em>Add &lt;kind&gt;</em> تحت
+   التقرير يفتح Credentials بعد اختيار ذلك النوع.<br>
+   وعندما يستخدم المختبر <code>cloud_account</code> ويمكنك تسجيل الدخول (HTTPS، مع إعداد تسجيل دخول)، يشغّل Validate الفحص
+   المسبق الكامل بصلاحيات root بدلًا من ذلك، عبر <code>lab-builder-helper</code>، مع قراءة بيانات اعتماده: تُفعَّل فحوص المضيف،
+   وتُفكّ تشفير بيانات الاعتماد المشفّرة. وإذا كانت مشفّرة طلب عبارة المرور الخاصة بها، وتُستخدم لتلك
+   العملية وحدها ولا تُحفظ ولا تُسجَّل. تُطلب العبارة الخاطئة من جديد بعد انتظار 3 ثوانٍ؛ والثالثة
+   الخاطئة تنهي التحقق بفشل. وإلغاء تسجيل الدخول يعود إلى الفحص الوارد أعلاه.</li>
+<li>نزّله بـ <strong>Download</strong>، أو احفظه بـ <strong>Save to server</strong> (يكتب في دليل الإخراج). ثم شغّله
+   بالطريقة المعتادة، <code>setup_lab.py &lt;lab&gt;.json</code>، أو بـ <strong>Create lab</strong>.</li>
+</ol>
+<h2 id="simplify--the-step-by-step-builder">Simplify: المُنشئ خطوة بخطوة</h2>
+<p>يفتح <strong>Simplify</strong>، في لوحة Lab، مربع حوار فوق الصفحة ويطرح بضعة أسئلة بدلًا من أن يطلب منك رسم المختبر. وهو مخصص للمختبر ذي الشكل المألوف: عنقود Kubernetes، أو خادم Multi-Linux Manager مع عملاء، أو عنقود SUSE Virtualization (Harvester)، أو أجهزة افتراضية بسيطة، أو أحد المختبرات النموذجية التي يشحنها هذا التثبيت. اختر واحدًا وأجب، فيبني الخادم التعريف. يبقى سطح العمل والفهرس ولوحة المختبر كما هي تحته، و<strong>لا حاجة إلى تسجيل دخول للوصول إلى أي منها</strong>: الأسئلة والتعريف من عمل الواجهة البرمجية العامة، شأنها شأن المخططات وValidate. ويضيف تسجيل الدخول شيئًا واحدًا: حسابات السحابة في مخزن بيانات الاعتماد بأسمائها في سؤال "where"؛ وبدونه يكون هذا المضيف الافتراضي الخلفية الوحيدة المعروضة.</p>
+<p>ما الذي يقرره، وما الذي يسأل عنه:</p>
+<ul>
+<li><strong>مكان البناء يُسأل عنه دائمًا</strong>، لأن لا شيء آخر يدل عليه: هذا المضيف الافتراضي، أو أحد حسابات السحابة في مخزن بيانات الاعتماد.</li>
+<li><strong>العناوين لا يُسأل عنها أبدًا.</strong> لا يحمل التعريف أي <code>myip</code>، فيخصص التشغيل كل عنوان من الشبكة الفرعية للمختبر نفسه، وهي شبكة عقدة الأتمتة هذه، مقروءة من مسارها الافتراضي.</li>
+<li><strong>الأحجام تأتي من وثائق كل منتج</strong> (<code>libs/sizing.py</code>)، لكل عقدة، بحسب ما ستشغّله تلك العقدة: خادم RKE2، أو وكيل K3s، أو عقدة Rancher، أو خادم Multi-Linux Manager مع وحدات تخزينه، أو عقدة Harvester.</li>
+<li><strong>يصبح الاسم منطقة DNS الخاصة بالمختبر</strong>، منطقة واحدة لكل مختبر، وهو ما يتوقعه بقية المشروع.</li>
+<li><strong>لا تُعرض إلا الإضافات التي لا تحتاج إلى إعداد.</strong> يُسأل كل منها، مرة واحدة مع تخزين الجواب، عمّا إذا كان <code>--validate</code> الخاص به يقبل مختبرًا لا يعدّه إطلاقًا؛ ونحو نصفها يقبل. أما الباقي فيريد بيانات اعتماد أو حقلًا مطلوبًا أو خيارًا لا يتخذه غيرك، وسطح العمل هو المكان الذي تُضاف فيه.</li>
+<li><strong>قد يعتمد سؤال لاحق على سؤال سابق.</strong> يبني مسار العمل الخاص بالمحاكاة الافتراضية عنقود SUSE Virtualization (Harvester) من عقدة إلى ثلاث، ولا يطرح أي سؤال عن إضافة أو صورة: لا يثبّت هذا المشروع أي إضافة على عنقود Harvester، وتشغّل عقده مثبّت Harvester نفسه أو تقلع من AMI. يعرض سؤال مكان البناء كل مضيف KVM افتراضي يذكره تقرير حالة المضيف الافتراضي، بالاسم، وحسابات AWS. وعلى المضيف الافتراضي تُنشأ كل العقد عليه، ويتبع ذلك سؤالان: كيف تُثبَّت العقد (netboot، وهو الافتراضي، أو ISO الإصدار)، ومن أين تأتي ملفات الإصدار (فارغ لإصدارات Harvester المجتمعية، أو موقع ملفات SUSE Virtualization المنزّلة من SCC، بصيغة عنوان http(s) أو <code>file://</code> أو مسار). وعلى حساب AWS يسأل عن AMI الخاص بـ Harvester بدلًا من ذلك، وتعمل العقد بالمحاكاة الافتراضية المتداخلة. أما رمز انضمام العنقود وكلمة مرور عقده (<code>harvester_password</code>، للمستخدم <code>rancher</code>) فيُولَّدان، وتظهر كلمة المرور في الملخص.</li>
+<li><strong>توزيعات Kubernetes هي ما تعرّفه صيغة المختبر نفسها.</strong> تأتي من تعداد <code>clu_type</code> (<code>libs/lab_schema_base.py</code>)، فتُعرض RKE2 وK3s وKubernetes الأصلي جميعًا، وتظهر هنا أي توزيعة تُضاف إلى المخطط دون أي تغيير في المُنشئ. يثبّت Kubernetes الأصلي إصدارًا فرعيًا مسمّى لا قناة، ويُبنى المختبر بواحد منها.</li>
+<li><strong>يُسأل مختبر Kubernetes عن عدد العناقيد وعدد العقد في كل منها</strong>، ثلاثة افتراضيًا، لا عن عدد الخوادم والوكلاء: تنتج الأدوار من العدد. عقدة واحدة خادم، وعقدتان خادم ووكيل (لا يحافظ خادمان على النصاب عند فقدان أحدهما)، وثلاث عقد كلها خوادم، وما زاد على ثلاث وكلاء. وتوضع الإضافات المختارة على العنقود الأول.</li>
+<li><strong>يقلع خادم مختبر Multi-Linux بالنظام الذي تفضّله إضافته</strong>، مقروءًا من قدرة <code>server_images</code> في الإضافة نفسها: SL Micro 6.2 أو 6.1، وإلا SLES 16 أو 15 SP7، لـ SUSE Multi-Linux Manager، الذي يثبّته بـ <code>mgradm</code> وpodman على تلك العقدة (<code>smlm_deployment: "podman"</code>)؛ وopenSUSE Leap 16، وإلا 15.6، لـ Uyuni. تؤخذ أحدث صورة مُبلَّغ عنها لذلك النظام، ولا يُطرح سؤال الصورة إلا إذا لم يُبلّغ التثبيت عن أي منها.</li>
+<li><strong>تقلع عملاء مختبر Multi-Linux بالصور التي يبلّغ عنها هذا التثبيت</strong>، تُختار عشوائيًا لكنها ثابتة لاسم المختبر نفسه، مع نظام SUSE واحد على الأقل بينها. يسأل عن عدد من يُسجَّل، ولا يسأل عن مفتاح التفعيل أبدًا: ينشئ الخادم مفتاحًا واحدًا لكل نظام تشغيل عميل، ويسجَّل أول العملاء المطلوبين بمفتاح نظامهم. يحمل <code>libs/os_channels.py</code> القناة الأساسية لكل نظام فقط، من شجرة منتجات SUSE لـ SUSE Multi-Linux Manager ومن <code>spacewalk-common-channels.ini</code> الخاص بـ Uyuni؛ ويقرأ المفتاح قنواته الفرعية، ومنها أدوات العميل، من الخادم عند إنشائه. يزامن SUSE Multi-Linux Manager القنوات الأساسية من SCC، وينشئها Uyuni بـ <code>uyuni_common_channels</code>، لذلك لا يُعرض عميل SUSE Linux Enterprise إلا مع SUSE Multi-Linux Manager. ولا تُعرض على العميل صورة لنظام لا يستطيع الخادم المختار تسجيله.</li>
+<li><strong>يؤخذ المختبر النموذجي كما كُتب.</strong> يسأل مسار العمل النموذجي عن أي مثال وماذا تسمّي الملف، لا غير: مكان بنائه وحجم عقده وما يثبّته هي أجوبة المثال نفسه. يُنسخ، فلا يغيّر تعديله على سطح العمل المثال أبدًا.</li>
+<li><strong>يُعرض مجموع المختبر وأنت تجيب.</strong> إلى جانب الأسئلة، ينتهي "Your lab so far" بعدد الأجهزة الافتراضية ومجموع vCPU والذاكرة والقرص لها، ويحسبها الخادم عند كل جواب ببناء المختبر الذي تصفه تلك الأجوبة (وتأخذ الأسئلة غير المجابة قيمها الافتراضية) وجمع أحجام عقده، وهي المجاميع نفسها التي يبلّغ عنها <code>setup_lab.py</code>.</li>
+<li><strong>ما ينقص التثبيت يُقال حيث يهم.</strong> يحتاج خادم SUSE Multi-Linux Manager إلى بيانات اعتماد تسجيل من النوع <code>scc</code>؛ فبعد اختيار ذلك الخادم، إذا لم يحتوِ المخزن على أي منها، تذكر الأسئلة التالية ذلك، مع رابط يفتح Credentials في تبويب جديد، بدلًا من بناء مختبر يفشل في فحصه المسبق. ولا يحتاج Uyuni إلى شيء منها.</li>
+</ul>
+<p>ينتهي بملخص المختبر وأربع نهايات: <strong>Download</strong>، الذي يحفظ التعريف ملفًا ولا يحتاج إلى تسجيل دخول؛ و<strong>Save to server</strong>، الذي يحتفظ به بين المختبرات المحفوظة؛ و<strong>Open in the canvas</strong>، الذي يحمّله تمامًا كما يفعل مثال أو ملف مفتوح، فيبقى كل حقل قابلًا للتغيير؛ و<strong>Create lab</strong>، الذي يضع المختبر على سطح العمل ويشغّل Validate هناك (مع بيانات الاعتماد، عبر تسجيل الدخول، لمختبر فيه حساب سحابة) ويتوقف عند التقرير إذا رُفض المختبر؛ أما المختبر المقبول فينتقل إلى Create lab الخاص بسطح العمل نفسه، بالحفظ نفسه والمهمة نفسها للمتابعة. ويتحقق Create lab الخاص بسطح العمل بالطريقة نفسها أولًا، وبيانات الاعتماد التي ينقصها المخزن تفتح Credentials على ذلك النوع.</p>
+<p>تقيم الأسئلة والتعريف الذي تبنيه في <code>webui/lib/wizard.py</code>، على الخادم لا في المتصفح، لسببين: يُفحص المختبر المولَّد بالفحص المسبق نفسه الذي يمر به المختبر المكتوب يدويًا، ويجتاز <code>tests/checks/151_wizard.sh</code> كل جواب في كل مسار عمل، فيبني كل مختبر ويتحقق منه، فالسؤال الذي ينتج جوابه مختبرًا غير صالح يفشل هناك لا أمامك.</p>
+
+<h2 id="links-and-embedding">الروابط والتضمين</h2>
+<p>يمكن لصفحة أخرى (مثل Rodeo Builder الخاص بـ rodeo-cli) أن تفتح lab-builder
+بمختبر بدأ إعداده:</p>
+<ul>
+<li>يضع <code>?addons=rancher,longhorn</code> تلك الإضافات على سطح العمل (البادئة <code>install_</code>
+  اختيارية). تُذكر الأسماء التي لا تطابق أي إضافة ثم تُتخطى.</li>
+<li>يفتح <code>?lab=&lt;base64url&gt;</code> تعريف المختبر ذاك (JSON بترميز base64url).</li>
+<li>يفتح <code>?credentials=&lt;type&gt;</code> Credentials وقد اختير في النموذج نوع بيانات الاعتماد (<code>scc</code> أو <code>aws</code> أو …) مسبقًا. يربط المُنشئ خطوة بخطوة إليه، في تبويب جديد، عندما يحتاج المختبر إلى بيانات اعتماد لا يحتويها المخزن.</li>
+</ul>
+<p>يُستخدم <code>?embed=1&amp;origin=&lt;origin&gt;</code> في صفحة تعرض lab-builder داخل iframe؛
+و<code>&lt;origin&gt;</code> هو أصل تلك الصفحة (المخطط والمضيف والمنفذ، مثل
+<code>http://localhost:8000</code>). عندها يقوم lab-builder بما يلي:</p>
+<ul>
+<li>يعرض <strong>Send this lab to &lt;host&gt;</strong>. يطلب تأكيدًا في أول مرة لكل أصل؛ ثم
+  يرسل <code>{type: "labinabox:lab", lab}</code> إلى الصفحة الأم،
+  إلى ذلك الأصل وحده. يُرسَل كل حقل كلمة مرور في المختبر على أنه العنصر النائب
+  <code>"??&lt;field name&gt;"</code> (مثل <code>"harvester_token": "??harvester_token"</code>)، ولا يُرسَل
+  أبدًا بقيمته؛ ويبقى <strong>Download</strong> يعطي المختبر كاملًا.</li>
+<li>يفتح مختبرًا ترسله الصفحة الأم بالصيغة <code>{type: "labinabox:load", lab}</code>، من ذلك
+  الأصل وحده.</li>
+<li>يخفي Save to server وSaved labs وCredentials وCreate lab.</li>
+</ul>
+<p>دون إطار، أو مع أصل ليس بالصيغة البسيطة <code>http(s)://host[:port]</code>،
+يُتجاهل <code>embed</code>.</p>
+<h2 id="login-credentials-and-create-lab">تسجيل الدخول وبيانات الاعتماد وCreate lab</h2>
+<p><strong>ما ولّده المختبر يُعرض لمن أنشأه.</strong> عندما تنتهي مهمة Create lab، يسرد مربع حوارها كلمات المرور والمفاتيح التي ولّدتها إضافات المختبر لأن المختبر تركها دون ضبط (كلمة مرور المسؤول، ومفتاح API)، ويقرؤها <code>lab-builder-helper</code> من <code>/var/lib/lab_creation/secrets/running_labs/&lt;lab&gt;.yaml</code>. تسجّل المهمة هوية الدخول التي بدأتها، ولا يجيب المساعد إلا تلك الهوية؛ ولا يسرد سجل المهمة ولا صفحة حالتها العامة إلا ما وُلّد، دون القيم. ويُزال الملف عندما يزيل <code>destroy_lab.py</code> المختبر.</p>
+<p><strong>لا يطلب Create lab عبارة مرور لبيانات الاعتماد إلا عند الحاجة.</strong> تبلّغ قائمة بيانات الاعتماد عن تشفير كل ملف، كاملًا أو لكل حقل، فيقرأ مربع الحوار هل أي شيء يسميه هذا المختبر مشفّر: إن لم يكن، لا يظهر الحقل أصلًا؛ وإن كان، فهو مطلوب ويذكر بيانات الاعتماد التي يخصّها. وحيث لا يمكن قراءة تلك القائمة، يُعرض الحقل على أي حال، لأن عدم السؤال هو الجواب الوحيد الذي لا يمكن تصحيحه بعد ذلك.</p>
+<p>يحتاج <strong>Save to server</strong> و<strong>Saved labs…</strong> و<strong>Credentials</strong> و<strong>Create lab</strong>
+إلى تسجيل دخول وHTTPS. فعبر HTTP العادي تكون معطّلة وتقول "You must connect via HTTPS to use this UI"؛
+وعلى نسخة GitHub Pages الثابتة تكون مخفية، ويكون Credentials رماديًا.</p>
+<ul>
+<li><strong>حسابات الدخول</strong>: على عقدة الأتمتة، يضبط <code>lab-builder-passwd &lt;user&gt;</code> كلمة مرور مستخدم
+  (<code>--delete &lt;user&gt;</code> و<code>--list</code>). المستخدمون في <code>/etc/lab-builder/htpasswd</code>، الذي يبدأ
+  فارغًا، فتبقى هذه الإجراءات مقفلة حتى تضيف واحدًا. يطلب المتصفح تسجيل الدخول أول مرة تستخدم فيها
+  أحدها.</li>
+<li><strong>ما يتيحه تسجيل الدخول</strong>: تعمل بيانات الاعتماد وCreate lab بصلاحيات root عبر
+  <code>/usr/local/sbin/lab-builder-helper</code>، الذي يجوز لخادم الويب تشغيله عبر sudo ولا شيء غيره. وبالتالي
+  يستطيع حساب الدخول إنشاء مختبرات وإدارة بيانات الاعتماد على عقدة الأتمتة: لا تمنحه إلا
+  للمسؤولين.</li>
+<li><strong>تسجيل الدخول الموحّد</strong>: الواجهة نفسها لا تصادق أحدًا. Apache هو الذي يفعل ذلك ويضبط
+  <code>REMOTE_USER</code>، وCGI يمرّره؛ فأي وحدة Apache تضبطه تصلح، ويكون OpenID Connect
+  (SUSE ID وKeycloak وEntra ID وOkta وغيرها) أو SAML تغيير إعدادات لا تغيير شيفرة.
+  يحمل <code>/etc/lab-builder/lab-builder-sso.conf.example</code> كتلة <code>mod_auth_openidc</code>
+  معلّقة وأخرى <code>mod_auth_mellon</code> معلّقة؛ يشحنه المثبّت ولا يفعّل شيئًا، فاملأ
+  قيم مزوّدك وثبّت إحداهما بدلًا من كتلة Basic-auth. احتفظ بسر العميل في ملف
+  مضمَّن لا يقرؤه إلا root، لأن إعدادات Apache قابلة للقراءة من الجميع في معظم التوزيعات.</li>
+<li><strong>من المسموح له، بخلاف من يستطيع تسجيل الدخول</strong>: المصادقة ليست الإذن. يصادق
+  مزوّد الهوية دليله كله، لذلك يكون المنح في
+  <code>/etc/lab-builder/authorized</code>: هوية واحدة في كل سطر، و<code>#</code> للتعليقات، و<code>*</code> لأي
+  هوية مصادَق عليها. أنشئه بصلاحيات root؛ فالدليل <code>/etc/lab-builder</code> قابل للقراءة أصلًا لمجموعة
+  خادم الويب، فيكفي الإذن الافتراضي <code>0644</code> ولا شيء آخر يحتاج إلى تغيير. ويجب أن تكون الهوية
+  ما تضعه وحدتك في <code>REMOTE_USER</code> (في OIDC الادعاء الذي يسمّيه <code>OIDCRemoteUserClaim</code>،
+  وفي SAML السمة التي يسمّيها <code>MellonUser</code>). وإذا لم يوجد الملف، يُسمح لحساب <code>lab-builder-passwd</code> المحلي ولا يُسمح
+  لغيره، فلا يتغير التثبيت القائم، وإعداد مزوّد دون كتابة قائمة السماح يرفض
+  كل هوية في الدليل بدلًا من قبولها كلها. والهوية المصادَق عليها وغير المسموح لها تتلقى 403 يسمّي
+  الملف، ولا يعمل أي عمل بصلاحيات مرتفعة.</li>
+<li><strong>من فعل ماذا</strong>: كل محاولة لتنفيذ أحد هذه الإجراءات تُكتب في syslog
+  (<code>LOG_AUTH</code>، والوسم <code>lab-builder</code>) مع المستخدم والإجراء والنتيجة، بما فيها
+  حالات الرفض والفشل. يعمل المساعد بصلاحيات root ولا يرى إلا أن خادم الويب استدعاه، لذلك هذا
+  هو السجل الوحيد لمعرفة أي هوية طلبت.</li>
+<li><strong>Credentials</strong>: تسرد حسابات السحابة (<code>cloud_account</code>) وبيانات اعتماد الخدمات (SCC وSUSE
+  Application Collection وغيرها) المخزنة على عقدة الأتمتة، دون قيمها أبدًا. يكتب <em>Add a credential</em>
+  الملف <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>، مشفّرًا بعبارة مرور ما لم تلغِ تحديد ذلك. أما
+  الخدمات المسرودة فهي أنواع بيانات الاعتماد التي تعلنها الإضافات المثبّتة؛ ويقبل <em>Other</em> نوعًا لا تعلنه أي إضافة،
+  مع تسمية النوع وكل حقل (<code>&lt;kind&gt;_&lt;field&gt;</code>) في النموذج وإخفاء كل قيمة مدخلة.
+  يكتب <em>Encrypt…</em> نسخة <code>.encrypted.yaml</code> من ملف فيه أسرار نصية صريحة ويُبقي الأصل
+  حتى تحذفه. ويزيل <em>Delete</em> ملفًا.</li>
+<li><strong>إيقاف مختبر أو تشغيله</strong>: يحمل كل صف في <strong>Saved labs…</strong> الأزرار <em>Status</em>
+  و<em>Start</em> و<em>Stop</em>، ويحمل المثال <em>Status</em> و<em>Stop</em> (وتشغيله هو
+  <em>Launch</em>). تشغّل <code>vm_power.py</code> بصلاحيات root وتطبع سطرًا لكل جهاز افتراضي تحت الصف، مع ما
+  تقوله خلفيات المختبر عن أثر الإيقاف في الفاتورة: على Hetzner Cloud مثلًا لا أثر إطلاقًا، لأن الخادم
+  يُحاسَب عليه حتى يُحذف. الإيقاف ليس تدميرًا: تبقى الأجهزة الافتراضية وأقراصها، ويسجّل التشغيل
+  DNS المختبر من جديد لأن المزوّد يعيد عنوانًا عامًا مختلفًا. ويستغرق المختبر كله دقائق، ويقول الزر
+  ذلك أثناء العمل.</li>
+<li><strong>Create lab</strong>: يعرض ما ينشئه المختبر، ويحفظه على الخادم، ثم يشغّل <code>setup_lab.py</code>
+  بصلاحيات root في الخلفية ويعرض سجله أثناء العمل. وأي مثال أُطلق من <strong>Examples…</strong> يمر
+  عبر مربع الحوار نفسه دون الحفظ: يبنيه الخادم بالاسم. يكون <em>Keep VMs that already exist</em> (<code>--keep</code>)
+  محددًا افتراضيًا؛ وإذا أُلغي تحديده دُمّرت الأجهزة الافتراضية الموجودة للمختبر وأُنشئت من جديد. والمختبر الذي بيانات اعتماده
+  مشفّرة يأخذ عبارة المرور في مربع الحوار: تُسلَّم إلى بيئة تلك المرة وحدها
+  (<code>LAB_CREDENTIALS_PASSPHRASE</code>) ولا تذهب إلى مكان آخر: لا في سجل المهمة ولا في سجلها ولا
+  تُعاد إلى المتصفح. اتركها فارغة للمختبر الذي لا بيانات اعتماد مشفّرة فيه. ويتيح المتغير نفسه لأي تشغيل بلا طرفية
+  (تشغيل مجدول أو خط أنابيب) فك تشفيرها؛ أما عبارة المرور الجديدة فلا تُضبط إلا تفاعليًا.</li>
+</ul>
+<h2 id="http-api">واجهة HTTP البرمجية</h2>
+<p>JSON من الأصل نفسه. تحت Apache يكون الأساس <code>/lab-builder/api</code> (مفتوح) و<code>/lab-builder/admin</code>
+(تسجيل دخول، HTTPS)؛ وتحت <code>run-local</code> يكونان <code>/api</code> و<code>/admin</code>.</p>
+<table>
+<thead>
+<tr>
+<th>الطريقة</th>
+<th>المسار</th>
+<th>الغرض</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>api?action=components</code></td>
+<td>كل ما يمكن للمختبر استخدامه: <code>name</code> و<code>kind</code> لكل عنصر (<code>addon</code> أو <code>infrastructure</code> أو <code>kcluster</code>) و<code>targets</code> والعنوان والوصف؛ و<code>count</code> هو عدد العناصر</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=schema&amp;name=install_longhorn</code></td>
+<td>مخطط إضافة واحدة</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=base</code></td>
+<td>مخطط تعريف المختبر الأساسي (common/nodes/kclusters)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=validate</code></td>
+<td><code>{ "config": {…} }</code> ← التحقق عبر <code>libs/primary</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=wizard</code>, <code>api?action=wizard-steps&amp;name=WORKFLOW</code></td>
+<td>Simplify: مسارات العمل التي يعرضها، وأسئلة مسار عمل واحد مع مجاميع (<code>vms</code> و<code>vcpu</code> و<code>ram_mib</code> و<code>disk_gib</code>) المختبر الذي تصفه أجوبته حتى الآن. دون تسجيل دخول؛ ومع تسجيل الدخول، عبر HTTPS، يحمل سؤال "where" أيضًا أسماء حسابات مخزن بيانات الاعتماد.</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=wizard-build</code></td>
+<td><code>{ "workflow": "…", "answers": {…} }</code> ← تعريف المختبر الذي تصفه تلك الأجوبة</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=auth</code></td>
+<td>هل يوجد تسجيل دخول</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=save</code></td>
+<td><code>{ "filename": "mylab", "config": {…} }</code> ← كتابة الملف</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=labs</code></td>
+<td>المختبرات المحفوظة</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=lab&amp;name=mylab.json</code></td>
+<td>مختبر محفوظ واحد</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=credentials</code></td>
+<td>ملفات بيانات الاعتماد (الأسماء والأنواع، لا القيم أبدًا)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-add</code></td>
+<td>كتابة ملف بيانات اعتماد</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-encrypt</code></td>
+<td>كتابة نسخة مشفّرة من ملف بيانات اعتماد</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-delete</code></td>
+<td>حذف ملف بيانات اعتماد</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=create</code></td>
+<td><code>{ "filename": "mylab.json", "keep": true }</code>، أو <code>{ "example": "k3s-rancher.json.template" }</code>
+    لمختبر نموذجي، مع <code>"cloud_account"</code> اختياري ← تشغيل <code>setup_lab.py</code> كمهمة</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=power</code></td>
+<td><code>{ "filename": "mylab.json", "action": "stop" }</code>، أو <code>"example"</code> بدلًا من
+    <code>"filename"</code> ← تشغيل <code>vm_power.py</code> والجواب <code>{ "result": { vm: state }, "note": … }</code>.
+    قيمة <code>"action"</code> هي <code>status</code> أو <code>start</code> أو <code>stop</code>؛ و<code>"note"</code> هي ما
+    تقوله الخلفيات عن أثر الإيقاف في الفاتورة</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=validate-credentials</code></td>
+<td><code>{ "config": {…}, "passphrase": "…" }</code> ← التحقق ببيانات اعتماد حساب السحابة الخاص بالمختبر، عبر <code>lab-builder-helper</code>. والمختبر الصالح الذي فيه عقد سحابية يُجاب معه بتقدير تكلفته أيضًا: أسطر التقرير في آخر <code>"output"</code>، وتُعرض تحت نتيجة التحقق، والتقدير نفسه في <code>"cost"</code> (راجع <a href="index.html#what-a-lab-costs">تكلفة المختبر على السحابة</a>). أما <code>api?action=validate</code> العام فلا يقدّر تكلفة أبدًا، لأنه لا يقرأ أي بيانات اعتماد</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=job&amp;id=JOB</code></td>
+<td>حالة مهمة ورمز خروجها وسجلها</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=jobs</code></td>
+<td>كل المهام</td>
+</tr>
+</tbody>
+</table>
+<h2 id="scope">النطاق</h2>
+<p>يبني <strong><code>lab.json</code> كاملًا</strong>: الطوبولوجيا الأساسية (<code>common</code>/<code>nodes</code>/<code>kclusters</code>)
+إضافةً إلى قسم إعدادات كل إضافة. يشغّل Create lab مختبرًا محفوظًا بـ <code>setup_lab.py</code>.</p>
+<h2 id="troubleshooting">حل المشكلات</h2>
+<table>
+<thead>
+<tr>
+<th>العَرَض</th>
+<th>السبب / الحل</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>action=base</code> يعيد HTTP 500 (<code>AttributeError: base_lab_schema</code>)</td>
+<td>الملف <code>/usr/local/bin/lab_schema</code> المثبّت أقدم من <code>--base</code>. أعد تشغيل <code>install_automation_node_scripts.sh</code>، أو وجّه إلى نسخة المستودع بـ <code>LABBUILDER_SCRIPTS_DIR=$PWD/scripts</code>.</td>
+</tr>
+<tr>
+<td><code>setup_lab.py --schema</code> يفشل برسالة <code>lab_schema: command not found</code></td>
+<td><code>lab_schema</code> ليس في <code>PATH</code>. يكون في <code>/usr/local/bin</code> بعد التثبيت؛ وفي المستودع شغّله من <code>scripts/</code> أو أضف ذلك الدليل إلى <code>PATH</code>.</td>
+</tr>
+<tr>
+<td><code>ImportError: cannot import name 'ThreadingHTTPServer'</code></td>
+<td>إصدار Python قديم. يشحن <code>run-local.py</code> أصلًا طبقة توافق مع 3.6؛ تأكد من أنك تشغّل الملف الحالي.</td>
+</tr>
+<tr>
+<td>يقدّم Apache الصفحة لكن <code>/lab-builder/api</code> يعطي 404/500</td>
+<td>CGI غير مفعّل، أو <code>cgi-bin/labbuilder.py</code> غير قابل للتنفيذ. فعّل <code>cgid</code> (راجع الإعداد 2b) ونفّذ <code>chmod +x webui/cgi-bin/labbuilder.py</code>.</td>
+</tr>
+<tr>
+<td>تظهر الصفحة بلا تنسيق، أو لا تشبه المُنشئ الثابت المستضاف، بعد تحديث</td>
+<td>ما زال المتصفح يستخدم <code>style.css</code> أو <code>app.js</code> مخزَّنين مؤقتًا من قبل التحديث، ولا
+يطابقان البنية الجديدة. أعد التحميل متجاوزًا ذاكرة التخزين المؤقت (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). يمنع
+<code>apache/lab-builder.conf</code> المشحون ذلك بجعل المتصفحات تعيد التحقق من هذه الملفات، وهذا يحتاج إلى
+<code>mod_expires</code> (الإعداد 4).</td>
+</tr>
+<tr>
+<td><code>Save</code> يفشل بخطأ في الأذونات</td>
+<td>دليل الإخراج غير قابل للكتابة من مستخدم Apache. نفّذ <code>chown</code> عليه (الإعداد 2b).</td>
+</tr>
+<tr>
+<td>يظهر <code>!</code> بدل عدد المكوّنات في الترويسة</td>
+<td>فشل استدعاء API: تحقق من وحدة تحكم المتصفح وسجل الخادم؛ والسبب عادةً دليل سكربتات/مكتبات خاطئ.</td>
+</tr>
+</tbody>
+</table>

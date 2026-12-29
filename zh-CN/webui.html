@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Web 界面指南 · lab-in-a-box</title>
+<meta name="description" content="这是一个用于构建实验室定义（lab.json）的 Web 界面，它在运行时对项目自身的 Python 库进行自省。它会列出所有可安装的组件，选中某个组件后，界面会根据该组件的架构渲染出表单。 新增一个 install_* 组件，或者给现有组件新增一个字段，界面都会自动识别，界面中没有任何针对具体组件的代码。">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/zh-CN/webui.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/webui.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/webui.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/webui.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/webui.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/webui.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/webui.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/webui.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/webui.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/webui.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="Web 界面指南 · lab-in-a-box">
+<meta property="og:description" content="这是一个用于构建实验室定义（lab.json）的 Web 界面，它在运行时对项目自身的 Python 库进行自省。它会列出所有可安装的组件，选中某个组件后，界面会根据该组件的架构渲染出表单。 新增一个 install_* 组件，或者给现有组件新增一个字段，界面都会自动识别，界面中没有任何针对具体组件的代码。">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/zh-CN/webui.html">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Web 界面指南 · lab-in-a-box">
+<meta name="twitter:description" content="这是一个用于构建实验室定义（lab.json）的 Web 界面，它在运行时对项目自身的 Python 库进行自省。它会列出所有可安装的组件，选中某个组件后，界面会根据该组件的架构渲染出表单。 新增一个 install_* 组件，或者给现有组件新增一个字段，界面都会自动识别，界面中没有任何针对具体组件的代码。">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle { flex: none; white-space: nowrap;
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { justify-self: center; width: 100%; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../zh-CN/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="语言"><a href="../webui.html" lang="en" hreflang="en">English</a><a href="../ar/webui.html" lang="ar" hreflang="ar">العربية</a><a href="../de/webui.html" lang="de" hreflang="de">Deutsch</a><a href="../es/webui.html" lang="es" hreflang="es">Español</a><a href="../fr/webui.html" lang="fr" hreflang="fr">Français</a><a href="../ja/webui.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/webui.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/webui.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="深色" data-light="浅色" data-to-dark="切换到深色主题" data-to-light="切换到浅色主题">深色</button></div>
+</header>
+<nav class="tabs" aria-label="文档"><a href="../zh-CN/index.html">概览</a><a href="../zh-CN/architecture.html">架构</a><a href="../zh-CN/how-it-works.html">工作原理</a><a href="../zh-CN/quick-start.html">快速入门</a><a href="../zh-CN/lab-definition-format.html">实验室定义</a><a href="../zh-CN/examples.html">示例</a><a href="../zh-CN/step-by-step-walkthroughs.html">分步教程</a><a href="../zh-CN/available-commands.html">命令</a><a href="../zh-CN/available-addons.html">附加组件</a><a href="../zh-CN/configuration-reference.html">配置</a><a href="../zh-CN/contributing.html">贡献</a><a href="../zh-CN/webui.html" aria-current="page">Web 界面指南</a><a href="../zh-CN/addons.html">附加组件指南</a><a href="../lab-builder/">🚀 试用</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="本页内容"><h2>本页内容</h2><ol><li><a href="#contents">目录</a></li><li><a href="#what-it-does">功能</a></li><li><a href="#how-it-stays-100-dynamic">如何保持 100% 动态</a></li><li><a href="#architecture">架构</a></li><li><a href="#setup--everything-from-scratch">安装：从零开始的全部步骤</a></li><li><a href="#configuration">配置</a></li><li><a href="#using-it--build-a-lab">使用方法：构建实验室</a></li><li><a href="#simplify--the-step-by-step-builder">Simplify：分步构建器</a></li><li><a href="#links-and-embedding">链接与嵌入</a></li><li><a href="#login-credentials-and-create-lab">登录、凭据与 Create lab</a></li><li><a href="#http-api">HTTP API</a></li><li><a href="#scope">范围</a></li><li><a href="#troubleshooting">故障排除</a></li></ol></aside>
+<main class="doc">
+<h1>Web 界面指南</h1>
+<p>这是一个用于构建实验室定义（<code>lab.json</code>）的 Web 界面，它在<strong>运行时对项目自身的 Python 库进行自省</strong>。它会列出所有可安装的组件，选中某个组件后，界面会根据该组件的架构渲染出表单。
+新增一个 <code>install_*</code> 组件，或者给现有组件新增一个字段，界面都会自动识别，<strong>界面中没有任何针对具体组件的代码</strong>。</p>
+<p>位于 <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/webui/"><code>webui/</code></a>。</p>
+<hr />
+<h2 id="contents">目录</h2>
+<ul>
+<li><a href="#what-it-does">功能</a></li>
+<li><a href="#how-it-stays-100-dynamic">如何保持 100% 动态</a></li>
+<li><a href="architecture.html#architecture">架构</a></li>
+<li><a href="#setup--everything-from-scratch">安装：从零开始的全部步骤</a></li>
+<li><a href="#0-prerequisites">0. 前提条件</a></li>
+<li><a href="#1-install-the-automation-node-scripts--libraries">1. 安装自动化节点的脚本和库</a></li>
+<li><a href="#2a-run-locally-fastest-no-apache">2a. 在本地运行（最快，无需 Apache）</a></li>
+<li><a href="#2b-deploy-on-apache-production-on-the-automation-vm">2b. 部署到 Apache（生产环境，在自动化虚拟机上）</a></li>
+<li><a href="#2c-deploy-as-a-standalone-service-no-apache">2c. 作为独立服务部署（无需 Apache）</a></li>
+<li><a href="#configuration">配置</a></li>
+<li><a href="#using-it--build-a-lab">使用方法：构建实验室</a></li>
+<li><a href="#simplify--the-step-by-step-builder">Simplify：分步构建器</a></li>
+<li><a href="#login-credentials-and-create-lab">登录、凭据与 Create lab</a></li>
+<li><a href="#http-api">HTTP API</a></li>
+<li><a href="#scope">范围</a></li>
+<li><a href="#troubleshooting">故障排除</a></li>
+</ul>
+<hr />
+<h2 id="what-it-does">功能</h2>
+<ul>
+<li>实时显示从 <code>install_*</code> 可执行文件中发现的<strong>附加组件数量</strong>。</li>
+<li><strong>Blocks</strong> 面板包含虚拟机、Kubernetes 集群和所有附加组件，并按它们可以放置的位置分组：
+  <strong>Kubernetes cluster add-ons</strong>（仅限 kubernetes 层）、<strong>VM add-ons</strong>
+  （仅限 standalone-container 和/或 os-native 层）、<strong>Kubernetes cluster or VM add-ons</strong>（两者皆可），以及
+  <strong>Infrastructure</strong>（自动化节点上的全实验室服务，例如 pxe）。只有当分组标题没有说明所属层时，才会显示层标记。搜索框按名称和描述缩小面板范围，旁边的下拉列表则按附加组件自身能力中的某一项特性缩小范围：
+  安装方式（在集群上、作为主机上的容器、在操作系统上）、它对集群有什么要求（Ingress 控制器、存储类）、它提供什么、
+  是否与某个 Kubernetes 发行版绑定、是否需要全实验室服务，以及之后是否可以检查。
+  这些都不是手工维护的：每个选项都是推导出来的，因此附加组件的 <code>PLUGIN</code> 一声明，就能立刻被找到。
+  下拉列表只提供当前安装中的附加组件实际具备的特性。</li>
+<li><strong>Lab</strong> 画布：把块拖进来，双击某个块，即可使用根据其架构生成的表单进行编辑
+  （必填字段有标记，默认值显示为占位符，密码被掩码）。</li>
+<li><strong>lab.json</strong> 面板以 JSON（可编辑）或图示的形式显示实验室，列出其中的问题，
+  并允许您打开、验证、下载或保存它。</li>
+</ul>
+<h2 id="how-it-stays-100-dynamic">如何保持 100% 动态</h2>
+<p>前端不包含任何具体脚本的知识。它按一套规则（“Option B”）遍历架构树：</p>
+<ul>
+<li><strong>字段</strong>是任何带有 <code>name</code> 和 <code>type</code> 的对象，无论它出现在何处。</li>
+<li><code>fields</code> / <code>sections</code> 是<strong>结构性包装</strong>（它们不会成为输出键）。</li>
+<li>其他任何有名称的对象都是<strong>组</strong>，会成为一个输出键；标记为 <code>repeatable</code> 的组会成为以实例为值的键值映射。</li>
+<li>带有 <code>enum</code> 的字段显示为下拉列表；带有 <code>enum_by</code> 的字段显示为下拉列表，其选项取决于同一部分中的另一个字段，
+  另外还有一个输入框，可以输入列表中没有的值。
+  <code>clu_rel</code> 就是这种情况：一个字段服务于四个 Kubernetes 发行版，而它们对版本的命名各不相同，
+  因此选择 <code>clu_type</code> 会把可选的版本缩小到该发行版自己的版本。</li>
+</ul>
+<p>这些版本列表来自 <code>refresh_hypervisor_status.py</code> 以 root 身份写入的状态快照，它最多每天读取一次各发行版自己的 git 标签。CGI 本身从不去查询发行版的仓库，原因与它从不查询虚拟化主机相同：它以 Web 服务器用户的身份运行，不做任何缓慢或需要特权的工作。
+快照中还没有这些列表时，该字段保持为自由文本；列表之外的版本也总是被接受，因此今天上午发布的版本，在任何一次刷新看到它之前就可以安装。</p>
+<p>因此，新字段、新组件和新的嵌套部分都无需修改界面即可渲染。唯一固定的约定是这套很小的架构词汇，而它存在于定义中，而不是界面中。</p>
+<h2 id="architecture">架构</h2>
+<p>这是现有 Python 库之上的一层薄薄的 Web 层，<strong>没有子进程扇出</strong>：</p>
+<pre><code>webui/
+├── htdocs/                 single-page app (vanilla HTML/CSS/JS)
+│   ├── index.html
+│   ├── app.js              generic schema walker + lab assembly
+│   └── style.css           theme-aware (light/dark)
+├── lib/
+│   ├── discovery.py        imports scripts/lab_schema (parse_script,
+│   │                       base_lab_schema) and libs/primary (validate) in-process
+│   └── api.py              transport-agnostic dispatch() — the only routing logic
+├── cgi-bin/labbuilder.py   Apache mod_cgi shim
+├── run-local.py            zero-dependency dev server (stdlib only)
+├── apache/lab-builder.conf Apache drop-in
+└── README.md               short version of this file
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>关注点</th>
+<th>处理者</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>组件列表和数量</td>
+<td>对 <code>install_*</code> 执行 <code>lab_schema.parse_script()</code></td>
+<td>进程内</td>
+</tr>
+<tr>
+<td>基础拓扑架构</td>
+<td><code>lab_schema.base_lab_schema()</code></td>
+<td>单一来源；<code>setup_lab.py --schema</code> 输出的是同一份</td>
+</tr>
+<tr>
+<td>验证</td>
+<td><code>libs/primary.validate_definition()</code></td>
+<td>捕获 stderr，并捕获 <code>SystemExit</code></td>
+</tr>
+<tr>
+<td>保存</td>
+<td>写入 <code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>文件名经过净化</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="setup--everything-from-scratch">安装：从零开始的全部步骤</h2>
+<h3 id="0-prerequisites">0. 前提条件</h3>
+<ul>
+<li>lab-in-a-box 部署中的<strong>自动化虚拟机</strong>（如何搭建它，请参见项目主 README）。它已经为配置用 HTTP 服务器运行着 Apache，因此 Web 服务器已经存在。</li>
+<li><strong>Python 3.11</strong>：工具链明确固定使用它（大多数发行版随系统带有一个更旧的默认 <code>python3</code>）。</li>
+<li>下面的冒烟测试会用到 <code>curl</code> 和 <code>jq</code>，备着会很方便。</li>
+</ul>
+<h3 id="1-install-the-automation-node-scripts--libraries">1. 安装自动化节点的脚本和库</h3>
+<p>Web 应用读取的是<strong>已安装</strong>的脚本和库。请确认它们已经存在且是最新的（这一步还会通过 <code>--base</code> 安装 <code>lab_schema</code>，基础拓扑表单需要它）：</p>
+<pre><code class="language-bash"># on the automation VM, from the repo checkout:
+./install_automation_node_scripts.sh
+</code></pre>
+<p>这会把 <code>install_*</code>、<code>setup_lab.py</code>、<code>lab_schema</code> 放到 <code>/usr/local/bin/</code>，把 Python 库放到 <code>/usr/local/lib/lab_creation/</code>，这正是 Web 应用自动检测它们的位置。</p>
+<blockquote>
+<p>如果之后修改了脚本或定义，请重新运行 <code>install_automation_node_scripts.sh</code>，
+让已安装的副本（因而也包括 Web 界面）采用这些修改。重新运行会就地刷新文件，并且只在必要时才动 Apache：
+需要启用某个模块时重启 Apache，配置文件有变化时重新加载它，其他情况下让它保持运行，
+因此重新部署期间 Web 界面仍能持续响应。脚本会说明它执行了这三种操作中的哪一种。</p>
+</blockquote>
+<h3 id="2a-run-locally-fastest-no-apache">2a. 在本地运行（最快，无需 Apache）</h3>
+<p>零依赖，只需 Python 3：</p>
+<pre><code class="language-bash">python3 webui/run-local.py            # http://localhost:8677/
+python3 webui/run-local.py 9000       # custom port
+</code></pre>
+<p>它会自动检测脚本和库的目录：如果存在，就使用已安装的
+<code>/usr/local/bin</code> 和 <code>/usr/local/lib/lab_creation</code>，否则使用仓库中的 <code>scripts/</code> 和 <code>libs/</code>。
+要强制使用仓库中的副本（例如在安装之前测试本地修改）：</p>
+<pre><code class="language-bash">LABBUILDER_SCRIPTS_DIR=&quot;$PWD/scripts&quot; \
+LABBUILDER_LIBS_DIR=&quot;$PWD/libs&quot; \
+python3 webui/run-local.py
+</code></pre>
+<p>做一次冒烟测试：</p>
+<pre><code class="language-bash">curl -s &quot;http://localhost:8677/api?action=components&quot; | jq '.count'
+curl -s &quot;http://localhost:8677/api?action=base&quot; | jq '.sections | keys'
+</code></pre>
+<h3 id="2b-deploy-on-apache-production-on-the-automation-vm">2b. 部署到 Apache（生产环境，在自动化虚拟机上）</h3>
+<p>该应用是一个静态页面加一个 CGI 端点（<code>mod_cgi</code>）。</p>
+<pre><code class="language-bash"># 1. Copy the app somewhere Apache can serve it
+sudo cp -r webui /srv/www/lab-builder
+
+# 2. Create a writable output dir for saved labs (owned by the Apache user)
+sudo mkdir -p /srv/www/lab-builder/labs
+sudo chown wwwrun /srv/www/lab-builder/labs      # 'apache' on RHEL family
+
+# 3. Drop in the vhost config
+sudo cp webui/apache/lab-builder.conf /etc/apache2/vhosts.d/    # SLES/openSUSE
+#   RHEL family:  sudo cp webui/apache/lab-builder.conf /etc/httpd/conf.d/
+
+# 4. Make sure CGI and expiry headers are enabled
+#   SLES/openSUSE: add 'cgid' and 'expires' to APACHE_MODULES in /etc/sysconfig/apache2, e.g.
+#     sudo sed -i 's/^APACHE_MODULES=&quot;\(.*\)&quot;/APACHE_MODULES=&quot;\1 cgid expires&quot;/' /etc/sysconfig/apache2
+#   RHEL family:   mod_cgid and mod_expires are on by default
+sudo systemctl restart apache2                    # 'httpd' on RHEL family
+</code></pre>
+<p>然后在浏览器中访问：</p>
+<pre><code>http://&lt;automation-vm&gt;/lab-builder/
+</code></pre>
+<p><code>apache/lab-builder.conf</code> 设置了 <code>LABBUILDER_OUTPUT_DIR=/srv/www/lab-builder/labs</code>，并让脚本和库保持自动检测。
+如需覆盖，请取消其中 <code>SetEnv</code> 行的注释。</p>
+<p>CGI 以 Apache 用户的身份运行。它只<strong>读取</strong>架构，并只在输出目录下<strong>写入</strong>实验室 JSON，从不构建实验室，也不运行任何需要特权的操作。</p>
+<h3 id="2c-deploy-as-a-standalone-service-no-apache">2c. 作为独立服务部署（无需 Apache）</h3>
+<p><code>install_automation_node_scripts.sh</code> 可以为您部署整个系统，
+请参见上面的 <a href="#1-install-the-automation-node-scripts--libraries">1. 安装自动化节点的脚本和库</a>，
+并设置 <code>_webui_mode</code>：</p>
+<pre><code class="language-bash">_webui_mode=service _webui_port=8677 ./install_automation_node_scripts.sh
+</code></pre>
+<p>这会自行运行 <code>run-local.py</code>（完全不涉及 Apache/mod_cgi），把它作为常驻后台进程，绑定到 <code>0.0.0.0:${_webui_port}</code>（默认
+<code>8677</code>）。它的启动和停止方式<strong>不依赖 systemd</strong>：安装程序会检查
+<code>/run/systemd/system</code>（这是判断系统确实运行在 systemd 之下的标准信号，而不仅仅是存在一个 <code>systemctl</code> 二进制文件），然后：</p>
+<ul>
+<li><strong>有 systemd</strong>：安装并启用 <code>lab-builder.service</code>
+  （<code>Type=simple</code>、<code>Restart=always</code>），以常规方式管理：
+  <pre><code class="language-bash">systemctl {start|stop|restart|status} lab-builder
+</code></pre></li>
+<li><strong>无 systemd</strong>：回退到一个与 init 系统无关的小型控制脚本，它用一个普通的 PID 文件完成同样的工作，
+  没有单元文件，也不涉及服务管理器：
+  <pre><code class="language-bash">lab-builder-ctl {start|stop|restart|status}
+</code></pre>
+  在这类目标上，请把 <code>lab-builder-ctl start</code> 加入该系统实际用来在开机时运行程序的机制中
+  （没有任何一种检测并挂接的办法能覆盖所有非 systemd 的 init，因此它自己只会为当前会话启动服务）。</li>
+</ul>
+<p>无论哪种方式，都请在浏览器中访问 <code>http://&lt;automation-vm&gt;:&lt;port&gt;/</code>。这种模式下没有
+<code>/lab-builder/</code> 路径前缀（该前缀来自 Apache 虚拟主机配置，而这里没有用到它）。</p>
+<p>使用 <code>_webui_mode=off</code> 可以完全跳过 Web 界面的部署。</p>
+<hr />
+<h2 id="configuration">配置</h2>
+<p>全部可选；环境变量（对 <code>run-local.py</code> 在 shell 中设置，或在 Apache 配置中通过 <code>SetEnv</code> 设置）：</p>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>含义</th>
+<th>默认值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LABBUILDER_SCRIPTS_DIR</code></td>
+<td>包含 <code>install_*</code> 和 <code>lab_schema</code> 的目录</td>
+<td><code>/usr/local/bin</code>，否则为 <code>&lt;repo&gt;/scripts</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_LIBS_DIR</code></td>
+<td>包含 Python <code>libs</code> 包的目录</td>
+<td><code>/usr/local/lib/lab_creation</code>，否则为 <code>&lt;repo&gt;/libs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_OUTPUT_DIR</code></td>
+<td>生成的实验室的写入位置</td>
+<td><code>~/.lab-builder/labs</code></td>
+</tr>
+<tr>
+<td><code>LABBUILDER_EXAMPLES_DIR</code></td>
+<td>包含作为起点提供的示例实验室的目录</td>
+<td><code>/usr/share/lab_creation/examples</code>，否则为 <code>&lt;repo&gt;/examples</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="using-it--build-a-lab">使用方法：构建实验室</h2>
+<ol>
+<li><strong>Common settings</strong>：双击它，填写每台虚拟机都使用的默认值（镜像、内存、磁盘、
+   CPU、网络）。</li>
+<li><strong>Kubernetes 集群和虚拟机</strong>：把一个 Kubernetes 集群拖到画布上，再把虚拟机拖到它上面。
+   拖到 Kubernetes 集群之外的虚拟机是独立虚拟机。双击某个块可设置它的名称和设置。
+   虚拟机的表单只提供适用于它的设置：虚拟机进入某个 Kubernetes 集群后，才会出现 Kubernetes 节点设置
+   （<code>KUBERNETES_NODE_TYPE</code>、<code>harvester_role</code>），
+   而在它离开集群之前设置的值会被保留，不会被丢弃。</li>
+<li><strong>附加组件</strong>：把附加组件拖到它的安装位置：
+   <ul>
+   <li>只有 kubernetes 层的附加组件放到 Kubernetes 集群上（拖到集群的某台虚拟机上时，会归到该
+     Kubernetes 集群）；</li>
+   <li>只有 standalone-container 和/或 os-native 层的附加组件放到虚拟机上；</li>
+   <li>Infrastructure（pxe）作用于整个实验室，只能放到 Common settings 上；</li>
+   <li>任何附加组件都可以放到 <strong>Common settings</strong> 上：这样会定义它的设置，但不把它挂到任何地方。</li>
+   </ul>
+   块不能放置的位置在拖动时不会高亮，而在那里点击添加时会说明原因。</li>
+<li><strong>从示例开始，或直接启动</strong>：<strong>Examples…</strong> 列出本安装提供的示例实验室，并说明每个示例包含什么（虚拟机、Kubernetes 集群、附加组件）：
+   既有随安装发布在
+   <code>/usr/share/lab_creation/examples</code> 中的示例，也有本运维人员自己放在 <code>EXAMPLE_LABS_DIR</code>
+   （默认为 <code>/etc/lab_creation/examples</code>）中的示例，后者标有 "your own"。<em>Open</em> 会用其中一个构建
+   画布，与打开文件的效果完全相同。<em>Launch</em> 在您登录后提供，它会原样在自动化节点上创建该实验室：
+   服务器上不保存任何内容，因为 <code>setup_lab.py --example</code> 会把定义写入一个仅供这次运行使用的临时文件，并在运行后删除。
+   静态 GitHub Pages 构建带有同样的示例，但只有 Open。</li>
+<li><strong>打开或编辑 lab.json</strong>：<strong>Open…</strong> 从您的计算机加载 <code>.json</code> 或 <code>.yaml</code> 实验室
+   定义，JSON 视图可以直接编辑。无论哪种方式，画布都会根据定义重建：
+   虚拟机加入其 <code>kcluster</code> 所指名的 Kubernetes 集群，每个 <code>addons</code> 条目
+   （包括针对单台虚拟机的覆盖）都会变成一个附加组件块，画布没有建模的键则原样保留。</li>
+<li><strong>修复列出的问题</strong>：lab.json 面板会在您构建时列出错误和警告。存在错误时，
+   <strong>Download</strong> 和 <strong>Save to server</strong> 为灰色不可用。错误包括：
+   <ul>
+   <li>没有任何虚拟机的 Kubernetes 集群，或者位于实验室未定义的 Kubernetes 集群中的虚拟机；</li>
+   <li>某个必填的公共设置未设置，而某台虚拟机又没有自己的值；</li>
+   <li>libvirt 或 harvester 后端上没有 <code>myip</code> 的虚拟机，或者两台虚拟机的 IP 或 MAC 相同；</li>
+   <li>缺少必填设置的 Kubernetes 集群或附加组件；</li>
+   <li>附加组件被挂到其层不允许的位置，或者是此 lab-builder 没有的附加组件；</li>
+   <li>无法解析的 lab.json 文本。</li>
+   </ul>
+   警告：某个附加组件有设置，但没有任何虚拟机或 Kubernetes 集群列出它。</li>
+<li><strong>Validate</strong>：在服务器端运行与 <code>setup_lab.py</code> 相同的预检：结构性
+   错误，以及每个值是否符合声明它的架构（不是 IP 地址的 <code>myip</code>、低于最小值的
+   <code>VM_MEM</code>、超出字段声明列表的值）。它的主机检查是关闭的，因此这里不检查
+   节点的可达性以及 KVM 主机上的源镜像。它从不读取凭据文件：对 <code>cloud_account</code> 只会查找它是否存在，其类型取自
+   <code>&lt;type&gt;-&lt;account&gt;</code> 文件名，服务凭据的种类也是如此。实验室
+   需要而凭据存储中没有的凭据（<code>"??&lt;field&gt;"</code> 占位符，或者留空未设置的必填凭据字段）
+   会报告为 <code>[NEED-CREDENTIAL] &lt;kind&gt;</code>，并在报告下方出现一个 <em>Add &lt;kind&gt;</em> 按钮，
+   点击后打开 Credentials，并已选中该种类。<br>
+   当实验室使用 <code>cloud_account</code> 并且您可以登录（HTTPS，已设置登录）时，Validate 会改为通过 <code>lab-builder-helper</code> 以 root 身份运行完整
+   预检，并读取其凭据：开启主机检查，并解密
+   加密的凭据。如果凭据是加密的，它会询问其口令，该口令仅用于这一次
+   验证，从不保存也不记录日志。口令错误时会在等待 3 秒后再次询问；第三次
+   输错则验证以失败结束。取消登录则回退到上面所述的检查。</li>
+<li><strong>Download</strong> 它，或者 <strong>Save to server</strong>（写入输出目录）。然后按
+   通常的方式运行它，即 <code>setup_lab.py &lt;lab&gt;.json</code>，或者使用 <strong>Create lab</strong>。</li>
+</ol>
+<h2 id="simplify--the-step-by-step-builder">Simplify：分步构建器</h2>
+<p>Lab 面板上的 <strong>Simplify</strong> 会在页面上打开一个对话框，通过问几个问题来代替让您绘制实验室。它适用于形态常见的实验室：一个 Kubernetes 集群、一台带客户端的 Multi-Linux Manager 服务器、一个 SUSE Virtualization (Harvester) 集群、普通虚拟机，或者本安装随附的某个示例实验室。选一个，回答问题，服务器就会构建出定义。画布、目录和 lab 面板仍保持在下面原处，而且<strong>访问其中任何内容都无需登录</strong>：问题和定义由公共 API 负责，架构和 Validate 也是如此。登录只多出一项：在“where”问题中按名称列出凭据存储中的云账户；不登录时，只提供这台虚拟化主机这一个后端。</p>
+<p>它决定什么，又询问什么：</p>
+<ul>
+<li><strong>在哪里构建始终会被询问</strong>，因为其他任何内容都无法推断它：这台虚拟化主机，或者凭据存储中的某个云账户。</li>
+<li><strong>从不询问地址。</strong>定义中完全不带 <code>myip</code>，因此运行时会从实验室自己的子网中分配每个地址，而这个子网就是这台自动化节点自己的网络，由它的默认路由读取得出。</li>
+<li><strong>规格来自各产品的文档</strong>（<code>libs/sizing.py</code>），按节点计算，取决于该节点将运行什么：RKE2 服务器、K3s 代理、Rancher 节点、带其卷的 Multi-Linux Manager 服务器、Harvester 节点。</li>
+<li><strong>名称会成为实验室自己的 DNS 区域</strong>，每个实验室一个区域，这正是项目其余部分所期望的。</li>
+<li><strong>只提供无需配置的附加组件。</strong>每个附加组件都会被询问一次并缓存结果：它自己的 <code>--validate</code> 是否接受完全不对它做任何配置的实验室；大约一半可以。其余的需要凭据、必填字段，或者只有您才能做的选择，而这些要在画布上添加。</li>
+<li><strong>后面的问题可以取决于前面的问题。</strong>虚拟化工作流构建一个一到三个节点的 SUSE Virtualization (Harvester) 集群，并且不问附加组件或镜像的问题：本项目不会在 Harvester 集群上安装附加组件，其节点运行 Harvester 自己的安装程序，或者从 AMI 启动。“Where to build it”会按名称提供虚拟化主机状态所报告的每台 KVM 虚拟化主机，以及 AWS 账户。在虚拟化主机上，每个节点都在它上面创建，随后有两个问题：节点如何安装（netboot，默认值，或发行版 ISO），以及发行文件来自何处（对 Harvester 社区版发行版留空，或者填写从 SCC 下载的 SUSE Virtualization 文件的位置，可以是 http(s) 或 <code>file://</code> URL，也可以是路径）。在 AWS 账户上，它改为询问 Harvester AMI，节点运行时启用嵌套虚拟化。集群的加入令牌及其节点的密码（<code>harvester_password</code>，用于 <code>rancher</code> 用户）会自动生成，密码显示在摘要中。</li>
+<li><strong>Kubernetes 发行版就是实验室格式自己的那些。</strong>它们来自 <code>clu_type</code> 枚举（<code>libs/lab_schema_base.py</code>），因此 RKE2、K3s 和上游 Kubernetes 都会提供，而新增到架构中的发行版无需修改构建器就会出现在这里。上游安装的是指定的次版本，而不是通道，实验室就以该版本构建。</li>
+<li><strong>Kubernetes 实验室会询问集群数量以及每个集群的节点数量</strong>，默认三个，从不询问服务器和代理各有多少：角色由数量决定。一个节点是服务器，两个节点是一个服务器加一个代理（两台服务器在丢失一台时无法保持仲裁），三个节点都是服务器，超过三个的节点是代理。所选的附加组件放在第一个集群上。</li>
+<li><strong>Multi-Linux 实验室的服务器启动其附加组件偏好的系统</strong>，该偏好读取自附加组件自己的 <code>server_images</code> 能力：对于 SUSE Multi-Linux Manager，是 SL Micro 6.2 或 6.1，其次是 SLES 16 或 15 SP7，它在该节点上通过 <code>mgradm</code> 和 podman 安装（<code>smlm_deployment: "podman"</code>）；对于 Uyuni，是 openSUSE Leap 16，其次是 15.6。取用该系统中报告的最新镜像，只有当安装报告其中一个都没有时，才会询问镜像问题。</li>
+<li><strong>Multi-Linux 实验室的客户端启动本安装所报告的镜像</strong>，随机选取，但同一个实验室名称得到的结果相同，且其中至少有一个 SUSE 系统。它询问要注册多少个，从不询问激活密钥：服务器为每种客户端操作系统创建一个密钥，最先被要求的那些客户端使用其所属系统的密钥注册。<code>libs/os_channels.py</code> 只保存每个系统的基础通道，SUSE Multi-Linux Manager 的来自 SUSE 的产品树，Uyuni 的来自 Uyuni 的 <code>spacewalk-common-channels.ini</code>；密钥在创建时从服务器读取它的子通道，包括客户端工具通道。SUSE Multi-Linux Manager 从 SCC 同步基础通道，Uyuni 用 <code>uyuni_common_channels</code> 创建它们，因此 SUSE Linux Enterprise 客户端只在使用 SUSE Multi-Linux Manager 时才会提供。所选服务器无法注册的系统的镜像，不会提供给客户端。</li>
+<li><strong>示例实验室按原样使用。</strong>示例工作流只询问使用哪个示例以及文件叫什么名字，别无其他：在哪里构建、节点多大、安装什么，都是示例自己的答案。它是被复制的，因此在画布上修改它绝不会改变示例本身。</li>
+<li><strong>实验室合计多少，会在您回答的同时显示。</strong>在问题旁边，“Your lab so far”以虚拟机数量及其 vCPU、内存和磁盘的总量结尾，这些由服务器在每次回答时计算：它构建出这些回答所描述的实验室（未回答的问题取默认值），再对其节点的规格求和，与 <code>setup_lab.py</code> 报告的合计方式相同。</li>
+<li><strong>安装缺少什么，会在要紧的地方说明。</strong>SUSE Multi-Linux Manager 服务器需要种类为 <code>scc</code> 的注册凭据；选定该服务器而存储中又没有时，后面的问题会说明这一点，并附上一个在新标签页中打开 Credentials 的链接，而不是构建一个无法通过自身预检的实验室。Uyuni 不需要。</li>
+</ul>
+<p>它以实验室摘要和四种结束方式收尾：<strong>Download</strong>，把定义保存为文件，无需登录；<strong>Save to server</strong>，把它保存在已保存的实验室中；<strong>Open in the canvas</strong>，像示例或打开的文件一样加载它，因此每个字段仍可修改；以及 <strong>Create lab</strong>，把实验室放到画布上，在那里运行它的 Validate（对带云账户的实验室，通过登录使用凭据），并在实验室被拒绝时停在报告处；被接受的实验室则继续进入画布自己的 Create lab，使用相同的保存和相同的作业来跟踪。画布的 Create lab 同样会先以同样的方式验证，存储中缺少的凭据会打开 Credentials 并选中该种类。</p>
+<p>问题及其所构建的定义位于 <code>webui/lib/wizard.py</code>，在服务器上而不是在浏览器中，原因有二：生成的实验室要通过与手写实验室相同的预检，并且 <code>tests/checks/151_wizard.sh</code> 会走遍每个工作流的每个回答，构建每个实验室并验证它，因此如果某个回答产生了无效的实验室，会在那里失败，而不是在您面前失败。</p>
+
+<h2 id="links-and-embedding">链接与嵌入</h2>
+<p>其他页面（例如 rodeo-cli 的 Rodeo Builder）可以打开 lab-builder，并带着一个已经开始的实验室：</p>
+<ul>
+<li><code>?addons=rancher,longhorn</code> 会把这些附加组件放到画布上（<code>install_</code>
+  前缀可省略）。没有匹配任何附加组件的名称会被报告并跳过。</li>
+<li><code>?lab=&lt;base64url&gt;</code> 打开该实验室定义（JSON，base64url 编码）。</li>
+<li><code>?credentials=&lt;type&gt;</code> 打开 Credentials，并在表单中已选中该凭据类型（<code>scc</code>、<code>aws</code> 等）。当实验室需要存储中没有的凭据时，分步构建器会在新标签页中链接到它。</li>
+</ul>
+<p><code>?embed=1&amp;origin=&lt;origin&gt;</code> 用于在 iframe 中显示 lab-builder 的页面；
+<code>&lt;origin&gt;</code> 是该页面的源（协议、主机和端口，例如
+<code>http://localhost:8000</code>）。此时 lab-builder 会：</p>
+<ul>
+<li>显示 <strong>Send this lab to &lt;host&gt;</strong>。每个源第一次使用时会请求
+  确认；之后它把 <code>{type: "labinabox:lab", lab}</code> 发送给父页面，
+  且只发送给该源。实验室的每个密码字段都以占位符
+  <code>"??&lt;field name&gt;"</code>（例如 <code>"harvester_token": "??harvester_token"</code>）发送，绝不发送
+  它的值；<strong>Download</strong> 仍然给出完整的实验室。</li>
+<li>打开父页面以 <code>{type: "labinabox:load", lab}</code> 发送来的实验室，且只接受来自该
+  源的消息。</li>
+<li>隐藏 Save to server、Saved labs、Credentials 和 Create lab。</li>
+</ul>
+<p>没有框架，或者源不是普通的 <code>http(s)://host[:port]</code> 形式时，
+<code>embed</code> 会被忽略。</p>
+<h2 id="login-credentials-and-create-lab">登录、凭据与 Create lab</h2>
+<p><strong>实验室生成的内容只显示给创建它的人。</strong>Create lab 作业结束时，其对话框会列出实验室的附加组件因为实验室未设置而生成的密码和密钥（管理员密码、API 密钥），由 <code>lab-builder-helper</code> 从 <code>/var/lib/lab_creation/secrets/running_labs/&lt;lab&gt;.yaml</code> 读取。作业会记录启动它的已登录身份，而 helper 只回答该身份；作业的日志及其公共状态页只列出生成了什么，不含具体值。<code>destroy_lab.py</code> 删除实验室时，该文件也随之删除。</p>
+<p><strong>Create lab 只在需要时才询问凭据口令。</strong>凭据列表会报告每个文件的加密情况，包括整个文件加密和按字段加密，因此对话框能够判断该实验室所用的凭据中是否有加密的：如果没有，该字段根本不显示；如果有，它就是必填的，并说明是为哪个凭据而填。在无法读取该列表的情况下，仍会提供该字段，因为不询问是事后唯一无法纠正的答案。</p>
+<p><strong>Save to server</strong>、<strong>Saved labs…</strong>、<strong>Credentials</strong> 和 <strong>Create lab</strong>
+需要登录和 HTTPS。在普通 HTTP 下它们被禁用，并显示 "You must connect via HTTPS to use this UI"；
+在静态 GitHub Pages 构建中它们被隐藏，Credentials 为灰色不可用。</p>
+<ul>
+<li><strong>登录</strong>：在自动化节点上，<code>lab-builder-passwd &lt;user&gt;</code> 设置用户的密码
+  （<code>--delete &lt;user&gt;</code>、<code>--list</code>）。用户保存在 <code>/etc/lab-builder/htpasswd</code> 中，该文件初始为
+  空，因此在您添加用户之前，这些操作保持锁定。您第一次使用其中某项操作时，浏览器会要求登录。</li>
+<li><strong>登录允许做什么</strong>：凭据和 Create lab 以 root 身份通过
+  <code>/usr/local/sbin/lab-builder-helper</code> 运行，Web 服务器可以通过 sudo 运行它，且仅限于它。因此，
+  一个登录就可以在自动化节点上创建实验室和管理凭据：只把它发给
+  管理员。</li>
+<li><strong>单点登录</strong>：界面本身从不对任何人进行身份验证。由 Apache 验证，并设置
+  <code>REMOTE_USER</code>，CGI 再将它传递下去；因此任何设置它的 Apache 模块都可以使用，而 OpenID Connect
+  （SUSE ID、Keycloak、Entra ID、Okta 等）或 SAML 只是配置上的改动，而不是代码上的改动。
+  <code>/etc/lab-builder/lab-builder-sso.conf.example</code> 带有一个注释掉的 <code>mod_auth_openidc</code>
+  块和一个注释掉的 <code>mod_auth_mellon</code> 块；安装程序会安装该文件，但不激活任何内容，因此请填入
+  您的提供商的值，并安装其中一个来替换 Basic-auth 块。请把客户端密钥放在
+  仅 root 可读的 include 文件中，因为在大多数发行版上，Apache 配置是所有人可读的。</li>
+<li><strong>谁被允许，而不只是谁能登录</strong>：通过身份验证不等于获得许可。
+  身份提供商会对其整个目录进行身份验证，因此授权依据是
+  <code>/etc/lab-builder/authorized</code>：每行一个身份，<code>#</code> 表示注释，<code>*</code> 表示
+  任何已通过身份验证的身份。请以 root 创建它；<code>/etc/lab-builder</code> 已经对
+  Web 服务器所在的组可读，因此默认的 <code>0644</code> 就够了，其他都无需改动。该身份必须是
+  您的模块放入 <code>REMOTE_USER</code> 的内容（对于 OIDC，是
+  <code>OIDCRemoteUserClaim</code> 指定的声明，对于 SAML，是 <code>MellonUser</code> 指定的属性）。如果
+  该文件不存在，本地的 <code>lab-builder-passwd</code> 账户被允许，其他一概不允许，因此现有
+  安装不受影响，而配置了提供商却没有写入允许列表时，会拒绝目录中的每个身份，
+  而不是放行所有身份。通过身份验证但未被允许的身份会得到指明该文件的 403，
+  且不会运行任何需要特权的工作。</li>
+<li><strong>谁做了什么</strong>：对这些操作的每次尝试都会写入 syslog
+  （<code>LOG_AUTH</code>，标签 <code>lab-builder</code>），记录用户、操作和结果，包括
+  被拒绝的和失败的。helper 以 root 运行，只能看到是 Web 服务器调用了它，因此这是
+  记录是哪个身份提出请求的唯一记录。</li>
+<li><strong>Credentials</strong>：列出存储在自动化节点上的云账户（<code>cloud_account</code>）和服务凭据（SCC、SUSE
+  Application Collection 等），从不显示它们的值。<em>Add a credential</em> 写入
+  <code>&lt;provider-or-service&gt;-&lt;account&gt;.yaml</code>，除非您取消勾选，否则会用口令加密。所列出的
+  服务是已安装的附加组件所声明的凭据种类；<em>Other</em> 接受没有任何附加组件声明的种类，
+  种类和每个字段（<code>&lt;kind&gt;_&lt;field&gt;</code>）在表单中命名，且输入的每个值都被掩码。
+  <em>Encrypt…</em> 为含有明文密钥的文件写入一个 <code>.encrypted.yaml</code> 副本，并保留原文件，
+  直到您删除它。<em>Delete</em> 删除一个文件。</li>
+<li><strong>停止或启动实验室</strong>：<strong>Saved labs…</strong> 的每一行都带有 <em>Status</em>、
+  <em>Start</em> 和 <em>Stop</em>，示例带有 <em>Status</em> 和 <em>Stop</em>（它的启动是
+  <em>Launch</em>）。它们以 root 身份运行 <code>vm_power.py</code>，并在该行下面为每台虚拟机输出一行，
+  同时说明该实验室的各后端认为停止会对账单产生什么影响：例如在 Hetzner Cloud 上完全没有影响，因为服务器
+  在被删除之前一直计费。停止不等于销毁：虚拟机及其磁盘都保留，而启动会重新注册
+  实验室的 DNS，因为提供商会返回不同的公网地址。整个实验室需要几分钟，运行期间
+  按钮会如此提示。</li>
+<li><strong>Create lab</strong>：显示实验室将创建的内容，把它保存到服务器，然后在后台以 root 身份运行 <code>setup_lab.py</code>，
+  并在运行时显示其日志。从 <strong>Examples…</strong> 启动的示例也通过
+  同一个对话框进行，只是省去保存：由服务器按名称构建它。<em>Keep VMs that already exist</em>（<code>--keep</code>）
+  默认勾选；取消勾选后，实验室中已存在的虚拟机会被销毁并重新创建。凭据已加密的实验室
+  在对话框中输入其口令：口令只交给这一次运行的环境
+  （<code>LAB_CREDENTIALS_PASSPHRASE</code>），不会去别处，不在作业记录中，不在其日志中，
+  也不会回传给浏览器。对没有加密凭据的实验室请留空。同一个变量也让任何没有终端的运行
+  （计划任务、流水线）能够解密它们；新口令仍然只能以交互方式设置。</li>
+</ul>
+<h2 id="http-api">HTTP API</h2>
+<p>同源 JSON。在 Apache 下，基础路径是 <code>/lab-builder/api</code>（开放）和 <code>/lab-builder/admin</code>
+（登录，HTTPS）；在 <code>run-local</code> 下是 <code>/api</code> 和 <code>/admin</code>。</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>路径</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>api?action=components</code></td>
+<td>实验室可以使用的一切：每项的 <code>name</code>、<code>kind</code>（<code>addon</code>、<code>infrastructure</code> 或 <code>kcluster</code>）、<code>targets</code>、标题、描述；<code>count</code> 是项目数量</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=schema&amp;name=install_longhorn</code></td>
+<td>某个附加组件的架构</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=base</code></td>
+<td>基础实验室定义架构（common/nodes/kclusters）</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=validate</code></td>
+<td><code>{ "config": {…} }</code> → 通过 <code>libs/primary</code> 验证</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=wizard</code>, <code>api?action=wizard-steps&amp;name=WORKFLOW</code></td>
+<td>Simplify：它提供的工作流，以及某个工作流的问题，连同目前的回答所描述的实验室的合计值（<code>vms</code>、<code>vcpu</code>、<code>ram_mib</code>、<code>disk_gib</code>）。无需登录；登录后通过 HTTPS，“where”问题还会带上凭据存储中的账户名称。</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>api?action=wizard-build</code></td>
+<td><code>{ "workflow": "…", "answers": {…} }</code> → 这些回答所描述的实验室定义</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>api?action=auth</code></td>
+<td>是否存在登录</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=save</code></td>
+<td><code>{ "filename": "mylab", "config": {…} }</code> → 写入文件</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=labs</code></td>
+<td>已保存的实验室</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=lab&amp;name=mylab.json</code></td>
+<td>一个已保存的实验室</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=credentials</code></td>
+<td>凭据文件（名称和种类，绝不含值）</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-add</code></td>
+<td>写入一个凭据文件</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-encrypt</code></td>
+<td>写入凭据文件的加密副本</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=credentials-delete</code></td>
+<td>删除一个凭据文件</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=create</code></td>
+<td><code>{ "filename": "mylab.json", "keep": true }</code>，或者对示例实验室使用 <code>{ "example": "k3s-rancher.json.template" }</code>，
+    并可带可选的 <code>"cloud_account"</code> → 将 <code>setup_lab.py</code> 作为作业运行</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=power</code></td>
+<td><code>{ "filename": "mylab.json", "action": "stop" }</code>，或者用 <code>"example"</code> 代替
+    <code>"filename"</code> → 运行 <code>vm_power.py</code> 并返回 <code>{ "result": { vm: state }, "note": … }</code>。
+    <code>"action"</code> 是 <code>status</code>、<code>start</code> 或 <code>stop</code>；<code>"note"</code> 是
+    各后端对停止会对账单产生什么影响的说明</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>admin?action=validate-credentials</code></td>
+<td><code>{ "config": {…}, "passphrase": "…" }</code> → 使用实验室的云账户凭据，通过 <code>lab-builder-helper</code> 验证。含云节点的有效实验室还会返回其成本估算：报告的各行位于 <code>"output"</code> 的末尾，显示在验证结果下方，而估算本身在 <code>"cost"</code> 中（参见 <a href="how-it-works.html#what-a-lab-costs">实验环境在云上的费用</a>）。公共的 <code>api?action=validate</code> 从不估算成本，因为它不读取任何凭据</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=job&amp;id=JOB</code></td>
+<td>某个作业的状态、退出码和日志</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>admin?action=jobs</code></td>
+<td>所有作业</td>
+</tr>
+</tbody>
+</table>
+<h2 id="scope">范围</h2>
+<p>构建一个<strong>完整的 <code>lab.json</code></strong>：基础拓扑（<code>common</code>/<code>nodes</code>/<code>kclusters</code>）
+加上每个附加组件的配置部分。Create lab 使用 <code>setup_lab.py</code> 运行已保存的实验室。</p>
+<h2 id="troubleshooting">故障排除</h2>
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>原因 / 解决办法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>action=base</code> 返回 HTTP 500（<code>AttributeError: base_lab_schema</code>）</td>
+<td>已安装的 <code>/usr/local/bin/lab_schema</code> 比 <code>--base</code> 旧。请重新运行 <code>install_automation_node_scripts.sh</code>，或者用 <code>LABBUILDER_SCRIPTS_DIR=$PWD/scripts</code> 指向仓库中的副本。</td>
+</tr>
+<tr>
+<td><code>setup_lab.py --schema</code> 报错 <code>lab_schema: command not found</code></td>
+<td><code>lab_schema</code> 不在 <code>PATH</code> 中。安装后它位于 <code>/usr/local/bin</code>；在仓库中请从 <code>scripts/</code> 运行它，或者把该目录加入 <code>PATH</code>。</td>
+</tr>
+<tr>
+<td><code>ImportError: cannot import name 'ThreadingHTTPServer'</code></td>
+<td>Python 太旧。<code>run-local.py</code> 已自带兼容 3.6 的垫片；请确认您运行的是当前版本的文件。</td>
+</tr>
+<tr>
+<td>Apache 提供了页面，但 <code>/lab-builder/api</code> 返回 404/500</td>
+<td>未启用 CGI，或者 <code>cgi-bin/labbuilder.py</code> 不可执行。请启用 <code>cgid</code>（参见安装 2b）并执行 <code>chmod +x webui/cgi-bin/labbuilder.py</code>。</td>
+</tr>
+<tr>
+<td>更新后页面没有样式，或者看起来与托管的静态构建器完全不同</td>
+<td>浏览器仍在使用更新之前缓存的 <code>style.css</code> 或 <code>app.js</code>，
+它们与新的标记不匹配。请绕过缓存重新加载（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>）。随附的
+<code>apache/lab-builder.conf</code> 通过让浏览器重新验证这些文件来避免这一问题，这需要
+<code>mod_expires</code>（安装的第 4 步）。</td>
+</tr>
+<tr>
+<td><code>Save</code> 失败并出现权限错误</td>
+<td>输出目录不可被 Apache 用户写入。请对它执行 <code>chown</code>（安装 2b）。</td>
+</tr>
+<tr>
+<td>页眉中的组件数量是 <code>!</code></td>
+<td>API 调用失败：请查看浏览器控制台和服务器日志；通常是脚本或库目录有误。</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>
