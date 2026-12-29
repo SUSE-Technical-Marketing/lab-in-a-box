@@ -188,6 +188,29 @@ feedback than waiting on the full container run.
 > passed every container check. It never touches this host's own BIND, and
 > prints its help and exits 0 with no server given.
 
+## Documentation
+
+The site is built from the HTML sources in `docs/src/`: one document and two guides per language, English being
+`index.html`, `webui.html` and `addons.html`. Change the English sources, bring the translations up to date, rebuild,
+and commit the sources together with the built pages:
+
+```shell
+python3.11 docs/translate.py status            # how many texts each translation lacks
+python3.11 docs/translate.py export es > es.json
+# give every entry of "texts" in es.json its translation, as "to"
+python3.11 docs/translate.py import es.json
+python3.11 docs/build_docs.py
+```
+
+A worksheet holds only the texts that are new or changed, with their markup and code as placeholders (`{0}`), the
+former translation where there is one, and the wording the project uses for the terms that occur
+(`docs/src/glossary.json`). That keeps a translation small, whether a person, a language model or a translation
+service fills it in. Do not edit a translated document to follow an English change by hand: the tool records which
+English text each translation belongs to (`docs/src/translations.json`), and would list the text again. Correcting the
+wording of a translation by hand is fine.
+
+Check 181 fails when a translation is behind or when the built pages are not what the sources produce.
+
 ## Commit messages
 
 Short, imperative, factual: `Add X`, `Fix Y`, `Retire Z`. Explain *why* in

@@ -1,0 +1,217 @@
+<p>Un module installe un logiciel dans un lab : sur un <strong>cluster Kubernetes</strong> (un kcluster), sur une <strong>VM</strong> ou sur une machine existante. C'est <strong>un seul exécutable, dans n'importe quel langage</strong>, et <code>setup_lab.py</code>, les vérifications préalables et l'interface web ne l'utilisent que par son contrat de ligne de commande. Ce guide décrit ce contrat et ce qu'il faut faire pour en ajouter un.</p>
+<p>Deux exemples complets se trouvent dans <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/examples/addons/"><code>examples/addons/</code></a> : <code>install_example_chart.py</code> (Python, un chart Helm sur un kcluster) et <code>install_example_motd.sh</code> (bash, un fichier sur une VM). Copiez-en un pour commencer.</p>
+<hr />
+<h2 id="contents">Sommaire</h2>
+<ul>
+<li><a href="#how-a-lab-uses-an-add-on">Comment un lab utilise un module</a></li>
+<li><a href="#naming-and-deployment">Nommage et déploiement</a></li>
+<li><a href="#the-contract">Le contrat</a></li>
+<li><a href="#the-schema">Le schéma</a></li>
+<li><a href="#writing-it-in-python">L'écrire en Python</a></li>
+<li><a href="#writing-it-in-another-language">L'écrire dans un autre langage</a></li>
+<li><a href="#reading-its-configuration">Lire sa configuration</a></li>
+<li><a href="#schema-versions">Versions de schéma</a></li>
+<li><a href="#rules">Règles</a></li>
+<li><a href="#dependencies-between-addons">Dépendances entre modules</a></li>
+<li><a href="#testing">Tests</a></li>
+<li><a href="#what-to-update-with-a-new-add-on">Ce qu'il faut mettre à jour avec un nouveau module</a></li>
+</ul>
+<hr />
+<h2 id="how-a-lab-uses-an-add-on">Comment un lab utilise un module</h2>
+<p>Une définition de lab liste un module par son nom dans un tableau <code>addons</code>, et le configure dans une section de premier niveau du même nom :</p>
+<pre><code class="language-json">{
+  "kclusters": { "k1": { "clu_type": "rke2", "clu_rel": "stable", "mydomain": "lab", "addons": ["example_chart"] } },
+  "nodes": {
+    "vm1.lab": { "kcluster": "k1", "addons": ["example_motd"] },
+    "vm2.lab": { "addons": [{ "example_motd": { "example_motd_message": "vm2's own message" } }] }
+  },
+  "example_chart": { "example_chart_replicas": 2 },
+  "example_motd":  { "example_motd_message": "Welcome to the lab" }
+}
+</code></pre>
+<p>Un module est appelé aux étapes suivantes :</p>
+<ol>
+<li><strong>Découverte.</strong> L'interface web et les vérifications préalables exécutent <code>install_&lt;name&gt; --schema json</code> pour connaître ses champs et ses capacités. La sortie est mise en cache par fichier (dans <code>$LAB_ADDON_CACHE</code>, sinon <code>~/.cache/lab_creation/addons.json</code>) et actualisée quand le fichier change. Il doit répondre en moins de 120 secondes.</li>
+<li><strong>Vérifications préalables.</strong> Avant la création de toute VM, <code>setup_lab.py</code> vérifie l'emplacement de chaque module par rapport à ses capacités, et exécute <code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code>. Une sortie non nulle arrête le lab, les lignes <code>[ERROR]</code> du module donnant les raisons.</li>
+<li><strong>Installation.</strong> Une fois les VM et les clusters Kubernetes en service, <code>setup_lab.py</code> exécute <code>install_&lt;name&gt; &lt;lab.json&gt;</code> :
+   <ul>
+   <li>pour un module de kcluster, une fois par kcluster qui le liste, avec <code>$clu_name</code> défini sur le kcluster et <code>$_vm_name</code> sur l'un de ses nœuds (son <code>mgm_node</code>, sinon son premier nœud) ;</li>
+   <li>pour un module de VM, une fois par nœud qui le liste, avec <code>$_vm_name</code> défini sur ce nœud.</li>
+   </ul>
+   La définition du lab est le premier argument. Une sortie non nulle est signalée dans le récapitulatif du lab par <code>FAILED (exit N)</code> ; les autres modules s'exécutent quand même.</li>
+</ol>
+<p>Le module atteint son nœud en SSH en root (<code>ssh root@$_vm_name</code>) ; la clé de la VM d'automatisation y est déjà autorisée.</p>
+<h2 id="naming-and-deployment">Nommage et déploiement</h2>
+<ul>
+<li>Le fichier est <code>scripts/install_&lt;name&gt;</code>, avec ou sans extension (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, un binaire compilé), et exécutable. <code>&lt;name&gt;</code> est ce que les labs écrivent dans <code>addons</code> ; utilisez le nom du logiciel, en minuscules, avec <code>_</code> entre les mots.</li>
+<li><code>install_automation_node_scripts.sh</code> le déploie sous <code>/usr/local/bin/install_&lt;name&gt;</code>, sans l'extension, et remplace <code>__LABVERSION__</code> dans un fichier texte par la version de lab-in-a-box.</li>
+<li>Un fichier que git ne suit pas est écarté, à la fois par ce déploiement et par un programme lancé depuis une copie de travail : <code>setup_lab.py</code>, <code>check_lab.py</code> et l'interface web ne le proposent pas, et le disent quand un lab le demande. Faites un <code>git add</code> du nouveau fichier, ou définissez <code>LAB_DEPLOY_UNTRACKED=1</code>, pour utiliser un module avant de le valider par un commit.</li>
+<li>Les fichiers dont il a besoin à l'exécution (manifestes, modèles de configuration) vont dans <code>templates/addons/&lt;name&gt;/</code> ; ils sont déployés dans <code>/usr/share/lab_creation/templates/addons/&lt;name&gt;/</code> (<code>_templ_addons_loc</code> dans <code>/etc/lab_creation.defaults</code>).</li>
+</ul>
+<h2 id="the-contract">Le contrat</h2>
+<table>
+<thead><tr><th>Commande</th><th>Doit</th></tr></thead>
+<tbody>
+<tr><td><code>install_&lt;name&gt; --schema json</code></td><td>se terminer avec le code 0 et afficher un objet JSON : le schéma (ci-dessous). <code>--schema yaml</code> affiche le même en YAML ; le JSON étant du YAML valide, afficher du JSON suffit. <code>--input-definition</code> est un alias de <code>--schema</code>.</td></tr>
+<tr><td><code>install_&lt;name&gt; --capabilities</code></td><td>se terminer avec le code 0 et afficher en JSON l'objet <code>capabilities</code> du schéma.</td></tr>
+<tr><td><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code></td><td>vérifier sa propre section du lab ; afficher une ligne <code>[ERROR] …</code> par problème et se terminer avec un code non nul s'il y en a un, sinon avec le code 0. Les lignes <code>[WARNING] …</code> ne changent pas le code de sortie. N'afficher rien d'autre.</td></tr>
+<tr><td><code>install_&lt;name&gt; --check &lt;lab.json&gt;</code></td><td>comparer ce qui est <strong>déployé</strong> avec sa section du lab, sur la cible qu'a utilisée l'installation (<code>$_vm_name</code>, <code>$clu_name</code>) : code 0 si cela correspond, 1 sinon (en affichant une ligne <code>[FAIL] …</code> par différence), 2 si le module n'implémente aucune vérification. Afficher des lignes <code>[OK] …</code> pour ce qui a été examiné. Un lab qui n'installe pas le module n'a rien à vérifier : c'est le code 0.</td></tr>
+<tr><td><code>install_&lt;name&gt; --version</code></td><td>se terminer avec le code 0 et afficher <code>install_&lt;name&gt; &lt;version&gt;</code>.</td></tr>
+<tr><td><code>install_&lt;name&gt; --help</code></td><td>se terminer avec le code 0 et afficher son usage et ses champs.</td></tr>
+<tr><td><code>install_&lt;name&gt; &lt;lab.json&gt;</code></td><td>l'installer (voir <a href="#how-a-lab-uses-an-add-on">ci-dessus</a>) ; code 0 en cas de succès, non nul en cas d'échec.</td></tr>
+</tbody>
+</table>
+<h2 id="the-schema">Le schéma</h2>
+<pre><code class="language-json">{
+  "schema_version": "1.0",
+  "addon": "example_chart",
+  "section": "example_chart",
+  "description": "podinfo web application installed with Helm",
+  "fields": [
+    {"name": "example_chart_ns", "type": "namespace", "required": false, "default": "podinfo",
+     "description": "Namespace"},
+    {"name": "example_chart_replicas", "type": "integer", "required": false, "default": "1", "min": 1, "max": 5,
+     "description": "Number of replicas"}
+  ],
+  "capabilities": {
+    "targets": ["container"], "layers": ["kubernetes"], "requires_kubernetes": null,
+    "aux_services": [], "server_images": [], "versions": {}
+  }
+}
+</code></pre>
+<ul>
+<li><code>schema_version</code> : la version de ce schéma, <code>MAJOR.MINOR</code> (voir <a href="#schema-versions">Versions de schéma</a>).</li>
+<li><code>section</code> : la clé de premier niveau de sa configuration dans un lab. <code>description</code> : une ligne, affichée dans l'interface web.</li>
+<li>Chaque champ a <code>name</code>, <code>type</code>, <code>required</code> (true ou false), et éventuellement <code>default</code>, <code>description</code>, <code>enum</code> (les valeurs autorisées ; l'interface web affiche une liste), <code>pattern</code> (une expression régulière), <code>min</code> et <code>max</code> (des nombres).</li>
+<li><code>type</code> vaut l'un de <code>string</code>, <code>integer</code>, <code>boolean</code>, <code>password</code>, <code>port</code>, <code>url</code>, <code>namespace</code>, <code>version</code>, <code>array</code>, <code>object</code>. L'interface web affiche une zone numérique pour <code>integer</code> et <code>port</code>, vrai/faux pour <code>boolean</code>, et masque <code>password</code> ; une valeur <code>password</code> n'est jamais envoyée quand le lab-builder transmet un lab à une autre page.</li>
+<li><code>capabilities</code> :
+  <ul>
+  <li><code>targets</code> : où il peut être placé : <code>container</code> (sur un kcluster), <code>vm</code> (une VM que ce lab crée), <code>baremetal</code> (une machine existante, nœuds <code>existing</code>). Les vérifications préalables refusent tout autre emplacement.</li>
+  <li><code>layers</code> : comment il s'installe : <code>kubernetes</code>, <code>standalone-container</code> (podman sur un hôte), <code>os-native</code> (paquets et fichiers). L'interface web y regroupe les modules.</li>
+  <li><code>requires_kubernetes</code> : pour un module <code>container</code>, les types de kcluster qu'il <em>exige</em>. <code>null</code>, le cas habituel, signifie n'importe quelle distribution Kubernetes ; une liste nomme les seules sur lesquelles il fonctionne, comme le fait <code>install_fluid</code> parce que son plugin CSI lit un chemin <code>/var/lib/rancher/&lt;rke2|k3s&gt;</code>.</li>
+  <li><code>requires_cluster</code> : ce que le kcluster doit déjà avoir pour qu'il fonctionne : <code>ingress</code> (un contrôleur d'ingress), <code>storageclass</code> (une classe de stockage par défaut). Les champs <code>clu_ingress</code> et <code>clu_storage</code> du kcluster fournissent ce que sa distribution n'apporte pas, avant les modules qui en ont besoin ; un module placé sur un cluster qui n'a ni l'un ni l'autre est refusé par les vérifications préalables, qui nomment le champ qui corrige le problème.</li>
+<li><code>provides_cluster</code> : les mêmes valeurs, pour un module qui en fournit une : <code>nginx</code> et <code>traefik</code> fournissent <code>ingress</code>, <code>longhorn</code> et <code>local_path</code> fournissent <code>storageclass</code>.</li>
+<li><code>aux_services</code> : les services du lab dont il a besoin sur la VM d'automatisation (par exemple <code>pxe</code>).</li>
+<li><code>server_images</code> : pour un module qui est lui-même un serveur, les systèmes que démarre son nœud, du meilleur au moins bon, sous forme de clés de <code>libs/os_channels.py</code> (<code>smlm</code> : SL Micro 6.2, 6.1, puis SLES 16 et 15 SP7 ; <code>uyuni</code> : openSUSE Leap 16, puis 15.6). Le constructeur pas à pas donne à ce nœud l'image signalée la plus récente du premier qu'il trouve, et ne demande une image que s'il n'en trouve aucune.</li>
+  <li><code>versions</code> : matrice de versions facultative ; voir <a href="index.html#add-on-version-matrix">Matrice des versions des modules</a>.</li>
+  <li><code>status</code> : <code>stable</code> (valeur par défaut en son absence) ou <code>under-construction</code>, pour un module dont on sait qu'il ne fonctionne pas encore complètement. Un module under-construction s'exécute quand même : <code>--help</code> commence par une ligne <code>STATUS:</code>, chaque exécution et les vérifications préalables de <code>setup_lab.py</code> affichent un avertissement, et l'interface web le marque d'un badge « under construction ».</li>
+  <li><code>status_note</code> : obligatoire quand <code>status</code> vaut <code>under-construction</code> : ce qui ne fonctionne pas encore. C'est le texte de l'avertissement et de l'infobulle du badge.</li>
+  </ul></li>
+</ul>
+<h2 id="writing-it-in-python">L'écrire en Python</h2>
+<p>Un module Python obtient tout le contrat de <code>libs/addon_common.py</code>. Il écrit trois choses : un bloc de commentaires d'en-tête (les champs), un dictionnaire <code>PLUGIN</code> (les capacités) et un <code>main()</code> qui appelle d'abord <code>handle_common_args()</code>. Voir <code>examples/addons/install_example_chart.py</code>.</p>
+<pre><code class="language-python">#!/usr/bin/env python3.11
+# Schema version: 1.0
+#
+# JSON section: "example_chart" — podinfo web application installed with Helm
+#
+#   example_chart_ns       : [OPTIONAL] Namespace            (default: podinfo)
+#   example_chart_version  : [OPTIONAL] Helm chart version   (empty = latest, e.g. 6.15.0)
+#   example_chart_replicas : [OPTIONAL] Number of replicas   (default: 1) (min: 1) (max: 5)
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "example_chart",
+    "targets": ["container"],
+    "layers": ["kubernetes"],
+    "requires_kubernetes": None,
+    "aux_services": [],
+}
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN)
+    ...
+</code></pre>
+<p>La ligne <code># Schema version: MAJOR.MINOR</code>, au-dessus du bloc d'en-tête, est le <code>schema_version</code> du schéma. Le bloc d'en-tête commence à la ligne <code>JSON section: "&lt;section&gt;" — &lt;description&gt;</code> et se termine à la première ligne qui n'est pas un commentaire. Chaque champ est une ligne <code>#   &lt;name&gt; : &lt;description&gt;</code> ; une ligne de commentaire qui suit la prolonge. Dans un champ :</p>
+<ul>
+<li><code>[MANDATORY]</code> ou <code>[OPTIONAL]</code> ; une ligne <code># MANDATORY</code> rend obligatoire chaque champ qui suit, jusqu'à une ligne <code># OPTIONAL</code>.</li>
+<li><code>(default: value)</code>, <code>(options: a, b, c)</code> (l'<code>enum</code>), <code>(pattern: regex)</code>, <code>(min: N)</code>, <code>(max: N)</code>.</li>
+<li><code>(credential: &lt;kind&gt;)</code>, ou <code>(credential: &lt;kind&gt;, secret)</code> pour une valeur jamais réaffichée, sur un champ qui est l'un des champs propres d'un identifiant <strong>externe</strong> : un compte auprès d'un service extérieur au lab, jamais un secret d'un élément que le lab crée. Le champ se nomme <code>&lt;kind&gt;_&lt;field&gt;</code>, le module déclare aussi <code>&lt;kind&gt;_account</code> pour nommer le fichier d'identifiants, et lit les deux avec <code>addon_common.with_credential(cfg, "&lt;kind&gt;", fields)</code>. Ces marques sont la seule liste des genres d'identifiants : <code>setup_credentials.py</code> et le formulaire Credentials du lab-builder proposent chaque genre qu'elles nomment, avec ces champs, de sorte qu'un module qui a besoin d'un nouveau service déclare ses champs et rien d'autre ne change. <code>tests/checks/161_credential_field_names.sh</code> vérifie les noms.</li>
+<li>Une valeur par défaut est la valeur littérale que le module utilise quand le champ n'est pas défini ; les guillemets autour sont supprimés. Elle doit être valide pour le type du champ (<code>check_addon.py</code> vérifie integer, port, boolean, namespace, url et version). Les explications vont dans la description, hors des parenthèses. Une valeur par défaut que le module calcule, comme un mot de passe généré ou une valeur tirée d'un autre champ, est décrite dans le texte (« when unset, … ») et n'a pas de <code>(default: …)</code>. Dans un champ qui contient un objet ou une liste JSON, écrivez la valeur par défaut d'une sous-clé sous la forme « (X when unset) » : un <code>(default: …)</code> à cet endroit deviendrait la valeur par défaut de tout le champ.</li>
+<li>Le type vient du suffixe du nom, par exemple : <code>_ns</code>/<code>_namespace</code> namespace, <code>_version</code>/<code>_ver</code> version, <code>_url</code> url, <code>_port</code> port, <code>_pass</code>/<code>_pwd</code>/<code>_password</code> password, <code>_enabled</code> boolean, <code>_replicas</code> integer ; tout le reste est une chaîne.</li>
+</ul>
+<p><code>validate_fn</code> reçoit un <code>addon_common.Validator</code> : <code>vreq(section, field)</code>, <code>vns(section)</code>, <code>vver(section)</code>, <code>vurl(section)</code>, <code>vbool(section, field)</code> ajoutent les lignes <code>[ERROR]</code> correspondantes, et vous pouvez ajouter les vôtres à <code>v.errors</code>. Les avertissements de la matrice de versions sont ajoutés pour vous.</p>
+<p><code>check_fn</code> reçoit un <code>addon_common.Checker</code>, pour <code>--check</code> : <code>get(section, field, default)</code> est ce que le lab a demandé, <code>expect(what, expected, found)</code> enregistre une correspondance ou une différence, et <code>ok(what)</code>/<code>fail(what, expected, found)</code> font l'un ou l'autre directement. <code>checker.vm_name</code> et <code>checker.clu_name</code> sont la cible. Déclarez <code>"check": True</code> dans <code>PLUGIN</code> pour qu'un appelant sache que le module en a une, et passez <code>check_fn=</code> à <code>handle_common_args()</code>. Une exception dans la vérification est signalée comme une différence, jamais comme un plantage. <code>scripts/install_longhorn</code> en est un exemple concret : l'état de la release Helm, la version de son chart par rapport à <code>lh_version</code>, et chaque pod en cours d'exécution.</p>
+<p><strong>Installer depuis la SUSE Application Collection.</strong> Pour un produit que la Collection propose
+(<a href="https://apps.rancher.io">apps.rancher.io</a>), un module peut l'offrir comme seconde source : déclarez un champ
+<code>&lt;prefix&gt;_source</code> avec <code>"upstream"</code> (la valeur par défaut, de sorte qu'un lab sans compte n'est
+pas affecté) et <code>"appcollection"</code>, puis interrogez <code>appco_common.from_appcollection(cfg, prefix)</code>
+et, quand il renvoie vrai, appelez <code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code>
+: il crée le secret de récupération d'images, connecte Helm et renvoie la référence OCI du chart ainsi que
+l'option <code>--set global.imagePullSecrets[0]=</code> à passer à <code>helm upgrade -i</code>. Le compte provient de
+<code>appco_common.credentials(cfg)</code>, comme tout autre identifiant de service externe : les champs
+<code>appcollection_user</code>/<code>appcollection_password</code>, ou <code>appcollection_account</code> nommant un
+fichier d'identifiants de genre <code>appcollection</code>. <strong>Un champ d'identifiant porte le nom propre du fichier d'identifiants,
+sans préfixe de module</strong> (<code>&lt;kind&gt;_&lt;field&gt;</code>, et <code>&lt;kind&gt;_account</code> pour
+le fichier), de sorte que les mêmes noms fonctionnent dans la section de chaque module et qu'un fichier d'identifiants n'a besoin d'aucune correspondance avec eux.
+<code>scripts/install_longhorn</code> est l'exemple concret (SUSE Storage, slug <code>suse-storage</code>).</p>
+<p>Neuf modules s'installent <strong>par défaut</strong> depuis la Collection : <code>argocd</code>,
+<code>coredns</code>, <code>fluentd</code>, <code>harbor</code>, <code>longhorn</code>, <code>milvus</code>,
+<code>ollama</code>, <code>open_webui</code> et <code>traefik</code>. Ces labs ont besoin d'un compte Application Collection
+sauf s'ils définissent <code>&lt;prefix&gt;_source: "upstream"</code>, et chacun de ces modules est au schéma 2.0
+avec une migration qui écrit ce réglage dans un lab qui reposait sur l'ancienne valeur par défaut. <code>install_milvus</code>
+montre ce qu'une seconde source peut coûter : le mode standalone est configuré différemment par les deux charts, puisque
+celui de la Collection embarque sa propre file de messages (<code>standalone.messageQueue</code>) et n'a ni
+<code>pulsarv3</code> ni <code>minio.mode</code>, si bien que le module passe un ensemble d'options différent pour chacun.</p>
+<p>Avant de changer la valeur par défaut d'un module, vérifiez que le chart de la Collection accepte réellement les chemins <code>--set</code>
+que le module transmet : <code>helm show values oci://dp.apps.rancher.io/charts/&lt;slug&gt;</code> après un
+<code>helm registry login</code>. Ces charts n'ont pas de <code>values.schema.json</code> : une option qui ne
+correspond plus est donc acceptée en silence au lieu d'échouer. Deux produits ont été écartés pour leur forme plutôt que pour leurs valeurs :
+<code>istio</code> installe trois charts en amont là où la Collection n'en a qu'un, et la seule entrée d'observabilité
+qu'elle contient est l'extension d'observabilité de SUSE AI, pas SUSE Observability lui-même.</p>
+<p>Utilisez les fonctions de <code>libs/lab_creation.py</code> pour travailler sur les nœuds : <code>ssh_run(host, cmd)</code>, <code>setup_helm(host, clu_name)</code>, <code>helm_repo_add(host, name, url)</code>, <code>die(msg)</code> ; et <code>versions.helm_version_flag(value)</code> pour un champ de version de chart.</p>
+<h2 id="writing-it-in-another-language">L'écrire dans un autre langage</h2>
+<p>N'importe quel exécutable convient : il implémente lui-même les commandes du <a href="#the-contract">contrat</a> et affiche le JSON du schéma. Voir <code>examples/addons/install_example_motd.sh</code>, qui utilise <code>jq</code> (une dépendance de la VM d'automatisation) pour lire la définition du lab.</p>
+<h2 id="reading-its-configuration">Lire sa configuration</h2>
+<ul>
+<li>Sa configuration est l'objet <code>&lt;section&gt;</code> de premier niveau du lab. Un champ absent signifie sa valeur par défaut.</li>
+<li>Un nœud peut la surcharger : une entrée de <code>addons</code> peut être <code>{"&lt;name&gt;": {...}}</code> au lieu de <code>"&lt;name&gt;"</code>, et ces clés remplacent celles de la section pour ce nœud. En Python, <code>k8s.addon_node_config(definition, "&lt;name&gt;", vm_name)</code> renvoie le résultat fusionné ; en jq : <code>(.&lt;section&gt; // {}) + ([.nodes[$vm].addons[]? | objects | .&lt;section&gt; // empty] | add // {})</code>.</li>
+<li>Réglages du cluster Kubernetes : <code>k8s.load_kclu_vars(definition, clu_name)</code> (<code>clu_type</code>, <code>clu_rel</code>, <code>mydomain</code>, …). Le nom d'hôte d'un service est généralement <code>&lt;short name&gt;.&lt;clu_name&gt;.&lt;mydomain&gt;</code>.</li>
+<li>Les identifiants de services externes (SCC, registres) proviennent du magasin d'identifiants via <code>addon_common.resolve_credential()</code> ; les champs propres du lab sont la solution de repli.</li>
+</ul>
+<h2 id="schema-versions">Versions de schéma</h2>
+<p>Le schéma d'un module a une version, <code>MAJOR.MINOR</code>, comme tout schéma que lit lab-in-a-box ; <code>check_addon.py</code> rejette un module qui n'en a pas. Un nouveau module commence à 1.0. Toute modification de ses champs la fait monter :</p>
+<ul>
+<li><strong>Incompatible</strong>, quand un lab écrit pour la version précédente peut ne pas fonctionner, ou faire autre chose : un champ supprimé ou renommé, un type modifié, un champ devenu obligatoire, une option qui n'est plus acceptée, une valeur par défaut ou le comportement d'un champ non défini modifié. Cela fait monter <code>MAJOR</code> et remet <code>MINOR</code> à zéro (1.4 vers 2.0), et s'accompagne de sa <strong>migration</strong> dans la même modification : une étape de <code>libs/migrations.py</code> qui réécrit un lab de l'ancienne forme vers la nouvelle, en ne changeant que ce qui est encore dans l'ancienne forme. <code>migrate_config.py</code> l'applique aux labs des utilisateurs, et <code>setup_lab.py</code> s'arrête sur un lab qui en a encore besoin.</li>
+<li><strong>Compatible</strong>, tout le reste, comme un nouveau champ facultatif ou une nouvelle option. Cela fait monter <code>MINOR</code> de un (1.4 vers 1.5).</li>
+</ul>
+<p>Pour un module dans <code>scripts/</code>, enregistrez chaque version dans <code>schemas/compatibility.json</code> après l'avoir fait monter :</p>
+<pre><code class="language-shell">scripts/schema_versions.py diff addon:&lt;name&gt;      # what changed since the last recorded version
+scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sentence." [--migration &lt;step&gt;]
+</code></pre>
+<p>Le contrôle 80 échoue quand le schéma a changé sans nouvelle version enregistrée, quand une version compatible supprime un champ, en change le type ou le rend obligatoire, ou quand une version incompatible n'a pas de migration. <code>CONTRIBUTING.md</code>, Schema versions, contient les règles complètes.</p>
+<h2 id="rules">Règles</h2>
+<ul>
+<li><strong>Idempotent.</strong> L'exécuter deux fois donne le même résultat : <code>helm upgrade --install</code>, jamais <code>helm install</code> ; <code>kubectl apply</code> ; ne créer que ce qui manque.</li>
+<li><strong>Attendre une condition, pas un délai.</strong> <code>kubectl rollout status</code>, <code>kubectl wait</code>, ou une boucle d'interrogation avec délai maximal, pas un <code>sleep</code> fixe.</li>
+<li><strong>Les secrets</strong> sont des champs <code>password</code> ou des entrées du magasin d'identifiants ; jamais des valeurs par défaut, jamais affichés.</li>
+<li><strong>L'emplacement</strong> est déclaré, pas deviné : les vérifications préalables imposent <code>targets</code> et <code>requires_kubernetes</code>, de sorte que l'exécution de l'installation peut s'y fier.</li>
+<li><strong>Enregistrer les noms d'hôte qu'il expose.</strong> Un module qui définit un hôte d'ingress ou affiche une URL sous le domaine du lab enregistre lui-même ce nom dans le DNS : <code>addon_common.register_service_dns(definition, clu_name, fqdn)</code> le fait pointer vers les nœuds du kcluster, sur le BIND de la VM d'automatisation et sur chaque serveur de <code>REMOTE_DNS_SERVERS</code>. Détruire un nœud supprime les enregistrements qui pointent vers lui. Le contrôle 85 échoue pour un module qui définit un hôte d'ingress sans l'enregistrer.</li>
+<li><strong>Protéger par des guillemets</strong> chaque valeur du lab qui entre dans une commande shell (<code>shlex.quote</code> en Python).</li>
+<li>Les commentaires et les textes d'aide disent ce que le module fait et ce dont il a besoin, pas son historique.</li>
+</ul>
+<h2 id="dependencies-between-addons">Dépendances entre modules</h2>
+<p>Les modules d'un même kcluster ou nœud s'exécutent dans l'ordre où le tableau <code>addons</code> de leur lab les liste : il n'y a ni réordonnancement automatique ni graphe de dépendances. Quand un module a réellement besoin qu'un autre se soit déjà exécuté (pas une capacité de cluster provisionnable automatiquement comme un contrôleur d'ingress ou une classe de stockage : celles-ci passent par <code>requires_cluster</code>/<code>provides_cluster</code>, voir <a href="#the-schema">Le schéma</a>), il vérifie lui-même l'état réel et actuel de cette dépendance et réagit de l'une de deux façons :</p>
+<ul>
+<li><strong>La dépendance n'existera jamais ici</strong> (un vrai problème de configuration : rien dans ce lab ne pourrait jamais la fournir) : <code>die()</code>, comme pour toute autre erreur fatale.</li>
+<li><strong>La dépendance n'est pas encore là, mais le sera vraisemblablement</strong> une fois que le reste de la liste <code>addons</code> de ce kcluster ou de ce nœud aura fini de s'exécuter (par exemple, ce module est listé avant celui dont il dépend) : appelez plutôt <code>addon_common.die_not_ready(msg)</code>. Cela affiche <code>msg</code> et se termine avec <code>addon_common.DEPENDENCY_NOT_READY_EXIT_CODE</code> (75, l'<code>EX_TEMPFAIL</code> de sysexits.h) au lieu d'un simple 1. Les boucles de répartition propres à <code>setup_lab.py</code> (<code>_install_cluster_addons</code>/<code>phase_vm_addons</code>) traitent ce code de sortie, et celui-là seul, comme « reporter ce module et le réessayer une fois que chaque autre module de cette même liste a eu son tour », en répétant jusqu'à ce que tout soit résolu ou qu'un passage complet ne fasse plus aucun progrès ; ce qui reste alors bloqué est signalé comme un véritable échec (« dependency never became ready »), et non réessayé indéfiniment. Un auteur de lab n'a donc pas à trouver exactement le bon ordre du tableau pour ce type de dépendance : lister <code>appcollection</code> avant <code>rancher</code> sur le même kcluster fonctionne quand même, puisque <code>appcollection</code> est simplement réessayé une fois que <code>rancher</code> s'est exécuté.</li>
+</ul>
+<p><strong>Règle obligatoire pour tout module qui utilise <code>die_not_ready()</code> :</strong> la vérification qui décide de l'appeler doit être la toute PREMIÈRE chose que fait le module, avant toute action qui modifie quoi que ce soit : uniquement une sonde en lecture seule (par exemple <code>kubectl get namespace</code>, <code>ssh_run(..., check=False)</code> pour seulement inspecter l'état). L'orchestrateur peut réexécuter ce MÊME module depuis le début lors d'un passage ultérieur ; tout travail de modification déjà fait avant un appel à <code>die_not_ready()</code> serait sinon répété ou appliqué à moitié lors du nouvel essai. <code>tests/checks/119_dependency_check_first.sh</code> analyse au mieux chaque appelant de <code>die_not_ready()</code> à la recherche d'un appel direct à <code>ssh_run()</code> placé avant lui dans la même fonction : c'est une heuristique, pas une preuve (il ne voit pas à travers une fonction auxiliaire qui fait elle-même le travail de modification), elle ne dispense donc pas de suivre réellement la règle.</p>
+<p>Voir <code>scripts/install_appcollection</code> pour un exemple réel : par défaut, il exige Rancher sur le même kcluster (<code>appco_common.rancher_is_present()</code>, une vérification en lecture seule, appelée en premier) et appelle <code>die_not_ready()</code> si Rancher n'est pas encore en service, au lieu d'échouer d'emblée.</p>
+<h2 id="testing">Tests</h2>
+<ul>
+<li><code>check_lab.py &lt;lab.json&gt; [&lt;addon&gt;…]</code> (dans <code>scripts/</code>, déployé dans <code>/usr/local/bin</code>) exécute le <code>--check</code> de chaque module d'un lab, chacun sur la cible où il a été installé : les modules d'un kcluster sur son nœud de gestion (<code>mgm_node</code>, sinon son premier nœud) avec <code>$clu_name</code> défini, et les modules propres à un nœud sur ce nœud. Il affiche une ligne par module avec son propre détail <code>[OK]</code>/<code>[FAIL]</code> (<code>--quiet</code> : les lignes seulement), puis un récapitulatif qui compte ce qui correspond, ce qui ne correspond pas, ce qui n'implémente aucune vérification et ce dont l'installateur manque. Les modules qui n'implémentent aucune vérification sont nommés dans ce récapitulatif, de sorte qu'un lab que personne n'a vérifié ne peut jamais passer pour un lab sain. Il se termine avec un code non nul quand quelque chose ne correspond pas ou qu'un installateur a disparu, et jamais parce qu'un module n'a pas de vérification propre.</li>
+<li><code>check_addon.py &lt;install_&lt;name&gt;&gt;</code> (dans <code>scripts/</code>, déployé dans <code>/usr/local/bin</code>) vérifie le contrat : le nom, <code>--schema json</code> et sa version de schéma, ses champs et capacités (y compris la matrice de versions), <code>--capabilities</code>, <code>--version</code>, <code>--help</code>, <code>--validate</code> et <code>--check</code> (son code de sortie, et qu'il est implémenté exactement quand les capacités le disent). Il affiche PASS ou FAIL par vérification (<code>--quiet</code> : seulement les échecs) et se termine avec le code 1 au moindre échec. La suite de tests l'exécute sur chaque module de <code>scripts/</code>. Dans une copie de travail du dépôt, placez d'abord <code>scripts/</code> dans le <code>PATH</code> (<code>PATH=$PWD/scripts:$PATH</code>), puisqu'un module Python lit <code>lab_schema</code> à côté de lui ou dans le <code>PATH</code>.</li>
+<li>Le contrôle 79 (<code>tests/checks/79_addon_install_test.py</code>) exécute le chemin d'installation de chaque module Python sur un lab à un seul kcluster, toutes les commandes étant simulées : il doit se terminer avec le code 0, envoyer au moins une commande et ne jamais exécuter <code>helm install</code>. Il exécute chaque module deux fois : une fois avec seulement les champs obligatoires définis, de sorte que tous les autres champs prennent la valeur de repli du code, et une fois avec chaque valeur par défaut du schéma renseignée. Les deux exécutions doivent envoyer les mêmes commandes : une valeur par défaut publiée doit donc être celle que le code utilise réellement. Quand un module a besoin de plus pour s'exécuter (un champ que son code exige, ou une réponse à une commande qu'il lit ou interroge), ajoutez-le à <code>EXTRA_CONFIG</code> ou <code>RESPONSES</code> dans ce fichier.</li>
+<li>Ajoutez un contrôle de ce qu'il installe dans <code>tests/checks/NN_&lt;name&gt;.sh</code> (avec SSH et les outils qu'il appelle simulés, comme les contrôles existants) et lancez <code>bash tests/run_tests.sh</code> ; chaque contrôle s'exécute dans son propre conteneur podman.</li>
+<li>Essayez-le sur un lab : listez-le dans un lab de test et lancez <code>setup_lab.py &lt;lab.json&gt;</code> ; <code>setup_lab.py --debug</code> affiche sa sortie en direct, y compris les propres erreurs de connexion de ssh. Pour obtenir la même chose en lançant le module à la main, définissez <code>LAB_DEBUG=1</code> : <code>LAB_DEBUG=1 install_&lt;name&gt; &lt;lab.json&gt;</code>.</li>
+</ul>
+<h2 id="what-to-update-with-a-new-add-on">Ce qu'il faut mettre à jour avec un nouveau module</h2>
+<ul>
+<li>Une ligne dans le tableau <a href="index.html#available-addons">Modules disponibles</a>, sur la page anglaise et dans chaque traduction.</li>
+<li>Ses champs dans le bloc d'en-tête ou le schéma, avec leurs descriptions : l'interface web, <code>--help</code> et la documentation en sont construits, et l'interface web n'a besoin d'aucune modification propre.</li>
+<li>Sa version de schéma, 1.0, enregistrée avec <code>scripts/schema_versions.py record addon:&lt;name&gt; "First recorded version."</code>.</li>
+<li>Une matrice de versions quand il installe un produit versionné.</li>
+<li>Ses modèles dans <code>templates/addons/&lt;name&gt;/</code>, et un contrôle dans <code>tests/checks/</code>.</li>
+</ul>

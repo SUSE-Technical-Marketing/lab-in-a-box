@@ -37,6 +37,7 @@ jobs:
       py: ${{ steps.filter.outputs.py }}
       code: ${{ steps.filter.outputs.code }}
       install: ${{ steps.filter.outputs.install }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,15 +54,16 @@ jobs:
             echo "py=true" >> "$GITHUB_OUTPUT"
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "install=true" >> "$GITHUB_OUTPUT"
+            echo "docs=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
           echo "Changed files:"; echo "$files"
-          py=false; code=false; install=false
+          py=false; code=false; install=false; docs=false
           while IFS= read -r f; do
             [[ -z "$f" ]] && continue
             case "$f" in
-              *.md|docs/*|media/*|readme-brand/*) ;;
+              *.md|docs/*|media/*|readme-brand/*) docs=true ;;
               *) code=true ;;
             esac
             case "$f" in
@@ -75,6 +77,7 @@ jobs:
           echo "py=$py" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "install=$install" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
 
   python311:
     needs: changes
@@ -155,7 +158,9 @@ jobs:
 
   test-suite:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # A pull request that touches documentation alone runs the checks that declare those files
+    # (tests/select_checks.py), and none of the others.
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.docs == 'true'
     name: Containerized test suite (tests/run_tests.sh)
     runs-on: ubuntu-latest
     steps:

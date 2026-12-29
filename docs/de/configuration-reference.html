@@ -21,12 +21,14 @@
 <meta property="og:description" content="Systemweite Standardwerte, die jedes Skript lädt. Sie legen Pfade, Standard-Verzögerungen und Paketlisten fest.">
 <meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/de/configuration-reference.html">
 <meta property="og:locale" content="de_DE">
-<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
-<meta property="og:image:alt" content="lab-in-a-box logo">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Konfigurationsreferenz · lab-in-a-box">
 <meta name="twitter:description" content="Systemweite Standardwerte, die jedes Skript lädt. Sie legen Pfade, Standard-Verzögerungen und Paketlisten fest.">
-<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
 <meta name="theme-color" content="#12a99d">
 <link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -91,7 +93,7 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--ink); background: var(--panel); }
 .topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.theme-toggle {
+.theme-toggle { flex: none; white-space: nowrap;
   font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
 }
@@ -123,29 +125,33 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
 /* ---- tabs: one per topic, each a page of its own ---- */
-.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
-.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.layout--plain { grid-template-columns: minmax(0, 1fr); }
-.layout--topic { padding-top: 40px; }
 
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
 .sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
 .sidenav a:hover { color: var(--ink); background: var(--panel); }
 .sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
 
-main.doc { min-width: 0; max-width: 780px; }
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
 main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
-main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
 main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
 main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
-main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
 main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
 main.doc h4 { font-size: 1rem; font-weight: 700; }
 main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
@@ -154,14 +160,16 @@ main.doc li + li { margin-top: .3em; }
 main.doc li::marker { color: var(--accent); }
 main.doc strong { font-weight: 700; }
 main.doc table {
-  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
   font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
 }
-main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
 main.doc tbody tr:last-child td { border-bottom: 0; }
 main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
 main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
 main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
 main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
 main.doc img { max-width: 100%; height: auto; }
 main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
@@ -169,11 +177,11 @@ main.doc details[open] { padding-bottom: 10px; }
 main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
 main.doc summary:hover { color: var(--link); }
 main.doc blockquote, main.doc aside.callout {
-  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
   background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
 }
 main.doc blockquote::before, main.doc aside.callout::before {
-  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
 }
 main.doc aside.callout-warning::before { background: var(--coral); }
 main.doc aside.callout-important::before { background: var(--navy); }
@@ -191,7 +199,7 @@ html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: blo
 }
 pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
 .anchor-top { display: block; height: 0; }
-main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
 main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
 main.doc p[align="right"] a:hover { color: var(--link); }
 
@@ -201,12 +209,20 @@ footer.site {
   font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
 }
 
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sidenav { display: none; }
-  main.doc { margin: 0 auto; }
+  main.doc { justify-self: center; width: 100%; }
 }
 @media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
   .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   #hero { max-width: 340px; margin: 0 auto; }
   .opening-text { text-align: center; }
@@ -229,14 +245,14 @@ footer.site {
 <a id="top" class="anchor-top"></a>
 <div class="topbar-wrap"><header class="topbar">
 <a href="../de/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
-<div class="topbar-right"><nav aria-label="Language"><a href="../configuration-reference.html" lang="en" hreflang="en">English</a><a href="../ar/configuration-reference.html" lang="ar" hreflang="ar">العربية</a><a href="../de/configuration-reference.html" lang="de" hreflang="de" aria-current="page">Deutsch</a><a href="../es/configuration-reference.html" lang="es" hreflang="es">Español</a><a href="../fr/configuration-reference.html" lang="fr" hreflang="fr">Français</a><a href="../ja/configuration-reference.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/configuration-reference.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/configuration-reference.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
-<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+<div class="topbar-right"><nav aria-label="Sprache"><a href="../configuration-reference.html" lang="en" hreflang="en">English</a><a href="../ar/configuration-reference.html" lang="ar" hreflang="ar">العربية</a><a href="../de/configuration-reference.html" lang="de" hreflang="de" aria-current="page">Deutsch</a><a href="../es/configuration-reference.html" lang="es" hreflang="es">Español</a><a href="../fr/configuration-reference.html" lang="fr" hreflang="fr">Français</a><a href="../ja/configuration-reference.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/configuration-reference.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/configuration-reference.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="Dunkel" data-light="Hell" data-to-dark="Zum dunklen Design wechseln" data-to-light="Zum hellen Design wechseln">Dunkel</button></div>
 </header>
-<nav class="tabs" aria-label="Documentation"><a href="../de/index.html">Überblick</a><a href="../de/architecture.html">Architektur</a><a href="../de/how-it-works.html">So funktioniert es</a><a href="../de/quick-start.html">Schnellstart</a><a href="../de/lab-definition-format.html">Format der Lab-Definition</a><a href="../de/examples.html">Beispiele</a><a href="../de/step-by-step-walkthroughs.html">Schritt-für-Schritt-Anleitungen</a><a href="../de/available-commands.html">Verfügbare Befehle</a><a href="../de/available-addons.html">Verfügbare Add-ons</a><a href="../de/configuration-reference.html" aria-current="page">Konfigurationsreferenz</a><a href="../de/contributing.html">Mitwirken / Entwicklungsumgebung</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+<nav class="tabs" aria-label="Dokumentation"><a href="../de/index.html">Überblick</a><a href="../de/architecture.html">Architektur</a><a href="../de/how-it-works.html">Funktionsweise</a><a href="../de/quick-start.html">Schnellstart</a><a href="../de/lab-definition-format.html">Lab-Definition</a><a href="../de/examples.html">Beispiele</a><a href="../de/step-by-step-walkthroughs.html">Anleitungen</a><a href="../de/available-commands.html">Befehle</a><a href="../de/available-addons.html">Add-ons</a><a href="../de/configuration-reference.html" aria-current="page">Konfiguration</a><a href="../de/contributing.html">Mitwirken</a><a href="../de/webui.html">Web-UI-Leitfaden</a><a href="../de/addons.html">Add-on-Leitfaden</a><a href="../lab-builder/">🚀 Testen</a></nav>
 </div>
 
 <div class="layout layout--topic">
-<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#etclab_creationdefaults">/etc/lab_creation.defaults</a></li><li><a href="#etclab_creationcfg">/etc/lab_creation.cfg</a></li><li><a href="#compute-backends_1">Compute-Backends</a></li><li><a href="#usrlocalliblab_creation">/usr/local/lib/lab_creation/</a></li></ol></aside>
+<aside class="sidenav" aria-label="Auf dieser Seite"><h2>Auf dieser Seite</h2><ol><li><a href="#etclab_creationdefaults">/etc/lab_creation.defaults</a></li><li><a href="#etclab_creationcfg">/etc/lab_creation.cfg</a></li><li><a href="#compute-backends_1">Compute-Backends</a></li><li><a href="#usrlocalliblab_creation">/usr/local/lib/lab_creation/</a></li></ol></aside>
 <main class="doc">
 <h1 id="configuration-reference">Konfigurationsreferenz</h1>
 <h3 id="etclab_creationdefaults"><code>/etc/lab_creation.defaults</code></h3>
@@ -279,10 +295,19 @@ footer.site {
 <td><code>delay_min</code></td>
 <td>Minuten Wartezeit zwischen den Bereitstellungsstufen (auf langsamer Hardware erhöhen)</td>
 </tr>
+<tr>
+<td><code>PROVISIONING_BASE_URL</code></td>
+<td><em>(optional)</em> ersetzt <code>https://&lt;automation VM&gt;</code> in den URLs, von denen Installer und Helm Dateien abrufen, z. B. <code>http://192.168.88.250</code></td>
+</tr>
+<tr>
+<td><code>PROVISIONING_TLS_VERIFY</code></td>
+<td><code>0</code> (Standard) akzeptiert das selbstsignierte Zertifikat der Automatisierungs-VM; <code>1</code> prüft es</td>
+</tr>
 </tbody>
 </table>
 <h3 id="compute-backends_1">Compute-Backends</h3>
-<p>Die VMs eines Labs verwenden standardmäßig <code>libvirt</code> (die oben genannten KVM-Hypervisoren). Setzen Sie <code>common.backend</code> (oder ein <code>backend</code> pro Knoten, das Vorrang hat), um ein anderes Backend anzusprechen. Die vollständige aktuelle Liste finden Sie im <code>enum</code> des Feldes <code>backend</code>. Jedes Nicht-Standard-Backend braucht eigene Zugangsdaten in <code>/etc/lab_creation.cfg</code>:</p>
+<p>Die VMs eines Labs verwenden standardmäßig <code>libvirt</code> (die oben genannten KVM-Hypervisor(en)). Setzen Sie <code>common.backend</code> (oder ein knotenspezifisches <code>backend</code>, das es überschreibt), um ein anderes Backend anzusprechen; die vollständige aktuelle Liste steht im <code>enum</code> des Feldes <code>backend</code>. Jedes nicht standardmäßige Backend benötigt eigene Zugangsdaten in <code>/etc/lab_creation.cfg</code>:</p>
+<p><strong>Konsolengrafik unter <code>libvirt</code>:</strong> Lab-VMs erhalten eine SPICE-Anzeige (<code>--graphics spice,listen=0.0.0.0</code>), es sei denn, das QEMU des Hypervisors hat keine SPICE-Unterstützung (SLES 16 ist so ein Fall); dann erhalten sie VNC. lab-in-a-box liest dies einmal pro Lauf aus <code>virsh domcapabilities</code>; schlägt diese Abfrage fehl, wird SPICE verwendet.</p>
 <p><strong>Mehrere Cloud-Konten, genau wie <code>KVM_HOSTS</code> mehrere Hypervisoren ermöglicht:</strong> Legen Sie jedes Cloud-Konto in einer eigenen Datei unter <code>/etc/lab_creation/credentials/</code> ab (der Pfad ist über <code>CREDENTIALS_PATH</code> in <code>lab_creation.cfg</code> konfigurierbar), als <code>&lt;name&gt;.yaml</code> (oder <code>.json</code>/<code>.cfg</code>; die Dateiendung bestimmt den Parser). Nur <code>.yaml</code>/<code>.json</code> unterstützen die verschlüsselte Form unten, weil das flache Format <code>KEY=value</code> einer <code>.cfg</code>-Datei keine verschlüsselten Werte aufnehmen kann. Jede Datei nennt <code>cloudtype</code> (<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…) und die üblichen Verbindungsschlüssel dieses Anbieters, also genau dieselben Schlüssel, die das Backend bereits aus <code>lab_creation.cfg</code> liest (<code>AWS_REGION</code>, <code>AWS_PROFILE</code>, <code>AWS_SUBNET_ID</code>, …). Ein Knoten (oder <code>common</code>) wählt dann eines über <code>"cloud_account": "&lt;name&gt;"</code> aus, genau wie <code>"location": "&lt;host&gt;"</code>:</p>
 <pre><code class="language-jsonc">// /etc/lab_creation/credentials/aws-sandbox.yaml  (built with setup_credentials.py, below)
 &quot;nodes&quot;: {
@@ -320,11 +345,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p><strong>Wenn eine Adresse sich doch geändert hat (<code>reconcile_lab.py</code>):</strong> Jeder Befehl, der auf ein bestehendes Labor wirkt, bringt dessen Einträge zuerst mit dem in Übereinstimmung, was die Anbieter melden — <code>setup_lab.py</code>, <code>vm_power.py start</code> und <code>check_lab.py</code> —, sodass ein Knoten, der über die Konsole des Anbieters neu gestartet wurde oder nach einem Absturz zurückkam, erneut mit seiner jetzigen Adresse registriert wird. <code>reconcile_lab.py &lt;lab.json&gt;</code> tut dasselbe allein, und <code>--dry-run</code> meldet nur, was sich geändert hat. Eine Zone mit einem Cloud-Knoten wird außerdem auf eine TTL von 300 Sekunden statt eines Tages begrenzt: ohne das würde ein hier reparierter Eintrag von jedem Resolver, der schon einmal gefragt hat, weiter ignoriert, solange dessen alte Antwort im Cache bleibt.</p>
 <p><strong>Das Verzeichnis ausgerollter Labore und die geplante Prüfung (<code>lab_watch.py</code>):</strong> Nichts im Projekt wusste, welche Labore existieren, denn jeder Befehl bekommt eine Definitionsdatei als Argument. <code>setup_lab.py</code> verzeichnet jedes Labor, das es ausrollt, als <code>/etc/lab_creation/labs/&lt;labor&gt;.json</code>, bevor überhaupt etwas gebaut wird, sodass auch ein auf halbem Weg gescheiterter Lauf erfasst ist, und <code>destroy_lab.py</code> entfernt den Eintrag wieder. Jede Aktion wird an <code>/var/log/lab-in-a-box/labs.log</code> angehängt, eine Zeile <code>&lt;Zeitstempel&gt; &lt;Aktion&gt; &lt;Labor&gt; &lt;FQDN&gt; ...</code>. <code>lab_watch.py</code> geht dieses Verzeichnis alle 15 Minuten durch, über einen Timer, den der Installer aktiviert, und fragt den Anbieter jedes Knotens, was jetzt da ist: ein Knoten mit geänderter Adresse wird erneut registriert, ein Knoten, den der Anbieter nicht mehr hat, wurde außerhalb dieser Werkzeuge gelöscht und verschwindet aus dem Verzeichnis (protokolliert als <code>vanished</code>, und ein Labor ohne Knoten wird ganz entfernt), und ein Knoten, der lediglich gestoppt ist, wird gemeldet und so gelassen, denn ihn zu starten ist der bewusste Schritt von <code>vm_power.py</code>. Ein Anbieter, der überhaupt nicht gefragt werden kann, ein abgelaufener Zugang oder eine ausgefallene API, meldet nichts, statt als Löschung gelesen zu werden. <code>LAB_REGISTRY_DIR</code> und <code>LAB_EVENT_LOG</code> in <code>lab_creation.cfg</code> verschieben beide Dateien.</p>
 <p><strong>Cloud-DNS-VM:</strong> Sobald ein Lab-Knoten zum ersten Mal ein bestimmtes Cloud-Backend nutzt, richtet <code>setup_vm.py</code> außerdem eine kleine, günstige DNS-VM im selben Cloud-Netz ein (oder verwendet eine bereits vorhandene). Sie heißt <code>lab-dns-&lt;backend&gt;</code>, z. B. <code>lab-dns-aws</code>, und betreibt BIND. Sie startet aus dem neuesten openSUSE-Leap-Image, das der Anbieter veröffentlicht (auf AWS aus SUSEs öffentlicher Cloud-Image-Liste), oder bei einem Anbieter ohne ein solches aus dem Image des Labs; unterstützt werden Debian/Ubuntu, SUSE und die Fedora-Familie (RHEL, Amazon Linux). Setzen Sie <code>CLOUD_DNS_IMAGE</code> im Cloud-Konto (oder in <code>lab_creation.cfg</code>), um sie stattdessen aus einem bestimmten Image zu starten. Das ist nötig, weil Cloud-Knoten im Allgemeinen den BIND-Server der Automatisierungs-VM unter <code>automation.mydemo.lab</code> gar nicht erreichen können. Er steht hinter NAT und dem Router des Home-Labs und ist nicht aus dem Internet erreichbar. Ein echter Cloud-Cluster mit mehreren Knoten braucht einen eigenen DNS-Server im selben Cloud-Netz, damit sich seine Knoten gegenseitig auflösen können. Jeder DNS-Eintrag eines Cloud-Knotens wird sowohl in dieser DNS-VM als auch in der zentralen Zone <code>automation.mydemo.lab</code> registriert. Jeder Cloud-Knoten wird, sobald er erreichbar ist und vor seinem ersten Neustart, im Gast selbst auf die private Adresse dieses Servers ausgerichtet: NetworkManager erhält eine globale DNS-Konfiguration, wicked eine statische netconfig-Richtlinie und systemd-resolved den Lab-Server samt einer Einstellung pro Link, die die per DHCP des Anbieters verteilten DNS-Server ignoriert. Das Netz des Anbieters selbst bleibt unverändert, daher funktioniert das auf jeder Cloud gleich. Die DNS-VM antwortet in zwei Sichten (Views). Ein Client, der sie von einer privaten Adresse aus erreicht, also ein Knoten dieses Cloud-Netzes oder einer, der über das Overlay dorthin geroutet wird, erhält die Lab-Knoten dieses Netzes mit ihren privaten Adressen. Der Verkehr zwischen ihnen bleibt so im Netz, statt es über das Internet-Gateway zu verlassen und von einer öffentlichen Adresse zurückzukommen, die die eigenen Firewall-Regeln des Netzes nicht zulassen. Jeder andere Client erhält die öffentlichen Adressen, mit denen auch jeder andere DNS-Server des Labs antwortet. Bei einem Knoten, den <code>setup_lab.py --keep</code> wiederverwendet, werden die Einträge und die DNS-Einstellung neu geschrieben, sodass ein bestehendes Lab beim nächsten Lauf darauf umgestellt wird. Die DNS-VM löst alles außerhalb der Lab-Domain rekursiv auf. Siehe den Docstring von <code>ensure_cloud_dns_vm()</code> in <code>libs/backends.py</code>. Eine DNS-VM, die vorhanden, aber ausgeschaltet ist – der normale Zustand, nachdem <code>vm_power.py --with-infra</code> das Lab gestoppt hat –, wird wieder gestartet statt abgelehnt. Die DNS-VM hat außerdem einen eigenen A-Eintrag in jeder Zone, die sie bedient: mit ihrer öffentlichen Adresse in der externen Sicht und ihrer privaten in der Sicht ihres eigenen Standorts. Damit lässt sich der eine Host eines Cloud-Labors, der über keinen Namen erreichbar war, wie jeder andere auflösen. <code>destroy_lab.py --with-infra</code> zerstört diesen Server und mit ihm das Overlay-Gateway des Standorts, sofern nichts anderes sie noch nutzt: ein Standort, dessen DNS dieser Automatisierungsknoten selbst bedient, ein Standort, den ein weiteres verzeichnetes Labor ebenfalls nutzt, oder ein Server, der noch eine Zone eines anderen Labors hält, wird gemeldet und behalten, und der Overlay-Hub bleibt immer erhalten. Ohne die Option bleiben beide unangetastet.</p>
-<p><strong>Dimensionierung von Cloud-Instanzen:</strong> Jedes Cloud-Backend ordnet <code>VM_CPU</code>/<code>VM_MEM</code> dem kleinsten passenden Instanztyp, Servertyp, Plan bzw. Flavor des Anbieters aus einer kleinen eingebauten Tabelle zu (die Spalte „Notes“ unten zeigt jeweils, welche). Diese Tabelle war nie als Obergrenze gedacht. AWS ist die Ausnahme: Es liest die Instanztypen, die die eigene Region tatsächlich anbietet, samt ihren On-Demand-Preisen und wählt den günstigsten x86_64-Typ, der sowohl <code>VM_CPU</code> als auch <code>VM_MEM</code> erfüllt; die Tabelle dient nur, wenn diese Abfrage nicht verfügbar ist. Es gibt zwei Wege, sie zu überschreiben, in dieser Rangfolge:</p>
-<ol>
-<li><strong><code>cloud_instance_type</code></strong> (in <code>common</code> oder pro Knoten, der Knotenwert gewinnt): ein genauer Name für Instanztyp, Servertyp, Plan oder Flavor, der wörtlich statt einer automatischen Auswahl verwendet wird. Das funktioniert auf jedem Cloud-Backend gleich, auch bei OVHcloud (überspringt dessen eigenen Live-Aufruf der Flavor-Liste) und bei GCP (überspringt das Bauen eines benutzerdefinierten Typs <code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>. Geben Sie stattdessen einen echten vordefinierten Typ wie <code>n2-standard-4</code> an).</li>
-<li><strong>Ein Konfigurationsschlüssel <code>*_INSTANCE_TYPES</code>/<code>*_SERVER_TYPES</code>/<code>*_PLANS</code></strong> (siehe die Zeile jedes Anbieters unten). Er ersetzt die eingebaute Tabelle vollständig. Die automatische Auswahl über <code>VM_CPU</code>/<code>VM_MEM</code> funktioniert weiter, aber gegen Ihre eigene Liste. Format: <code>name:cores:mem_gb,name:cores:mem_gb,...</code>, z. B. <code>HETZNER_SERVER_TYPES=cx22:2:4,cx32:4:8,cx42:8:16</code>. Die Tabelle wird vollständig ersetzt, nicht ergänzt. Wiederholen Sie eingebaute Einträge, die Sie weiterhin brauchen. GCP und OVHcloud haben keinen solchen Schlüssel. GCP baut direkt aus <code>VM_CPU</code>/<code>VM_MEM</code> einen echten benutzerdefinierten Maschinentyp, und es gibt keinen Katalog zum Überschreiben. OVHcloud fragt bereits beim Erstellen live die eigene Flavor-Liste ab (siehe die eigene Zeile).</li>
-</ol>
+<p><strong>Dimensionierung von Cloud-Instanzen:</strong> Jedes Cloud-Backend ordnet <code>VM_CPU</code>/<code>VM_MEM</code> aus einer kleinen eingebauten Tabelle dem kleinsten ausreichenden Instanztyp, Servertyp, Plan oder Flavor des Anbieters zu (die Spalte „Notes“ unten nennt jeweils, welche). Diese Tabelle war nie als Obergrenze gedacht. AWS ist die Ausnahme: Es liest die Instanztypen, die seine eigene Region tatsächlich anbietet, samt On-Demand-Preisen und wählt den günstigsten x86_64-Typ, der sowohl <code>VM_CPU</code> als auch <code>VM_MEM</code> erfüllt; die Tabelle dient nur, wenn diese Abfrage nicht verfügbar ist. Es gibt zwei Wege, dies zu überschreiben, in dieser Rangfolge: 1. <strong><code>cloud_instance_type</code></strong> (common oder pro Knoten, der Knotenwert gewinnt): ein exakter Name eines Instanztyps, Servertyps, Plans oder Flavors, der unverändert verwendet wird, ohne überhaupt automatisch zu wählen. Das funktioniert auf jedem Cloud-Backend gleich, auch bei OVHcloud (der eigene Live-Abruf der Flavor-Liste entfällt) und GCP (der Aufbau eines benutzerdefinierten <code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>-Typs entfällt; geben Sie stattdessen einen echten vordefinierten Typ wie <code>n2-standard-4</code> an). 2. <strong>Ein Konfigurationsschlüssel <code>*_INSTANCE_TYPES</code>/<code>*_SERVER_TYPES</code>/<code>*_PLANS</code></strong> (siehe die Zeile des jeweiligen Anbieters unten): ein vollständiger Ersatz der eingebauten Tabelle selbst, sodass die automatische Wahl über <code>VM_CPU</code>/<code>VM_MEM</code> weiter funktioniert, nun aber gegen Ihre eigene Liste. Format: <code>name:cores:mem_gb,name:cores:mem_gb,...</code>, z. B. <code>HETZNER_SERVER_TYPES=cx22:2:4,cx32:4:8,cx42:8:16</code>. Dies ersetzt die Tabelle vollständig und führt sie nicht zusammen; wiederholen Sie also alle eingebauten Einträge, die Sie behalten möchten. GCP und OVHcloud haben keinen solchen Schlüssel: GCP baut einen echten benutzerdefinierten Maschinentyp direkt aus <code>VM_CPU</code>/<code>VM_MEM</code> (es gibt keinen Katalog zum Überschreiben), und OVHcloud fragt seine eigene echte Flavor-Liste bei der Erstellung live ab (siehe dessen Zeile).</p>
 <table>
 <thead>
 <tr>
@@ -458,8 +479,8 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
   }
   function label() {
     var dark = effective() === 'dark';
-    btn.textContent = dark ? 'Light' : 'Dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
   }
   label();
   btn.addEventListener('click', function () {
@@ -467,6 +488,10 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('lab-theme', next); } catch (e) {}
     label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
   });
   var links = [].slice.call(document.querySelectorAll('.sidenav a'));
   if (!links.length || !('IntersectionObserver' in window)) return;

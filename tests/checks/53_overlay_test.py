@@ -8,6 +8,8 @@
 # reuse-vs-create test pattern (see 42_cloud_dns_vm_test.py). Run from
 # 53_overlay.sh, in its own container — see tests/run_tests.sh.
 import ipaddress
+import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -60,6 +62,67 @@ overlay.ssh_output = _fake_ssh_output
 def reset():
     calls.clear()
     scripted.clear()
+
+
+class RealHub:
+    """
+    A hub whose files live in a directory of this container: every command sent to it runs for real, with
+    /etc/wireguard read as that directory and the commands that touch the kernel stubbed. Used as a context manager,
+    it stands in for overlay's SSH.
+    """
+    STUBS = {"wg": 'case "$1" in genkey) date +%s%N;; pubkey) sed s/^/pub-/;; esac',
+             "ip": ":", "systemctl": ":", "sysctl": ":"}
+
+    def __init__(self, **files):
+        self.directory = Path(tempfile.mkdtemp())
+        self.etc = self.directory / "wireguard"
+        self.etc.mkdir()
+        for name, text in files.items():
+            (self.etc / name).write_text(text)
+        for name, body in self.STUBS.items():
+            stub = self.directory / name
+            stub.write_text("#!/bin/sh\n{}\n".format(body))
+            stub.chmod(0o755)
+
+    def run(self, hostname, cmd, check=True, input_text=None, capture=False, user="root"):
+        result = subprocess.run(
+            ["sh", "-c", cmd.replace("/etc/wireguard", str(self.etc))], input=input_text or "",
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+            env=dict(os.environ, PATH="{}:{}".format(self.directory, os.environ["PATH"])))
+        if check and result.returncode != 0:
+            raise RuntimeError("{}: {}".format(cmd, result.stderr))
+        return result
+
+    def text(self, name):
+        return (self.etc / name).read_text()
+
+    def __enter__(self):
+        overlay.ssh_run = self.run
+        overlay.ssh_output = lambda host, cmd: self.run(host, cmd).stdout.strip()
+        return self
+
+    def __exit__(self, *_error):
+        overlay.ssh_run, overlay.ssh_output = _fake_ssh_run, _fake_ssh_output
+
+
+def concurrently(*tasks):
+    """Run every task in a thread of its own, released together; returns their results in order."""
+    start = threading.Barrier(len(tasks))
+    results = [None] * len(tasks)
+
+    def one(position):
+        start.wait()
+        try:
+            results[position] = tasks[position]()
+        except Exception as error:  # a failure is what the caller compares the result against
+            results[position] = error
+
+    threads = [threading.Thread(target=one, args=(position,)) for position in range(len(tasks))]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return results
 
 
 # ── site_name_for() / hub_vm_name(): naming conventions ────────────────────
@@ -136,8 +199,8 @@ check("_allocate_overlay_ip: first allocation skips the hub's own reserved addre
       ip1 != "10.99.0.1")
 check("_allocate_overlay_ip: allocates a real address inside the given CIDR",
       ipaddress.ip_address(ip1) in ipaddress.ip_network("10.99.0.0/24"))
-check("_allocate_overlay_ip: persists the allocation by appending to the hub's own file",
-      any("overlay_allocations" in c and "home" in c and ">>" in c for _, c, _ in calls))
+check("_allocate_overlay_ip: persists the allocation in the hub's own file",
+      any("overlay_allocations" in c and body == "home {}\n".format(ip1) for _, c, body in calls))
 
 reset()
 scripted["hub1"] = {
@@ -145,7 +208,7 @@ scripted["hub1"] = {
 }
 ip_again = overlay._allocate_overlay_ip("hub1", "home", "10.99.0.0/24")
 check("_allocate_overlay_ip: a site already recorded gets its EXISTING ip back, not a new one",
-      ip_again == "10.99.0.2" and not any(">>" in c for _, c, _ in calls))
+      ip_again == "10.99.0.2" and not any(body for _, _, body in calls))
 
 
 # ── _register_site / list_other_sites: upsert + exclude-self listing ────────
@@ -199,8 +262,6 @@ check("add_peer_to_hub: adds a REAL kernel route for every AllowedIPs CIDR via w
 reset()
 scripted["hub1"] = {"grep -qxF": FakeResult(returncode=0)}  # marker already present
 overlay.add_peer_to_hub("hub1", "aws-aws-tmm", "GWPUB", ["10.99.0.5/32", "172.31.0.0/20"])
-check("add_peer_to_hub: does NOT re-append the [Peer] block when the marker already exists",
-      not any(inp and "# peer: aws-aws-tmm" in inp for _, _, inp in calls))
 check("add_peer_to_hub: still re-asserts the live wg set (idempotent, cheap, always correct)",
       any("wg set wg0 peer" in c for _, c, _ in calls))
 
@@ -593,10 +654,15 @@ check("every node is listed", overlay.list_nodes("hub")
 check("one site's nodes can be asked for on their own",
       overlay.list_nodes("hub", site_name="home") == [("home", "n0.lab", "192.168.88.73")])
 
-reset()
-overlay.forget_node("hub", "n1.lab")
-check("forgetting a node edits the registry by that node's own name",
-      any("overlay_nodes" in cmd and "n1\\.lab" in cmd for _h, cmd, _b in calls))
+with RealHub(overlay_nodes="home n0.lab 192.168.88.73\naws-tmm n1.lab 10.0.0.9\naws-tmm n1xlab 10.0.0.8\n") as hub:
+    overlay.forget_node("hub", "n1.lab")
+    check("forgetting a node drops that node's line and no other",
+          hub.text("overlay_nodes") == "home n0.lab 192.168.88.73\naws-tmm n1xlab 10.0.0.8\n")
+
+with mock.patch.object(overlay, "ssh_run", side_effect=RuntimeError("no route")), \
+        mock.patch.object(overlay, "warn") as warned:
+    overlay.forget_node("hub", "n1.lab")
+check("forgetting a node on a hub that cannot be reached is a warning, so a teardown goes on", warned.called)
 
 # ── a node learns about a site that joined after it ───────────────────────
 reset()
@@ -651,9 +717,17 @@ hub_cmds = "\n".join(cmd for host, cmd, _b in calls if host == "hub")
 check("the site's CIDR is reported back", cidr == "10.0.0.0/16")
 check("its gateway stops being a peer of the hub", "# peer: aws-tmm" in hub_cmds and "wg set wg0 peer" in hub_cmds)
 check("the hub stops routing its subnet", "ip route del 10.0.0.0/16 dev wg0" in hub_cmds)
-for registry in ("overlay_sites", "overlay_allocations", "overlay_nodes"):
-    check("its line goes out of {}".format(registry),
-          any(registry in cmd and "aws-tmm" in cmd and "sed -i" in cmd for _h, cmd, _b in calls))
+_HOME = {"overlay_sites": "home 192.168.88.0/24\n", "overlay_allocations": "home 10.99.0.2\n",
+         "overlay_nodes": "", "overlay_dns": "home 192.168.88.73 mydemo.lab\n",
+         "wg0.conf": "[Interface]\nPrivateKey = k\n\n# peer: home\n[Peer]\nPublicKey = h\nAllowedIPs = a\n"}
+_RETIRED = {"overlay_sites": "aws-tmm 10.0.0.0/16\n", "overlay_allocations": "aws-tmm 10.99.0.3\n",
+            "overlay_nodes": "", "overlay_dns": "aws-tmm 203.0.113.9 mydemo.lab 10.0.0.53\n",
+            "wg0.conf": "\n# peer: aws-tmm\n[Peer]\nPublicKey = t\nAllowedIPs = b\n"}
+with RealHub(**{name: _HOME[name] + _RETIRED[name] for name in _HOME}) as hub:
+    overlay.retire_site("hub", "aws-tmm")
+    for registry in _HOME:
+        check("retiring a site leaves {} with the other site's entry alone".format(registry),
+              hub.text(registry).strip() == _HOME[registry].strip())
 check("no VM is created, started or destroyed",
       not any(k in hub_cmds for k in ("virsh", "virt-install", "run-instances", "terminate-instances")))
 
@@ -664,8 +738,6 @@ check("retiring a site the hub does not have changes nothing",
       and not any("ip route del" in cmd for _h, cmd, _b in calls))
 
 # ── the command that exposes all of it ────────────────────────────────────
-import subprocess  # noqa: E402
-
 r = subprocess.run([sys.executable, str(_REPO / "scripts" / "overlay_ctl.py"), "--help"],
                    stdout=subprocess.PIPE, universal_newlines=True)
 check("overlay_ctl.py explains itself", r.returncode == 0 and "retire" in r.stdout and "--hub" in r.stdout)
@@ -739,16 +811,6 @@ with mock.patch.object(overlay.ipalloc, "local_ips", return_value=set()):
 
 check("the zone is no longer replaced from this node, since its copy holds every site's records only where it "
       "drives every site", not hasattr(overlay, "sync_zone_to_sites"))
-
-# A retired site stops receiving records, which is the same cleanup as its routes.
-reset()
-scripted["hub"] = {
-    "cat /etc/wireguard/overlay_sites": FakeResult(stdout="home 192.168.88.0/24\naws-tmm 10.0.0.0/16\n"),
-    "cat /etc/wireguard/overlay_nodes": FakeResult(stdout=""),
-}
-overlay.retire_site("hub", "aws-tmm")
-check("retiring a site also drops its DNS server",
-      any("overlay_dns" in cmd and "aws-tmm" in cmd and "sed -i" in cmd for _h, cmd, _b in calls))
 
 setup_vm_source = (_REPO / "scripts" / "setup_vm.py").read_text()
 check("the site's DNS server is registered with the zone it serves, so another lab's is not written to",
@@ -888,7 +950,7 @@ check("re-registering the same site and domain replaces that one line and leaves
 
 # ── a destroyed lab takes its own line off, and only its own ───────────────
 reset()
-scripted["hub"] = {"cat /etc/wireguard/overlay_dns 2>/dev/null": FakeResult(stdout=_TWO_LABS)}
+scripted["hub"] = {"cat /etc/wireguard/overlay_dns": FakeResult(stdout=_TWO_LABS)}
 removed = overlay.forget_dns_server("hub", "aws-tmm", "mydemo.lab")
 written = [body for host, cmd, body in calls if body is not None and "overlay_dns" in cmd]
 check("destroying a lab removes its own (site, domain) line", removed is True)
@@ -896,7 +958,7 @@ check("...and leaves the other lab's line on the same server alone",
       written and written[-1].strip() == "aws-tmm 203.0.113.9 mydemoaws.lab 10.0.0.53")
 
 reset()
-scripted["hub"] = {"cat /etc/wireguard/overlay_dns 2>/dev/null": FakeResult(stdout=_TWO_LABS)}
+scripted["hub"] = {"cat /etc/wireguard/overlay_dns": FakeResult(stdout=_TWO_LABS)}
 check("a lab that has no line there changes nothing, which is every lab destroyed before this existed",
       overlay.forget_dns_server("hub", "aws-tmm", "never-registered.lab") is False
       and not [body for host, cmd, body in calls if body is not None and "overlay_dns" in cmd])
@@ -904,7 +966,7 @@ check("a lab with no domain removes nothing rather than guessing at a line",
       overlay.forget_dns_server("hub", "aws-tmm", "") is False)
 
 reset()
-scripted["hub"] = {"cat /etc/wireguard/overlay_dns 2>/dev/null":
+scripted["hub"] = {"cat /etc/wireguard/overlay_dns":
                    FakeResult(stdout="aws-tmm 203.0.113.9 mydemo.lab 10.0.0.53\n")}
 overlay.forget_dns_server("hub", "aws-tmm", "mydemo.lab")
 written = [body for host, cmd, body in calls if body is not None and "overlay_dns" in cmd]
@@ -977,6 +1039,62 @@ overlay._private_dns_reachable.clear()
 scripted["hub"] = {"cat /etc/wireguard/overlay_dns": FakeResult(stdout="home 192.168.88.73 mydemo.lab\n")}
 check("the home site keeps its recorded address, which is mydns and does not move",
       overlay.list_dns_servers("hub", mydomain="mydemo.lab") == [("home", "192.168.88.73")])
+
+
+# ── concurrent runs: the hub keeps every change, whichever automation node sent it ──────────────────────────────
+# Each thread stands for a run of its own: they share nothing but the hub.
+_SITES = ["site-{}".format(number) for number in range(12)]
+with RealHub(overlay_allocations="") as hub:
+    given = concurrently(*[lambda name=name: overlay._allocate_overlay_ip("hub", name, "10.99.0.0/24")
+                           for name in _SITES])
+    check("twelve sites joining at once get twelve different addresses: {}".format(given),
+          len({str(address) for address in given}) == 12 and all(isinstance(address, str) for address in given))
+    check("...and the hub recorded the address each one was told",
+          dict(line.split() for line in hub.text("overlay_allocations").splitlines()) == dict(zip(_SITES, given)))
+    check("...with no partial file left behind", not list(hub.etc.glob("*.new")))
+
+with RealHub(overlay_allocations="") as hub:
+    given = concurrently(*[lambda: overlay._allocate_overlay_ip("hub", "home", "10.99.0.0/24")] * 6)
+    check("one site joining from several runs at once gets one address: {}".format(given),
+          given == ["10.99.0.2"] * 6 and hub.text("overlay_allocations") == "home 10.99.0.2\n")
+
+with RealHub() as hub:
+    concurrently(*[lambda name=name, number=number: overlay._register_site(
+        "hub", name, "10.{}.0.0/16".format(number)) for number, name in enumerate(_SITES)])
+    check("twelve sites registering at once are all there",
+          sorted(hub.text("overlay_sites").split()[::2]) == sorted(_SITES))
+    concurrently(*[lambda name=name: overlay.register_node("hub", "home", name + ".lab", "192.168.88.73")
+                   for name in _SITES],
+                 *[lambda name=name: overlay.register_dns_server("hub", name, "203.0.113.9", "mydemo.lab")
+                   for name in _SITES])
+    check("...and so are the nodes and the DNS servers",
+          len(hub.text("overlay_nodes").splitlines()) == 12 and len(hub.text("overlay_dns").splitlines()) == 12)
+
+with RealHub(**{"wg0.conf": "[Interface]\n"}) as hub:
+    concurrently(*[lambda: overlay.add_peer_to_hub("hub", "home", "KEY", ["10.99.0.2/32"])] * 6)
+    check("a gateway added by several runs at once has one [Peer] block",
+          hub.text("wg0.conf").count("# peer: home") == 1)
+
+with RealHub() as hub:
+    keys = concurrently(*[lambda: overlay.ensure_overlay_hub_ready("hub")] * 6)
+    key = hub.text("wg0.key").strip()
+    check("a hub set up by several runs at once has one key, the one its configuration and every run name",
+          keys == [("10.99.0.1", "pub-" + key)] * 6 and hub.text("wg0.conf").count("PrivateKey = " + key) == 1)
+
+with RealHub(overlay_sites="home 192.168.88.0/24\n") as hub:
+    before = (hub.etc / "overlay_sites").stat().st_ino
+    overlay._register_site("hub", "home", "192.168.88.0/24")
+    check("registering what the hub already holds writes nothing",
+          (hub.etc / "overlay_sites").stat().st_ino == before)
+
+with RealHub() as hub, mock.patch.object(overlay, "_locked", side_effect=lambda script: "exit 3"):
+    try:
+        overlay._register_site("hub", "home", "192.168.88.0/24")
+        refused = ""
+    except RuntimeError as error:
+        refused = str(error)
+check("a hub that cannot be written to is an error naming the file and the hub",
+      "overlay_sites" in refused and "hub" in refused)
 
 
 if failures:

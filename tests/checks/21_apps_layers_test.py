@@ -82,6 +82,47 @@ check("addon_files lists add-ons by name without extension: {}".format(sorted(fo
 check("addon_files keeps the last file in sorted order for a duplicated name, as the installer deploys it",
       found["install_c"].endswith("install_c.sh"))
 
+# ── offered_addons(): a checkout offers what git tracks ──────────────────────
+import os  # noqa: E402
+from unittest import mock  # noqa: E402
+
+
+def git(*args):
+    subprocess.run(["git", "-C", str(_checkout)] + list(args), check=True, stdout=subprocess.DEVNULL)
+
+
+check("offered_addons offers everything where there is no checkout", apps.offered_addons(str(_dir)) == found)
+_checkout = Path(tempfile.mkdtemp())
+_scripts = _checkout / "scripts"
+_scripts.mkdir()
+for fname in ("install_a", "install_b", "install_b.sh", "install_new"):
+    (_scripts / fname).write_text("#!/bin/sh\n")
+    (_scripts / fname).chmod(0o755)
+git("init", "-q")
+check("offered_addons offers everything in a directory the checkout around it tracks nothing of",
+      sorted(apps.offered_addons(str(_scripts))) == ["install_a", "install_b", "install_new"])
+git("add", "scripts/install_a", "scripts/install_b")
+offered = apps.offered_addons(str(_scripts))
+check("offered_addons leaves out what git does not track: {}".format(sorted(offered)),
+      sorted(offered) == ["install_a", "install_b"])
+check("...and an untracked file does not hide the tracked one of the same add-on",
+      offered["install_b"].endswith("/install_b"))
+check("addon_files still lists every file", "install_new" in apps.addon_files(str(_scripts)))
+with mock.patch.dict(os.environ, {"LAB_DEPLOY_UNTRACKED": "1"}):
+    check("LAB_DEPLOY_UNTRACKED=1 offers it", "install_new" in apps.offered_addons(str(_scripts)))
+with mock.patch.object(apps.subprocess, "run", side_effect=OSError("no git")):
+    check("without git everything is offered", "install_new" in apps.offered_addons(str(_scripts)))
+with mock.patch.object(apps.sys, "argv", [str(_scripts / "setup_lab.py")]), \
+        mock.patch.object(apps.shutil, "which", return_value=None), mock.patch.object(apps, "warn") as warned:
+    check("addon_installer does not run an untracked add-on",
+          apps.addon_installer("new") is None and apps.addon_installer("new") is None)
+    check("...and says why, once", warned.call_count == 1 and "git add" in warned.call_args[0][0]
+          and "install_new" in warned.call_args[0][0])
+    check("addon_installer runs a tracked one, without a word",
+          apps.addon_installer("a") == str((_scripts / "install_a").resolve()) and warned.call_count == 1)
+git("add", "scripts/install_new")
+check("git add is enough for a new add-on to be offered", "install_new" in apps.offered_addons(str(_scripts)))
+
 # ── attach_capabilities(): merge shape ────────────────────────────────────────
 schema = {"section": "fixture", "fields": []}
 apps.attach_capabilities(schema, {
@@ -130,8 +171,6 @@ check("every tracked add-on's --schema json has non-empty targets and layers: {}
 
 
 # ── load_plugin(): PATH lookup and cache; check_requirements(): hard stop ──────────────────────────────────────────
-from unittest import mock  # noqa: E402
-
 apps._cache.pop("zz_test", None)
 with mock.patch.object(apps.shutil, "which", return_value=None) as which:
     p1 = apps.load_plugin("zz_test")
@@ -143,9 +182,6 @@ check("load_plugin: an add-on not on PATH gets the default capabilities with its
 apps._cache.pop("zz_test", None)
 
 # ── addon_installer(): the running program's directory first, then PATH ──────────────────────────────────────────
-import os  # noqa: E402
-import tempfile  # noqa: E402
-
 with tempfile.TemporaryDirectory() as d:
     local = os.path.join(d, "install_zz_test.py")
     with open(local, "w") as f:

@@ -1,16 +1,31 @@
 #!/bin/bash
 # What docs/build_docs.py builds: one page per topic and language, each with its own title, description, language
 # and address, naming its translations; the same row of tabs on every page; no link or anchor that leads nowhere;
-# the single-page addresses forwarded; sitemap.xml listing every page and robots.txt naming the sitemap. Builds a
-# copy of docs/ and media/, never the repository's own.
+# the single-page addresses forwarded; sitemap.xml listing every page and robots.txt naming the sitemap; and the
+# pages in docs/ being what the builder writes from docs/src/ today; and every translation being up to date with the
+# English document (docs/translate.py status). Builds a copy of docs/ and media/, never the
+# repository's own.
 # Independent container — see tests/run_tests.sh.
-# Tests-paths: docs/build_docs.py docs/src/
+# Tests-paths: docs/ media/
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit
 
 _site=$(mktemp -d)
 cp -r docs media "$_site"/ || exit 1
 python3.11 "$_site/docs/build_docs.py" > /dev/null || { echo "FAIL: docs/build_docs.py did not build"; exit 1; }
+
+_stale=$(diff -rq -x __pycache__ docs "$_site/docs")
+if [[ -n "$_stale" ]]; then
+    echo "FAIL: docs/ is not what docs/build_docs.py builds; run it and commit the result:"
+    echo "$_stale" | head -20
+    exit 1
+fi
+
+if ! _behind=$(python3.11 "$_site/docs/translate.py" status --check); then
+    echo "FAIL: translations behind the English documents; see python3 docs/translate.py --help:"
+    echo "$_behind"
+    exit 1
+fi
 
 python3.11 - "$_site/docs" <<'PY'
 import json
@@ -35,16 +50,18 @@ def attr(page, pattern):
     return re.findall(pattern, page, flags=re.DOTALL)
 
 
-topics = [(language, topic, build_docs.page_path(language, topic.slug))
-          for language in build_docs.LANGUAGES for topic in build_docs.TOPICS]
-guides = [name for name, _ in build_docs.GUIDES]
-check("eight languages, each with every topic", len(topics) == 8 * len(build_docs.TOPICS))
+pages = [(language, slug, build_docs.page_path(language, slug))
+         for language in build_docs.LANGUAGES for slug in build_docs.SLUGS]
+check("eight languages, each with every topic and guide",
+      len(pages) == 8 * (len(build_docs.TOPICS) + len(build_docs.GUIDES)))
+for language in build_docs.LANGUAGES:
+    check(language.code + " has a name for every tab", len(build_docs.TABS[language.code]) == len(build_docs.SLUGS) + 1)
 
 titles = {}
-for language, topic, path in topics:
+for language, slug, path in pages:
     page = (docs / path).read_text(encoding="utf-8")
     url = build_docs.page_url(path)
-    check(path + " names its language", '<html lang="{}">'.format(language.code) in page)
+    check(path + " names its language", '<html lang="{}"'.format(language.code) in page)
     check(path + " has one canonical address, its own", attr(page, r'<link rel="canonical" href="([^"]+)">') == [url])
     check(path + " gives its address to link previews", '<meta property="og:url" content="{}">'.format(url) in page)
     title = attr(page, r"<title>(.*?)</title>")
@@ -54,29 +71,24 @@ for language, topic, path in topics:
     check(path + " has a description within the limit", len(described) == 1 and 20 <= len(described[0])
           and len(build_docs.summary(described[0])) <= build_docs.DESCRIPTION_LIMIT)
     check(path + " has one page heading", len(attr(page, r"<h1[ >]")) == 1)
-    wanted = [(other.code, build_docs.page_url(build_docs.page_path(other, topic.slug)))
-              for other in build_docs.LANGUAGES]
-    wanted.append(("x-default", build_docs.page_url(build_docs.page_path(build_docs.DEFAULT_LANGUAGE, topic.slug))))
-    check(path + " names the same topic in every language and the fallback",
+    wanted = [(other.code, build_docs.page_url(build_docs.page_path(other, slug))) for other in build_docs.LANGUAGES]
+    wanted.append(("x-default", build_docs.page_url(build_docs.page_path(build_docs.DEFAULT_LANGUAGE, slug))))
+    check(path + " names the same page in every language and the fallback",
           attr(page, r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">') == wanted)
     tabs = attr(page, r'<nav class="tabs"[^>]*>(.*?)</nav>')
     check(path + " carries a tab per topic and guide, its own marked",
-          len(tabs) == 1 and tabs[0].count("<a ") == len(build_docs.TOPICS) + len(guides) + 1
+          len(tabs) == 1 and tabs[0].count("<a ") == len(build_docs.SLUGS) + 1
           and len(attr(tabs[0] if tabs else "", r'<a href="([^"]+)" aria-current="page">')) == 1)
-    switch = attr(page, r'<nav aria-label="Language">(.*?)</nav>')
-    check(path + " offers the same topic in every language",
-          len(switch) == 1 and switch[0].count(topic.slug + ".html") == len(build_docs.LANGUAGES))
+    switch = attr(page, r'<nav aria-label="[^"]*">(.*?)</nav>')
+    check(path + " offers the same page in every language",
+          len(switch) == 1 and switch[0].count(slug + ".html") == len(build_docs.LANGUAGES))
+    check(path + " is set right to left when its language is",
+          ('<html lang="{}" dir="rtl">'.format(language.code) in page) == (language.code in build_docs.RIGHT_TO_LEFT))
 
 for code, found in titles.items():
     check("no two pages in {} share a title".format(code), len(set(found)) == len(found))
 
-for name in guides:
-    page = (docs / name).read_text(encoding="utf-8")
-    check(name + " has its own canonical address",
-          attr(page, r'<link rel="canonical" href="([^"]+)">') == [build_docs.page_url(name)])
-    check(name + " names no translation, having none", attr(page, r'<link rel="alternate" hreflang=') == [])
-
-built = [path for _, _, path in topics] + guides
+built = [path for _, _, path in pages]
 texts = {path: (docs / path).read_text(encoding="utf-8") for path in built}
 broken = []
 for path, page in texts.items():
@@ -97,6 +109,9 @@ sections = build_docs.split_sections((docs / "src" / "index.html").read_text(enc
 published = {name for topic in build_docs.TOPICS for name in topic.sections} | set(build_docs.UNPUBLISHED_SECTIONS)
 check("every section of the source belongs to a topic or is named as unpublished ({})".format(
     ", ".join(sorted(set(sections) - published)) or "none"), set(sections) <= published)
+
+check("the one-column layout comes after the general one, which would override it",
+      0 < build_docs.STYLE.index("\n.layout {") < build_docs.STYLE.index("\n.layout--plain {"))
 
 for language in build_docs.LANGUAGES[1:]:
     old = (docs / (language.code + ".html")).read_text(encoding="utf-8")
@@ -127,7 +142,7 @@ check("a short lead is kept whole, without its markup", build_docs.summary("<b>S
 sitemap = xml.dom.minidom.parse(str(docs / "sitemap.xml"))
 listed = [node.firstChild.data for node in sitemap.getElementsByTagName("loc")]
 check("the sitemap lists every page once",
-      sorted(listed) == sorted(build_docs.page_url(path) for path in built + [build_docs.LAB_BUILDER[0]]))
+      sorted(listed) == sorted(build_docs.page_url(path) for path in built + [build_docs.LAB_BUILDER]))
 robots = (docs / "robots.txt").read_text(encoding="utf-8")
 check("robots.txt admits crawlers and names the sitemap",
       "User-agent: *\nAllow: /\n" in robots and "Sitemap: {}sitemap.xml".format(build_docs.SITE_URL) in robots)

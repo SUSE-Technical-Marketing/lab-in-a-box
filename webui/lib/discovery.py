@@ -7,7 +7,7 @@ without a file extension; each one describes itself through its own
 `--schema json` output (libs/apps.describe(), cached). In-process it imports:
   * scripts/lab_schema  -> base_lab_schema()   (schema of common/nodes/kclusters)
   * libs/primary        -> validate_definition (structural lab validation)
-  * libs/apps           -> describe()/addon_files() (add-on discovery)
+  * libs/apps           -> describe()/offered_addons() (add-on discovery)
 
 It holds NO knowledge of any specific addon or field: components and their
 fields are discovered at run time from the add-ons themselves, so adding a
@@ -200,7 +200,7 @@ def _def_path(name):
     if not SCRIPT_RE.match(name or ""):
         raise ValueError("invalid component name: %r" % name)
     for d in addon_dirs():
-        path = _apps_lib().addon_files(d).get(name)
+        path = _apps_lib().offered_addons(d).get(name)
         if path:
             return path
     raise FileNotFoundError(name)
@@ -432,7 +432,7 @@ def discover():
     apps = _apps_lib()
     found = {}
     for d in addon_dirs():
-        for name, path in apps.addon_files(d).items():
+        for name, path in apps.offered_addons(d).items():
             found.setdefault(name, path)
     described = apps.describe_many(found.values())
     items = []
@@ -591,7 +591,7 @@ def addable_addons():
         return None
     files = {}
     for d in addon_dirs():
-        for name, path in apps.addon_files(d).items():
+        for name, path in apps.offered_addons(d).items():
             files.setdefault(name, path)
     answers = apps.accepts_blank_config(list(files.values()))
     return {name[len("install_"):] for name, path in files.items()
