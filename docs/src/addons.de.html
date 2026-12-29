@@ -1,0 +1,217 @@
+<p>Ein Add-on installiert ein Stück Software in ein Lab: auf einem <strong>Kubernetes-Cluster</strong> (einem kcluster), auf einer <strong>VM</strong> oder auf einer bestehenden Maschine. Es ist <strong>eine ausführbare Datei in einer beliebigen Sprache</strong>, und <code>setup_lab.py</code>, die Vorabprüfung und die Web-UI nutzen es nur über seinen Kommandozeilenvertrag. Dieser Leitfaden beschreibt diesen Vertrag und was zu tun ist, um ein Add-on hinzuzufügen.</p>
+<p>Zwei vollständige Beispiele liegen in <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/examples/addons/"><code>examples/addons/</code></a>: <code>install_example_chart.py</code> (Python, ein Helm-Chart auf einem kcluster) und <code>install_example_motd.sh</code> (Bash, eine Datei auf einer VM). Kopieren Sie eines davon als Ausgangspunkt.</p>
+<hr />
+<h2 id="contents">Inhalt</h2>
+<ul>
+<li><a href="#how-a-lab-uses-an-add-on">Wie ein Lab ein Add-on verwendet</a></li>
+<li><a href="#naming-and-deployment">Benennung und Bereitstellung</a></li>
+<li><a href="#the-contract">Der Vertrag</a></li>
+<li><a href="#the-schema">Das Schema</a></li>
+<li><a href="#writing-it-in-python">In Python schreiben</a></li>
+<li><a href="#writing-it-in-another-language">In einer anderen Sprache schreiben</a></li>
+<li><a href="#reading-its-configuration">Die Konfiguration lesen</a></li>
+<li><a href="#schema-versions">Schema-Versionen</a></li>
+<li><a href="#rules">Regeln</a></li>
+<li><a href="#dependencies-between-addons">Abhängigkeiten zwischen Add-ons</a></li>
+<li><a href="#testing">Tests</a></li>
+<li><a href="#what-to-update-with-a-new-add-on">Was bei einem neuen Add-on zu aktualisieren ist</a></li>
+</ul>
+<hr />
+<h2 id="how-a-lab-uses-an-add-on">Wie ein Lab ein Add-on verwendet</h2>
+<p>Eine Lab-Definition führt ein Add-on mit seinem Namen in einem <code>addons</code>-Array auf und konfiguriert es in einem Abschnitt auf oberster Ebene mit demselben Namen:</p>
+<pre><code class="language-json">{
+  "kclusters": { "k1": { "clu_type": "rke2", "clu_rel": "stable", "mydomain": "lab", "addons": ["example_chart"] } },
+  "nodes": {
+    "vm1.lab": { "kcluster": "k1", "addons": ["example_motd"] },
+    "vm2.lab": { "addons": [{ "example_motd": { "example_motd_message": "vm2's own message" } }] }
+  },
+  "example_chart": { "example_chart_replicas": 2 },
+  "example_motd":  { "example_motd_message": "Welcome to the lab" }
+}
+</code></pre>
+<p>Ein Add-on wird an diesen Stellen aufgerufen:</p>
+<ol>
+<li><strong>Erkennung.</strong> Die Web-UI und die Vorabprüfung führen <code>install_&lt;name&gt; --schema json</code> aus, um seine Felder und Capabilities zu erfahren. Die Ausgabe wird pro Datei zwischengespeichert (in <code>$LAB_ADDON_CACHE</code>, sonst <code>~/.cache/lab_creation/addons.json</code>) und aktualisiert, wenn sich die Datei ändert. Es muss innerhalb von 120 Sekunden antworten.</li>
+<li><strong>Vorabprüfung.</strong> Bevor eine VM erstellt wird, prüft <code>setup_lab.py</code>, wo jedes Add-on platziert ist, gegen seine Capabilities und führt <code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> aus. Ein Exit-Code ungleich null stoppt das Lab, mit den <code>[ERROR]</code>-Zeilen des Add-ons als Gründen.</li>
+<li><strong>Installation.</strong> Sobald die VMs und Kubernetes-Cluster laufen, führt <code>setup_lab.py</code> <code>install_&lt;name&gt; &lt;lab.json&gt;</code> aus:
+   <ul>
+   <li>bei einem kcluster-Add-on einmal pro kcluster, der es aufführt, mit <code>$clu_name</code> auf den kcluster und <code>$_vm_name</code> auf einen seiner Knoten gesetzt (sein <code>mgm_node</code>, sonst sein erster Knoten);</li>
+   <li>bei einem VM-Add-on einmal pro Knoten, der es aufführt, mit <code>$_vm_name</code> auf diesen Knoten gesetzt.</li>
+   </ul>
+   Die Lab-Definition ist das erste Argument. Ein Exit-Code ungleich null wird in der Lab-Zusammenfassung als <code>FAILED (exit N)</code> gemeldet; die übrigen Add-ons laufen trotzdem.</li>
+</ol>
+<p>Das Add-on erreicht seinen Knoten per SSH als root (<code>ssh root@$_vm_name</code>); der Schlüssel der Automatisierungs-VM ist dort bereits autorisiert.</p>
+<h2 id="naming-and-deployment">Benennung und Bereitstellung</h2>
+<ul>
+<li>Die Datei heißt <code>scripts/install_&lt;name&gt;</code>, mit oder ohne Erweiterung (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, eine kompilierte Binärdatei), und ist ausführbar. <code>&lt;name&gt;</code> schreiben Labs in <code>addons</code>; verwenden Sie den Namen der Software, in Kleinbuchstaben, mit <code>_</code> zwischen Wörtern.</li>
+<li><code>install_automation_node_scripts.sh</code> stellt sie als <code>/usr/local/bin/install_&lt;name&gt;</code> bereit, ohne die Erweiterung, und ersetzt <code>__LABVERSION__</code> in einer Textdatei durch die lab-in-a-box-Version.</li>
+<li>Eine Datei, die git nicht verfolgt, wird ausgelassen, sowohl von dieser Bereitstellung als auch von einem Programm, das aus einem Checkout läuft: <code>setup_lab.py</code>, <code>check_lab.py</code> und die Web-UI bieten sie nicht an und sagen das, wenn ein Lab sie verlangt. Führen Sie <code>git add</code> für die neue Datei aus oder setzen Sie <code>LAB_DEPLOY_UNTRACKED=1</code>, um ein Add-on vor dem Commit zu verwenden.</li>
+<li>Dateien, die es zur Laufzeit braucht (Manifeste, Konfigurationsvorlagen), kommen nach <code>templates/addons/&lt;name&gt;/</code>; sie werden nach <code>/usr/share/lab_creation/templates/addons/&lt;name&gt;/</code> bereitgestellt (<code>_templ_addons_loc</code> in <code>/etc/lab_creation.defaults</code>).</li>
+</ul>
+<h2 id="the-contract">Der Vertrag</h2>
+<table>
+<thead><tr><th>Befehl</th><th>Muss</th></tr></thead>
+<tbody>
+<tr><td><code>install_&lt;name&gt; --schema json</code></td><td>mit 0 enden und ein JSON-Objekt ausgeben: das Schema (unten). <code>--schema yaml</code> gibt dasselbe als YAML aus; JSON ist gültiges YAML, es genügt also, JSON auszugeben. <code>--input-definition</code> ist ein Alias von <code>--schema</code>.</td></tr>
+<tr><td><code>install_&lt;name&gt; --capabilities</code></td><td>mit 0 enden und das Objekt <code>capabilities</code> des Schemas als JSON ausgeben.</td></tr>
+<tr><td><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code></td><td>seinen eigenen Abschnitt des Labs prüfen; pro Problem eine Zeile <code>[ERROR] …</code> ausgeben und mit einem Code ungleich null enden, wenn es eines gibt, sonst mit 0. Zeilen <code>[WARNING] …</code> ändern den Exit-Code nicht. Sonst nichts ausgeben.</td></tr>
+<tr><td><code>install_&lt;name&gt; --check &lt;lab.json&gt;</code></td><td>das, was <strong>bereitgestellt</strong> ist, mit seinem Abschnitt des Labs vergleichen, auf dem Ziel, das die Installation verwendet hat (<code>$_vm_name</code>, <code>$clu_name</code>): mit 0 enden, wenn es übereinstimmt, mit 1, wenn nicht (und pro Abweichung eine Zeile <code>[FAIL] …</code> ausgeben), mit 2, wenn das Add-on keine Prüfung implementiert. Zeilen <code>[OK] …</code> für das ausgeben, was angesehen wurde. Ein Lab, das das Add-on nicht installiert, hat nichts zu prüfen: Das ist Exit 0.</td></tr>
+<tr><td><code>install_&lt;name&gt; --version</code></td><td>mit 0 enden und <code>install_&lt;name&gt; &lt;version&gt;</code> ausgeben.</td></tr>
+<tr><td><code>install_&lt;name&gt; --help</code></td><td>mit 0 enden und seine Verwendung und Felder ausgeben.</td></tr>
+<tr><td><code>install_&lt;name&gt; &lt;lab.json&gt;</code></td><td>es installieren (siehe <a href="#how-a-lab-uses-an-add-on">oben</a>); bei Erfolg mit 0, bei einem Fehler mit einem Wert ungleich null enden.</td></tr>
+</tbody>
+</table>
+<h2 id="the-schema">Das Schema</h2>
+<pre><code class="language-json">{
+  "schema_version": "1.0",
+  "addon": "example_chart",
+  "section": "example_chart",
+  "description": "podinfo web application installed with Helm",
+  "fields": [
+    {"name": "example_chart_ns", "type": "namespace", "required": false, "default": "podinfo",
+     "description": "Namespace"},
+    {"name": "example_chart_replicas", "type": "integer", "required": false, "default": "1", "min": 1, "max": 5,
+     "description": "Number of replicas"}
+  ],
+  "capabilities": {
+    "targets": ["container"], "layers": ["kubernetes"], "requires_kubernetes": null,
+    "aux_services": [], "server_images": [], "versions": {}
+  }
+}
+</code></pre>
+<ul>
+<li><code>schema_version</code>: die Version dieses Schemas, <code>MAJOR.MINOR</code> (siehe <a href="#schema-versions">Schema-Versionen</a>).</li>
+<li><code>section</code>: der Schlüssel auf oberster Ebene seiner Konfiguration in einem Lab. <code>description</code>: eine Zeile, in der Web-UI angezeigt.</li>
+<li>Jedes Feld hat <code>name</code>, <code>type</code>, <code>required</code> (true oder false) und optional <code>default</code>, <code>description</code>, <code>enum</code> (die erlaubten Werte; die Web-UI zeigt eine Liste), <code>pattern</code> (einen regulären Ausdruck), <code>min</code> und <code>max</code> (Zahlen).</li>
+<li><code>type</code> ist einer von <code>string</code>, <code>integer</code>, <code>boolean</code>, <code>password</code>, <code>port</code>, <code>url</code>, <code>namespace</code>, <code>version</code>, <code>array</code>, <code>object</code>. Die Web-UI zeigt für <code>integer</code> und <code>port</code> ein Zahlenfeld, für <code>boolean</code> true/false und maskiert <code>password</code>; ein <code>password</code>-Wert wird nie gesendet, wenn der Lab-Builder ein Lab an eine andere Seite übergibt.</li>
+<li><code>capabilities</code>:
+  <ul>
+  <li><code>targets</code>: wo es platziert werden darf: <code>container</code> (auf einem kcluster), <code>vm</code> (eine VM, die dieses Lab erstellt), <code>baremetal</code> (eine bestehende Maschine, <code>existing</code>-Knoten). Die Vorabprüfung lehnt jede andere Platzierung ab.</li>
+  <li><code>layers</code>: wie es installiert wird: <code>kubernetes</code>, <code>standalone-container</code> (podman auf einem Host), <code>os-native</code> (Pakete und Dateien). Die Web-UI gruppiert Add-ons danach.</li>
+  <li><code>requires_kubernetes</code>: bei einem <code>container</code>-Add-on die kcluster-Typen, die es <em>voraussetzt</em>. <code>null</code>, der Normalfall, bedeutet jede Kubernetes-Distribution; eine Liste nennt die einzigen, auf denen es funktioniert, wie bei <code>install_fluid</code>, dessen CSI-Plugin einen Pfad <code>/var/lib/rancher/&lt;rke2|k3s&gt;</code> liest.</li>
+  <li><code>requires_cluster</code>: was der kcluster bereits haben muss, damit es funktioniert: <code>ingress</code> (ein Ingress-Controller), <code>storageclass</code> (eine Standard-Storage-Class). <code>clu_ingress</code> und <code>clu_storage</code> des kclusters liefern vor den Add-ons, die es brauchen, was seine Distribution nicht mitbringt; ein Add-on, das auf einem Cluster platziert wird, der keines von beiden hat, wird von der Vorabprüfung abgelehnt, mit dem Namen des Feldes, das es behebt.</li>
+<li><code>provides_cluster</code>: dieselben Werte, für ein Add-on, das eines bereitstellt: <code>nginx</code> und <code>traefik</code> stellen <code>ingress</code> bereit, <code>longhorn</code> und <code>local_path</code> stellen <code>storageclass</code> bereit.</li>
+<li><code>aux_services</code>: Lab-Dienste, die es auf der Automatisierungs-VM braucht (z. B. <code>pxe</code>).</li>
+<li><code>server_images</code>: bei einem Add-on, das selbst ein Server ist, die Systeme, die sein Knoten bootet, das beste zuerst, als Schlüssel von <code>libs/os_channels.py</code> (<code>smlm</code>: SL Micro 6.2, 6.1, dann SLES 16 und 15 SP7; <code>uyuni</code>: openSUSE Leap 16, dann 15.6). Der schrittweise Builder gibt diesem Knoten das neueste gemeldete Image des ersten, das er findet, und fragt nur dann nach einem Image, wenn er keines findet.</li>
+  <li><code>versions</code>: optionale Versionsmatrix; siehe <a href="index.html#add-on-version-matrix">Versionsmatrix der Add-ons</a>.</li>
+  <li><code>status</code>: <code>stable</code> (der Standard, wenn nicht angegeben) oder <code>under-construction</code>, für ein Add-on, das bekanntermaßen noch nicht vollständig funktioniert. Ein Add-on in Entwicklung läuft trotzdem: <code>--help</code> beginnt mit einer Zeile <code>STATUS:</code>, jeder Lauf und die Vorabprüfung von <code>setup_lab.py</code> geben eine Warnung aus, und die Web-UI kennzeichnet es mit einem Badge „under construction“.</li>
+  <li><code>status_note</code>: erforderlich, wenn <code>status</code> den Wert <code>under-construction</code> hat: was noch nicht funktioniert. Das ist der Text der Warnung und des Tooltips des Badges.</li>
+  </ul></li>
+</ul>
+<h2 id="writing-it-in-python">In Python schreiben</h2>
+<p>Ein Python-Add-on erhält den gesamten Vertrag aus <code>libs/addon_common.py</code>. Es schreibt drei Dinge: einen Kopf-Kommentarblock (die Felder), ein <code>PLUGIN</code>-Dict (die Capabilities) und ein <code>main()</code>, das zuerst <code>handle_common_args()</code> aufruft. Siehe <code>examples/addons/install_example_chart.py</code>.</p>
+<pre><code class="language-python">#!/usr/bin/env python3.11
+# Schema version: 1.0
+#
+# JSON section: "example_chart" — podinfo web application installed with Helm
+#
+#   example_chart_ns       : [OPTIONAL] Namespace            (default: podinfo)
+#   example_chart_version  : [OPTIONAL] Helm chart version   (empty = latest, e.g. 6.15.0)
+#   example_chart_replicas : [OPTIONAL] Number of replicas   (default: 1) (min: 1) (max: 5)
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "example_chart",
+    "targets": ["container"],
+    "layers": ["kubernetes"],
+    "requires_kubernetes": None,
+    "aux_services": [],
+}
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN)
+    ...
+</code></pre>
+<p>Die Zeile <code># Schema version: MAJOR.MINOR</code> oberhalb des Kopfblocks ist die <code>schema_version</code> des Schemas. Der Kopfblock beginnt mit der Zeile <code>JSON section: "&lt;section&gt;" — &lt;description&gt;</code> und endet an der ersten Zeile, die kein Kommentar ist. Jedes Feld ist eine Zeile <code>#   &lt;name&gt; : &lt;description&gt;</code>; eine folgende Kommentarzeile setzt sie fort. Innerhalb eines Feldes:</p>
+<ul>
+<li><code>[MANDATORY]</code> oder <code>[OPTIONAL]</code>; eine Zeile <code># MANDATORY</code> macht jedes folgende Feld zum Pflichtfeld, bis eine Zeile <code># OPTIONAL</code> kommt.</li>
+<li><code>(default: value)</code>, <code>(options: a, b, c)</code> (das <code>enum</code>), <code>(pattern: regex)</code>, <code>(min: N)</code>, <code>(max: N)</code>.</li>
+<li><code>(credential: &lt;kind&gt;)</code> oder <code>(credential: &lt;kind&gt;, secret)</code> für einen Wert, der nie zurück angezeigt wird, bei einem Feld, das zu den eigenen Feldern der Zugangsdaten eines <strong>externen</strong> Dienstes gehört: ein Konto bei einem Dienst außerhalb des Labs, nie ein Geheimnis von etwas, das das Lab erstellt. Das Feld heißt <code>&lt;kind&gt;_&lt;field&gt;</code>, das Add-on deklariert außerdem <code>&lt;kind&gt;_account</code>, um die Zugangsdatendatei zu benennen, und liest beide mit <code>addon_common.with_credential(cfg, "&lt;kind&gt;", fields)</code>. Diese Markierungen sind die einzige Liste der Zugangsdatenarten: <code>setup_credentials.py</code> und das Credentials-Formular des Lab-Builders bieten jede Art an, die sie nennen, mit diesen Feldern. Ein Add-on, das einen neuen Dienst braucht, deklariert also seine Felder, und sonst ändert sich nichts. <code>tests/checks/161_credential_field_names.sh</code> prüft die Namen.</li>
+<li>Ein Standardwert ist der Literalwert, den das Add-on verwendet, wenn das Feld nicht gesetzt ist; umgebende Anführungszeichen entfallen. Er muss für den Typ des Feldes gültig sein (<code>check_addon.py</code> prüft integer, port, boolean, namespace, url und version). Erklärungen gehören in die Beschreibung, außerhalb der Klammern. Ein Standardwert, den das Add-on berechnet, etwa ein erzeugtes Passwort oder ein aus einem anderen Feld übernommener Wert, wird im Text beschrieben („when unset, …“) und hat kein <code>(default: …)</code>. Schreiben Sie in einem Feld, das ein JSON-Objekt oder eine Liste enthält, den Standardwert eines Unterschlüssels als „(X when unset)“: Ein <code>(default: …)</code> dort würde zum Standardwert des ganzen Feldes.</li>
+<li>Der Typ ergibt sich aus dem Suffix des Namens, zum Beispiel: <code>_ns</code>/<code>_namespace</code> namespace, <code>_version</code>/<code>_ver</code> version, <code>_url</code> url, <code>_port</code> port, <code>_pass</code>/<code>_pwd</code>/<code>_password</code> password, <code>_enabled</code> boolean, <code>_replicas</code> integer; alles andere ist ein string.</li>
+</ul>
+<p><code>validate_fn</code> erhält einen <code>addon_common.Validator</code>: <code>vreq(section, field)</code>, <code>vns(section)</code>, <code>vver(section)</code>, <code>vurl(section)</code>, <code>vbool(section, field)</code> fügen die passenden <code>[ERROR]</code>-Zeilen hinzu, und Sie können eigene an <code>v.errors</code> anhängen. Die Warnungen der Versionsmatrix werden für Sie ergänzt.</p>
+<p><code>check_fn</code> erhält einen <code>addon_common.Checker</code> für <code>--check</code>: <code>get(section, field, default)</code> ist das, was das Lab verlangt hat, <code>expect(what, expected, found)</code> hält eine Übereinstimmung oder eine Abweichung fest, und <code>ok(what)</code>/<code>fail(what, expected, found)</code> tun jeweils eines davon allein. <code>checker.vm_name</code> und <code>checker.clu_name</code> sind das Ziel. Deklarieren Sie <code>"check": True</code> in <code>PLUGIN</code>, damit ein Aufrufer weiß, dass das Add-on eine Prüfung hat, und übergeben Sie <code>check_fn=</code> an <code>handle_common_args()</code>. Eine Ausnahme innerhalb der Prüfung wird als Abweichung gemeldet, nie als Absturz. <code>scripts/install_longhorn</code> ist ein durchgearbeitetes Beispiel: der Status des Helm-Releases, seine Chart-Version gegenüber <code>lh_version</code> und dass jeder Pod läuft.</p>
+<p><strong>Installation aus der SUSE Application Collection.</strong> Für ein Produkt, das die Collection enthält
+(<a href="https://apps.rancher.io">apps.rancher.io</a>), kann ein Add-on sie als zweite Quelle anbieten: Deklarieren Sie ein
+Feld <code>&lt;prefix&gt;_source</code> mit <code>"upstream"</code> (der Standard, sodass ein Lab ohne Konto
+unberührt bleibt) und <code>"appcollection"</code>, fragen Sie dann <code>appco_common.from_appcollection(cfg, prefix)</code>
+ab und rufen Sie, wenn das true ergibt, <code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code>
+auf. Es erstellt das Image-Pull-Secret, meldet Helm an und liefert die OCI-Chart-Referenz sowie das
+Flag <code>--set global.imagePullSecrets[0]=</code> zurück, das an <code>helm upgrade -i</code> zu übergeben ist. Das Konto kommt aus
+<code>appco_common.credentials(cfg)</code>, wie bei jeder anderen Zugangsdatenart für externe Dienste: die Felder
+<code>appcollection_user</code>/<code>appcollection_password</code> oder <code>appcollection_account</code>, das eine
+Zugangsdatendatei der Art <code>appcollection</code> benennt. <strong>Ein Zugangsdatenfeld trägt den eigenen Namen der Zugangsdatendatei,
+ohne Add-on-Präfix</strong> (<code>&lt;kind&gt;_&lt;field&gt;</code> und <code>&lt;kind&gt;_account</code> für
+die Datei), sodass dieselben Namen im Abschnitt jedes Add-ons funktionieren und eine Zugangsdatendatei keine Zuordnung dazu braucht.
+<code>scripts/install_longhorn</code> ist das durchgearbeitete Beispiel (SUSE Storage, Slug <code>suse-storage</code>).</p>
+<p>Neun Add-ons installieren <strong>standardmäßig</strong> aus der Collection: <code>argocd</code>,
+<code>coredns</code>, <code>fluentd</code>, <code>harbor</code>, <code>longhorn</code>, <code>milvus</code>,
+<code>ollama</code>, <code>open_webui</code> und <code>traefik</code>. Diese Labs brauchen ein Application-Collection-Konto,
+es sei denn, sie setzen <code>&lt;prefix&gt;_source: "upstream"</code>, und jedes dieser Add-ons steht auf Schema 2.0
+mit einer Migration, die diese Einstellung in ein Lab schreibt, das sich auf den alten Standard verlassen hat. <code>install_milvus</code>
+zeigt, was eine zweite Quelle kosten kann: Der Standalone-Modus wird von den beiden Charts unterschiedlich konfiguriert, da das Chart
+der Collection eine eigene Message-Queue mitbringt (<code>standalone.messageQueue</code>) und weder
+<code>pulsarv3</code> noch <code>minio.mode</code> hat, sodass das Add-on für jedes einen anderen Satz Flags übergibt.</p>
+<p>Prüfen Sie, bevor Sie den Standard eines Add-ons umstellen, dass das Chart der Collection die <code>--set</code>-Pfade, die das Add-on übergibt, wirklich akzeptiert:
+<code>helm show values oci://dp.apps.rancher.io/charts/&lt;slug&gt;</code> nach einem
+<code>helm registry login</code>. Diese Charts bringen kein <code>values.schema.json</code> mit, sodass ein Flag, das nicht mehr
+passt, stillschweigend akzeptiert wird, statt einen Fehler auszulösen. Zwei Produkte wurden wegen ihrer Form und nicht wegen ihrer Werte ausgeschlossen:
+<code>istio</code> installiert upstream drei Charts, wo die Collection eines hat, und der einzige Observability-Eintrag
+dort ist die SUSE-AI-Observability-Erweiterung, nicht SUSE Observability selbst.</p>
+<p>Verwenden Sie die Helfer in <code>libs/lab_creation.py</code>, um auf Knoten zu arbeiten: <code>ssh_run(host, cmd)</code>, <code>setup_helm(host, clu_name)</code>, <code>helm_repo_add(host, name, url)</code>, <code>die(msg)</code>; und <code>versions.helm_version_flag(value)</code> für ein Feld mit einer Chart-Version.</p>
+<h2 id="writing-it-in-another-language">In einer anderen Sprache schreiben</h2>
+<p>Jede ausführbare Datei funktioniert: Sie implementiert die Befehle des <a href="#the-contract">Vertrags</a> selbst und gibt das Schema-JSON aus. Siehe <code>examples/addons/install_example_motd.sh</code>, das <code>jq</code> (eine Abhängigkeit der Automatisierungs-VM) verwendet, um die Lab-Definition zu lesen.</p>
+<h2 id="reading-its-configuration">Die Konfiguration lesen</h2>
+<ul>
+<li>Seine Konfiguration ist das Objekt <code>&lt;section&gt;</code> auf oberster Ebene des Labs. Ein fehlendes Feld bedeutet seinen Standardwert.</li>
+<li>Ein Knoten kann sie überschreiben: Ein <code>addons</code>-Eintrag kann <code>{"&lt;name&gt;": {...}}</code> statt <code>"&lt;name&gt;"</code> sein, und diese Schlüssel ersetzen die des Abschnitts für diesen Knoten. In Python liefert <code>k8s.addon_node_config(definition, "&lt;name&gt;", vm_name)</code> das zusammengeführte Ergebnis; in jq: <code>(.&lt;section&gt; // {}) + ([.nodes[$vm].addons[]? | objects | .&lt;section&gt; // empty] | add // {})</code>.</li>
+<li>Einstellungen des Kubernetes-Clusters: <code>k8s.load_kclu_vars(definition, clu_name)</code> (<code>clu_type</code>, <code>clu_rel</code>, <code>mydomain</code>, …). Der Hostname eines Dienstes lautet meist <code>&lt;short name&gt;.&lt;clu_name&gt;.&lt;mydomain&gt;</code>.</li>
+<li>Zugangsdaten für externe Dienste (SCC, Registries) kommen mit <code>addon_common.resolve_credential()</code> aus dem Zugangsdatenspeicher; die eigenen Felder des Labs sind der Fallback.</li>
+</ul>
+<h2 id="schema-versions">Schema-Versionen</h2>
+<p>Das Schema eines Add-ons hat eine Version, <code>MAJOR.MINOR</code>, wie jedes Schema, das lab-in-a-box liest; <code>check_addon.py</code> lässt ein Add-on ohne Version durchfallen. Ein neues Add-on beginnt bei 1.0. Jede Änderung an seinen Feldern erhöht sie:</p>
+<ul>
+<li><strong>Inkompatibel</strong>, wenn ein für die vorherige Version geschriebenes Lab womöglich nicht mehr funktioniert oder etwas anderes tut: ein entferntes oder umbenanntes Feld, ein geänderter Typ, ein Feld, das zum Pflichtfeld wurde, eine nicht mehr akzeptierte Option, ein geänderter Standardwert oder ein geändertes Verhalten eines nicht gesetzten Feldes. Das erhöht <code>MAJOR</code> und setzt <code>MINOR</code> zurück (1.4 auf 2.0) und kommt in derselben Änderung mit seiner <strong>Migration</strong>: ein Schritt in <code>libs/migrations.py</code>, der ein Lab von der alten in die neue Form umschreibt und nur das ändert, was noch in der alten Form vorliegt. <code>migrate_config.py</code> wendet ihn auf die Labs der Benutzer an, und <code>setup_lab.py</code> hält bei einem Lab an, das ihn noch braucht.</li>
+<li><strong>Kompatibel</strong>, alles andere, etwa ein neues optionales Feld oder eine neue Option. Das erhöht <code>MINOR</code> um eins (1.4 auf 1.5).</li>
+</ul>
+<p>Halten Sie bei einem Add-on in <code>scripts/</code> jede Version nach ihrer Erhöhung in <code>schemas/compatibility.json</code> fest:</p>
+<pre><code class="language-shell">scripts/schema_versions.py diff addon:&lt;name&gt;      # what changed since the last recorded version
+scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sentence." [--migration &lt;step&gt;]
+</code></pre>
+<p>Check 80 schlägt fehl, wenn sich das Schema ohne eine neue festgehaltene Version geändert hat, wenn eine kompatible Version ein Feld entfernt, seinen Typ ändert oder es zum Pflichtfeld macht, oder wenn eine inkompatible Version keine Migration hat. <code>CONTRIBUTING.md</code>, Schema versions, enthält die vollständigen Regeln.</p>
+<h2 id="rules">Regeln</h2>
+<ul>
+<li><strong>Idempotent.</strong> Zweimal ausgeführt ergibt es dasselbe Ergebnis: <code>helm upgrade --install</code>, nie <code>helm install</code>; <code>kubectl apply</code>; nur erstellen, was fehlt.</li>
+<li><strong>Auf eine Bedingung warten, nicht auf eine Verzögerung.</strong> <code>kubectl rollout status</code>, <code>kubectl wait</code> oder eine Polling-Schleife mit Timeout, kein festes <code>sleep</code>.</li>
+<li><strong>Geheimnisse</strong> sind <code>password</code>-Felder oder Einträge des Zugangsdatenspeichers; nie Standardwerte, nie ausgegeben.</li>
+<li><strong>Die Platzierung</strong> wird deklariert, nicht erraten: Die Vorabprüfung erzwingt <code>targets</code> und <code>requires_kubernetes</code>, sodass sich der Installationslauf darauf verlassen kann.</li>
+<li><strong>Die Hostnamen, die es bereitstellt, registrieren.</strong> Ein Add-on, das einen Ingress-Host setzt oder eine URL unter der Lab-Domäne ausgibt, registriert diesen Namen selbst im DNS: <code>addon_common.register_service_dns(definition, clu_name, fqdn)</code> lässt ihn auf die Knoten des kclusters zeigen, auf dem BIND der Automatisierungs-VM und jedem <code>REMOTE_DNS_SERVERS</code>-Server. Das Zerstören eines Knotens entfernt die Einträge, die auf ihn zeigen. Check 85 schlägt bei einem Add-on fehl, das einen Ingress-Host setzt, ohne ihn zu registrieren.</li>
+<li><strong>Quoten</strong> Sie jeden Lab-Wert, der in einen Shell-Befehl gelangt (<code>shlex.quote</code> in Python).</li>
+<li>Kommentare und Hilfetexte sagen, was das Add-on tut und braucht, nicht seine Geschichte.</li>
+</ul>
+<h2 id="dependencies-between-addons">Abhängigkeiten zwischen Add-ons</h2>
+<p>Add-ons auf demselben kcluster oder Knoten laufen in der Reihenfolge, in der das <code>addons</code>-Array ihres Labs sie aufführt: Es gibt keine automatische Umordnung und keinen Abhängigkeitsgraphen. Wenn ein Add-on tatsächlich voraussetzt, dass ein anderes bereits gelaufen ist (nicht eine automatisch bereitstellbare Cluster-Fähigkeit wie ein Ingress-Controller oder eine Storage-Class; diese laufen stattdessen über <code>requires_cluster</code>/<code>provides_cluster</code>, siehe <a href="#the-schema">Das Schema</a>), prüft es den echten, aktuellen Zustand dieser Abhängigkeit selbst und reagiert auf eine von zwei Arten:</p>
+<ul>
+<li><strong>Die Abhängigkeit wird hier nie existieren</strong> (ein echtes Konfigurationsproblem: nichts in diesem Lab könnte sie je bereitstellen): <code>die()</code>, wie bei jedem anderen fatalen Fehler.</li>
+<li><strong>Die Abhängigkeit ist noch NICHT bereit, wird es aber voraussichtlich sein</strong>, sobald der Rest der eigenen <code>addons</code>-Liste dieses kclusters/Knotens abgearbeitet ist (z. B. weil dieses Add-on vor dem aufgeführt ist, von dem es abhängt): Rufen Sie stattdessen <code>addon_common.die_not_ready(msg)</code> auf. Das gibt <code>msg</code> aus und beendet mit <code>addon_common.DEPENDENCY_NOT_READY_EXIT_CODE</code> (75, <code>EX_TEMPFAIL</code> aus sysexits.h) statt mit einer einfachen 1. Die eigenen Dispatch-Schleifen von <code>setup_lab.py</code> (<code>_install_cluster_addons</code>/<code>phase_vm_addons</code>) behandeln diesen Exit-Code, und nur diesen, als „dieses Add-on zurückstellen und erneut versuchen, sobald jedes andere Add-on derselben Liste an der Reihe war“, und wiederholen, bis entweder alles aufgelöst ist oder ein ganzer Durchlauf keinen weiteren Fortschritt bringt; was dann noch hängt, wird als echter Fehler gemeldet („dependency never became ready“) und nicht endlos wiederholt. Ein Lab-Autor muss die Reihenfolge im Array bei dieser Art Abhängigkeit also nicht exakt richtig wählen: Wer <code>appcollection</code> auf demselben kcluster vor <code>rancher</code> aufführt, kommt trotzdem zum Ziel, da <code>appcollection</code> einfach erneut versucht wird, nachdem <code>rancher</code> gelaufen ist.</li>
+</ul>
+<p><strong>Verbindliche Regel für jedes Add-on, das <code>die_not_ready()</code> verwendet:</strong> Die Prüfung, die entscheidet, ob es aufgerufen wird, muss das allererste sein, was das Add-on tut, vor jeder verändernden Aktion, und nur eine lesende Abfrage sein (z. B. <code>kubectl get namespace</code>, <code>ssh_run(..., check=False)</code> nur zum Prüfen des Zustands). Der Orchestrator kann dasselbe Add-on in einem späteren Durchlauf von vorn erneut ausführen; jede verändernde Arbeit, die vor einem Aufruf von <code>die_not_ready()</code> bereits erledigt wurde, würde sich sonst beim erneuten Versuch stillschweigend wiederholen oder nur halb angewendet. <code>tests/checks/119_dependency_check_first.sh</code> prüft nach bestem Wissen jeden Aufrufer von <code>die_not_ready()</code> auf einen direkten <code>ssh_run()</code>-Aufruf, der in derselben Funktion davor liegt: eine Heuristik, kein Beweis (sie sieht nicht durch eine Hilfsfunktion hindurch, die selbst die verändernde Arbeit erledigt), und ersetzt daher nicht, die Regel tatsächlich zu befolgen.</p>
+<p>Siehe <code>scripts/install_appcollection</code> für ein echtes Beispiel: Standardmäßig setzt es Rancher auf demselben kcluster voraus (<code>appco_common.rancher_is_present()</code>, eine lesende Prüfung, als Erstes aufgerufen) und ruft <code>die_not_ready()</code> auf, wenn Rancher noch nicht hochgekommen ist, statt sofort zu scheitern.</p>
+<h2 id="testing">Tests</h2>
+<ul>
+<li><code>check_lab.py &lt;lab.json&gt; [&lt;addon&gt;…]</code> (in <code>scripts/</code>, nach <code>/usr/local/bin</code> bereitgestellt) führt das <code>--check</code> jedes Add-ons eines Labs aus, jeweils auf dem Ziel, auf dem es installiert wurde: die Add-ons eines kclusters auf seinem Verwaltungsknoten (<code>mgm_node</code>, sonst sein erster Knoten) mit gesetztem <code>$clu_name</code> und die eigenen Add-ons eines Knotens auf diesem Knoten. Es gibt pro Add-on eine Zeile mit dessen eigenem <code>[OK]</code>/<code>[FAIL]</code>-Detail aus (<code>--quiet</code>: nur die Zeilen), dann eine Zusammenfassung, die zählt, was übereinstimmte, was nicht, was keine Prüfung implementiert und dessen Installer fehlt. Die Add-ons ohne Prüfung werden in dieser Zusammenfassung benannt, sodass ein Lab, das niemand verifiziert hat, nie als sauberes erscheint. Es endet mit einem Wert ungleich null, wenn etwas nicht übereinstimmt oder ein Installer fehlt, nie aber, weil ein Add-on keine eigene Prüfung hat.</li>
+<li><code>check_addon.py &lt;install_&lt;name&gt;&gt;</code> (in <code>scripts/</code>, nach <code>/usr/local/bin</code> bereitgestellt) prüft den Vertrag: den Namen, <code>--schema json</code> und seine Schema-Version, Felder und Capabilities (einschließlich der Versionsmatrix), <code>--capabilities</code>, <code>--version</code>, <code>--help</code>, <code>--validate</code> und <code>--check</code> (sein Exit-Code und dass es genau dann implementiert ist, wenn die Capabilities es sagen). Es gibt pro Prüfung PASS oder FAIL aus (<code>--quiet</code>: nur Fehlschläge) und endet bei jedem Fehlschlag mit 1. Die Testsuite führt es für jedes Add-on in <code>scripts/</code> aus. Nehmen Sie in einem Repository-Checkout zuerst <code>scripts/</code> in den <code>PATH</code> auf (<code>PATH=$PWD/scripts:$PATH</code>), da ein Python-Add-on <code>lab_schema</code> von neben sich oder aus dem <code>PATH</code> liest.</li>
+<li>Check 79 (<code>tests/checks/79_addon_install_test.py</code>) führt den Installationspfad jedes Python-Add-ons gegen ein Lab mit einem kcluster aus, wobei jeder Befehl nachgebildet wird: Er muss mit Exit 0 enden, mindestens einen Befehl senden und nie <code>helm install</code> ausführen. Er führt jedes Add-on zweimal aus: einmal nur mit gesetzten Pflichtfeldern, sodass jedes andere Feld den eigenen Fallback des Codes nimmt, und einmal mit jedem ausgefüllten Schema-Standardwert. Beide Läufe müssen dieselben Befehle senden, ein veröffentlichter Standardwert muss also der Wert sein, den der Code wirklich verwendet. Braucht ein Add-on mehr zum Laufen (ein Feld, das sein Code verlangt, oder eine Antwort auf einen Befehl, den es liest oder abfragt), tragen Sie es dort in <code>EXTRA_CONFIG</code> oder <code>RESPONSES</code> ein.</li>
+<li>Fügen Sie eine Prüfung für das, was es installiert, in <code>tests/checks/NN_&lt;name&gt;.sh</code> hinzu (mit nachgebildetem SSH und den Werkzeugen, die es aufruft, wie die bestehenden) und führen Sie <code>bash tests/run_tests.sh</code> aus; jede Prüfung läuft in ihrem eigenen podman-Container.</li>
+<li>Probieren Sie es in einem Lab aus: Führen Sie es in einem Test-Lab auf und starten Sie <code>setup_lab.py &lt;lab.json&gt;</code>; <code>setup_lab.py --debug</code> zeigt seine Ausgabe live, einschließlich der eigenen Verbindungsfehler von ssh. Um dasselbe beim manuellen Ausführen des Add-ons zu erhalten, setzen Sie <code>LAB_DEBUG=1</code>: <code>LAB_DEBUG=1 install_&lt;name&gt; &lt;lab.json&gt;</code>.</li>
+</ul>
+<h2 id="what-to-update-with-a-new-add-on">Was bei einem neuen Add-on zu aktualisieren ist</h2>
+<ul>
+<li>Eine Zeile in der Tabelle <a href="index.html#available-addons">Verfügbare Add-ons</a>, auf der englischen Seite und in jeder Übersetzung.</li>
+<li>Seine Felder im Kopfblock oder Schema, mit ihren Beschreibungen: Die Web-UI, <code>--help</code> und die Dokumentation werden daraus erzeugt, und die Web-UI braucht keine eigene Änderung.</li>
+<li>Seine Schema-Version 1.0, festgehalten mit <code>scripts/schema_versions.py record addon:&lt;name&gt; "First recorded version."</code>.</li>
+<li>Eine Versionsmatrix, wenn es ein versioniertes Produkt installiert.</li>
+<li>Seine Vorlagen in <code>templates/addons/&lt;name&gt;/</code> und eine Prüfung in <code>tests/checks/</code>.</li>
+</ul>

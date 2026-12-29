@@ -1,0 +1,216 @@
+<p>Un complemento instala una pieza de software en un laboratorio: en un <strong>clúster de Kubernetes</strong> (un kcluster), en una <strong>VM</strong> o en una máquina existente. Es <strong>un único ejecutable, en cualquier lenguaje</strong>, y <code>setup_lab.py</code>, la comprobación previa y la interfaz web lo usan solo a través de su contrato de línea de comandos. Esta guía es ese contrato y explica qué hacer para añadir uno.</p>
+<p>En <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/examples/addons/"><code>examples/addons/</code></a> hay dos ejemplos completos: <code>install_example_chart.py</code> (Python, un chart de Helm en un kcluster) y <code>install_example_motd.sh</code> (bash, un archivo en una VM). Copie uno para empezar.</p>
+<hr />
+<h2 id="contents">Contenido</h2>
+<ul>
+<li><a href="#how-a-lab-uses-an-add-on">Cómo usa un laboratorio un complemento</a></li>
+<li><a href="#naming-and-deployment">Nombres y despliegue</a></li>
+<li><a href="#the-contract">El contrato</a></li>
+<li><a href="#the-schema">El esquema</a></li>
+<li><a href="#writing-it-in-python">Escribirlo en Python</a></li>
+<li><a href="#writing-it-in-another-language">Escribirlo en otro lenguaje</a></li>
+<li><a href="#reading-its-configuration">Leer su configuración</a></li>
+<li><a href="#schema-versions">Versiones de esquema</a></li>
+<li><a href="#rules">Reglas</a></li>
+<li><a href="#dependencies-between-addons">Dependencias entre complementos</a></li>
+<li><a href="#testing">Pruebas</a></li>
+<li><a href="#what-to-update-with-a-new-add-on">Qué actualizar con un complemento nuevo</a></li>
+</ul>
+<hr />
+<h2 id="how-a-lab-uses-an-add-on">Cómo usa un laboratorio un complemento</h2>
+<p>Una definición de laboratorio indica un complemento por su nombre en un array <code>addons</code> y lo configura en una sección de nivel superior del mismo nombre:</p>
+<pre><code class="language-json">{
+  "kclusters": { "k1": { "clu_type": "rke2", "clu_rel": "stable", "mydomain": "lab", "addons": ["example_chart"] } },
+  "nodes": {
+    "vm1.lab": { "kcluster": "k1", "addons": ["example_motd"] },
+    "vm2.lab": { "addons": [{ "example_motd": { "example_motd_message": "vm2's own message" } }] }
+  },
+  "example_chart": { "example_chart_replicas": 2 },
+  "example_motd":  { "example_motd_message": "Welcome to the lab" }
+}
+</code></pre>
+<p>Un complemento se invoca en estos puntos:</p>
+<ol>
+<li><strong>Descubrimiento.</strong> La interfaz web y la comprobación previa ejecutan <code>install_&lt;name&gt; --schema json</code> para conocer sus campos y capacidades. La salida se guarda en caché por archivo (en <code>$LAB_ADDON_CACHE</code> o, si no, en <code>~/.cache/lab_creation/addons.json</code>) y se actualiza cuando el archivo cambia. Debe responder en menos de 120 segundos.</li>
+<li><strong>Comprobación previa.</strong> Antes de crear ninguna VM, <code>setup_lab.py</code> comprueba dónde se coloca cada complemento frente a sus capacidades y ejecuta <code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code>. Una salida distinta de cero detiene el laboratorio, con las líneas <code>[ERROR]</code> del complemento como motivos.</li>
+<li><strong>Instalación.</strong> Cuando las VMs y los clústeres de Kubernetes están en marcha, <code>setup_lab.py</code> ejecuta <code>install_&lt;name&gt; &lt;lab.json&gt;</code>:
+   <ul>
+   <li>para un complemento de kcluster, una vez por cada kcluster que lo incluye, con <code>$clu_name</code> establecido en el kcluster y <code>$_vm_name</code> en uno de sus nodos (su <code>mgm_node</code> o, si no, su primer nodo);</li>
+   <li>para un complemento de VM, una vez por cada nodo que lo incluye, con <code>$_vm_name</code> establecido en ese nodo.</li>
+   </ul>
+   La definición del laboratorio es el primer argumento. Una salida distinta de cero se informa en el resumen del laboratorio como <code>FAILED (exit N)</code>; los demás complementos se siguen ejecutando.</li>
+</ol>
+<p>El complemento llega a su nodo por SSH como root (<code>ssh root@$_vm_name</code>); la clave de la VM de automatización ya está autorizada allí.</p>
+<h2 id="naming-and-deployment">Nombres y despliegue</h2>
+<ul>
+<li>El archivo es <code>scripts/install_&lt;name&gt;</code>, con o sin extensión (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, un binario compilado), y es ejecutable. <code>&lt;name&gt;</code> es lo que los laboratorios escriben en <code>addons</code>; use el nombre del software, en minúsculas, con <code>_</code> entre palabras.</li>
+<li><code>install_automation_node_scripts.sh</code> lo despliega como <code>/usr/local/bin/install_&lt;name&gt;</code>, sin la extensión, y sustituye <code>__LABVERSION__</code> en un archivo de texto por la versión de lab-in-a-box.</li>
+<li>Un archivo que git no rastrea queda excluido, tanto por ese despliegue como por un programa ejecutado desde una copia de trabajo: <code>setup_lab.py</code>, <code>check_lab.py</code> y la interfaz web no lo ofrecen, y lo indican cuando un laboratorio lo pide. Ejecute <code>git add</code> sobre el archivo nuevo, o defina <code>LAB_DEPLOY_UNTRACKED=1</code>, para usar un complemento antes de confirmarlo.</li>
+<li>Los archivos que necesita en tiempo de ejecución (manifiestos, plantillas de configuración) van en <code>templates/addons/&lt;name&gt;/</code>; se despliegan en <code>/usr/share/lab_creation/templates/addons/&lt;name&gt;/</code> (<code>_templ_addons_loc</code> en <code>/etc/lab_creation.defaults</code>).</li>
+</ul>
+<h2 id="the-contract">El contrato</h2>
+<table>
+<thead><tr><th>Comando</th><th>Debe</th></tr></thead>
+<tbody>
+<tr><td><code>install_&lt;name&gt; --schema json</code></td><td>terminar con código 0 e imprimir un objeto JSON: el esquema (más abajo). <code>--schema yaml</code> imprime lo mismo como YAML; JSON es YAML válido, así que basta con imprimir JSON. <code>--input-definition</code> es un alias de <code>--schema</code>.</td></tr>
+<tr><td><code>install_&lt;name&gt; --capabilities</code></td><td>terminar con código 0 e imprimir como JSON el objeto <code>capabilities</code> del esquema.</td></tr>
+<tr><td><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code></td><td>comprobar su propia sección del laboratorio; imprimir una línea <code>[ERROR] …</code> por problema y terminar con un código distinto de cero si hay alguno, y si no con 0. Las líneas <code>[WARNING] …</code> no cambian el código de salida. No imprimir nada más.</td></tr>
+<tr><td><code>install_&lt;name&gt; --check &lt;lab.json&gt;</code></td><td>comparar lo que está <strong>desplegado</strong> con su sección del laboratorio, en el destino que usó la instalación (<code>$_vm_name</code>, <code>$clu_name</code>): terminar con 0 cuando coincide, con 1 cuando no (imprimiendo una línea <code>[FAIL] …</code> por diferencia) y con 2 cuando el complemento no implementa ninguna comprobación. Imprimir líneas <code>[OK] …</code> para lo que se examinó. Un laboratorio que no instala el complemento no tiene nada que comprobar: eso es código 0.</td></tr>
+<tr><td><code>install_&lt;name&gt; --version</code></td><td>terminar con código 0 e imprimir <code>install_&lt;name&gt; &lt;version&gt;</code>.</td></tr>
+<tr><td><code>install_&lt;name&gt; --help</code></td><td>terminar con código 0 e imprimir su uso y sus campos.</td></tr>
+<tr><td><code>install_&lt;name&gt; &lt;lab.json&gt;</code></td><td>instalarlo (consulte <a href="#how-a-lab-uses-an-add-on">más arriba</a>); terminar con 0 si tiene éxito y con un código distinto de cero si falla.</td></tr>
+</tbody>
+</table>
+<h2 id="the-schema">El esquema</h2>
+<pre><code class="language-json">{
+  "schema_version": "1.0",
+  "addon": "example_chart",
+  "section": "example_chart",
+  "description": "podinfo web application installed with Helm",
+  "fields": [
+    {"name": "example_chart_ns", "type": "namespace", "required": false, "default": "podinfo",
+     "description": "Namespace"},
+    {"name": "example_chart_replicas", "type": "integer", "required": false, "default": "1", "min": 1, "max": 5,
+     "description": "Number of replicas"}
+  ],
+  "capabilities": {
+    "targets": ["container"], "layers": ["kubernetes"], "requires_kubernetes": null,
+    "aux_services": [], "server_images": [], "versions": {}
+  }
+}
+</code></pre>
+<ul>
+<li><code>schema_version</code>: la versión de este esquema, <code>MAJOR.MINOR</code> (consulte <a href="#schema-versions">Versiones de esquema</a>).</li>
+<li><code>section</code>: la clave de nivel superior de su configuración en un laboratorio. <code>description</code>: una línea, que se muestra en la interfaz web.</li>
+<li>Cada campo tiene <code>name</code>, <code>type</code>, <code>required</code> (true o false) y, opcionalmente, <code>default</code>, <code>description</code>, <code>enum</code> (los valores permitidos; la interfaz web muestra una lista), <code>pattern</code> (una expresión regular), <code>min</code> y <code>max</code> (números).</li>
+<li><code>type</code> es uno de <code>string</code>, <code>integer</code>, <code>boolean</code>, <code>password</code>, <code>port</code>, <code>url</code>, <code>namespace</code>, <code>version</code>, <code>array</code>, <code>object</code>. La interfaz web muestra un cuadro numérico para <code>integer</code> y <code>port</code>, verdadero/falso para <code>boolean</code>, y oculta <code>password</code>; un valor <code>password</code> nunca se envía cuando el lab-builder entrega un laboratorio a otra página.</li>
+<li><code>capabilities</code>:
+  <ul>
+  <li><code>targets</code>: dónde se puede colocar: <code>container</code> (en un kcluster), <code>vm</code> (una VM que crea este laboratorio), <code>baremetal</code> (una máquina existente, nodos <code>existing</code>). La comprobación previa rechaza cualquier otra colocación.</li>
+  <li><code>layers</code>: cómo se instala: <code>kubernetes</code>, <code>standalone-container</code> (podman en un host), <code>os-native</code> (paquetes y archivos). La interfaz web agrupa los complementos según este valor.</li>
+  <li><code>requires_kubernetes</code>: para un complemento <code>container</code>, los tipos de kcluster que <em>requiere</em>. <code>null</code>, el caso habitual, significa cualquier distribución de Kubernetes; una lista nombra las únicas en las que funciona, como hace <code>install_fluid</code> porque su plugin CSI lee una ruta <code>/var/lib/rancher/&lt;rke2|k3s&gt;</code>.</li>
+  <li><code>requires_cluster</code>: lo que el kcluster ya debe tener para que funcione: <code>ingress</code> (un controlador de ingress), <code>storageclass</code> (una clase de almacenamiento por defecto). Los valores <code>clu_ingress</code> y <code>clu_storage</code> del kcluster aportan lo que su distribución no trae, antes de los complementos que lo necesitan; un complemento colocado en un clúster que no tiene ninguno de los dos es rechazado por la comprobación previa, que nombra el campo que lo soluciona.</li>
+<li><code>provides_cluster</code>: los mismos valores, para un complemento que aporta uno: <code>nginx</code> y <code>traefik</code> aportan <code>ingress</code>, <code>longhorn</code> y <code>local_path</code> aportan <code>storageclass</code>.</li>
+<li><code>aux_services</code>: servicios del laboratorio que necesita en la VM de automatización (p. ej. <code>pxe</code>).</li>
+<li><code>server_images</code>: para un complemento que es un servidor por sí mismo, los sistemas que arranca su nodo, el mejor primero, como claves de <code>libs/os_channels.py</code> (<code>smlm</code>: SL Micro 6.2, 6.1, luego SLES 16 y 15 SP7; <code>uyuni</code>: openSUSE Leap 16, luego 15.6). El constructor paso a paso da a ese nodo la imagen más reciente informada del primero que encuentra, y pide una imagen solo cuando no encuentra ninguno.</li>
+  <li><code>versions</code>: matriz de versiones opcional; consulte <a href="index.html#add-on-version-matrix">Matriz de versiones de los complementos</a>.</li>
+  <li><code>status</code>: <code>stable</code> (el valor por defecto cuando falta) o <code>under-construction</code>, para un complemento que se sabe que aún no funciona del todo. Un complemento en construcción se sigue ejecutando: <code>--help</code> empieza con una línea <code>STATUS:</code>, cada ejecución y la comprobación previa de <code>setup_lab.py</code> imprimen una advertencia, y la interfaz web lo marca con una insignia "under construction".</li>
+  <li><code>status_note</code>: obligatorio cuando <code>status</code> es <code>under-construction</code>: lo que aún no funciona. Es el texto de la advertencia y de la información emergente de la insignia.</li>
+  </ul></li>
+</ul>
+<h2 id="writing-it-in-python">Escribirlo en Python</h2>
+<p>Un complemento en Python obtiene todo el contrato de <code>libs/addon_common.py</code>. Escribe tres cosas: un bloque de comentarios de cabecera (los campos), un diccionario <code>PLUGIN</code> (las capacidades) y una función <code>main()</code> que llama primero a <code>handle_common_args()</code>. Consulte <code>examples/addons/install_example_chart.py</code>.</p>
+<pre><code class="language-python">#!/usr/bin/env python3.11
+# Schema version: 1.0
+#
+# JSON section: "example_chart" — podinfo web application installed with Helm
+#
+#   example_chart_ns       : [OPTIONAL] Namespace            (default: podinfo)
+#   example_chart_version  : [OPTIONAL] Helm chart version   (empty = latest, e.g. 6.15.0)
+#   example_chart_replicas : [OPTIONAL] Number of replicas   (default: 1) (min: 1) (max: 5)
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "example_chart",
+    "targets": ["container"],
+    "layers": ["kubernetes"],
+    "requires_kubernetes": None,
+    "aux_services": [],
+}
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN)
+    ...
+</code></pre>
+<p>La línea <code># Schema version: MAJOR.MINOR</code>, situada encima del bloque de cabecera, es el <code>schema_version</code> del esquema. El bloque de cabecera empieza en la línea <code>JSON section: "&lt;section&gt;" — &lt;description&gt;</code> y termina en la primera línea que no es un comentario. Cada campo es una línea <code>#   &lt;name&gt; : &lt;description&gt;</code>; una línea de comentario siguiente la continúa. Dentro de un campo:</p>
+<ul>
+<li><code>[MANDATORY]</code> o <code>[OPTIONAL]</code>; una línea <code># MANDATORY</code> hace obligatorio cada campo siguiente, hasta una línea <code># OPTIONAL</code>.</li>
+<li><code>(default: value)</code>, <code>(options: a, b, c)</code> (el <code>enum</code>), <code>(pattern: regex)</code>, <code>(min: N)</code>, <code>(max: N)</code>.</li>
+<li><code>(credential: &lt;kind&gt;)</code>, o <code>(credential: &lt;kind&gt;, secret)</code> para un valor que nunca se muestra de vuelta, en un campo que es uno de los campos propios de una credencial <strong>externa</strong>: una cuenta en un servicio ajeno al laboratorio, nunca un secreto de algo que crea el laboratorio. El campo se llama <code>&lt;kind&gt;_&lt;field&gt;</code>, el complemento declara además <code>&lt;kind&gt;_account</code> para nombrar el archivo de credenciales, y lee ambos con <code>addon_common.with_credential(cfg, "&lt;kind&gt;", fields)</code>. Estas marcas son la única lista de tipos de credencial: <code>setup_credentials.py</code> y el formulario Credentials del lab-builder ofrecen todos los tipos que nombran, con esos campos, de modo que un complemento que necesita un servicio nuevo declara sus campos y no cambia nada más. <code>tests/checks/161_credential_field_names.sh</code> comprueba los nombres.</li>
+<li>Un valor por defecto es el valor literal que usa el complemento cuando el campo no está definido; se descartan las comillas que lo rodean. Debe ser válido para el tipo del campo (<code>check_addon.py</code> comprueba integer, port, boolean, namespace, url y version). Las explicaciones van en la descripción, fuera de los paréntesis. Un valor por defecto que el complemento calcula, como una contraseña generada o un valor tomado de otro campo, se describe en el texto ("when unset, …") y no lleva <code>(default: …)</code>. En un campo que contiene un objeto o una lista JSON, escriba el valor por defecto de una subclave como "(X when unset)": un <code>(default: …)</code> ahí se convertiría en el valor por defecto de todo el campo.</li>
+<li>El tipo viene del sufijo del nombre, por ejemplo: <code>_ns</code>/<code>_namespace</code> namespace, <code>_version</code>/<code>_ver</code> version, <code>_url</code> url, <code>_port</code> port, <code>_pass</code>/<code>_pwd</code>/<code>_password</code> password, <code>_enabled</code> boolean, <code>_replicas</code> integer; cualquier otro es un string.</li>
+</ul>
+<p><code>validate_fn</code> recibe un <code>addon_common.Validator</code>: <code>vreq(section, field)</code>, <code>vns(section)</code>, <code>vver(section)</code>, <code>vurl(section)</code> y <code>vbool(section, field)</code> añaden las líneas <code>[ERROR]</code> correspondientes, y usted puede añadir las suyas a <code>v.errors</code>. Las advertencias de la matriz de versiones se añaden por usted.</p>
+<p><code>check_fn</code> recibe un <code>addon_common.Checker</code>, para <code>--check</code>: <code>get(section, field, default)</code> es lo que pidió el laboratorio, <code>expect(what, expected, found)</code> registra una coincidencia o una diferencia, y <code>ok(what)</code>/<code>fail(what, expected, found)</code> hacen una u otra por sí solos. <code>checker.vm_name</code> y <code>checker.clu_name</code> son el destino. Declare <code>"check": True</code> en <code>PLUGIN</code> para que quien llama sepa que el complemento tiene una, y pase <code>check_fn=</code> a <code>handle_common_args()</code>. Una excepción dentro de la comprobación se informa como una diferencia, nunca como un fallo. <code>scripts/install_longhorn</code> es un ejemplo práctico: el estado de la release de Helm, la versión de su chart frente a <code>lh_version</code> y que todos los pods estén en ejecución.</p>
+<p><strong>Instalar desde SUSE Application Collection.</strong> Para un producto que incluye la Collection
+(<a href="https://apps.rancher.io">apps.rancher.io</a>), un complemento puede ofrecerla como segunda fuente: declare un
+campo <code>&lt;prefix&gt;_source</code> con <code>"upstream"</code> (el valor por defecto, de modo que un laboratorio sin cuenta no
+se ve afectado) y <code>"appcollection"</code>, luego consulte <code>appco_common.from_appcollection(cfg, prefix)</code>
+y, cuando sea verdadero, llame a <code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code>, que crea el secreto de descarga de imágenes, inicia sesión de Helm y devuelve la referencia OCI del chart junto con el
+indicador <code>--set global.imagePullSecrets[0]=</code> que se pasa a <code>helm upgrade -i</code>. La cuenta procede de
+<code>appco_common.credentials(cfg)</code>, como cualquier otra credencial de servicio externo: los campos
+<code>appcollection_user</code>/<code>appcollection_password</code>, o <code>appcollection_account</code> que nombra un
+archivo de credenciales de tipo <code>appcollection</code>. <strong>Un campo de credencial lleva el nombre propio del archivo de credenciales,
+sin prefijo del complemento</strong> (<code>&lt;kind&gt;_&lt;field&gt;</code> y <code>&lt;kind&gt;_account</code> para
+el archivo), de modo que los mismos nombres sirven en la sección de cualquier complemento y un archivo de credenciales no necesita ninguna correspondencia con ellos.
+<code>scripts/install_longhorn</code> es el ejemplo práctico (SUSE Storage, slug <code>suse-storage</code>).</p>
+<p>Nueve complementos se instalan desde la Collection <strong>por defecto</strong>: <code>argocd</code>,
+<code>coredns</code>, <code>fluentd</code>, <code>harbor</code>, <code>longhorn</code>, <code>milvus</code>,
+<code>ollama</code>, <code>open_webui</code> y <code>traefik</code>. Esos laboratorios necesitan una cuenta de Application Collection
+salvo que definan <code>&lt;prefix&gt;_source: "upstream"</code>, y cada uno de esos complementos está en el esquema 2.0
+con una migración que escribe ese ajuste en un laboratorio que dependía del valor por defecto anterior. <code>install_milvus</code>
+muestra lo que puede costar una segunda fuente: el modo standalone se configura de forma distinta en los dos charts, ya que el
+de la Collection lleva su propia cola de mensajes (<code>standalone.messageQueue</code>) y no tiene ni
+<code>pulsarv3</code> ni <code>minio.mode</code>, por lo que el complemento pasa un conjunto de indicadores distinto para cada uno.</p>
+<p>Antes de cambiar el valor por defecto de un complemento, compruebe que el chart de la Collection acepta realmente las rutas <code>--set</code>
+que el complemento le pasa: <code>helm show values oci://dp.apps.rancher.io/charts/&lt;slug&gt;</code> después de un
+<code>helm registry login</code>. Estos charts no incluyen <code>values.schema.json</code>, de modo que un indicador que ya no
+coincide se acepta en silencio en lugar de fallar. Dos productos se descartaron por su forma y no por sus valores:
+<code>istio</code> instala tres charts en upstream donde la Collection tiene uno, y la única entrada de observabilidad
+que hay allí es la extensión de observabilidad de SUSE AI, no SUSE Observability en sí.</p>
+<p>Use los helpers de <code>libs/lab_creation.py</code> para trabajar en los nodos: <code>ssh_run(host, cmd)</code>, <code>setup_helm(host, clu_name)</code>, <code>helm_repo_add(host, name, url)</code>, <code>die(msg)</code>; y <code>versions.helm_version_flag(value)</code> para un campo de versión de chart.</p>
+<h2 id="writing-it-in-another-language">Escribirlo en otro lenguaje</h2>
+<p>Sirve cualquier ejecutable: implementa por sí mismo los comandos de <a href="#the-contract">el contrato</a> e imprime el JSON del esquema. Consulte <code>examples/addons/install_example_motd.sh</code>, que usa <code>jq</code> (una dependencia de la VM de automatización) para leer la definición del laboratorio.</p>
+<h2 id="reading-its-configuration">Leer su configuración</h2>
+<ul>
+<li>Su configuración es el objeto <code>&lt;section&gt;</code> de nivel superior del laboratorio. Un campo ausente significa su valor por defecto.</li>
+<li>Un nodo puede sustituirla: una entrada de <code>addons</code> puede ser <code>{"&lt;name&gt;": {...}}</code> en lugar de <code>"&lt;name&gt;"</code>, y esas claves reemplazan las de la sección para ese nodo. En Python, <code>k8s.addon_node_config(definition, "&lt;name&gt;", vm_name)</code> devuelve el resultado combinado; en jq: <code>(.&lt;section&gt; // {}) + ([.nodes[$vm].addons[]? | objects | .&lt;section&gt; // empty] | add // {})</code>.</li>
+<li>Ajustes del clúster de Kubernetes: <code>k8s.load_kclu_vars(definition, clu_name)</code> (<code>clu_type</code>, <code>clu_rel</code>, <code>mydomain</code>, …). El nombre de host de un servicio suele ser <code>&lt;short name&gt;.&lt;clu_name&gt;.&lt;mydomain&gt;</code>.</li>
+<li>Las credenciales de servicios externos (SCC, registros) proceden del almacén de credenciales con <code>addon_common.resolve_credential()</code>; los campos propios del laboratorio son la alternativa.</li>
+</ul>
+<h2 id="schema-versions">Versiones de esquema</h2>
+<p>El esquema de un complemento tiene una versión, <code>MAJOR.MINOR</code>, como todos los esquemas que lee lab-in-a-box; <code>check_addon.py</code> rechaza un complemento que no la tenga. Un complemento nuevo empieza en 1.0. Cualquier cambio en sus campos la incrementa:</p>
+<ul>
+<li><strong>Incompatible</strong>, cuando un laboratorio escrito para la versión anterior puede dejar de funcionar o hacer otra cosa: un campo eliminado o renombrado, un tipo cambiado, un campo que pasó a ser obligatorio, una opción que ya no se acepta, un valor por defecto o el comportamiento de un campo sin definir que cambió. Incrementa <code>MAJOR</code> y reinicia <code>MINOR</code> (1.4 a 2.0), y se acompaña de su <strong>migración</strong> en el mismo cambio: un paso en <code>libs/migrations.py</code> que reescribe un laboratorio de la forma antigua a la nueva, cambiando solo lo que sigue en la forma antigua. <code>migrate_config.py</code> la aplica a los laboratorios de los usuarios, y <code>setup_lab.py</code> se detiene ante un laboratorio que aún la necesita.</li>
+<li><strong>Compatible</strong>, cualquier otro caso, como un campo opcional nuevo o una opción nueva. Incrementa <code>MINOR</code> en uno (1.4 a 1.5).</li>
+</ul>
+<p>Para un complemento de <code>scripts/</code>, registre cada versión en <code>schemas/compatibility.json</code> después de incrementarla:</p>
+<pre><code class="language-shell">scripts/schema_versions.py diff addon:&lt;name&gt;      # what changed since the last recorded version
+scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sentence." [--migration &lt;step&gt;]
+</code></pre>
+<p>La comprobación 80 falla cuando el esquema cambió sin una versión nueva registrada, cuando una versión compatible elimina un campo, le cambia el tipo o lo hace obligatorio, o cuando una versión incompatible no tiene migración. <code>CONTRIBUTING.md</code>, Schema versions, contiene las reglas completas.</p>
+<h2 id="rules">Reglas</h2>
+<ul>
+<li><strong>Idempotente.</strong> Ejecutarlo dos veces da el mismo resultado: <code>helm upgrade --install</code>, nunca <code>helm install</code>; <code>kubectl apply</code>; crear solo lo que falta.</li>
+<li><strong>Esperar una condición, no un retardo.</strong> <code>kubectl rollout status</code>, <code>kubectl wait</code> o un bucle de sondeo con tiempo límite, no un <code>sleep</code> fijo.</li>
+<li><strong>Los secretos</strong> son campos <code>password</code> o entradas del almacén de credenciales; nunca valores por defecto, nunca se imprimen.</li>
+<li><strong>La colocación</strong> se declara, no se adivina: la comprobación previa hace cumplir <code>targets</code> y <code>requires_kubernetes</code>, de modo que la ejecución de la instalación puede fiarse de ellos.</li>
+<li><strong>Registrar los nombres de host que expone.</strong> Un complemento que define un host de ingress o imprime una URL bajo el dominio del laboratorio registra ese nombre en el DNS por sí mismo: <code>addon_common.register_service_dns(definition, clu_name, fqdn)</code> lo apunta a los nodos del kcluster, en el BIND de la VM de automatización y en cada servidor de <code>REMOTE_DNS_SERVERS</code>. Destruir un nodo elimina los registros que apuntan a él. La comprobación 85 falla para un complemento que define un host de ingress sin registrarlo.</li>
+<li><strong>Entrecomillar</strong> cada valor del laboratorio que llega a un comando de shell (<code>shlex.quote</code> en Python).</li>
+<li>Los comentarios y el texto de ayuda dicen qué hace y qué necesita el complemento, no su historia.</li>
+</ul>
+<h2 id="dependencies-between-addons">Dependencias entre complementos</h2>
+<p>Los complementos del mismo kcluster o nodo se ejecutan en el orden en que los enumera el array <code>addons</code> de su propio laboratorio: no hay reordenación automática ni grafo de dependencias. Cuando un complemento necesita de verdad que otro se haya ejecutado ya (no una capacidad de clúster que se puede aprovisionar automáticamente, como un controlador de ingress o una clase de almacenamiento: esas pasan en cambio por <code>requires_cluster</code>/<code>provides_cluster</code>, consulte <a href="#the-schema">El esquema</a>), comprueba por sí mismo el estado real y en vivo de esa dependencia y reacciona de una de dos maneras:</p>
+<ul>
+<li><strong>La dependencia no existirá nunca aquí</strong> (un problema de configuración genuino: nada en este laboratorio podría aportarla jamás): <code>die()</code>, igual que cualquier otro error fatal.</li>
+<li><strong>La dependencia aún no está lista, pero es plausible que lo esté</strong> cuando termine de ejecutarse el resto de la propia lista <code>addons</code> de este kcluster o nodo (p. ej. este complemento figura antes del que depende de él): llame en su lugar a <code>addon_common.die_not_ready(msg)</code>. Esto imprime <code>msg</code> y termina con <code>addon_common.DEPENDENCY_NOT_READY_EXIT_CODE</code> (75, el <code>EX_TEMPFAIL</code> de sysexits.h) en lugar de un 1 simple. Los propios bucles de despacho de <code>setup_lab.py</code> (<code>_install_cluster_addons</code>/<code>phase_vm_addons</code>) tratan ese código de salida, y solo ese, como "aplazar este complemento y volver a intentarlo cuando todos los demás complementos de esta misma lista hayan tenido su turno", repitiendo hasta que todo se resuelve o una pasada completa no avanza más, momento en que lo que siga bloqueado se informa como un fallo real ("dependency never became ready"), sin reintentarse indefinidamente. Esto significa que quien escribe un laboratorio no tiene que acertar exactamente con el orden del array para este tipo de dependencia: poner <code>appcollection</code> antes de <code>rancher</code> en el mismo kcluster sigue funcionando, ya que <code>appcollection</code> simplemente se reintenta cuando <code>rancher</code> ya se ha ejecutado.</li>
+</ul>
+<p><strong>Regla obligatoria para cualquier complemento que use <code>die_not_ready()</code>:</strong> la comprobación que decide si se llama debe ser lo PRIMERO que hace el complemento, antes de cualquier acción que modifique algo: solo una sonda de lectura (p. ej. <code>kubectl get namespace</code>, <code>ssh_run(..., check=False)</code> solo para inspeccionar el estado). El orquestador puede ejecutar este MISMO complemento de nuevo desde cero en una pasada posterior; cualquier trabajo que modifique algo y se haya hecho antes de una llamada a <code>die_not_ready()</code> se repetiría o se aplicaría a medias en silencio en el reintento. <code>tests/checks/119_dependency_check_first.sh</code> revisa, en la medida de lo posible, a cada llamador de <code>die_not_ready()</code> en busca de una llamada directa a <code>ssh_run()</code> ordenada antes de ella en la misma función: una heurística, no una prueba (no puede ver a través de una función auxiliar que a su vez haga el trabajo que modifica algo), de modo que no sustituye a seguir realmente la regla.</p>
+<p>Consulte <code>scripts/install_appcollection</code> para ver un ejemplo real: por defecto requiere Rancher en el mismo kcluster (<code>appco_common.rancher_is_present()</code>, una comprobación de solo lectura, llamada primero) y llama a <code>die_not_ready()</code> si Rancher aún no ha arrancado, en lugar de fallar sin más.</p>
+<h2 id="testing">Pruebas</h2>
+<ul>
+<li><code>check_lab.py &lt;lab.json&gt; [&lt;addon&gt;…]</code> (en <code>scripts/</code>, desplegado en <code>/usr/local/bin</code>) ejecuta el <code>--check</code> de cada complemento de un laboratorio, cada uno en el destino donde se instaló: los complementos de un kcluster en su nodo de gestión (<code>mgm_node</code> o, si no, su primer nodo) con <code>$clu_name</code> establecido, y los complementos propios de un nodo en ese nodo. Imprime una línea por complemento con su propio detalle <code>[OK]</code>/<code>[FAIL]</code> (<code>--quiet</code>: solo las líneas), y luego un resumen que cuenta lo que coincidió, lo que no, lo que no implementa ninguna comprobación y aquellos cuyo instalador falta. Los complementos que no implementan ninguna comprobación se nombran en ese resumen, de modo que un laboratorio que nadie verificó nunca puede pasar por uno limpio. Termina con un código distinto de cero cuando algo no coincide o falta un instalador, y nunca porque un complemento no tenga una comprobación propia.</li>
+<li><code>check_addon.py &lt;install_&lt;name&gt;&gt;</code> (en <code>scripts/</code>, desplegado en <code>/usr/local/bin</code>) comprueba el contrato: el nombre, <code>--schema json</code> y su versión de esquema, campos y capacidades (incluida la matriz de versiones), <code>--capabilities</code>, <code>--version</code>, <code>--help</code>, <code>--validate</code> y <code>--check</code> (su código de salida, y que esté implementado exactamente cuando lo dicen las capacidades). Imprime PASS o FAIL por comprobación (<code>--quiet</code>: solo los fallos) y termina con 1 ante cualquier fallo. El conjunto de pruebas lo ejecuta sobre cada complemento de <code>scripts/</code>. En una copia de trabajo del repositorio, ponga primero <code>scripts/</code> en el <code>PATH</code> (<code>PATH=$PWD/scripts:$PATH</code>), ya que un complemento en Python lee <code>lab_schema</code> desde su lado o desde el <code>PATH</code>.</li>
+<li>La comprobación 79 (<code>tests/checks/79_addon_install_test.py</code>) ejecuta la ruta de instalación de cada complemento en Python contra un laboratorio de un kcluster, con todos los comandos simulados: debe terminar con código 0, enviar al menos un comando y no ejecutar nunca <code>helm install</code>. Ejecuta cada complemento dos veces: una con solo los campos obligatorios definidos, de modo que cada otro campo toma el valor alternativo del propio código, y otra con todos los valores por defecto del esquema rellenados. Ambas ejecuciones deben enviar los mismos comandos, de modo que un valor por defecto publicado debe ser el valor que el código usa realmente. Cuando un complemento necesita algo más para ejecutarse (un campo que su código exige, o una respuesta a un comando que lee o sondea), añádalo allí a <code>EXTRA_CONFIG</code> o <code>RESPONSES</code>.</li>
+<li>Añada una comprobación de lo que instala en <code>tests/checks/NN_&lt;name&gt;.sh</code> (con SSH y las herramientas que llama simulados, como las existentes) y ejecute <code>bash tests/run_tests.sh</code>; cada comprobación se ejecuta en su propio contenedor podman.</li>
+<li>Pruébelo en un laboratorio: inclúyalo en un laboratorio de prueba y ejecute <code>setup_lab.py &lt;lab.json&gt;</code>; <code>setup_lab.py --debug</code> muestra su salida en vivo, incluidos los propios errores de conexión de ssh. Para obtener lo mismo al ejecutar el complemento a mano, defina <code>LAB_DEBUG=1</code>: <code>LAB_DEBUG=1 install_&lt;name&gt; &lt;lab.json&gt;</code>.</li>
+</ul>
+<h2 id="what-to-update-with-a-new-add-on">Qué actualizar con un complemento nuevo</h2>
+<ul>
+<li>Una fila en la tabla <a href="index.html#available-addons">Complementos disponibles</a>, en la página en inglés y en cada traducción.</li>
+<li>Sus campos en el bloque de cabecera o en el esquema, con sus descripciones: la interfaz web, <code>--help</code> y la documentación se construyen a partir de ellos, y la interfaz web no necesita ningún cambio propio.</li>
+<li>Su versión de esquema, 1.0, registrada con <code>scripts/schema_versions.py record addon:&lt;name&gt; "First recorded version."</code>.</li>
+<li>Una matriz de versiones cuando instala un producto con versiones.</li>
+<li>Sus plantillas en <code>templates/addons/&lt;name&gt;/</code> y una comprobación en <code>tests/checks/</code>.</li>
+</ul>

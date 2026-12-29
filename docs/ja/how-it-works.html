@@ -21,12 +21,14 @@
 <meta property="og:description" content="setup_lab.py は決まった順序でフェーズを実行します。VM だけのラボ（kclusters セクションなし）では、Kubernetes 専用の 2 つのフェーズは完全にスキップされます。">
 <meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/ja/how-it-works.html">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
-<meta property="og:image:alt" content="lab-in-a-box logo">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="仕組み · lab-in-a-box">
 <meta name="twitter:description" content="setup_lab.py は決まった順序でフェーズを実行します。VM だけのラボ（kclusters セクションなし）では、Kubernetes 専用の 2 つのフェーズは完全にスキップされます。">
-<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
 <meta name="theme-color" content="#12a99d">
 <link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -91,7 +93,7 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--ink); background: var(--panel); }
 .topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.theme-toggle {
+.theme-toggle { flex: none; white-space: nowrap;
   font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
 }
@@ -123,29 +125,33 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
 /* ---- tabs: one per topic, each a page of its own ---- */
-.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
-.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.layout--plain { grid-template-columns: minmax(0, 1fr); }
-.layout--topic { padding-top: 40px; }
 
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
 .sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
 .sidenav a:hover { color: var(--ink); background: var(--panel); }
 .sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
 
-main.doc { min-width: 0; max-width: 780px; }
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
 main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
-main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
 main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
 main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
-main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
 main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
 main.doc h4 { font-size: 1rem; font-weight: 700; }
 main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
@@ -154,14 +160,16 @@ main.doc li + li { margin-top: .3em; }
 main.doc li::marker { color: var(--accent); }
 main.doc strong { font-weight: 700; }
 main.doc table {
-  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
   font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
 }
-main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
 main.doc tbody tr:last-child td { border-bottom: 0; }
 main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
 main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
 main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
 main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
 main.doc img { max-width: 100%; height: auto; }
 main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
@@ -169,11 +177,11 @@ main.doc details[open] { padding-bottom: 10px; }
 main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
 main.doc summary:hover { color: var(--link); }
 main.doc blockquote, main.doc aside.callout {
-  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
   background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
 }
 main.doc blockquote::before, main.doc aside.callout::before {
-  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
 }
 main.doc aside.callout-warning::before { background: var(--coral); }
 main.doc aside.callout-important::before { background: var(--navy); }
@@ -191,7 +199,7 @@ html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: blo
 }
 pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
 .anchor-top { display: block; height: 0; }
-main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
 main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
 main.doc p[align="right"] a:hover { color: var(--link); }
 
@@ -201,12 +209,20 @@ footer.site {
   font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
 }
 
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sidenav { display: none; }
-  main.doc { margin: 0 auto; }
+  main.doc { justify-self: center; width: 100%; }
 }
 @media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
   .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   #hero { max-width: 340px; margin: 0 auto; }
   .opening-text { text-align: center; }
@@ -229,14 +245,14 @@ footer.site {
 <a id="top" class="anchor-top"></a>
 <div class="topbar-wrap"><header class="topbar">
 <a href="../ja/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
-<div class="topbar-right"><nav aria-label="Language"><a href="../how-it-works.html" lang="en" hreflang="en">English</a><a href="../ar/how-it-works.html" lang="ar" hreflang="ar">العربية</a><a href="../de/how-it-works.html" lang="de" hreflang="de">Deutsch</a><a href="../es/how-it-works.html" lang="es" hreflang="es">Español</a><a href="../fr/how-it-works.html" lang="fr" hreflang="fr">Français</a><a href="../ja/how-it-works.html" lang="ja" hreflang="ja" aria-current="page">日本語</a><a href="../pt-BR/how-it-works.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/how-it-works.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
-<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+<div class="topbar-right"><nav aria-label="言語"><a href="../how-it-works.html" lang="en" hreflang="en">English</a><a href="../ar/how-it-works.html" lang="ar" hreflang="ar">العربية</a><a href="../de/how-it-works.html" lang="de" hreflang="de">Deutsch</a><a href="../es/how-it-works.html" lang="es" hreflang="es">Español</a><a href="../fr/how-it-works.html" lang="fr" hreflang="fr">Français</a><a href="../ja/how-it-works.html" lang="ja" hreflang="ja" aria-current="page">日本語</a><a href="../pt-BR/how-it-works.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/how-it-works.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="ダーク" data-light="ライト" data-to-dark="ダークテーマに切り替え" data-to-light="ライトテーマに切り替え">ダーク</button></div>
 </header>
-<nav class="tabs" aria-label="Documentation"><a href="../ja/index.html">概要</a><a href="../ja/architecture.html">アーキテクチャ</a><a href="../ja/how-it-works.html" aria-current="page">仕組み</a><a href="../ja/quick-start.html">クイックスタート</a><a href="../ja/lab-definition-format.html">ラボ定義の形式</a><a href="../ja/examples.html">例</a><a href="../ja/step-by-step-walkthroughs.html">ステップバイステップガイド</a><a href="../ja/available-commands.html">使用できるコマンド</a><a href="../ja/available-addons.html">使用できるアドオン</a><a href="../ja/configuration-reference.html">設定リファレンス</a><a href="../ja/contributing.html">コントリビューション / 開発環境</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+<nav class="tabs" aria-label="ドキュメント"><a href="../ja/index.html">概要</a><a href="../ja/architecture.html">アーキテクチャ</a><a href="../ja/how-it-works.html" aria-current="page">仕組み</a><a href="../ja/quick-start.html">クイックスタート</a><a href="../ja/lab-definition-format.html">ラボ定義</a><a href="../ja/examples.html">例</a><a href="../ja/step-by-step-walkthroughs.html">手順ガイド</a><a href="../ja/available-commands.html">コマンド</a><a href="../ja/available-addons.html">アドオン</a><a href="../ja/configuration-reference.html">設定</a><a href="../ja/contributing.html">貢献</a><a href="../ja/webui.html">Web UI ガイド</a><a href="../ja/addons.html">アドオンガイド</a><a href="../lab-builder/">🚀 試す</a></nav>
 </div>
 
 <div class="layout layout--topic">
-<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#deploy-pipeline">デプロイの流れ</a></li><li><a href="#vm-provisioning">VM のプロビジョニング</a></li><li><a href="#compute-backends">コンピュートバックエンド</a></li><li><a href="#what-a-lab-costs">クラウド上のラボの費用</a></li><li><a href="#the-automation-node-in-a-cloud">クラウド上の自動化ノード</a></li><li><a href="#naming-an-image-instead-of-an-id">ID ではなくイメージを名前で指定する</a></li><li><a href="#kubernetes-setup">Kubernetes のセットアップ</a></li><li><a href="#multi-host-labs">マルチホストラボ</a></li><li><a href="#cross-cloud-wireguard-overlay">クラウド間 WireGuard オーバーレイ</a></li><li><a href="#library-loading-order">ライブラリの読み込み順序</a></li></ol></aside>
+<aside class="sidenav" aria-label="このページの内容"><h2>このページの内容</h2><ol><li><a href="#deploy-pipeline">デプロイの流れ</a></li><li><a href="#vm-provisioning">VM のプロビジョニング</a></li><li><a href="#compute-backends">コンピュートバックエンド</a></li><li><a href="#what-a-lab-costs">クラウド上のラボの費用</a></li><li><a href="#the-automation-node-in-a-cloud">クラウド上の自動化ノード</a></li><li><a href="#naming-an-image-instead-of-an-id">ID ではなくイメージを名前で指定する</a></li><li><a href="#kubernetes-setup">Kubernetes のセットアップ</a></li><li><a href="#multi-host-labs">マルチホストラボ</a></li><li><a href="#cross-cloud-wireguard-overlay">クラウド間 WireGuard オーバーレイ</a></li><li><a href="#library-loading-order">ライブラリの読み込み順序</a></li></ol></aside>
 <main class="doc">
 <h1 id="how-it-works">仕組み</h1>
 <h3 id="deploy-pipeline">デプロイの流れ</h3>
@@ -287,7 +303,7 @@ footer.site {
 <table>
 <thead>
 <tr>
-<th>Backend</th>
+<th>バックエンド</th>
 <th>VM の実行場所</th>
 </tr>
 </thead>
@@ -489,25 +505,26 @@ footer.site {
 <p>KVM ハイパーバイザーでは、プロダクト名はそのプロダクトのイメージファイルを指します。発行元が無償で公開しているイメージ（openSUSE Leap、Ubuntu、Debian、AlmaLinux、Rocky Linux、CentOS 7、Amazon Linux 2023、Alibaba Cloud Linux 3）は、ラボが最初に必要としたときにハイパーバイザーの <code>ISO_LOC</code> にダウンロードされ、発行元のチェックサムで検証されます。空き容量より大きい場合は拒否されます。ラボが KVM ハイパーバイザー上に何かを作成する前に、これからダウンロードするイメージと、そこに作成するすべての VM のディスクの合計を空き容量と比較します。再作成されるこのラボ自身の VM が占めている容量は空きとして数えます。収まらないラボは、その数値を示してそこで停止します。アカウントが必要なイメージ（SLES、SL Micro、RHEL）は、<code>ISO_LOC</code> 内でプロダクトの命名パターンに一致する最新のファイルが使われます。該当するファイルがない場合、実行は停止し、配置すべきファイル名を示します。Amazon Linux 2023 と Alibaba Cloud Linux 3 のイメージファイルはリリースごとに名前が変わるため、ラボの作成時に自動化ノードが発行元のダウンロードページを読み取り、そこに掲載されている最新のイメージをダウンロードします。そのページに到達できない場合は、<code>ISO_LOC</code> に既にある、パターンに一致する最新のファイルを使用します。発行元が同じファイル名でイメージを差し替えた場合、次にそれを必要とするラボが、<code>ISO_LOC</code> にあるコピーの代わりに新しいイメージをダウンロードします。</p>
 <p>プロダクト名がどのファイル、ダウンロード先、クラウドイメージを指すかは設定であり、ラボ定義の一部ではありません。同梱のカタログは <code>/usr/share/lab_creation/images.json</code> です。独自のファイル <code>/etc/lab_creation/images.yaml</code> でプロダクトを追加し、指定したターゲットでのプロダクトの内容を置き換えられます。<code>/usr/share/lab_creation/images.yaml.example</code> にすべてのキーの説明があります。</p>
 <p>カタログは、各プロダクトを各ターゲットにどうデプロイするかも定めます。SL Micro の KVM イメージは Ignition で構成され、CentOS 7 は BIOS で起動し、Debian や Ubuntu のゲストは systemd-networkd を使い、クラウドのイメージはすべて cloud-init で構成されます。<code>config_method</code>、<code>VM_BOOT</code>、<code>VM_MACHINE</code>、<code>network_renderer</code> のいずれも設定していないラボには、デプロイ先のターゲットに対するプロダクトの値が使われます。値を設定したラボではその値が保持され、プロダクトがそのターゲットでサポートしていない値の場合は拒否されます。</p>
-<p><code>lab_image_catalogue.py</code> はカタログを扱うコマンドです。<code>list</code> は各プロダクトと、それが定義されているターゲットを表示します。<code>discover --cloud-account 名前</code> はそのアカウントのプロバイダーに提供イメージを問い合わせ、カタログにそのプロバイダー用のイメージがないプロダクトごとに、それらしいイメージを表示します。<code>--write</code> を付けると最初の一致が利用者のファイルの隣のファイルに保存されますが、利用者自身のファイルが常に優先されます。<code>probe ホスト イメージ</code> は KVM ホスト上のイメージファイルの中身を調べ、必要なデプロイ設定を表示します。プロダクトのイメージがないクラウドにデプロイしたラボは、同じ候補イメージの一覧を示して停止するので、修正は利用者のファイルに 1 行追加するだけです。</p>
+<p><code>lab_image_catalogue.py</code> はカタログを対象に動作します。<code>list</code> は、すべての製品を、その製品が知られているターゲットとともに表示します。<code>discover --cloud-account NAME</code> は、そのアカウントのプロバイダーに提供されているイメージを問い合わせ、カタログにそこでのイメージがない製品ごとに、似ているイメージを表示します。<code>--write</code> を指定すると、最初に一致したものがお客様のファイルの隣にあるファイルに保存され、お客様自身のファイルが常に優先されます。<code>probe HOST IMAGE</code> は、KVM ホスト上のイメージファイルの中身を調べ、必要なデプロイ設定を表示します。製品にイメージがないクラウドにラボをデプロイすると、似たイメージの同じ一覧が表示されて停止するため、修正はお客様のファイルの 1 行で済みます。</p>
 <h3 id="kubernetes-setup">Kubernetes のセットアップ</h3>
-<p>VM が起動すると、<code>setup_lab.py</code> は JSON の <code>kclusters</code> セクションに従って各ノードに Kubernetes をインストールします。RKE2 と K3s の両方に対応しています。クラスターの準備ができると、そのアドオンが順に実行されます。VM レベルのアドオン（クラスターではなく単一ノードに紐づくもの）は、そのノードのプロビジョニング後に実行されます。すべての RKE2 ノードとすべての K3s サーバーノードには <code>KUBECONFIG</code> を設定する <code>/etc/profile.d/rke2.sh</code> または <code>/etc/profile.d/k3s.sh</code> が置かれるため、SSH 経由のコマンドを含め、ノード上のどの root シェルでも <code>kubectl</code> と <code>helm</code> が動作します。Web ホスト名を公開するアドオン（例: <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>）は、そのホスト名を kcluster のノードを指すようにラボの DNS に登録します。ノードを削除すると、そのノードを指すレコードも削除されます。 <code>clu_type: vanilla</code> は kubeadm でアップストリームの Kubernetes を構築します。マイナーバージョンは <code>clu_rel</code>、ネットワークプラグインは <code>clu_cni</code>（既定は flannel、calico、独自のものを使う場合は none）で指定します。 <code>clu_ingress</code> と <code>clu_storage</code> は、クラスターの Ingress コントローラー（<code>nginx</code>、<code>traefik</code>）と既定のストレージクラス（<code>longhorn</code>、<code>local-path</code>）を指定します。未設定ならディストリビューションが備えるもの（RKE2 は nginx、K3s は Traefik と local-path、Harvester は両方）がそのまま使われ、どちらも備えないディストリビューションでは、クラスターのアドオンが必要とした時点で導入されます。別のものを指定すると同梱のコンポーネントを置き換え、<code>none</code> は何も導入しません。</p>
+<p>VM が起動すると、<code>setup_lab.py</code> は JSON の <code>kclusters</code> セクションに従って各ノードに Kubernetes をインストールします。RKE2 と K3s の両方がサポートされており、<code>clu_type: harvester</code> は事前構築済みのイメージからクラウドバックエンド上に Harvester / SUSE Virtualization クラスターを構築します(<a href="examples.html#harvester--suse-virtualization">Harvester / SUSE Virtualization</a> を参照してください)。クラスターの準備ができると、そのアドオンが順番に実行されます。VM レベルのアドオン(クラスターではなく単一のノードに関連付けられたもの)は、そのノードのプロビジョニング後に実行されます。すべての RKE2 ノードとすべての K3s サーバーノードには <code>/etc/profile.d/rke2.sh</code> または <code>/etc/profile.d/k3s.sh</code> が配置され、<code>KUBECONFIG</code> を設定するため、<code>kubectl</code> と <code>helm</code> は、SSH コマンドを含め、ノード上のどの root シェルでも動作します。Web ホスト名を公開するアドオン(たとえば <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>)は、kcluster のノードを指す形でラボ DNS にそれを登録します。ノードを破棄すると、そのノードを指すレコードも削除されます。<code>clu_type: vanilla</code> は代わりに kubeadm でアップストリームの Kubernetes を構築し、Kubernetes のマイナーバージョンを <code>clu_rel</code> から、ネットワークプラグインを <code>clu_cni</code> から取得します(デフォルトは flannel で、calico、または独自のものを持ち込むための none も指定できます)。<code>clu_ingress</code> と <code>clu_storage</code> は、クラスターの ingress コントローラー(<code>nginx</code>、<code>traefik</code>)とデフォルトのストレージクラス(<code>longhorn</code>、<code>local-path</code>)を指定します。未設定の場合はディストリビューションが提供するものがそのまま使われます。RKE2 では nginx、K3s では Traefik と local-path、Harvester ではその両方です。何も提供しないディストリビューションでは、クラスター上のアドオンが必要とした時点で 1 つがインストールされます。別のものを指定すると、同梱のコンポーネントが置き換えられ、<code>none</code> では何もインストールされません。</p>
 <h3 id="multi-host-labs">マルチホストラボ</h3>
 <p>ラボは 1 台のハイパーバイザーに限定されません。オートメーション VM の <code>/etc/lab_creation.cfg</code> に <code>KVM_HOSTS</code>（スペース区切り）を設定すると、複数のハイパーバイザーを使えます。</p>
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
-<p>そのうえで、ラボ JSON の各ノードについて次のどちらかを選びます。
-- <strong>明示的に固定する</strong>：そのノードの設定に <code>"location": "hv2.mydemo.lab"</code> を記述する
-- <strong>自動選択に任せる</strong>：<code>location</code> を省略すると、その時点で CPU、RAM、ディスクの空きが十分な設定済みホストに配置されます（SSH でその場で確認）。</p>
+<p>そのうえで、ラボ JSON の各ノードについて次のどちらかを選びます。</p>
+<ul>
+<li><strong>明示的に固定する</strong>：そのノードの設定に <code>"location": "hv2.mydemo.lab"</code> を記述する</li>
+<li><strong>自動選択に任せる</strong>：<code>location</code> を省略すると、その時点で CPU、RAM、ディスクの空きが十分な設定済みホストに配置されます（SSH でその場で確認）。</li>
+</ul>
 <p><code>location</code> を指定しないノードや、ホストが 1 台だけの構成は、この機能が導入される前とまったく同じように動作します。ハイパーバイザーが 1 台のラボでは何も変わりません。</p>
-<p>ノードの <code>location</code>（ラボ全体には <code>common</code> の <code>location</code>）には、<code>central-europe</code> のような独自のラベルも指定できます。<code>/etc/lab_creation/locations.yaml</code> が、各ラベルがそれぞれのターゲットで何を指すかを定めます。1 台以上の KVM ホスト（空きリソースが最も多いものが使われます）と、各クラウドプロバイダーにおけるその場所の名前です。これにより、同じラボをどのターゲットでも同じ場所にデプロイできます。Hetzner、Scaleway、UpCloud、Exoscale ではクラウドアカウントの場所の代わりにラベルの場所が使われます。AWS、Google Cloud、Alibaba Cloud、OVHcloud ではアカウントのネットワークがその場所に属するため、アカウント自身の場所でなければなりません。ラベルにプロバイダー用のエントリがないクラウドノードは、ラボの検証時に拒否されます。ファイルの書式は <code>/usr/share/lab_creation/locations.yaml.example</code> に記載されています。</p>
-<p>プロバイダーの場所は時間とともに変わるため、プロバイダー自身から取得します。location を持つノードを作成するとき、プロバイダーが現在提供している場所を問い合わせます（クラウドアカウントごとに 1 日 1 回まで）。エントリがもう提供されていない場所を指しているラベルは、提供されている場所の一覧を示して実行を停止します。<code>lab_locations.py</code> は同じことを必要なときに行います。<code>list</code> は各ラベルと各ターゲットでの内容を表示し、<code>places --cloud-account 名前</code> はそのアカウントのプロバイダーが現在提供している場所を表示して、別の場所を指すラベルを報告します。Scaleway には場所を一覧する手段がないため、そのエントリは検査されません。</p>
+<p>ノードの <code>location</code>、またはラボ全体の <code>common</code> のものには、<code>central-europe</code> のような独自のラベルも指定できます。<code>/etc/lab_creation/locations.yaml</code> は、各ラベルがすべてのターゲットで何であるかを示します。ターゲットは 1 つ以上の KVM ホスト(空きリソースが最も多いものが使われます)と、各クラウドプロバイダー固有の場所の名前です。これにより、同じラボがどのターゲットでも同じ場所にデプロイされます。Hetzner、Scaleway、UpCloud、Exoscale では、クラウドアカウントの場所の代わりにラベルの場所が使われます。AWS、Google Cloud、Alibaba Cloud、OVHcloud では、アカウントのネットワークがその場所に属しているため、アカウント自身の場所でなければなりません。ラベルにプロバイダー用のエントリがないクラウドノードは、ラボの検証時に拒否されます。<code>/usr/share/lab_creation/locations.yaml.example</code> にこのファイルの説明があります。</p>
+<p>プロバイダーの場所は時間とともに変わるため、プロバイダー自身から読み取られます。場所を指定したノードが作成されるとき、プロバイダーが現在提供している場所が、クラウドアカウントごとに 1 日 1 回までの頻度で問い合わせられ、プロバイダーがもう提供していない場所をエントリが指しているラベルがあると、実行は、提供されている場所の一覧を示して停止します。<code>lab_locations.py</code> は同じことをオンデマンドで行います。<code>list</code> は各ラベルがターゲットごとに何であるかを表示し、<code>places --cloud-account NAME</code> はそのアカウントのプロバイダーが現在提供しているものを表示して、別の場所を指しているラベルをすべて報告します。Scaleway には場所を一覧する手段がないため、そのエントリは確認されません。</p>
 <h3 id="cross-cloud-wireguard-overlay">クラウド間 WireGuard オーバーレイ</h3>
 <p>クラウド上のラボノードは通常、別のクラウドアカウントのプライベートネットワークや自宅の libvirt ラボにネットワーク経由で到達できません。それぞれが独立した VPC やネットワークだからです。ラボ JSON に <code>common.overlay: true</code> を設定すると、このラボの各サイトを実際のサブネット単位でサイト間接続し、ハブアンドスポーク型の WireGuard オーバーレイ（<code>libs/overlay.py</code>）で相互にルーティングします。</p>
 <figure class="diagram"><img class="diagram--light" src="../media/diagrams/overlay.svg" alt="Cross-cloud WireGuard overlay: site gateways connect to a hub; nodes route through their own gateway" loading="lazy"><img class="diagram--dark" src="../media/diagrams/overlay-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
-<p>オーバーレイに参加するのは各サイトのゲートウェイだけで、個々のラボノードは参加しません。「サイト」とは自宅の libvirt ラボ、または 1 つのクラウドアカウントです。ゲートウェイは、自宅サイトではそのオートメーション VM（<code>/etc/lab_creation.cfg</code> の <code>mysource</code>）、クラウドアカウントではそこに自動作成または再利用される小さな専用 VM（<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>、クラウド DNS VM と同じ命名規則）です。それ以外のノードは、自サイトのゲートウェイ経由で他の各サイトの実サブネットへの永続的なローカルルートを受け取るだけです。仕組みはこれだけで、ノード単位の WireGuard 参加はありません。存在するが停止しているゲートウェイ VM は拒否されるのではなく再起動され、並列でのノード作成（<code>--parallel</code>）でも 1 台だけ作成されます。</p>
-<p><code>OVERLAY_HUB_ACCOUNT</code>（必須、<code>/etc/lab_creation.cfg</code>）は、ゲートウェイ VM がハブになるクラウドアカウントを指定します。ハブは、他のすべてのサイトが接続する固定パブリック IP を持つ唯一のサイトです。<code>OVERLAY_CIDR</code>（デフォルト <code>10.99.0.0/16</code>）はトンネル上のゲートウェイ自身のアドレスにのみ使われ、実際のトラフィックのルーティングには使われません。<code>OVERLAY_WG_PORT</code>（デフォルト <code>51820</code>）はハブの待ち受けポートです。参加、離脱、ルートの配布は <code>setup_vm.py</code> の中で自動的に行われ、手動で実行するものはありません。</p>
-<p><strong>既知の制限：</strong>DNS は変更されません（ノードの実ホスト名で到達できるのは、その名前がルーティング済みのサブネットに解決されるようになってからです）。後から新しいリモートサイトが参加しても、サイト内の既存ノードのルートはさかのぼって更新されず、各ノードのプロビジョニング時にのみ更新されます。AWS ではトラフィックを転送するためにサイトゲートウェイの「送信元/送信先チェック」を無効にする必要があり（自動で処理されます）、他の 7 つのクラウドバックエンドにはまだ同等の処理がありません。</p>
+<p>オーバーレイに参加するのは各サイト自身のゲートウェイだけで、個々のラボノードが参加することはありません。「サイト」とは、ローカルの libvirt ラボまたは 1 つのクラウドアカウントのことです。そのゲートウェイは、ローカルサイトの場合はサイト自身のオートメーション VM(<code>/etc/lab_creation.cfg</code> の <code>mysource</code>)、クラウドアカウントの場合はそこに自動作成または再利用される小さな専用 VM(<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>、クラウド DNS VM と同じ命名規則)です。それ以外のすべてのノードには、他の各サイトの実際のサブネットへの永続的な通常のローカルルートが、自サイトのゲートウェイ経由で設定されるだけです。これが仕組みのすべてであり、ノードごとの WireGuard メンバーシップはありません。存在していても電源がオフのゲートウェイ VM は、拒否されることなく再び起動され、ノードを並列に作成する場合(<code>--parallel</code>)でも、起動されるのは 1 回だけです。</p>
+<p><code>OVERLAY_HUB_ACCOUNT</code>(<code>/etc/lab_creation.cfg</code> に必須)は、ゲートウェイ VM がハブとなるクラウドアカウントを指定します。ハブは、他のすべてがそこに接続する、安定したパブリック IP を持つ唯一のサイトです。<code>OVERLAY_CIDR</code>(デフォルトは <code>10.99.0.0/16</code>)は、トンネル上のゲートウェイ自身のポイントオブプレゼンスアドレスにのみ使われ、実際のトラフィックのルーティングには使われません。<code>OVERLAY_WG_PORT</code>(デフォルトは <code>51820</code>)はハブの待ち受けポートです。参加、離脱、ルートの配布は <code>setup_vm.py</code> の一部として自動的に行われるため、手動で実行するものは他にありません。</p>
 <p><strong>既知のギャップ:</strong> サイトゲートウェイは同じサイトの他のノードのために転送しますが、インスタンス自身のアドレスでフィルタするプロバイダーはそれを破棄します。そのようなフィルタと解除手段を持つのは AWS（source/dest チェック）と Google Cloud（IP 転送）だけで、どちらも自動で処理されます。Google Cloud ではゲートウェイの作成時にも、既存のゲートウェイにも適用されます。Hetzner Cloud、Alibaba Cloud、Scaleway、UpCloud、Exoscale、OVHcloud Public Cloud はインスタンス単位のそうしたフィルタを公開していないため、解除するものはありません。ノードのプライベートアドレスとサイトのサブネットは、すべてのクラウドバックエンドで取得されるようになりました。プロバイダーが報告する場合はそこから、報告しない場合はゲスト自身から取得します。一方で、先に用意されていたサイトのノードは、あとから別のサイトが参加したときに<em>再び</em>経路が設定されます。ハブは経路を向けているノードをすべて記録しており、サイトの参加時と撤去時にそれぞれを更新します。<code>overlay_ctl.py --hub &lt;host&gt;</code> は同じことを手動で行い、<code>list</code>、<code>refresh</code>、<code>retire &lt;site&gt;</code>、<code>forget &lt;node&gt;</code> を備えます。サイトを撤去すると、そのゲートウェイはハブのピアから外れ、ハブはその subnet への経路をやめ、サイト・アドレス・ノードの各台帳が整理され、他のすべてのサイトのノードから当該経路が削除されます。VM には触れません。サイトのマシンを破棄するのは <code>destroy_lab.py</code> の仕事です。ノードを破棄するとノード台帳から当該行が削除されるため、ハブは存在しないホストへの経路更新を試みなくなります。</p>
 <p><strong>サイト間の DNS:</strong> ラボの DNS サーバーはどれも、この自動化ノード自身の BIND も各クラウドアカウントの DNS VM も、同じゾーンのマスターであり、レコードはそのゾーンファイルに書き込まれることで届きます。したがってノードは、そのレコードを他サイトのサーバーにも書き込むことで、そこから名前解決できるようになります。各サイトは自分の DNS サーバーをハブに登録し、プロビジョニングはノードのレコードを他のすべてのサイトのサーバーにも書き込みます。レコード単位の書き込みはその時点で稼働していたサーバーにしか届かないため、ずれが二種類残ります。サーバーが停止している間にそのサイトが取りこぼしたレコードと、あとで破棄されたノードのレコード（撤去処理は自分の実行が知っているサーバーにしか届きません）です。<code>overlay_ctl.py --hub &lt;host&gt; dns-sync &lt;domain&gt; [&lt;reverse&gt;]</code> は、各サイトの DNS サーバーを上書きするのではなく、このノードと比較することでどちらも解消します。このノードのコピーが全サイトのレコードを持つのは、このノードが全サイトを運用している場合だけであり、各サイトが独自の自動化ノードを持つ場合、そのコピーを本ノードのもので置き換えると、本ノードが一度も持たなかったレコードを削除してしまいます。<code>dns_sync.py &lt;lab.json&gt;</code> は、ラボ定義が指定するマスターに対する同じ照合です。どちらも、各マスターに不足しているレコードと、そのマスターだけが持つレコードを報告し、不足分を各マスターに書き込み、削除は一切行いません。1 つのマスターだけが持つレコードは、他へまだ書かれていないものである可能性と、他から削除されたものである可能性が同じだからです。<code>--check</code> は書き込まずに報告し、<code>--prune</code> は報告を読んだうえでもう一方の判断を下します。また、レコードを書き込む前に各マスターをそのゾーンのマスターにします。サーバーが宣言していないゾーンや SOA のないファイルに追記されたレコードは、何も告げずに応答されないままでした。 各マスターには <code>named-checkzone</code> でゾーンのコピーが実際に読み込めるかどうかも確認します。レコードの比較ではゾーンのヘッダーを無視するため、SOA が壊れていたり欠けていたりするサーバーは他のマスターと完全に一致しているように見えながら、何も応答しません。SSH に応答しないサーバーはスキップする前に再試行します。クラウドラボの DNS VM は最初のレコードが書き込まれる時点でまだ起動中であることが多いためです。 各マスターのゾーンは、そのマスター自身の named が読み取りを許可されているディレクトリに置かれます。Debian と Ubuntu では AppArmor プロファイルがそれ以外を拒否するため /etc/bind、それ以外では /var/lib/named です。クラウドラボの DNS VM は初回起動時に BIND と配信ポリシーを受け取り、ゾーンは他のマスターとまったく同じ方法で作成されます。つまりゾーンを作る場所は 1 か所だけです。 各ゾーンは実際に機能する SOA シリアルを持ち、書き込みが実際に到達したマスターでその都度引き上げられます。書き込みが到達できなかったマスターは低いシリアルのままになり、これがレコードの比較だけでは区別できない2つのケースを分けます。シリアルが遅れているマスターだけが持つレコードは、そのマスターが到達不能な間に他から削除されたものなので、削除（prune）が正しい修復です。一方、他と同じシリアルのマスターだけが持つレコードは、まだ他へ書き込まれていないだけであり、削除すれば失われます。レポートはどちらであるかを示します。</p>
 <h3 id="library-loading-order">ライブラリの読み込み順序</h3>
@@ -536,8 +553,8 @@ footer.site {
   }
   function label() {
     var dark = effective() === 'dark';
-    btn.textContent = dark ? 'Light' : 'Dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
   }
   label();
   btn.addEventListener('click', function () {
@@ -545,6 +562,10 @@ footer.site {
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('lab-theme', next); } catch (e) {}
     label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
   });
   var links = [].slice.call(document.querySelectorAll('.sidenav a'));
   if (!links.length || !('IntersectionObserver' in window)) return;

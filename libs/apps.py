@@ -53,7 +53,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
-from lab_creation import die
+from lab_creation import die, warn
 
 # ── what an add-on needs from the cluster it is placed on ───────────────────
 # A kcluster's distribution brings some of these itself (K3s brings both, RKE2 an ingress controller, vanilla
@@ -95,19 +95,47 @@ def addon_name(filename: str) -> str:
     return os.path.basename(filename).split(".", 1)[0]
 
 
-def addon_files(directory: str) -> Dict[str, str]:
+def addon_files(directory: str, skip: Iterable[str] = ()) -> Dict[str, str]:
     """
-    Return {install_<addon>: path} for every add-on executable in directory. When install_<addon> exists both with and
-    without an extension, the last one in sorted order wins, the same file install_automation_node_scripts.sh deploys.
+    Return {install_<addon>: path} for every add-on executable in directory, the file names in `skip` left out. When
+    install_<addon> exists both with and without an extension, the last one in sorted order wins, the same file
+    install_automation_node_scripts.sh deploys.
     """
     found = {}
     if not os.path.isdir(directory):
         return found
     for fname in sorted(os.listdir(directory)):
         path = os.path.join(directory, fname)
-        if fname.startswith("install_") and os.path.isfile(path):
+        if fname.startswith("install_") and fname not in skip and os.path.isfile(path):
             found[addon_name(fname)] = path
     return found
+
+
+def untracked_addons(directory: str) -> List[str]:
+    """
+    The install_* file names in `directory` that git does not track, when it is a directory of a git checkout: what
+    install_automation_node_scripts.sh does not deploy from there either. Empty for any other directory, and with
+    LAB_DEPLOY_UNTRACKED=1 in the environment, which is for using an add-on before adding it to git.
+
+    A directory none of whose files are tracked does not belong to the checkout around it and is left alone.
+    """
+    here = Path(directory).resolve()
+    if os.environ.get("LAB_DEPLOY_UNTRACKED") == "1" or not any((d / ".git").exists() for d in [here, *here.parents]):
+        return []
+    try:
+        listed = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(here), "ls-files", "-z"],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    except OSError:
+        return []
+    tracked = set(listed.stdout.split("\0")) - {""}
+    if listed.returncode != 0 or not tracked:
+        return []
+    return sorted(name for name in os.listdir(str(here)) if name.startswith("install_") and name not in tracked)
+
+
+def offered_addons(directory: str) -> Dict[str, str]:
+    """addon_files() without untracked_addons(): the add-ons a program started from `directory` offers and runs."""
+    return addon_files(directory, skip=untracked_addons(directory))
 
 
 def _cache_file() -> str:
@@ -279,15 +307,25 @@ def load_plugin_from_path(path: Optional[str], name: Optional[str] = None) -> di
     return plugin
 
 
+_warned_untracked = set()
+
+
 def addon_installer(name: str) -> Optional[str]:
     """
-    Path of add-on `name`'s install script: the executable install_<name> that addon_files() picks in the running
+    Path of add-on `name`'s install script: the executable install_<name> that offered_addons() picks in the running
     program's own directory (a repository checkout's scripts/, or the deployed bin directory), else install_<name> on PATH;
     None when there is none. Running from a checkout therefore uses that checkout's add-ons, not the deployed ones.
+    Warns, once per add-on, when the checkout holds the file but git does not track it.
     """
-    path = addon_files(str(Path(sys.argv[0]).resolve().parent)).get("install_{}".format(name))
+    directory = str(Path(sys.argv[0]).resolve().parent)
+    key = "install_{}".format(name)
+    path = offered_addons(directory).get(key)
     if path and os.access(path, os.X_OK):
         return path
+    ignored = addon_files(directory).get(key)
+    if not path and ignored and ignored not in _warned_untracked:
+        _warned_untracked.add(ignored)
+        warn("{} is not used: git does not track it. Run git add on it, or set LAB_DEPLOY_UNTRACKED=1".format(ignored))
     return shutil.which("install_{}".format(name))
 
 

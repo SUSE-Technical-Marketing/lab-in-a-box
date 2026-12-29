@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guia de complementos · lab-in-a-box</title>
+<meta name="description" content="Um complemento instala um software em um laboratório: em um cluster Kubernetes (um kcluster), em uma VM ou em uma máquina já existente.">
+<link rel="canonical" href="https://rmahique.github.io/lab-in-a-box/pt-BR/addons.html">
+<link rel="alternate" hreflang="en" href="https://rmahique.github.io/lab-in-a-box/addons.html">
+<link rel="alternate" hreflang="ar" href="https://rmahique.github.io/lab-in-a-box/ar/addons.html">
+<link rel="alternate" hreflang="de" href="https://rmahique.github.io/lab-in-a-box/de/addons.html">
+<link rel="alternate" hreflang="es" href="https://rmahique.github.io/lab-in-a-box/es/addons.html">
+<link rel="alternate" hreflang="fr" href="https://rmahique.github.io/lab-in-a-box/fr/addons.html">
+<link rel="alternate" hreflang="ja" href="https://rmahique.github.io/lab-in-a-box/ja/addons.html">
+<link rel="alternate" hreflang="pt-BR" href="https://rmahique.github.io/lab-in-a-box/pt-BR/addons.html">
+<link rel="alternate" hreflang="zh-CN" href="https://rmahique.github.io/lab-in-a-box/zh-CN/addons.html">
+<link rel="alternate" hreflang="x-default" href="https://rmahique.github.io/lab-in-a-box/addons.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="lab-in-a-box">
+<meta property="og:title" content="Guia de complementos · lab-in-a-box">
+<meta property="og:description" content="Um complemento instala um software em um laboratório: em um cluster Kubernetes (um kcluster), em uma VM ou em uma máquina já existente.">
+<meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/pt-BR/addons.html">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Guia de complementos · lab-in-a-box">
+<meta name="twitter:description" content="Um complemento instala um software em um laboratório: em um cluster Kubernetes (um kcluster), em uma VM ou em uma máquina já existente.">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta name="theme-color" content="#12a99d">
+<link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root {
+  --bg: #eceef1; --panel: #ffffff; --ink: #23272d; --muted: #5a606b; --line: #dfe2e6;
+  --accent: #12a99d; --link: #0b6e67; --on-accent: #ffffff;
+  --code-bg: #23272d; --code-ink: #eceef1; --inline-code: #e3e6ea; --stage: #f6f7f8;
+  --tint: #e5f3f1; --coral: #e2725b; --navy: #1f2f4a; --sand: #d9c7a3;
+  --shadow: 0 1px 2px rgba(35,39,45,.06), 0 8px 24px rgba(35,39,45,.05);
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+    --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+    --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+    --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+    --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16191e; --panel: #23272d; --ink: #f3f4f5; --muted: #a9aeb7; --line: #353a42;
+  --accent: #2fd1c2; --link: #2fd1c2; --on-accent: #16191e;
+  --code-bg: #1b1e23; --code-ink: #eceef1; --inline-code: #2c3138; --stage: #1b1e23;
+  --tint: #1f3a3a; --coral: #f08a74; --navy: #b5bfd0;
+  --shadow: 0 1px 3px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.28); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 136px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- header ---- */
+.topbar-wrap { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar {
+  max-width: 1240px; margin: 0 auto; padding: 12px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+}
+.lockup { display: block; height: 36px; width: auto; }
+.lockup--dark { display: none; }
+.opening-text h1 .lockup { display: inline-block; height: 3.4rem; vertical-align: middle; }
+.opening-text h1 .lockup--dark { display: none; }
+html[data-theme="dark"] .lockup--light { display: none !important; }
+html[data-theme="dark"] .lockup--dark { display: block; }
+html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lockup--light { display: none !important; }
+  html:not([data-theme="light"]) .lockup--dark { display: block; }
+  html:not([data-theme="light"]) .opening-text h1 .lockup--dark { display: inline-block; }
+}
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 500 13px/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--ink); background: var(--panel); }
+.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-toggle { flex: none; white-space: nowrap;
+  font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--link); }
+
+/* ---- opening ---- */
+.opening {
+  max-width: 1240px; margin: 0 auto; padding: 56px 24px 40px;
+  display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 64px; align-items: center;
+}
+#hero {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; background: var(--stage);
+  box-shadow: 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+#hero canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#hero img { width: 62%; height: auto; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.opening-text h1 { font: 800 clamp(2rem, 4.4vw, 3rem)/1.05 var(--sans); letter-spacing: -0.035em; margin: 0 0 20px; }
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 36ch; text-wrap: pretty; }
+.lead strong { color: var(--ink); font-weight: 700; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font: 600 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); color: var(--link); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { color: var(--on-accent); filter: brightness(.94); }
+.hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
+
+/* ---- tabs: one per topic, each a page of its own ---- */
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* ---- layout: side nav + document ---- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
+.sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
+.sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
+.sidenav a:hover { color: var(--ink); background: var(--panel); }
+.sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
+
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
+main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
+main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
+main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
+main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
+main.doc h4 { font-size: 1rem; font-weight: 700; }
+main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
+main.doc p, main.doc ul, main.doc ol { margin: 0 0 1.1em; }
+main.doc li + li { margin-top: .3em; }
+main.doc li::marker { color: var(--accent); }
+main.doc strong { font-weight: 700; }
+main.doc table {
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
+  font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
+main.doc tbody tr:last-child td { border-bottom: 0; }
+main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
+main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
+main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
+main.doc img { max-width: 100%; height: auto; }
+main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
+main.doc details[open] { padding-bottom: 10px; }
+main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
+main.doc summary:hover { color: var(--link); }
+main.doc blockquote, main.doc aside.callout {
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
+  background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
+}
+main.doc blockquote::before, main.doc aside.callout::before {
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+}
+main.doc aside.callout-warning::before { background: var(--coral); }
+main.doc aside.callout-important::before { background: var(--navy); }
+main.doc blockquote p, main.doc aside.callout p { margin: 0; }
+main.doc figure.diagram {
+  margin: 2em 0; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); max-width: 100%;
+}
+main.doc figure.diagram img { display: block; width: 100%; height: auto; }
+main.doc figure.diagram img.diagram--dark { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--light { display: none; }
+html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--light { display: none; }
+  html:not([data-theme="light"]) main.doc figure.diagram img.diagram--dark { display: block; }
+}
+pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
+.anchor-top { display: block; height: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
+main.doc p[align="right"] a:hover { color: var(--link); }
+
+footer.site {
+  max-width: 1240px; margin: 72px auto 0; padding: 24px 24px 56px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
+}
+
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidenav { display: none; }
+  main.doc { justify-self: center; width: 100%; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
+  #hero { max-width: 340px; margin: 0 auto; }
+  .opening-text { text-align: center; }
+  .lead { margin-inline: auto; }
+  .cta { justify-content: center; }
+  .opening-text h1 .lockup { height: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('lab-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a id="top" class="anchor-top"></a>
+<div class="topbar-wrap"><header class="topbar">
+<a href="../pt-BR/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
+<div class="topbar-right"><nav aria-label="Idioma"><a href="../addons.html" lang="en" hreflang="en">English</a><a href="../ar/addons.html" lang="ar" hreflang="ar">العربية</a><a href="../de/addons.html" lang="de" hreflang="de">Deutsch</a><a href="../es/addons.html" lang="es" hreflang="es">Español</a><a href="../fr/addons.html" lang="fr" hreflang="fr">Français</a><a href="../ja/addons.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/addons.html" lang="pt-BR" hreflang="pt-BR" aria-current="page">Português (Brasil)</a><a href="../zh-CN/addons.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="Escuro" data-light="Claro" data-to-dark="Mudar para o tema escuro" data-to-light="Mudar para o tema claro">Escuro</button></div>
+</header>
+<nav class="tabs" aria-label="Documentação"><a href="../pt-BR/index.html">Visão geral</a><a href="../pt-BR/architecture.html">Arquitetura</a><a href="../pt-BR/how-it-works.html">Como funciona</a><a href="../pt-BR/quick-start.html">Início rápido</a><a href="../pt-BR/lab-definition-format.html">Definição</a><a href="../pt-BR/examples.html">Exemplos</a><a href="../pt-BR/step-by-step-walkthroughs.html">Passo a passo</a><a href="../pt-BR/available-commands.html">Comandos</a><a href="../pt-BR/available-addons.html">Complementos</a><a href="../pt-BR/configuration-reference.html">Configuração</a><a href="../pt-BR/contributing.html">Contribuir</a><a href="../pt-BR/webui.html">Guia da interface</a><a href="../pt-BR/addons.html" aria-current="page">Guia de complementos</a><a href="../lab-builder/">🚀 Experimente</a></nav>
+</div>
+
+<div class="layout layout--topic">
+<aside class="sidenav" aria-label="Nesta página"><h2>Nesta página</h2><ol><li><a href="#contents">Sumário</a></li><li><a href="#how-a-lab-uses-an-add-on">Como um laboratório usa um complemento</a></li><li><a href="#naming-and-deployment">Nomenclatura e implantação</a></li><li><a href="#the-contract">O contrato</a></li><li><a href="#the-schema">O esquema</a></li><li><a href="#writing-it-in-python">Escrevendo em Python</a></li><li><a href="#writing-it-in-another-language">Escrevendo em outra linguagem</a></li><li><a href="#reading-its-configuration">Lendo a configuração</a></li><li><a href="#schema-versions">Versões do esquema</a></li><li><a href="#rules">Regras</a></li><li><a href="#dependencies-between-addons">Dependências entre complementos</a></li><li><a href="#testing">Testes</a></li><li><a href="#what-to-update-with-a-new-add-on">O que atualizar ao criar um novo complemento</a></li></ol></aside>
+<main class="doc">
+<h1>Guia de complementos</h1>
+<p>Um complemento instala um software em um laboratório: em um <strong>cluster Kubernetes</strong> (um kcluster), em uma <strong>VM</strong> ou em uma máquina já existente. É <strong>um único executável, em qualquer linguagem</strong>, e o <code>setup_lab.py</code>, a verificação prévia e a interface web o usam somente por meio do seu contrato de linha de comando. Este guia descreve esse contrato e o que fazer para adicionar um complemento.</p>
+<p>Dois exemplos completos estão em <a href="https://github.com/SUSE-Technical-Marketing/lab-in-a-box/tree/main/examples/addons/"><code>examples/addons/</code></a>: <code>install_example_chart.py</code> (Python, um chart Helm em um kcluster) e <code>install_example_motd.sh</code> (bash, um arquivo em uma VM). Copie um deles para começar.</p>
+<hr />
+<h2 id="contents">Sumário</h2>
+<ul>
+<li><a href="#how-a-lab-uses-an-add-on">Como um laboratório usa um complemento</a></li>
+<li><a href="#naming-and-deployment">Nomenclatura e implantação</a></li>
+<li><a href="#the-contract">O contrato</a></li>
+<li><a href="#the-schema">O esquema</a></li>
+<li><a href="#writing-it-in-python">Escrevendo em Python</a></li>
+<li><a href="#writing-it-in-another-language">Escrevendo em outra linguagem</a></li>
+<li><a href="#reading-its-configuration">Lendo a configuração</a></li>
+<li><a href="lab-definition-format.html#schema-versions">Versões do esquema</a></li>
+<li><a href="#rules">Regras</a></li>
+<li><a href="#dependencies-between-addons">Dependências entre complementos</a></li>
+<li><a href="contributing.html#testing">Testes</a></li>
+<li><a href="#what-to-update-with-a-new-add-on">O que atualizar ao criar um novo complemento</a></li>
+</ul>
+<hr />
+<h2 id="how-a-lab-uses-an-add-on">Como um laboratório usa um complemento</h2>
+<p>Uma definição de laboratório lista um complemento pelo nome em um array <code>addons</code> e o configura em uma seção de nível superior com o mesmo nome:</p>
+<pre><code class="language-json">{
+  "kclusters": { "k1": { "clu_type": "rke2", "clu_rel": "stable", "mydomain": "lab", "addons": ["example_chart"] } },
+  "nodes": {
+    "vm1.lab": { "kcluster": "k1", "addons": ["example_motd"] },
+    "vm2.lab": { "addons": [{ "example_motd": { "example_motd_message": "vm2's own message" } }] }
+  },
+  "example_chart": { "example_chart_replicas": 2 },
+  "example_motd":  { "example_motd_message": "Welcome to the lab" }
+}
+</code></pre>
+<p>Um complemento é chamado nestes momentos:</p>
+<ol>
+<li><strong>Descoberta.</strong> A interface web e a verificação prévia executam <code>install_&lt;name&gt; --schema json</code> para conhecer seus campos e capacidades. A saída fica em cache por arquivo (em <code>$LAB_ADDON_CACHE</code> ou, na falta dele, em <code>~/.cache/lab_creation/addons.json</code>) e é atualizada quando o arquivo muda. Ele deve responder em até 120 segundos.</li>
+<li><strong>Verificação prévia.</strong> Antes de criar qualquer VM, o <code>setup_lab.py</code> confere onde cada complemento foi colocado em relação às suas capacidades e executa <code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code>. Um código de saída diferente de zero interrompe o laboratório, com as linhas <code>[ERROR]</code> do complemento como motivos.</li>
+<li><strong>Instalação.</strong> Depois que as VMs e os clusters Kubernetes estão no ar, o <code>setup_lab.py</code> executa <code>install_&lt;name&gt; &lt;lab.json&gt;</code>:
+   <ul>
+   <li>para um complemento de kcluster, uma vez por kcluster que o listar, com <code>$clu_name</code> definido como o kcluster e <code>$_vm_name</code> como um de seus nós (o <code>mgm_node</code> ou, na falta dele, o primeiro nó);</li>
+   <li>para um complemento de VM, uma vez por nó que o listar, com <code>$_vm_name</code> definido como esse nó.</li>
+   </ul>
+   A definição do laboratório é o primeiro argumento. Um código de saída diferente de zero aparece no resumo do laboratório como <code>FAILED (exit N)</code>; os demais complementos continuam sendo executados.</li>
+</ol>
+<p>O complemento alcança o nó por SSH como root (<code>ssh root@$_vm_name</code>); a chave da VM de automação já está autorizada ali.</p>
+<h2 id="naming-and-deployment">Nomenclatura e implantação</h2>
+<ul>
+<li>O arquivo é <code>scripts/install_&lt;name&gt;</code>, com ou sem extensão (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, um binário compilado), e é executável. <code>&lt;name&gt;</code> é o que os laboratórios escrevem em <code>addons</code>; use o nome do software, em minúsculas, com <code>_</code> entre as palavras.</li>
+<li>O <code>install_automation_node_scripts.sh</code> o implanta como <code>/usr/local/bin/install_&lt;name&gt;</code>, sem a extensão, e substitui <code>__LABVERSION__</code> em um arquivo de texto pela versão do lab-in-a-box.</li>
+<li>Um arquivo que o git não rastreia fica de fora, tanto dessa implantação quanto de um programa executado a partir de um checkout: o <code>setup_lab.py</code>, o <code>check_lab.py</code> e a interface web não o oferecem e avisam quando um laboratório o pede. Use <code>git add</code> no novo arquivo, ou defina <code>LAB_DEPLOY_UNTRACKED=1</code>, para usar um complemento antes de fazer o commit.</li>
+<li>Os arquivos de que ele precisa em tempo de execução (manifestos, modelos de configuração) ficam em <code>templates/addons/&lt;name&gt;/</code>; são implantados em <code>/usr/share/lab_creation/templates/addons/&lt;name&gt;/</code> (<code>_templ_addons_loc</code> em <code>/etc/lab_creation.defaults</code>).</li>
+</ul>
+<h2 id="the-contract">O contrato</h2>
+<table>
+<thead><tr><th>Comando</th><th>Deve</th></tr></thead>
+<tbody>
+<tr><td><code>install_&lt;name&gt; --schema json</code></td><td>sair com 0 e imprimir um objeto JSON: o esquema (abaixo). <code>--schema yaml</code> imprime o mesmo em YAML; JSON é YAML válido, então imprimir JSON basta. <code>--input-definition</code> é um alias de <code>--schema</code>.</td></tr>
+<tr><td><code>install_&lt;name&gt; --capabilities</code></td><td>sair com 0 e imprimir em JSON o objeto <code>capabilities</code> do esquema.</td></tr>
+<tr><td><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code></td><td>verificar a própria seção do laboratório; imprimir uma linha <code>[ERROR] …</code> por problema e sair com um código diferente de zero quando houver algum, ou com 0 caso contrário. As linhas <code>[WARNING] …</code> não alteram o código de saída. Não imprimir mais nada.</td></tr>
+<tr><td><code>install_&lt;name&gt; --check &lt;lab.json&gt;</code></td><td>comparar o que está <strong>implantado</strong> com a sua seção do laboratório, no alvo que a instalação usou (<code>$_vm_name</code>, <code>$clu_name</code>): sair com 0 quando coincidem, com 1 quando não coincidem (imprimindo uma linha <code>[FAIL] …</code> por diferença) e com 2 quando o complemento não implementa verificação. Imprimir linhas <code>[OK] …</code> para o que foi examinado. Um laboratório que não instala o complemento não tem nada a verificar: isso é saída 0.</td></tr>
+<tr><td><code>install_&lt;name&gt; --version</code></td><td>sair com 0 e imprimir <code>install_&lt;name&gt; &lt;version&gt;</code>.</td></tr>
+<tr><td><code>install_&lt;name&gt; --help</code></td><td>sair com 0 e imprimir seu modo de uso e seus campos.</td></tr>
+<tr><td><code>install_&lt;name&gt; &lt;lab.json&gt;</code></td><td>instalá-lo (veja <a href="#how-a-lab-uses-an-add-on">acima</a>); sair com 0 em caso de sucesso e com um valor diferente de zero em caso de falha.</td></tr>
+</tbody>
+</table>
+<h2 id="the-schema">O esquema</h2>
+<pre><code class="language-json">{
+  "schema_version": "1.0",
+  "addon": "example_chart",
+  "section": "example_chart",
+  "description": "podinfo web application installed with Helm",
+  "fields": [
+    {"name": "example_chart_ns", "type": "namespace", "required": false, "default": "podinfo",
+     "description": "Namespace"},
+    {"name": "example_chart_replicas", "type": "integer", "required": false, "default": "1", "min": 1, "max": 5,
+     "description": "Number of replicas"}
+  ],
+  "capabilities": {
+    "targets": ["container"], "layers": ["kubernetes"], "requires_kubernetes": null,
+    "aux_services": [], "server_images": [], "versions": {}
+  }
+}
+</code></pre>
+<ul>
+<li><code>schema_version</code>: a versão deste esquema, <code>MAJOR.MINOR</code> (veja <a href="lab-definition-format.html#schema-versions">Versões do esquema</a>).</li>
+<li><code>section</code>: a chave de nível superior da sua configuração em um laboratório. <code>description</code>: uma linha, exibida na interface web.</li>
+<li>Cada campo tem <code>name</code>, <code>type</code>, <code>required</code> (true ou false) e, opcionalmente, <code>default</code>, <code>description</code>, <code>enum</code> (os valores permitidos; a interface web mostra uma lista), <code>pattern</code> (uma expressão regular), <code>min</code> e <code>max</code> (números).</li>
+<li><code>type</code> é um entre <code>string</code>, <code>integer</code>, <code>boolean</code>, <code>password</code>, <code>port</code>, <code>url</code>, <code>namespace</code>, <code>version</code>, <code>array</code>, <code>object</code>. A interface web mostra uma caixa numérica para <code>integer</code> e <code>port</code>, verdadeiro/falso para <code>boolean</code> e oculta o valor de <code>password</code>; um valor <code>password</code> nunca é enviado quando o lab-builder passa um laboratório para outra página.</li>
+<li><code>capabilities</code>:
+  <ul>
+  <li><code>targets</code>: onde ele pode ser colocado: <code>container</code> (em um kcluster), <code>vm</code> (uma VM que este laboratório cria), <code>baremetal</code> (uma máquina existente, nós <code>existing</code>). A verificação prévia recusa qualquer outra colocação.</li>
+  <li><code>layers</code>: como ele se instala: <code>kubernetes</code>, <code>standalone-container</code> (podman em um host), <code>os-native</code> (pacotes e arquivos). A interface web agrupa os complementos por esse valor.</li>
+  <li><code>requires_kubernetes</code>: para um complemento <code>container</code>, os tipos de kcluster que ele <em>exige</em>. <code>null</code>, o caso comum, significa qualquer distribuição Kubernetes; uma lista nomeia as únicas em que ele funciona, como faz o <code>install_fluid</code>, porque seu plugin CSI lê um caminho <code>/var/lib/rancher/&lt;rke2|k3s&gt;</code>.</li>
+  <li><code>requires_cluster</code>: o que o kcluster já deve ter para que ele funcione: <code>ingress</code> (um controlador de ingress), <code>storageclass</code> (uma storage class padrão). O <code>clu_ingress</code> e o <code>clu_storage</code> do kcluster fornecem o que a sua distribuição não traz, antes dos complementos que precisam disso; um complemento colocado em um cluster que não tem nenhum dos dois é recusado pela verificação prévia, que nomeia o campo que resolve o problema.</li>
+<li><code>provides_cluster</code>: os mesmos valores, para um complemento que fornece algum deles. O <code>nginx</code> e o <code>traefik</code> fornecem <code>ingress</code>; o <code>longhorn</code> e o <code>local_path</code> fornecem <code>storageclass</code>.</li>
+<li><code>aux_services</code>: serviços do laboratório de que ele precisa na VM de automação (por exemplo, <code>pxe</code>).</li>
+<li><code>server_images</code>: para um complemento que é um servidor por si só, os sistemas que o seu nó inicia, do melhor para o pior, como chaves de <code>libs/os_channels.py</code> (<code>smlm</code>: SL Micro 6.2, 6.1 e depois SLES 16 e 15 SP7; <code>uyuni</code>: openSUSE Leap 16 e depois 15.6). O construtor de etapas dá a esse nó a imagem mais recente informada do primeiro que encontrar e só pede uma imagem quando não encontra nenhuma.</li>
+  <li><code>versions</code>: matriz de versões opcional; veja <a href="available-addons.html#add-on-version-matrix">Matriz de versões dos complementos</a>.</li>
+  <li><code>status</code>: <code>stable</code> (o padrão quando ausente) ou <code>under-construction</code>, para um complemento que se sabe não funcionar totalmente ainda. Um complemento em construção continua sendo executado: o <code>--help</code> começa com uma linha <code>STATUS:</code>, cada execução e a verificação prévia do <code>setup_lab.py</code> imprimem um aviso, e a interface web o marca com um selo "under construction".</li>
+  <li><code>status_note</code>: obrigatório quando <code>status</code> é <code>under-construction</code>: o que ainda não funciona. É o texto do aviso e da dica do selo.</li>
+  </ul></li>
+</ul>
+<h2 id="writing-it-in-python">Escrevendo em Python</h2>
+<p>Um complemento em Python obtém todo o contrato de <code>libs/addon_common.py</code>. Ele escreve três coisas: um bloco de comentários de cabeçalho (os campos), um dict <code>PLUGIN</code> (as capacidades) e um <code>main()</code> que chama <code>handle_common_args()</code> primeiro. Veja <code>examples/addons/install_example_chart.py</code>.</p>
+<pre><code class="language-python">#!/usr/bin/env python3.11
+# Schema version: 1.0
+#
+# JSON section: "example_chart" — podinfo web application installed with Helm
+#
+#   example_chart_ns       : [OPTIONAL] Namespace            (default: podinfo)
+#   example_chart_version  : [OPTIONAL] Helm chart version   (empty = latest, e.g. 6.15.0)
+#   example_chart_replicas : [OPTIONAL] Number of replicas   (default: 1) (min: 1) (max: 5)
+
+__version__ = "__LABVERSION__"
+
+PLUGIN = {
+    "name": "example_chart",
+    "targets": ["container"],
+    "layers": ["kubernetes"],
+    "requires_kubernetes": None,
+    "aux_services": [],
+}
+
+def main():
+    ac.handle_common_args(__file__, __version__, validate_fn=_validate, plugin=PLUGIN)
+    ...
+</code></pre>
+<p>A linha <code># Schema version: MAJOR.MINOR</code>, acima do bloco de cabeçalho, é o <code>schema_version</code> do esquema. O bloco de cabeçalho começa na linha <code>JSON section: "&lt;section&gt;" — &lt;description&gt;</code> e termina na primeira linha que não é um comentário. Cada campo é uma linha <code>#   &lt;name&gt; : &lt;description&gt;</code>; uma linha de comentário seguinte a continua. Dentro de um campo:</p>
+<ul>
+<li><code>[MANDATORY]</code> ou <code>[OPTIONAL]</code>; uma linha <code># MANDATORY</code> torna obrigatórios todos os campos seguintes, até uma linha <code># OPTIONAL</code>.</li>
+<li><code>(default: value)</code>, <code>(options: a, b, c)</code> (o <code>enum</code>), <code>(pattern: regex)</code>, <code>(min: N)</code>, <code>(max: N)</code>.</li>
+<li><code>(credential: &lt;kind&gt;)</code>, ou <code>(credential: &lt;kind&gt;, secret)</code> para um valor que nunca é mostrado de volta, em um campo que faz parte dos campos próprios de uma credencial <strong>externa</strong>: uma conta em um serviço fora do laboratório, nunca um segredo de algo que o laboratório cria. O campo se chama <code>&lt;kind&gt;_&lt;field&gt;</code>, o complemento também declara <code>&lt;kind&gt;_account</code> para nomear o arquivo de credenciais e lê ambos com <code>addon_common.with_credential(cfg, "&lt;kind&gt;", fields)</code>. Essas marcas são a única lista de tipos de credencial: o <code>setup_credentials.py</code> e o formulário Credentials do lab-builder oferecem todos os tipos que elas nomeiam, com esses campos, de modo que um complemento que precisa de um novo serviço declara seus campos e nada mais muda. O <code>tests/checks/161_credential_field_names.sh</code> verifica os nomes.</li>
+<li>Um valor padrão é o valor literal que o complemento usa quando o campo não está definido; as aspas ao redor são descartadas. Ele deve ser válido para o tipo do campo (o <code>check_addon.py</code> verifica integer, port, boolean, namespace, url e version). As explicações vão na descrição, fora dos parênteses. Um padrão que o complemento calcula, como uma senha gerada ou um valor tirado de outro campo, é descrito no texto ("quando não definido, …") e não leva <code>(default: …)</code>. Em um campo que contém um objeto ou uma lista JSON, escreva o padrão de uma subchave como "(X quando não definido)": um <code>(default: …)</code> ali se tornaria o padrão do campo inteiro.</li>
+<li>O tipo vem do sufixo do nome, por exemplo: <code>_ns</code>/<code>_namespace</code> namespace, <code>_version</code>/<code>_ver</code> version, <code>_url</code> url, <code>_port</code> port, <code>_pass</code>/<code>_pwd</code>/<code>_password</code> password, <code>_enabled</code> boolean, <code>_replicas</code> integer; qualquer outro é string.</li>
+</ul>
+<p>O <code>validate_fn</code> recebe um <code>addon_common.Validator</code>: <code>vreq(section, field)</code>, <code>vns(section)</code>, <code>vver(section)</code>, <code>vurl(section)</code> e <code>vbool(section, field)</code> acrescentam as linhas <code>[ERROR]</code> correspondentes, e você pode anexar as suas a <code>v.errors</code>. Os avisos da matriz de versões são adicionados por você.</p>
+<p>O <code>check_fn</code> recebe um <code>addon_common.Checker</code>, para o <code>--check</code>: <code>get(section, field, default)</code> é o que o laboratório pediu, <code>expect(what, expected, found)</code> registra uma coincidência ou uma diferença, e <code>ok(what)</code>/<code>fail(what, expected, found)</code> fazem cada uma delas isoladamente. <code>checker.vm_name</code> e <code>checker.clu_name</code> são o alvo. Declare <code>"check": True</code> em <code>PLUGIN</code> para que quem o chama saiba que o complemento tem uma verificação, e passe <code>check_fn=</code> para <code>handle_common_args()</code>. Uma exceção dentro da verificação é informada como uma diferença, nunca como uma falha. O <code>scripts/install_longhorn</code> é um exemplo prático: o status do release Helm, a versão do chart em relação a <code>lh_version</code> e todos os pods em execução.</p>
+<p><strong>Instalando a partir do SUSE Application Collection.</strong> Para um produto que o Collection oferece
+(<a href="https://apps.rancher.io">apps.rancher.io</a>), um complemento pode oferecê-lo como segunda origem: declare um
+campo <code>&lt;prefix&gt;_source</code> com <code>"upstream"</code> (o padrão, de modo que um laboratório sem conta
+não é afetado) e <code>"appcollection"</code>; depois consulte <code>appco_common.from_appcollection(cfg, prefix)</code>
+e, quando for verdadeiro, chame <code>appco_common.prepare_appcollection_chart(host, slug, namespace, user, token)</code>
+— ele cria o segredo de pull de imagens, faz o login do Helm e devolve a referência OCI do chart mais a
+opção <code>--set global.imagePullSecrets[0]=</code> a passar para <code>helm upgrade -i</code>. A conta vem de
+<code>appco_common.credentials(cfg)</code>, como toda outra credencial de serviço externo: os campos
+<code>appcollection_user</code>/<code>appcollection_password</code>, ou <code>appcollection_account</code> nomeando um
+arquivo de credenciais do tipo <code>appcollection</code>. <strong>Um campo de credencial leva o nome do próprio arquivo de credenciais,
+sem prefixo de complemento</strong> (<code>&lt;kind&gt;_&lt;field&gt;</code>, e <code>&lt;kind&gt;_account</code> para
+o arquivo), de modo que os mesmos nomes funcionam na seção de qualquer complemento e um arquivo de credenciais não precisa de mapeamento para eles.
+O <code>scripts/install_longhorn</code> é o exemplo prático (SUSE Storage, slug <code>suse-storage</code>).</p>
+<p>Nove complementos se instalam a partir do Collection <strong>por padrão</strong>: <code>argocd</code>,
+<code>coredns</code>, <code>fluentd</code>, <code>harbor</code>, <code>longhorn</code>, <code>milvus</code>,
+<code>ollama</code>, <code>open_webui</code> e <code>traefik</code>. Esses laboratórios precisam de uma conta do Application Collection,
+a menos que definam <code>&lt;prefix&gt;_source: "upstream"</code>, e cada um desses complementos está no esquema 2.0,
+com uma migração que grava essa definição em um laboratório que dependia do padrão antigo. O <code>install_milvus</code>
+mostra o que uma segunda origem pode custar: o modo standalone é configurado de forma diferente pelos dois charts, já que o
+chart do Collection traz a sua própria fila de mensagens (<code>standalone.messageQueue</code>) e não tem
+<code>pulsarv3</code> nem <code>minio.mode</code>, de modo que o complemento passa um conjunto diferente de opções para cada um.</p>
+<p>Antes de mudar o padrão de um complemento, confirme que o chart do Collection realmente aceita os caminhos de <code>--set</code>
+que o complemento passa: <code>helm show values oci://dp.apps.rancher.io/charts/&lt;slug&gt;</code> depois de um
+<code>helm registry login</code>. Esses charts não trazem <code>values.schema.json</code>, de modo que uma opção que deixou de
+corresponder é aceita em silêncio em vez de falhar. Dois produtos foram descartados pela forma, não pelos valores:
+o <code>istio</code> instala três charts no upstream onde o Collection tem um só, e a única entrada de observabilidade
+ali é a extensão de observabilidade do SUSE AI, não o SUSE Observability em si.</p>
+<p>Use os auxiliares de <code>libs/lab_creation.py</code> para trabalhar nos nós: <code>ssh_run(host, cmd)</code>, <code>setup_helm(host, clu_name)</code>, <code>helm_repo_add(host, name, url)</code>, <code>die(msg)</code>; e <code>versions.helm_version_flag(value)</code> para um campo de versão de chart.</p>
+<h2 id="writing-it-in-another-language">Escrevendo em outra linguagem</h2>
+<p>Qualquer executável serve: ele mesmo implementa os comandos do <a href="#the-contract">contrato</a> e imprime o JSON do esquema. Veja <code>examples/addons/install_example_motd.sh</code>, que usa o <code>jq</code> (uma dependência da VM de automação) para ler a definição do laboratório.</p>
+<h2 id="reading-its-configuration">Lendo a configuração</h2>
+<ul>
+<li>A configuração do complemento é o objeto <code>&lt;section&gt;</code> de nível superior do laboratório. Um campo ausente significa o seu padrão.</li>
+<li>Um nó pode substituí-la: uma entrada de <code>addons</code> pode ser <code>{"&lt;name&gt;": {...}}</code> em vez de <code>"&lt;name&gt;"</code>, e essas chaves substituem as da seção para esse nó. Em Python, <code>k8s.addon_node_config(definition, "&lt;name&gt;", vm_name)</code> devolve o resultado mesclado; em jq: <code>(.&lt;section&gt; // {}) + ([.nodes[$vm].addons[]? | objects | .&lt;section&gt; // empty] | add // {})</code>.</li>
+<li>Configurações do cluster Kubernetes: <code>k8s.load_kclu_vars(definition, clu_name)</code> (<code>clu_type</code>, <code>clu_rel</code>, <code>mydomain</code>, …). O nome de host de um serviço costuma ser <code>&lt;short name&gt;.&lt;clu_name&gt;.&lt;mydomain&gt;</code>.</li>
+<li>As credenciais de serviços externos (SCC, registries) vêm do armazenamento de credenciais com <code>addon_common.resolve_credential()</code>; os campos do próprio laboratório são o recurso alternativo.</li>
+</ul>
+<h2 id="schema-versions">Versões do esquema</h2>
+<p>O esquema de um complemento tem uma versão, <code>MAJOR.MINOR</code>, como todo esquema que o lab-in-a-box lê; o <code>check_addon.py</code> reprova um complemento sem ela. Um novo complemento começa em 1.0. Qualquer mudança em seus campos a aumenta:</p>
+<ul>
+<li><strong>Incompatível</strong>, quando um laboratório escrito para a versão anterior pode não funcionar ou pode fazer outra coisa: um campo removido ou renomeado, um tipo alterado, um campo que passou a ser obrigatório, uma opção que deixou de ser aceita, um padrão ou o comportamento de um campo não definido que mudou. Aumenta <code>MAJOR</code> e zera <code>MINOR</code> (1.4 para 2.0) e vem com a sua <strong>migração</strong> na mesma mudança: uma etapa em <code>libs/migrations.py</code> que reescreve um laboratório da forma antiga para a nova, alterando somente o que ainda está na forma antiga. O <code>migrate_config.py</code> a aplica aos laboratórios dos usuários, e o <code>setup_lab.py</code> para diante de um laboratório que ainda precisa dela.</li>
+<li><strong>Compatível</strong>, qualquer outro caso, como um novo campo opcional ou uma nova opção. Aumenta <code>MINOR</code> em um (1.4 para 1.5).</li>
+</ul>
+<p>Para um complemento em <code>scripts/</code>, registre cada versão em <code>schemas/compatibility.json</code> depois de aumentá-la:</p>
+<pre><code class="language-shell">scripts/schema_versions.py diff addon:&lt;name&gt;      # what changed since the last recorded version
+scripts/schema_versions.py record addon:&lt;name&gt; "What changed, in one sentence." [--migration &lt;step&gt;]
+</code></pre>
+<p>A verificação 80 falha quando o esquema mudou sem uma nova versão registrada, quando uma versão compatível remove ou muda o tipo de um campo, ou o torna obrigatório, ou quando uma versão incompatível não tem migração. O <code>CONTRIBUTING.md</code>, em Schema versions, traz as regras completas.</p>
+<h2 id="rules">Regras</h2>
+<ul>
+<li><strong>Idempotente.</strong> Executá-lo duas vezes dá o mesmo resultado: <code>helm upgrade --install</code>, nunca <code>helm install</code>; <code>kubectl apply</code>; criar apenas o que falta.</li>
+<li><strong>Esperar por uma condição, não por um tempo.</strong> <code>kubectl rollout status</code>, <code>kubectl wait</code> ou um laço de consulta com tempo limite, não um <code>sleep</code> fixo.</li>
+<li><strong>Segredos</strong> são campos <code>password</code> ou entradas do armazenamento de credenciais; nunca valores padrão, nunca impressos.</li>
+<li><strong>A colocação</strong> é declarada, não adivinhada: a verificação prévia impõe <code>targets</code> e <code>requires_kubernetes</code>, de modo que a execução da instalação pode confiar neles.</li>
+<li><strong>Registrar os nomes de host que ele expõe.</strong> Um complemento que define um host de ingress ou imprime uma URL sob o domínio do laboratório registra esse nome no DNS por conta própria: <code>addon_common.register_service_dns(definition, clu_name, fqdn)</code> o aponta para os nós do kcluster, no BIND da VM de automação e em todo servidor de <code>REMOTE_DNS_SERVERS</code>. Destruir um nó remove os registros que apontam para ele. A verificação 85 falha para um complemento que define um host de ingress sem registrá-lo.</li>
+<li><strong>Proteger com aspas</strong> todo valor do laboratório que vai para um comando de shell (<code>shlex.quote</code> em Python).</li>
+<li>Os comentários e o texto de ajuda dizem o que o complemento faz e do que precisa, não o seu histórico.</li>
+</ul>
+<h2 id="dependencies-between-addons">Dependências entre complementos</h2>
+<p>Os complementos do mesmo kcluster ou nó são executados na ordem em que o array <code>addons</code> do próprio laboratório os lista: não há reordenação automática nem grafo de dependências. Quando um complemento realmente precisa que outro já tenha sido executado (não uma capacidade de cluster que pode ser provisionada automaticamente, como um controlador de ingress ou uma storage class: essas passam por <code>requires_cluster</code>/<code>provides_cluster</code>, veja <a href="#the-schema">O esquema</a>), ele mesmo verifica o estado real e atual dessa dependência e reage de uma de duas formas:</p>
+<ul>
+<li><strong>A dependência nunca existirá aqui</strong> (um problema de configuração genuíno: nada neste laboratório poderia fornecê-la): <code>die()</code>, como em qualquer outro erro fatal.</li>
+<li><strong>A dependência ainda não está no ar, mas provavelmente estará</strong> quando o restante da lista <code>addons</code> desse kcluster/nó terminar de ser executado (por exemplo, este complemento está listado antes daquele de que depende): chame <code>addon_common.die_not_ready(msg)</code>. Isso imprime <code>msg</code> e sai com <code>addon_common.DEPENDENCY_NOT_READY_EXIT_CODE</code> (75, o <code>EX_TEMPFAIL</code> do sysexits.h) em vez de um simples 1. Os próprios laços de despacho do <code>setup_lab.py</code> (<code>_install_cluster_addons</code>/<code>phase_vm_addons</code>) tratam esse código de saída, e somente ele, como "adiar este complemento e tentá-lo de novo depois que todos os outros complementos dessa mesma lista tiverem tido a sua vez", repetindo até que tudo se resolva ou uma passagem completa não avance mais, quando o que ainda estiver preso é informado como uma falha real ("dependency never became ready"), sem novas tentativas infinitas. Assim, quem escreve o laboratório não precisa acertar exatamente a ordem do array para esse tipo de dependência: listar <code>appcollection</code> antes de <code>rancher</code> no mesmo kcluster continua funcionando, pois o <code>appcollection</code> é simplesmente repetido depois que o <code>rancher</code> foi executado.</li>
+</ul>
+<p><strong>Regra obrigatória para qualquer complemento que use <code>die_not_ready()</code>:</strong> a verificação que decide se ele será chamado deve ser a PRIMEIRA coisa que o complemento faz, antes de qualquer ação que modifique o estado: somente uma sondagem de leitura (por exemplo, <code>kubectl get namespace</code>, <code>ssh_run(..., check=False)</code> apenas para inspecionar o estado). O orquestrador pode executar este MESMO complemento do zero em uma passagem posterior; qualquer trabalho de modificação feito antes de uma chamada a <code>die_not_ready()</code> seria repetido em silêncio ou aplicado pela metade na nova tentativa. O <code>tests/checks/119_dependency_check_first.sh</code> faz, da melhor forma possível, uma análise estática de todo chamador de <code>die_not_ready()</code> em busca de uma chamada direta a <code>ssh_run()</code> ordenada antes dela na mesma função: uma heurística, não uma prova (ele não enxerga através de uma função auxiliar que faz o trabalho de modificação), de modo que não substitui seguir de fato a regra.</p>
+<p>Veja <code>scripts/install_appcollection</code> para um exemplo real: por padrão ele exige o Rancher no mesmo kcluster (<code>appco_common.rancher_is_present()</code>, uma verificação somente de leitura, chamada primeiro) e chama <code>die_not_ready()</code> se o Rancher ainda não subiu, em vez de falhar de imediato.</p>
+<h2 id="testing">Testes</h2>
+<ul>
+<li>O <code>check_lab.py &lt;lab.json&gt; [&lt;addon&gt;…]</code> (em <code>scripts/</code>, implantado em <code>/usr/local/bin</code>) executa o <code>--check</code> de cada complemento de um laboratório, cada um no alvo em que foi instalado: os complementos de um kcluster no seu nó de gerenciamento (<code>mgm_node</code> ou, na falta dele, o primeiro nó) com <code>$clu_name</code> definido, e os complementos próprios de um nó nesse nó. Ele imprime uma linha por complemento com o seu próprio detalhe <code>[OK]</code>/<code>[FAIL]</code> (<code>--quiet</code>: apenas as linhas) e, depois, um resumo que conta o que coincidiu, o que não coincidiu, o que não implementa verificação e quais instaladores estão ausentes. Os complementos que não implementam verificação são nomeados nesse resumo, de modo que um laboratório que ninguém verificou nunca pode parecer um laboratório limpo. Ele sai com código diferente de zero quando algo não coincide ou um instalador sumiu, e nunca porque um complemento não tem verificação própria.</li>
+<li>O <code>check_addon.py &lt;install_&lt;name&gt;&gt;</code> (em <code>scripts/</code>, implantado em <code>/usr/local/bin</code>) verifica o contrato: o nome, o <code>--schema json</code> e sua versão de esquema, os campos e as capacidades (incluindo a matriz de versões), <code>--capabilities</code>, <code>--version</code>, <code>--help</code>, <code>--validate</code> e <code>--check</code> (seu código de saída, e que ele é implementado exatamente quando as capacidades dizem que é). Ele imprime PASS ou FAIL por verificação (<code>--quiet</code>: somente as falhas) e sai com 1 em qualquer falha. A suíte de testes o executa em todo complemento de <code>scripts/</code>. Em um checkout do repositório, coloque <code>scripts/</code> primeiro no <code>PATH</code> (<code>PATH=$PWD/scripts:$PATH</code>), já que um complemento em Python lê <code>lab_schema</code> de ao lado dele ou do <code>PATH</code>.</li>
+<li>A verificação 79 (<code>tests/checks/79_addon_install_test.py</code>) executa o caminho de instalação de todo complemento em Python contra um laboratório de um kcluster, com todos os comandos simulados: ela deve terminar com saída 0, enviar ao menos um comando e nunca executar <code>helm install</code>. Ela executa cada complemento duas vezes: uma com apenas os campos obrigatórios definidos, de modo que todos os outros campos assumem o próprio valor de reserva do código, e outra com todos os padrões do esquema preenchidos. As duas execuções devem enviar os mesmos comandos, de modo que um padrão publicado deve ser o valor que o código realmente usa. Quando um complemento precisa de mais para ser executado (um campo que o seu código exige, ou uma resposta a um comando que ele lê ou consulta repetidamente), acrescente-o a <code>EXTRA_CONFIG</code> ou <code>RESPONSES</code> ali.</li>
+<li>Acrescente uma verificação do que ele instala em <code>tests/checks/NN_&lt;name&gt;.sh</code> (com o SSH e as ferramentas que ele chama simulados, como as já existentes) e execute <code>bash tests/run_tests.sh</code>; cada verificação roda no seu próprio contêiner podman.</li>
+<li>Experimente em um laboratório: liste-o em um laboratório de teste e execute <code>setup_lab.py &lt;lab.json&gt;</code>; o <code>setup_lab.py --debug</code> mostra a saída dele ao vivo, incluindo os erros de conexão do próprio ssh. Para obter o mesmo ao executar o complemento manualmente, defina <code>LAB_DEBUG=1</code>: <code>LAB_DEBUG=1 install_&lt;name&gt; &lt;lab.json&gt;</code>.</li>
+</ul>
+<h2 id="what-to-update-with-a-new-add-on">O que atualizar ao criar um novo complemento</h2>
+<ul>
+<li>Uma linha na tabela <a href="available-addons.html#available-addons">Complementos disponíveis</a>, na página em inglês e em todas as traduções.</li>
+<li>Seus campos no bloco de cabeçalho ou no esquema, com as descrições: a interface web, o <code>--help</code> e a documentação são gerados a partir deles, e a interface web não precisa de nenhuma mudança própria.</li>
+<li>Sua versão de esquema, 1.0, registrada com <code>scripts/schema_versions.py record addon:&lt;name&gt; "First recorded version."</code>.</li>
+<li>Uma matriz de versões quando ele instala um produto versionado.</li>
+<li>Seus modelos em <code>templates/addons/&lt;name&gt;/</code> e uma verificação em <code>tests/checks/</code>.</li>
+</ul>
+
+</main>
+</div>
+<footer class="site"><span>lab in·a box</span><span>Generated from docs/src/ by docs/build_docs.py</span></footer>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = effective() === 'dark';
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lab-theme', next); } catch (e) {}
+    label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
+  });
+  var links = [].slice.call(document.querySelectorAll('.sidenav a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id], main.doc h3[id]')).filter(function (h) { return byId[h.id]; });
+  function activate() {
+    var current = heads[0];
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) current = h; });
+    links.forEach(function (a) { a.classList.toggle('is-active', current && byId[current.id] === a); });
+  }
+  addEventListener('scroll', activate, { passive: true });
+  activate();
+})();
+</script>
+
+
+
+</body>
+</html>

@@ -21,12 +21,14 @@
 <meta property="og:description" content="setup_lab.py 按固定顺序运行各个阶段；对于只有虚拟机的实验室（没有 kclusters 部分），两个 Kubernetes 专用阶段会被完全跳过：">
 <meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/zh-CN/how-it-works.html">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
-<meta property="og:image:alt" content="lab-in-a-box logo">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="工作原理 · lab-in-a-box">
 <meta name="twitter:description" content="setup_lab.py 按固定顺序运行各个阶段；对于只有虚拟机的实验室（没有 kclusters 部分），两个 Kubernetes 专用阶段会被完全跳过：">
-<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
 <meta name="theme-color" content="#12a99d">
 <link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -91,7 +93,7 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--ink); background: var(--panel); }
 .topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.theme-toggle {
+.theme-toggle { flex: none; white-space: nowrap;
   font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
 }
@@ -123,29 +125,33 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
 /* ---- tabs: one per topic, each a page of its own ---- */
-.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
-.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.layout--plain { grid-template-columns: minmax(0, 1fr); }
-.layout--topic { padding-top: 40px; }
 
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
 .sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
 .sidenav a:hover { color: var(--ink); background: var(--panel); }
 .sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
 
-main.doc { min-width: 0; max-width: 780px; }
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
 main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
-main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
 main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
 main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
-main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
 main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
 main.doc h4 { font-size: 1rem; font-weight: 700; }
 main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
@@ -154,14 +160,16 @@ main.doc li + li { margin-top: .3em; }
 main.doc li::marker { color: var(--accent); }
 main.doc strong { font-weight: 700; }
 main.doc table {
-  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
   font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
 }
-main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
 main.doc tbody tr:last-child td { border-bottom: 0; }
 main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
 main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
 main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
 main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
 main.doc img { max-width: 100%; height: auto; }
 main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
@@ -169,11 +177,11 @@ main.doc details[open] { padding-bottom: 10px; }
 main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
 main.doc summary:hover { color: var(--link); }
 main.doc blockquote, main.doc aside.callout {
-  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
   background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
 }
 main.doc blockquote::before, main.doc aside.callout::before {
-  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
 }
 main.doc aside.callout-warning::before { background: var(--coral); }
 main.doc aside.callout-important::before { background: var(--navy); }
@@ -191,7 +199,7 @@ html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: blo
 }
 pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
 .anchor-top { display: block; height: 0; }
-main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
 main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
 main.doc p[align="right"] a:hover { color: var(--link); }
 
@@ -201,12 +209,20 @@ footer.site {
   font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
 }
 
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sidenav { display: none; }
-  main.doc { margin: 0 auto; }
+  main.doc { justify-self: center; width: 100%; }
 }
 @media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
   .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   #hero { max-width: 340px; margin: 0 auto; }
   .opening-text { text-align: center; }
@@ -229,14 +245,14 @@ footer.site {
 <a id="top" class="anchor-top"></a>
 <div class="topbar-wrap"><header class="topbar">
 <a href="../zh-CN/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
-<div class="topbar-right"><nav aria-label="Language"><a href="../how-it-works.html" lang="en" hreflang="en">English</a><a href="../ar/how-it-works.html" lang="ar" hreflang="ar">العربية</a><a href="../de/how-it-works.html" lang="de" hreflang="de">Deutsch</a><a href="../es/how-it-works.html" lang="es" hreflang="es">Español</a><a href="../fr/how-it-works.html" lang="fr" hreflang="fr">Français</a><a href="../ja/how-it-works.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/how-it-works.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/how-it-works.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a></nav>
-<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+<div class="topbar-right"><nav aria-label="语言"><a href="../how-it-works.html" lang="en" hreflang="en">English</a><a href="../ar/how-it-works.html" lang="ar" hreflang="ar">العربية</a><a href="../de/how-it-works.html" lang="de" hreflang="de">Deutsch</a><a href="../es/how-it-works.html" lang="es" hreflang="es">Español</a><a href="../fr/how-it-works.html" lang="fr" hreflang="fr">Français</a><a href="../ja/how-it-works.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/how-it-works.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/how-it-works.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="深色" data-light="浅色" data-to-dark="切换到深色主题" data-to-light="切换到浅色主题">深色</button></div>
 </header>
-<nav class="tabs" aria-label="Documentation"><a href="../zh-CN/index.html">概览</a><a href="../zh-CN/architecture.html">架构</a><a href="../zh-CN/how-it-works.html" aria-current="page">工作原理</a><a href="../zh-CN/quick-start.html">快速入门</a><a href="../zh-CN/lab-definition-format.html">实验室定义格式</a><a href="../zh-CN/examples.html">示例</a><a href="../zh-CN/step-by-step-walkthroughs.html">分步指南</a><a href="../zh-CN/available-commands.html">可用命令</a><a href="../zh-CN/available-addons.html">可用附加组件</a><a href="../zh-CN/configuration-reference.html">配置参考</a><a href="../zh-CN/contributing.html">贡献 / 开发环境</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+<nav class="tabs" aria-label="文档"><a href="../zh-CN/index.html">概览</a><a href="../zh-CN/architecture.html">架构</a><a href="../zh-CN/how-it-works.html" aria-current="page">工作原理</a><a href="../zh-CN/quick-start.html">快速入门</a><a href="../zh-CN/lab-definition-format.html">实验室定义</a><a href="../zh-CN/examples.html">示例</a><a href="../zh-CN/step-by-step-walkthroughs.html">分步教程</a><a href="../zh-CN/available-commands.html">命令</a><a href="../zh-CN/available-addons.html">附加组件</a><a href="../zh-CN/configuration-reference.html">配置</a><a href="../zh-CN/contributing.html">贡献</a><a href="../zh-CN/webui.html">Web 界面指南</a><a href="../zh-CN/addons.html">附加组件指南</a><a href="../lab-builder/">🚀 试用</a></nav>
 </div>
 
 <div class="layout layout--topic">
-<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#deploy-pipeline">部署流程</a></li><li><a href="#vm-provisioning">虚拟机预配</a></li><li><a href="#compute-backends">计算后端</a></li><li><a href="#what-a-lab-costs">实验环境在云上的费用</a></li><li><a href="#the-automation-node-in-a-cloud">云端的自动化节点</a></li><li><a href="#naming-an-image-instead-of-an-id">用名称而非 ID 指定镜像</a></li><li><a href="#kubernetes-setup">Kubernetes 设置</a></li><li><a href="#multi-host-labs">多主机实验室</a></li><li><a href="#cross-cloud-wireguard-overlay">跨云 WireGuard 覆盖网络</a></li><li><a href="#library-loading-order">库加载顺序</a></li></ol></aside>
+<aside class="sidenav" aria-label="本页内容"><h2>本页内容</h2><ol><li><a href="#deploy-pipeline">部署流程</a></li><li><a href="#vm-provisioning">虚拟机预配</a></li><li><a href="#compute-backends">计算后端</a></li><li><a href="#what-a-lab-costs">实验环境在云上的费用</a></li><li><a href="#the-automation-node-in-a-cloud">云端的自动化节点</a></li><li><a href="#naming-an-image-instead-of-an-id">用名称而非 ID 指定镜像</a></li><li><a href="#kubernetes-setup">Kubernetes 设置</a></li><li><a href="#multi-host-labs">多主机实验室</a></li><li><a href="#cross-cloud-wireguard-overlay">跨云 WireGuard 覆盖网络</a></li><li><a href="#library-loading-order">库加载顺序</a></li></ol></aside>
 <main class="doc">
 <h1 id="how-it-works">工作原理</h1>
 <h3 id="deploy-pipeline">部署流程</h3>
@@ -287,7 +303,7 @@ footer.site {
 <table>
 <thead>
 <tr>
-<th>Backend</th>
+<th>后端</th>
 <th>虚拟机运行位置</th>
 </tr>
 </thead>
@@ -489,25 +505,26 @@ footer.site {
 <p>在 KVM 虚拟化主机上，产品名称代表该产品的镜像文件。发布方免费提供的镜像（openSUSE Leap、Ubuntu、Debian、AlmaLinux、Rocky Linux、CentOS 7、Amazon Linux 2023、Alibaba Cloud Linux 3）会在实验室首次需要时下载到虚拟化主机的 <code>ISO_LOC</code>，用发布方的校验和进行验证；如果镜像大于该处的可用空间，则拒绝下载。实验室在 KVM 虚拟化主机上创建任何内容之前，会把尚待下载的镜像和要在该处创建的所有虚拟机的磁盘相加，与可用空间比较；本实验室自己的虚拟机在重建时所占的空间计为可用。放不下的实验室会在此停止并给出这些数字。需要账户才能获取的镜像（SLES、SL Micro、RHEL）使用 <code>ISO_LOC</code> 中与产品命名模式匹配的最新文件；如果没有匹配的文件，运行会停止并指出需要放置的文件。Amazon Linux 2023 和 Alibaba Cloud Linux 3 的镜像文件名随每个版本变化，因此自动化节点会在创建实验室时读取发布方的下载页面，并下载其中列出的最新镜像；如果无法访问该页面，则使用 <code>ISO_LOC</code> 中已有的、与模式匹配的最新文件。发布方以相同文件名替换镜像后，下一个需要它的实验室会下载新镜像，取代 <code>ISO_LOC</code> 中的副本。</p>
 <p>产品名称对应哪个文件、下载地址或云镜像属于配置，而不是实验室定义的一部分。随附的目录是 <code>/usr/share/lab_creation/images.json</code>；您自己的文件 <code>/etc/lab_creation/images.yaml</code> 可以添加产品，并替换产品在其指定目标上的定义。<code>/usr/share/lab_creation/images.yaml.example</code> 说明了每个键。</p>
 <p>目录还规定了每个产品在每个目标上的部署方式：SL Micro 的 KVM 镜像用 Ignition 配置，CentOS 7 以 BIOS 启动，Debian 或 Ubuntu 客户机使用 systemd-networkd，所有云镜像都用 cloud-init 配置。未设置 <code>config_method</code>、<code>VM_BOOT</code>、<code>VM_MACHINE</code> 或 <code>network_renderer</code> 的实验室会采用该产品在部署目标上的值；设置了某个值的实验室保留该值，如果产品在该目标上不支持它，则会被拒绝。</p>
-<p><code>lab_image_catalogue.py</code> 用于操作目录。<code>list</code> 列出每个产品及其已定义的目标。<code>discover --cloud-account 名称</code> 向该账户的云厂商查询其提供的镜像，并为目录中在该厂商处没有镜像的每个产品列出名称相近的镜像；加上 <code>--write</code> 会把第一个匹配项保存到您的文件旁边的一个文件中，而您自己的文件始终优先。<code>probe 主机 镜像</code> 检查 KVM 主机上的镜像文件，并给出它所需的部署设置。部署到某个产品没有镜像的云上的实验室会停止，并给出同样的相近镜像列表，因此只需在您的文件中添加一行即可修复。</p>
+<p><code>lab_image_catalogue.py</code> 作用于目录。<code>list</code> 会列出每个产品及其已知的目标。<code>discover --cloud-account NAME</code> 会向该账户的提供商查询其提供的镜像，并针对目录在该处没有镜像的每个产品，列出与之相似的镜像；使用 <code>--write</code> 时，第一个匹配项会保存到您的文件旁边的一个文件中，而您自己的文件始终优先。<code>probe HOST IMAGE</code> 会检查 KVM 主机上的镜像文件内部，并列出它所需的部署设置。在某个产品没有镜像的云上部署实验室时，会停止并给出同样的相似镜像列表，因此只需在您的文件中修改一行即可。</p>
 <h3 id="kubernetes-setup">Kubernetes 设置</h3>
-<p>虚拟机启动后，<code>setup_lab.py</code> 根据 JSON 的 <code>kclusters</code> 部分在每个节点上安装 Kubernetes，支持 RKE2 和 K3s。集群就绪后，其附加组件依次运行；虚拟机级附加组件（关联到单个节点而非集群）在该节点预配完成后运行。每个 RKE2 节点和每个 K3s 服务器节点都会获得设置 <code>KUBECONFIG</code> 的 <code>/etc/profile.d/rke2.sh</code> 或 <code>/etc/profile.d/k3s.sh</code>，因此在节点上的任何 root shell（包括 SSH 命令）中都可以使用 <code>kubectl</code> 和 <code>helm</code>。公开 Web 主机名的附加组件（例如 <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>）会在实验室 DNS 中注册该主机名，指向 kcluster 的节点；销毁节点时会删除指向它的记录。 <code>clu_type: vanilla</code> 则用 kubeadm 构建上游 Kubernetes：次版本号取自 <code>clu_rel</code>，网络插件取自 <code>clu_cni</code>（默认 flannel，可选 calico，或 none 以自带插件）。 <code>clu_ingress</code> 和 <code>clu_storage</code> 指定集群的入口控制器（<code>nginx</code>、<code>traefik</code>）和默认存储类（<code>longhorn</code>、<code>local-path</code>）。未设置时保留发行版自带的组件：RKE2 为 nginx，K3s 为 Traefik 和 local-path，Harvester 两者兼有；对于都不自带的发行版，一旦集群中的附加组件需要，就会安装一个。指定其他值会替换自带组件，<code>none</code> 则不安装任何组件。</p>
+<p>VM 启动后，<code>setup_lab.py</code> 会根据 JSON 的 <code>kclusters</code> 部分在每个节点上安装 Kubernetes。RKE2 和 K3s 均受支持，<code>clu_type: harvester</code> 会基于预构建镜像在云后端上构建 Harvester / SUSE Virtualization 集群（请参阅<a href="examples.html#harvester--suse-virtualization">Harvester / SUSE Virtualization</a>）。集群就绪后，其附加组件会依次运行；VM 级附加组件（附加到单个节点而非集群）在该节点完成配置后运行。每个 RKE2 节点和每个 K3s 服务器节点都会获得 <code>/etc/profile.d/rke2.sh</code> 或 <code>/etc/profile.d/k3s.sh</code>，用于设置 <code>KUBECONFIG</code>，因此 <code>kubectl</code> 和 <code>helm</code> 在节点上的任何 root shell 中都可用，包括 SSH 命令。暴露 Web 主机名的附加组件（例如 <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>）会将其注册到实验室 DNS 中，指向该 kcluster 的节点；销毁节点时会删除指向它的记录。<code>clu_type: vanilla</code> 则使用 kubeadm 构建上游 Kubernetes，其 Kubernetes 次版本取自 <code>clu_rel</code>，网络插件取自 <code>clu_cni</code>（默认为 flannel，也可选 calico，或选 none 以自带插件）。<code>clu_ingress</code> 和 <code>clu_storage</code> 用于指定集群的 ingress 控制器（<code>nginx</code>、<code>traefik</code>）和默认存储类（<code>longhorn</code>、<code>local-path</code>）。未设置时保留发行版自带的组件：RKE2 上为 nginx，K3s 上为 Traefik 和 local-path，Harvester 上两者都有。在不自带任何组件的发行版上，一旦集群上的某个附加组件需要，就会安装一个。指定其他组件会替换内置组件，而 <code>none</code> 则不安装任何内容。</p>
 <h3 id="multi-host-labs">多主机实验室</h3>
 <p>实验室并不局限于一台虚拟化主机。在自动化虚拟机的 <code>/etc/lab_creation.cfg</code> 中设置 <code>KVM_HOSTS</code>（以空格分隔），即可使用多台虚拟化主机：</p>
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
-<p>然后，对实验室 JSON 中的每个节点，可以：
-- <strong>显式固定</strong>：在该节点配置中写入 <code>"location": "hv2.mydemo.lab"</code>，或
-- <strong>自动选择</strong>：省略 <code>location</code>，节点会被放到当前有足够空闲 CPU/内存/磁盘的已配置主机上（通过 SSH 实时检测）。</p>
+<p>然后，对实验室 JSON 中的每个节点，可以：</p>
+<ul>
+<li><strong>显式固定</strong>：在该节点配置中写入 <code>"location": "hv2.mydemo.lab"</code>，或</li>
+<li><strong>自动选择</strong>：省略 <code>location</code>，节点会被放到当前有足够空闲 CPU/内存/磁盘的已配置主机上（通过 SSH 实时检测）。</li>
+</ul>
 <p>未指定 <code>location</code> 的节点以及只配置了一台主机的环境，其行为与此功能出现之前完全相同：单虚拟化主机的实验室没有任何变化。</p>
-<p>节点的 <code>location</code>（或用于整个实验室的 <code>common</code> 中的 <code>location</code>）也可以是您自定义的标签，例如 <code>central-europe</code>。<code>/etc/lab_creation/locations.yaml</code> 说明每个标签在各个目标上代表什么：一台或多台 KVM 主机（使用空闲资源最多的一台），以及各云厂商对该地点的命名。这样同一个实验室在任何目标上都会部署到同一地点。在 Hetzner、Scaleway、UpCloud 和 Exoscale 上，标签对应的地点会取代云账户的地点；在 AWS、Google Cloud、阿里云和 OVHcloud 上，它必须是账户自身的地点，因为账户的网络属于该地点。如果标签没有对应其厂商的条目，云节点会在验证实验室时被拒绝。<code>/usr/share/lab_creation/locations.yaml.example</code> 是该文件的说明。</p>
-<p>云厂商提供的地点会随时间变化，因此直接向厂商查询。创建带有 location 的节点时，会向厂商查询其当前提供的地点（每个云账户每天最多一次）；如果某个标签的条目指向厂商已不再提供的地点，运行会停止并列出厂商提供的地点。<code>lab_locations.py</code> 可按需执行同样的检查：<code>list</code> 列出每个标签在各目标上的含义，<code>places --cloud-account 名称</code> 列出该账户的厂商当前提供的地点，并报告指向其他地点的标签。Scaleway 无法列出其地点，因此不检查它的条目。</p>
+<p>节点的 <code>location</code>，或整个实验室的 <code>common</code>，也可以是您自己的标签，例如 <code>central-europe</code>。<code>/etc/lab_creation/locations.yaml</code> 说明每个标签在各个目标上分别是什么：一台或多台 KVM 主机（使用空闲资源最多的那台）以及各云提供商自己对该位置的称呼。这样，同一个实验室就能部署到任何目标上的同一位置。在 Hetzner、Scaleway、UpCloud 和 Exoscale 上，使用标签所指的位置，而不是云账户的位置；在 AWS、Google Cloud、Alibaba Cloud 和 OVHcloud 上，必须是账户自己的位置，因为账户的网络属于该位置。标签中没有对应其提供商条目的云节点，在验证实验室时会被拒绝。<code>/usr/share/lab_creation/locations.yaml.example</code> 记录了该文件。</p>
+<p>提供商的位置会随时间变化，因此要从提供商本身读取。创建带有位置的节点时，会向提供商查询其当前提供的位置，每个云账户每天最多一次；如果某个标签的条目指向提供商已不再提供的位置，运行会停止，并列出提供商现有的位置。<code>lab_locations.py</code> 可按需执行同样的操作：<code>list</code> 会列出每个标签在各目标上的含义，<code>places --cloud-account NAME</code> 会列出该账户的提供商当前提供的内容，并报告每个指向其他位置的标签。Scaleway 无法列出其位置，因此不会检查它的条目。</p>
 <h3 id="cross-cloud-wireguard-overlay">跨云 WireGuard 覆盖网络</h3>
 <p>云上的实验室节点通常根本无法通过网络访问另一个云账户的私有网络或家里的 libvirt 实验室：它们各自是独立隔离的 VPC 或网络。在实验室 JSON 中设置 <code>common.overlay: true</code>，会通过星型 WireGuard 覆盖网络（<code>libs/overlay.py</code>），按真实子网把此实验室的各个站点彼此路由起来：</p>
 <figure class="diagram"><img class="diagram--light" src="../media/diagrams/overlay.svg" alt="Cross-cloud WireGuard overlay: site gateways connect to a hub; nodes route through their own gateway" loading="lazy"><img class="diagram--dark" src="../media/diagrams/overlay-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
-<p>只有每个站点的网关会加入覆盖网络，单个实验室节点从不加入。“站点”指家里的 libvirt 实验室或一个云账户；其网关要么是家庭站点自己的自动化虚拟机（<code>/etc/lab_creation.cfg</code> 中的 <code>mysource</code>），要么是在云账户中自动创建或复用的一台小型专用虚拟机（<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>，与云 DNS 虚拟机命名规则相同）。所有其他节点只会获得一条经由本站点网关、通往其他各站点真实子网的持久本地路由：整个机制就是这样，节点本身不加入 WireGuard。已存在但处于关机状态的网关虚拟机会被重新启动，而不是被拒绝；并行创建节点（<code>--parallel</code>）时也只会创建一台。</p>
-<p><code>OVERLAY_HUB_ACCOUNT</code>（必填，位于 <code>/etc/lab_creation.cfg</code>）指定网关虚拟机作为中心的云账户，即拥有固定公网 IP、所有其他站点都连接到它的那个站点。<code>OVERLAY_CIDR</code>（默认 <code>10.99.0.0/16</code>）只用于网关在隧道上的地址，不用于路由实际流量；<code>OVERLAY_WG_PORT</code>（默认 <code>51820</code>）是中心的监听端口。加入、退出和路由下发都在 <code>setup_vm.py</code> 中自动完成，无需手动运行其他命令。</p>
-<p><strong>已知限制：</strong>不会修改 DNS（只有当节点名称解析到已路由的子网后，才能通过真实主机名访问它）；之后有新的远程站点加入时，站点中已预配的节点不会被追溯更新路由，只会在各节点自己预配时刷新；AWS 需要禁用站点网关的“源/目标检查”才能转发流量（会自动处理），其他 7 个云后端尚无对应处理。</p>
+<p>只有各站点自己的网关才会加入覆盖网络，单个实验室节点从不加入。“站点”是本地 libvirt 实验室或一个云账户；其网关要么是本地站点自己的自动化虚拟机（<code>/etc/lab_creation.cfg</code> 中的 <code>mysource</code>），要么对云账户而言，是在该处自动创建或复用的一台小型专用虚拟机（<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>，命名约定与云 DNS 虚拟机相同）。其他所有节点只会获得一条通往其他每个站点真实子网的持久本地路由，经由本站点的网关；这就是全部机制，没有每个节点各自的 WireGuard 成员身份。已存在但处于关机状态的网关虚拟机会被重新启动而不是被拒绝，并行创建节点（<code>--parallel</code>）时也只会启动一次。</p>
+<p><code>OVERLAY_HUB_ACCOUNT</code>（在 <code>/etc/lab_creation.cfg</code> 中必填）指定其网关虚拟机作为中心的云账户，即其他所有站点连接的、唯一拥有稳定公网 IP 的站点。<code>OVERLAY_CIDR</code>（默认 <code>10.99.0.0/16</code>）仅用于网关自身在隧道上的接入点地址，而不用于真实流量的路由；<code>OVERLAY_WG_PORT</code>（默认 <code>51820</code>）是中心的监听端口。加入、离开和路由推送都会作为 <code>setup_vm.py</code> 的一部分自动完成，无需手动运行其他任何内容。</p>
 <p><strong>已知差距：</strong>站点网关要为同站点的其他节点转发流量，而按实例自身地址过滤的云厂商会丢弃这类流量。只有 AWS（源/目的检查）和 Google Cloud（IP 转发）有这种过滤器并提供关闭方式，两者都会自动处理；在 Google Cloud 上，创建网关时和对已存在的网关都会处理。Hetzner Cloud、Alibaba Cloud、Scaleway、UpCloud、Exoscale 和 OVHcloud Public Cloud 都没有公开这类按实例的过滤器，因此无需关闭。节点的私有地址及其站点子网现在在所有云后端上都能取得：云厂商提供时从云厂商读取，否则从客户机自身读取。相反，站点中先前已部署的节点在另一个站点后来加入时<em>确实</em>会重新配置路由：中心节点会记录它所路由到的每个节点，并在有站点加入或被撤除时逐一刷新。<code>overlay_ctl.py --hub &lt;host&gt;</code> 可以手动完成同样的事，提供 <code>list</code>、<code>refresh</code>、<code>retire &lt;site&gt;</code> 和 <code>forget &lt;node&gt;</code>。撤除一个站点会把它的网关从中心节点的对等列表中移除，停止路由它的子网，清理站点、地址和节点三份记录，并从其他所有站点的节点上删除该路由；不会触碰任何虚拟机，销毁站点的机器是 <code>destroy_lab.py</code> 的工作。销毁节点时会从节点记录中删除其所在行，因此中枢不再向已不存在的主机刷新路由。</p>
 <p><strong>跨站点 DNS：</strong>实验室中的每个 DNS 服务器，无论是本自动化节点自己的 BIND，还是各云账号的 DNS 虚拟机，都是同一个区域的主服务器，记录是通过写入其区域文件而到达的。因此，只要把某个节点的记录同时写入其他站点的服务器，它在那些站点就能被解析：每个站点都会把自己的 DNS 服务器登记到中心节点，预配时也会把该节点的记录写入其他所有站点的服务器。仍会留下两类偏差，因为逐条记录的写入只能到达当时在运行的服务器：某站点在其服务器停机期间漏掉的记录，以及此后被销毁的节点的记录（销毁只会到达它自己那次运行所知道的服务器）。<code>overlay_ctl.py --hub &lt;host&gt; dns-sync &lt;domain&gt; [&lt;reverse&gt;]</code> 通过把每个站点的 DNS 服务器与本节点作比较、而不是覆盖它，来同时修正这两类偏差：只有当本节点驱动所有站点时，它的副本才持有所有站点的记录；若每个站点各有自己的自动化节点，用本节点的副本替换它们的副本，恰恰会删除本节点从未持有过的记录。<code>dns_sync.py &lt;lab.json&gt;</code> 是针对实验室定义所指明的主服务器的同一套比对。两者都会报告每个主服务器缺少哪些记录、以及哪些记录只有它持有，把缺少的记录写入每一个，并且从不删除任何记录，因为只有某一个主服务器持有的记录，既可能是尚未写入其他主服务器，也可能是已从其他主服务器删除。<code>--check</code> 只报告而不写入，<code>--prune</code> 则针对你已在报告中读到的记录作出相反的决定。此外，在写入任何记录之前，每个主服务器都会先成为该区域的主服务器：追加到服务器未声明的区域、或追加到没有 SOA 的文件中的记录，从来都不会被应答，而且无人察觉。 每个主服务器还会通过 <code>named-checkzone</code> 被询问其区域副本能否真正加载：记录比较会忽略区域头部，因此 SOA 损坏或缺失的服务器与其他主服务器看起来完全一致，却什么都不应答。对于不响应 SSH 的服务器，会先重试再跳过，因为云实验室的 DNS 虚拟机在写入第一条记录时往往仍在启动。 每个主服务器的区域都放在其自身 named 被允许读取的目录中：在 Debian 和 Ubuntu 上是 /etc/bind，因为其 AppArmor 配置拒绝其他任何位置；其他发行版则为 /var/lib/named。云实验室的 DNS 虚拟机在首次启动时获得 BIND 及其应答策略，随后像其他任何主服务器一样获得区域，因此创建区域的地方只有一处。 每个区域还带有一个真正起作用的 SOA 序列号，每次写入都会在该次写入实际到达的主服务器上递增。写入未能到达的主服务器会保留较低的序列号，这正好区分了仅凭记录比对无法区分的两种情况：序列号落后的主服务器独有的记录，是它不可达期间从其他主服务器上被删除的，因此清除（prune）它才是修复；而与其他主服务器序列号持平的主服务器独有的记录，只是还没有写到其他主服务器上，清除它会把它毁掉。报告会说明每条属于哪一种。</p>
 <h3 id="library-loading-order">库加载顺序</h3>
@@ -536,8 +553,8 @@ footer.site {
   }
   function label() {
     var dark = effective() === 'dark';
-    btn.textContent = dark ? 'Light' : 'Dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
   }
   label();
   btn.addEventListener('click', function () {
@@ -545,6 +562,10 @@ footer.site {
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('lab-theme', next); } catch (e) {}
     label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
   });
   var links = [].slice.call(document.querySelectorAll('.sidenav a'));
   if (!links.length || !('IntersectionObserver' in window)) return;

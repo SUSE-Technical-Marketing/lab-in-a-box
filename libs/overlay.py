@@ -33,6 +33,7 @@ Known limits:
     goes through its region.
 """
 
+import hashlib
 import ipaddress
 import shlex
 from pathlib import Path
@@ -57,6 +58,11 @@ _ALLOC_PATH = _WG_KEY_DIR + "/overlay_allocations"
 _SITE_REGISTRY_PATH = _WG_KEY_DIR + "/overlay_sites"
 _NODE_REGISTRY_PATH = _WG_KEY_DIR + "/overlay_nodes"
 _DNS_REGISTRY_PATH = _WG_KEY_DIR + "/overlay_dns"
+
+# Held on the hub while one of its files is changed, so runs on different automation nodes take turns too.
+_LOCK_PATH = _WG_KEY_DIR + "/.lab-overlay.lock"
+_CHANGED_MEANWHILE = 75
+_UPDATE_ATTEMPTS = 50
 
 _ROUTES_SCRIPT_PATH = "/etc/lab-overlay-routes.sh"
 _ROUTES_UNIT_PATH = "/etc/systemd/system/lab-overlay-routes.service"
@@ -183,6 +189,42 @@ def ensure_wg_installed(host):
     install_packages(host, _WG_PACKAGES.get(manager, ["wireguard-tools"]), manager=manager)
 
 
+def _locked(script):
+    """The command that runs the shell `script` while holding this module's lock on the host it is sent to."""
+    return "mkdir -p {} && flock {} sh -c {}".format(
+        shlex.quote(_WG_KEY_DIR), shlex.quote(_LOCK_PATH), shlex.quote(script))
+
+
+def _update_registry(hub_host, path, change):
+    """
+    Change the registry file `path` on the hub so that no concurrent change is lost. `change` takes the file's lines
+    and returns the lines it should hold; it may be called more than once and must not keep state between calls.
+
+    The hub writes the new content under its lock, and only while the file still is what `change` was given; a run
+    that changed it in between makes this one read it again. Nothing is written when the lines stay the same.
+    Returns the lines the file holds afterwards. Raises RuntimeError when the hub cannot be written to.
+    """
+    quoted = shlex.quote(path)
+    for _ in range(_UPDATE_ATTEMPTS):
+        found = ssh_run(hub_host, "mkdir -p {} && touch {f} && cat {f}".format(
+            shlex.quote(_WG_KEY_DIR), f=quoted), capture=True).stdout
+        lines = found.splitlines()
+        wanted = change(list(lines))
+        if wanted == lines:
+            return lines
+        result = ssh_run(hub_host, _locked(
+            "[ \"$(sha256sum < {f} | cut -d' ' -f1)\" = {seen} ] || exit {changed}; cat > {f}.new && mv {f}.new {f}".format(
+                f=quoted, seen=hashlib.sha256(found.encode("utf-8")).hexdigest(), changed=_CHANGED_MEANWHILE)),
+            check=False, input_text="".join(line + "\n" for line in wanted))
+        if result.returncode == 0:
+            return wanted
+        if result.returncode != _CHANGED_MEANWHILE:
+            raise RuntimeError("cannot write {} on the overlay hub {} (exit {})".format(
+                path, hub_host, result.returncode))
+    raise RuntimeError("{} on the overlay hub {} kept changing: gave up after {} attempts".format(
+        path, hub_host, _UPDATE_ATTEMPTS))
+
+
 def generate_wg_keypair(host):
     """
     Idempotently generates a WireGuard keypair ON `host` itself (never
@@ -194,11 +236,9 @@ def generate_wg_keypair(host):
     if exists:
         log("- WireGuard keypair already exists on {} — reusing it".format(host))
     else:
-        ssh_run(host, "mkdir -p {d} && umask 077 && wg genkey | tee {priv} | wg pubkey > {pub} && "
-                       "chmod 600 {priv}".format(
-                           d=shlex.quote(_WG_KEY_DIR),
-                           priv=shlex.quote(_WG_PRIVKEY_PATH),
-                           pub=shlex.quote(_WG_PUBKEY_PATH)))
+        ssh_run(host, _locked("test -f {priv} || {{ umask 077; wg genkey | tee {priv} | wg pubkey > {pub} && "
+                              "chmod 600 {priv}; }}".format(
+                                  priv=shlex.quote(_WG_PRIVKEY_PATH), pub=shlex.quote(_WG_PUBKEY_PATH))))
         log("- Generated a new WireGuard keypair on {}".format(host))
     privkey = ssh_output(host, "cat {}".format(shlex.quote(_WG_PRIVKEY_PATH)))
     pubkey = ssh_output(host, "cat {}".format(shlex.quote(_WG_PUBKEY_PATH)))
@@ -240,49 +280,54 @@ def _allocate_overlay_ip(hub_host, name, overlay_cidr):
     10.99.0.0/16) is always reserved and never handed out here. Sequential
     allocation starting at the next address after the hub, skipping
     anything already recorded. Dies if the CIDR is exhausted.
+
+    Concurrent callers never get the same address for two names, nor two addresses for one name: see
+    _update_registry().
     """
-    ssh_run(hub_host, "mkdir -p {d} && touch {f}".format(
-        d=shlex.quote(_WG_KEY_DIR), f=shlex.quote(_ALLOC_PATH)))
-    existing = ssh_output(hub_host, "cat {}".format(shlex.quote(_ALLOC_PATH)))
-
     net = ipaddress.ip_network(overlay_cidr)
-    hub_ip = net[1]
-    used = {hub_ip}
-    by_name = {}
-    for line in existing.splitlines():
-        parts = line.split()
-        if len(parts) == 2:
-            by_name[parts[0]] = parts[1]
-            used.add(ipaddress.ip_address(parts[1]))
 
-    if name in by_name:
-        return by_name[name]
+    def allocate(lines):
+        taken = dict(line.split() for line in lines if len(line.split()) == 2)
+        if name in taken:
+            return lines
+        used = {net[1]} | {ipaddress.ip_address(address) for address in taken.values()}
+        free = next((candidate for candidate in net.hosts() if candidate not in used), None)
+        if free is None:
+            die("overlay CIDR '{}' is exhausted — no free address left for '{}'".format(overlay_cidr, name))
+        return lines + ["{} {}".format(name, free)]
 
-    for candidate in net.hosts():
-        if candidate not in used:
-            ssh_run(hub_host, "printf '%s %s\\n' {name} {ip} >> {f}".format(
-                name=shlex.quote(name), ip=shlex.quote(str(candidate)), f=shlex.quote(_ALLOC_PATH)))
-            return str(candidate)
-
-    die("overlay CIDR '{}' is exhausted — no free address left for '{}'".format(overlay_cidr, name))
+    lines = _update_registry(hub_host, _ALLOC_PATH, allocate)
+    return next(line.split()[1] for line in lines if line.split()[:1] == [name] and len(line.split()) == 2)
 
 
 def _register_site(hub_host, site_name, site_cidr):
     """
     Idempotent upsert of `site_name`'s real subnet CIDR into the hub's own
-    site registry (_SITE_REGISTRY_PATH) — rewrites the whole (small, one
-    line per site) file with `site_name`'s line replaced or appended.
+    site registry (_SITE_REGISTRY_PATH), one line per site.
     Called every time a site's gateway (re-)asserts itself, so a site's
     subnet can change (rare, but not assumed impossible) without manual
     cleanup.
     """
-    ssh_run(hub_host, "mkdir -p {d} && touch {f}".format(
-        d=shlex.quote(_WG_KEY_DIR), f=shlex.quote(_SITE_REGISTRY_PATH)))
-    existing = ssh_output(hub_host, "cat {}".format(shlex.quote(_SITE_REGISTRY_PATH)))
-    kept = [line for line in existing.splitlines() if line.split()[:1] != [site_name]]
-    kept.append("{} {}".format(site_name, site_cidr))
-    content = "\n".join(kept) + "\n"
-    ssh_run(hub_host, "cat > {}".format(shlex.quote(_SITE_REGISTRY_PATH)), input_text=content)
+    _update_registry(hub_host, _SITE_REGISTRY_PATH, lambda lines: _upsert(
+        lines, "{} {}".format(site_name, site_cidr), lambda fields: fields[:1] == [site_name]))
+
+
+def _upsert(lines, line, replaces):
+    """
+    `lines` with `line` in the place of the first one whose fields `replaces` accepts, or at the end when there is
+    none. Every other line it accepts, and every blank one, is dropped.
+    """
+    kept, placed = [], False
+    for current in lines:
+        fields = current.split()
+        if not fields:
+            continue
+        if not replaces(fields):
+            kept.append(current)
+        elif not placed:
+            kept.append(line)
+            placed = True
+    return kept if placed else kept + [line]
 
 
 def list_other_sites(hub_host, exclude_site_name=None):
@@ -319,20 +364,16 @@ def add_peer_to_hub(hub_host, peer_name, peer_pubkey, allowed_cidrs):
     """
     allowed_csv = ",".join(allowed_cidrs)
     marker = "# peer: {}".format(peer_name)
-    already = ssh_run(hub_host, "grep -qxF {} {}".format(
-        shlex.quote(marker), shlex.quote(_WG_CONF_PATH)), check=False).returncode == 0
-    if not already:
-        block = "\n{marker}\n[Peer]\nPublicKey = {pk}\nAllowedIPs = {allowed}\n".format(
-            marker=marker, pk=peer_pubkey, allowed=allowed_csv)
-        ssh_run(hub_host, "cat >> {}".format(shlex.quote(_WG_CONF_PATH)), input_text=block)
+    block = "\n{marker}\n[Peer]\nPublicKey = {pk}\nAllowedIPs = {allowed}\n".format(
+        marker=marker, pk=peer_pubkey, allowed=allowed_csv)
+    ssh_run(hub_host, _locked("grep -qxF {marker} {conf} || cat >> {conf}".format(
+        marker=shlex.quote(marker), conf=shlex.quote(_WG_CONF_PATH))), input_text=block)
     ssh_run(hub_host, "wg set wg0 peer {} allowed-ips {} persistent-keepalive 25".format(
         shlex.quote(peer_pubkey), shlex.quote(allowed_csv)))
     for cidr in allowed_cidrs:
         ssh_run(hub_host, "ip route replace {} dev wg0".format(shlex.quote(cidr)))
     log("- Registered site gateway '{}' as a peer on the overlay hub, routing {}".format(
         peer_name, allowed_csv))
-
-
 
 
 def remove_peer_from_hub(hub_host, peer_name):
@@ -353,8 +394,9 @@ def remove_peer_from_hub(hub_host, peer_name):
         "sed -i \"${{ln}},${{end}}d\" {conf}; "
         "fi"
     ).format(marker=shlex.quote(marker), conf=shlex.quote(_WG_CONF_PATH))
-    ssh_run(hub_host, script, check=False)
+    ssh_run(hub_host, _locked(script), check=False)
     log("- Removed site gateway '{}' from the overlay hub (best-effort)".format(peer_name))
+
 
 def register_node(hub_host, site_name, node_host, gateway_lan_ip):
     """
@@ -365,14 +407,8 @@ def register_node(hub_host, site_name, node_host, gateway_lan_ip):
     without them a node provisioned before another site joined could never be told about that site's subnet, and a
     retired site's routes could never be taken off the nodes that hold them.
     """
-    ssh_run(hub_host, "mkdir -p {d} && touch {f}".format(
-        d=shlex.quote(_WG_KEY_DIR), f=shlex.quote(_NODE_REGISTRY_PATH)))
-    existing = ssh_output(hub_host, "cat {}".format(shlex.quote(_NODE_REGISTRY_PATH)))
-    kept = [line for line in existing.splitlines()
-            if line.split()[1:2] != [node_host] and line.strip()]
-    kept.append("{} {} {}".format(site_name, node_host, gateway_lan_ip))
-    ssh_run(hub_host, "cat > {}".format(shlex.quote(_NODE_REGISTRY_PATH)),
-            input_text="\n".join(kept) + "\n")
+    _update_registry(hub_host, _NODE_REGISTRY_PATH, lambda lines: _upsert(
+        lines, "{} {} {}".format(site_name, node_host, gateway_lan_ip), lambda fields: fields[1:2] == [node_host]))
 
 
 def list_nodes(hub_host, site_name=None):
@@ -392,11 +428,17 @@ def list_nodes(hub_host, site_name=None):
 
 
 def forget_node(hub_host, node_host):
-    """Drop `node_host` from the hub's node registry, for a node that is being destroyed."""
-    ssh_run(hub_host, "test -f {f} && sed -i {expr} {f} || true".format(
-        f=shlex.quote(_NODE_REGISTRY_PATH),
-        expr=shlex.quote("/[[:space:]]{}[[:space:]]/d".format(node_host.replace(".", "\\.")))), check=False)
+    """Drop `node_host` from the hub's node registry, for a node that is being destroyed. Best effort: a hub that
+    cannot be reached is reported and the line stays."""
+    _drop_lines(hub_host, _NODE_REGISTRY_PATH, lambda fields: fields[1:2] == [node_host])
 
+
+def _drop_lines(hub_host, path, drops):
+    """Remove from the registry `path` every line whose fields `drops` accepts; a failure is a warning."""
+    try:
+        _update_registry(hub_host, path, lambda lines: [line for line in lines if not drops(line.split())])
+    except RuntimeError as error:
+        warn("- {}".format(error))
 
 
 def register_dns_server(hub_host, site_name, dns_ip, mydomain="", private_ip=""):
@@ -426,29 +468,16 @@ def register_dns_server(hub_host, site_name, dns_ip, mydomain="", private_ip="")
     domain is a master of a zone this lab has no records in, so writing to it would put this lab's names on a
     server no node of it ever queries — see list_dns_servers().
     """
-    ssh_run(hub_host, "mkdir -p {d} && touch {f}".format(
-        d=shlex.quote(_WG_KEY_DIR), f=shlex.quote(_DNS_REGISTRY_PATH)))
-    existing = ssh_output(hub_host, "cat {}".format(shlex.quote(_DNS_REGISTRY_PATH)))
-    kept = []
-    for line in existing.splitlines():
-        parts = line.split()
-        if not parts:
-            continue
-        if parts[0] != site_name:
-            kept.append(line)
-            continue
-        # This site's own lines. The one for this domain is what is being rewritten, and one from before the
-        # domain was recorded cannot be told apart from it, so it goes too rather than lingering and being read
-        # as every other lab's server for ever (see list_dns_servers()).
-        domain = parts[2] if len(parts) > 2 else ""
-        if domain and domain != mydomain:
-            kept.append(line)
     # Positional, so the private address can only follow a domain: a site registered without one keeps three
     # fields and is read as having no private address.
-    fields = (site_name, dns_ip, mydomain, private_ip if mydomain else "")
-    kept.append(" ".join(part for part in fields if part))
-    ssh_run(hub_host, "cat > {}".format(shlex.quote(_DNS_REGISTRY_PATH)),
-            input_text="\n".join(kept) + "\n")
+    recorded = " ".join(part for part in (site_name, dns_ip, mydomain, private_ip if mydomain else "") if part)
+
+    def replaces(fields):
+        # A line of this site that names no domain cannot be told apart from the one being written, and left in
+        # place it would be read as every other lab's server (see list_dns_servers()).
+        return fields[0] == site_name and (len(fields) < 3 or fields[2] == mydomain)
+
+    _update_registry(hub_host, _DNS_REGISTRY_PATH, lambda lines: _upsert(lines, recorded, replaces))
 
 
 # The result of probing a site DNS server's private address, by address, so a run with many nodes probes each
@@ -568,20 +597,15 @@ def forget_dns_server(hub_host, site_name, mydomain):
     """
     if not mydomain:
         return False
-    raw = ssh_output(hub_host, "cat {} 2>/dev/null".format(shlex.quote(_DNS_REGISTRY_PATH)))
-    kept, removed = [], False
-    for line in raw.splitlines():
-        parts = line.split()
-        if not parts:
-            continue
-        if parts[0] == site_name and len(parts) > 2 and parts[2] == mydomain:
-            removed = True
-            continue
-        kept.append(line)
-    if not removed:
+    dropped = []
+
+    def drop(lines):
+        dropped[:] = [line for line in lines if line.split()[:1] == [site_name] and line.split()[2:3] == [mydomain]]
+        return [line for line in lines if line not in dropped]
+
+    _update_registry(hub_host, _DNS_REGISTRY_PATH, drop)
+    if not dropped:
         return False
-    ssh_run(hub_host, "cat > {}".format(shlex.quote(_DNS_REGISTRY_PATH)),
-            input_text=("\n".join(kept) + "\n") if kept else "")
     log("- Site '{}' no longer serves '{}' on the overlay hub: that lab's line was removed".format(
         site_name, mydomain))
     return True
@@ -654,10 +678,8 @@ def retire_site(hub_host, site_name):
     remove_peer_from_hub(hub_host, site_name)
     ssh_run(hub_host, "ip route del {} dev wg0 2>/dev/null || true".format(shlex.quote(site_cidr)), check=False)
 
-    for path, pattern in ((_SITE_REGISTRY_PATH, "^{} "), (_ALLOC_PATH, "^{} "),
-                          (_NODE_REGISTRY_PATH, "^{} "), (_DNS_REGISTRY_PATH, "^{} ")):
-        ssh_run(hub_host, "test -f {f} && sed -i {expr} {f} || true".format(
-            f=shlex.quote(path), expr=shlex.quote("/{}/d".format(pattern.format(site_name)))), check=False)
+    for path in (_SITE_REGISTRY_PATH, _ALLOC_PATH, _NODE_REGISTRY_PATH, _DNS_REGISTRY_PATH):
+        _drop_lines(hub_host, path, lambda fields: fields[:1] == [site_name])
 
     refreshed, unreachable = refresh_routes(hub_host)
     log("- Retired overlay site '{}' ({}): peer and hub route removed, registries cleaned, {} node(s) "
@@ -693,8 +715,8 @@ def ensure_overlay_hub_ready(hub_host, wg_port=DEFAULT_WG_PORT, overlay_cidr=DEF
     if not conf_exists:
         privkey, _ = generate_wg_keypair(hub_host)
         conf = _render_hub_config(privkey, wg_port, hub_overlay_ip, overlay_cidr)
-        ssh_run(hub_host, "mkdir -p {d} && cat > {f} && chmod 600 {f}".format(
-            d=shlex.quote(_WG_KEY_DIR), f=shlex.quote(_WG_CONF_PATH)), input_text=conf)
+        ssh_run(hub_host, _locked("test -f {f} || {{ umask 077; cat > {f}; }}".format(
+            f=shlex.quote(_WG_CONF_PATH))), input_text=conf)
         ssh_run(hub_host, "sysctl -w net.ipv4.ip_forward=1")
         ssh_run(hub_host, "grep -qxF 'net.ipv4.ip_forward=1' /etc/sysctl.conf || "
                            "echo 'net.ipv4.ip_forward=1' >> /etc/sysctl.conf")

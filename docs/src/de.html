@@ -112,7 +112,7 @@
 </tbody>
 </table>
 <h3 id="compute-backends">Compute-Backends</h3>
-<p>Wo die VM eines Knotens erstellt wird, entscheidet eine austauschbare <code>VMBackend</code>-Schnittstelle. Sie wird pro Knoten einmal aus dessen Feld <code>backend</code> ermittelt (oder aus <code>cloud_account`, das das Backend impliziert). Standard ist <code>libvirt</code>. Jedes Add-on und jedes Orchestrierungsskript spricht das ermittelte Backend auf die gleiche Weise an, egal welches es ist:</p>
+<p>Wo die VM eines Knotens erstellt wird, bestimmt eine austauschbare <code>VMBackend</code>-Schnittstelle, die einmal pro Knoten aus dessen Feld <code>backend</code> aufgelöst wird (oder aus <code>cloud_account</code>, das das Backend impliziert). Der Standard ist <code>libvirt</code>. Jedes Add-on und jedes Orchestrierungsskript spricht das aufgelöste Backend auf dieselbe Weise an, unabhängig davon, welches es ist:</p>
 <table>
 <thead>
 <tr>
@@ -328,14 +328,16 @@
 <p>Der Katalog legt auch fest, wie jedes Produkt auf jedem Ziel bereitgestellt wird: Das KVM-Image von SL Micro wird mit Ignition konfiguriert, CentOS 7 startet mit BIOS, ein Debian- oder Ubuntu-Gast nutzt systemd-networkd, und jedes Cloud-Image wird mit cloud-init konfiguriert. Ein Lab, das weder <code>config_method</code> noch <code>VM_BOOT</code>, <code>VM_MACHINE</code> oder <code>network_renderer</code> setzt, erhält den Wert des Produkts für das Ziel, auf dem es bereitgestellt wird; ein Lab, das einen Wert setzt, behält ihn und wird abgelehnt, wenn das Produkt ihn dort nicht unterstützt.</p>
 <p><code>lab_image_catalogue.py</code> arbeitet mit dem Katalog. <code>list</code> zeigt jedes Produkt mit den Zielen, auf denen es bekannt ist. <code>discover --cloud-account NAME</code> fragt den Anbieter dieses Kontos nach seinen Images und zeigt für jedes Produkt, für das der Katalog dort kein Image hat, die ähnlich benannten; mit <code>--write</code> wird der erste Treffer in einer Datei neben Ihrer gespeichert, die Ihre eigene Datei stets überschreibt. <code>probe HOST IMAGE</code> untersucht eine Image-Datei auf einem KVM-Host und zeigt die Bereitstellungseinstellungen, die sie braucht. Ein Lab, das in einer Cloud bereitgestellt wird, in der ein Produkt kein Image hat, stoppt mit derselben Liste ähnlicher Images, sodass die Korrektur eine Zeile in Ihrer Datei ist.</p>
 <h3 id="kubernetes-setup">Kubernetes-Einrichtung</h3>
-<p>Sobald die VMs laufen, installiert <code>setup_lab.py</code> Kubernetes auf jedem Knoten gemäß dem Abschnitt <code>kclusters</code> der JSON. RKE2 und K3s werden beide unterstützt. Sobald ein Cluster bereit ist, laufen seine Add-ons nacheinander. VM-Add-ons (einem einzelnen Knoten statt einem Cluster zugeordnet) laufen danach, sobald dieser Knoten bereitgestellt ist. Jeder RKE2-Knoten und jeder K3s-Server-Knoten erhält <code>/etc/profile.d/rke2.sh</code> bzw. <code>/etc/profile.d/k3s.sh</code>, das <code>KUBECONFIG</code> setzt, sodass <code>kubectl</code> und <code>helm</code> in jeder Root-Shell auf dem Knoten funktionieren, auch in SSH-Befehlen. Add-ons, die einen Web-Hostnamen bereitstellen (zum Beispiel <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>), tragen ihn im Lab-DNS ein, mit Verweis auf die Knoten des kclusters; beim Zerstören eines Knotens werden die auf ihn zeigenden Einträge entfernt. <code>clu_type: vanilla</code> baut stattdessen Upstream-Kubernetes mit kubeadm: die Minor-Version kommt aus <code>clu_rel</code>, das Netzwerk-Plugin aus <code>clu_cni</code> (standardmäßig flannel, calico, oder none für ein eigenes). <code>clu_ingress</code> und <code>clu_storage</code> benennen den Ingress-Controller (<code>nginx</code>, <code>traefik</code>) und die Standard-StorageClass (<code>longhorn</code>, <code>local-path</code>) des Clusters. Ohne Angabe bleibt, was die Distribution mitbringt — nginx bei RKE2, Traefik und local-path bei K3s, beides bei Harvester — und bei einer Distribution ohne eigene Komponente wird eine installiert, sobald ein Add-on des Clusters sie braucht; eine andere Angabe ersetzt die mitgelieferte Komponente, <code>none</code> installiert nichts.</p>
+<p>Nachdem die VMs laufen, installiert <code>setup_lab.py</code> Kubernetes auf jedem Knoten gemäß dem Abschnitt <code>kclusters</code> der JSON-Datei. RKE2 und K3s werden beide unterstützt, und <code>clu_type: harvester</code> baut aus einem vorgefertigten Image einen Harvester-/SUSE-Virtualization-Cluster auf einem Cloud-Backend auf (siehe <a href="#harvester--suse-virtualization">Harvester / SUSE Virtualization</a>). Sobald ein Cluster bereit ist, laufen seine Add-ons nacheinander; Add-ons auf VM-Ebene (die einem einzelnen Knoten statt einem Cluster zugeordnet sind) laufen, nachdem dieser Knoten bereitgestellt wurde. Jeder RKE2-Knoten und jeder K3s-Server-Knoten erhält <code>/etc/profile.d/rke2.sh</code> oder <code>/etc/profile.d/k3s.sh</code>, was <code>KUBECONFIG</code> setzt, sodass <code>kubectl</code> und <code>helm</code> in jeder Root-Shell auf dem Knoten funktionieren, auch bei SSH-Befehlen. Add-ons, die einen Web-Hostnamen bereitstellen (zum Beispiel <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>), tragen ihn im Lab-DNS ein und lassen ihn auf die Knoten des kcluster zeigen; beim Zerstören eines Knotens werden die auf ihn zeigenden Einträge entfernt. <code>clu_type: vanilla</code> baut stattdessen ein Upstream-Kubernetes mit kubeadm auf, wobei die Kubernetes-Minor-Version aus <code>clu_rel</code> und das Netzwerk-Plugin aus <code>clu_cni</code> stammt (standardmäßig flannel, außerdem calico oder none, um ein eigenes mitzubringen). <code>clu_ingress</code> und <code>clu_storage</code> benennen den Ingress-Controller des Clusters (<code>nginx</code>, <code>traefik</code>) und die Standard-Storage-Class (<code>longhorn</code>, <code>local-path</code>). Ohne Angabe bleibt, was die Distribution mitbringt: nginx auf RKE2, Traefik und local-path auf K3s, beides auf Harvester. Auf einer Distribution, die keines mitbringt, wird eines installiert, sobald ein Add-on im Cluster es benötigt. Wird ein anderes benannt, ersetzt es die mitgelieferte Komponente, und <code>none</code> installiert nichts.</p>
 <h3 id="multi-host-labs">Multi-Host-Labs</h3>
 <p>Ein Lab ist nicht auf einen Hypervisor beschränkt. Setzen Sie <code>KVM_HOSTS</code> (durch Leerzeichen getrennt) in <code>/etc/lab_creation.cfg</code> auf der Automatisierungs-VM, um mehr als einen Hypervisor verfügbar zu machen:</p>
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
-<p>Dann gilt für jeden Knoten in der Lab-JSON entweder:
-- <strong>explizit festlegen</strong> — <code>"location": "hv2.mydemo.lab"</code> in der Konfiguration dieses Knotens, oder
-- <strong>automatisch wählen lassen</strong> — <code>location</code> weglassen; der Knoten landet auf dem konfigurierten Host, der gerade genug freie CPU/RAM/Festplatte hat (live per SSH geprüft).</p>
+<p>Dann gilt für jeden Knoten in der Lab-JSON entweder:</p>
+<ul>
+<li><strong>explizit festlegen</strong> — <code>"location": "hv2.mydemo.lab"</code> in der Konfiguration dieses Knotens, oder</li>
+<li><strong>automatisch wählen lassen</strong> — <code>location</code> weglassen; der Knoten landet auf dem konfigurierten Host, der gerade genug freie CPU/RAM/Festplatte hat (live per SSH geprüft).</li>
+</ul>
 <p>Knoten ohne <code>location</code> und Systeme mit nur einem konfigurierten Host verhalten sich genau wie vor dieser Funktion — für ein Lab mit einem Hypervisor ändert sich nichts.</p>
 <p>Die <code>location</code> eines Knotens, oder die von <code>common</code> für das ganze Lab, kann auch ein eigenes Label sein, etwa <code>central-europe</code>. <code>/etc/lab_creation/locations.yaml</code> legt fest, was jedes Label auf jedem Ziel ist: ein oder mehrere KVM-Hosts (verwendet wird der mit den meisten freien Ressourcen) und der Name, den jeder Cloud-Anbieter dem Ort gibt. So wird dasselbe Lab auf jedem Ziel am selben Ort bereitgestellt. Bei Hetzner, Scaleway, UpCloud und Exoscale ersetzt der Ort des Labels den des Cloud-Kontos; bei AWS, Google Cloud, Alibaba Cloud und OVHcloud muss es der Ort des Kontos selbst sein, weil das Netzwerk des Kontos zu ihm gehört. Ein Cloud-Knoten, dessen Label keinen Eintrag für seinen Anbieter hat, wird bei der Validierung des Labs abgelehnt. <code>/usr/share/lab_creation/locations.yaml.example</code> dokumentiert die Datei.</p>
 <p>Die Orte eines Anbieters ändern sich mit der Zeit, deshalb werden sie beim Anbieter selbst abgefragt. Wenn ein Knoten mit einer Location erstellt wird, wird der Anbieter gefragt, welche Orte er jetzt anbietet, höchstens einmal täglich pro Cloud-Konto, und ein Label, dessen Eintrag einen nicht mehr angebotenen Ort nennt, stoppt den Lauf mit den angebotenen Orten. <code>lab_locations.py</code> tut dasselbe auf Anforderung: <code>list</code> zeigt jedes Label mit seiner Bedeutung auf jedem Ziel, und <code>places --cloud-account NAME</code> zeigt, was der Anbieter dieses Kontos jetzt anbietet, und meldet jedes Label, das einen anderen Ort nennt. Scaleway kann seine Orte nicht auflisten, daher werden seine Einträge nicht geprüft.</p>
@@ -385,11 +387,36 @@
 <li>Ein QCOW2-Image für das gewählte Betriebssystem unter <code>/var/lib/libvirt/images/sources/</code> auf dem Hypervisor</li>
 </ul>
 <aside class="callout callout-important"><p>Auf dem Hypervisor muss vorher kein Python installiert sein: der Setup-Befehl installiert <code>python311</code> auf openSUSE Leap / SLES 15 und überall sonst das <code>python3</code> der Distribution (3.9 oder neuer).</p></aside>
-<p>Getestete Images:
-- <a href="https://www.suse.com/download/sle-micro/">SLE Micro</a> — empfohlen, mit Ignition+Combustion verwendet
-- openSUSE Leap Micro — unterstützt, mit cloud-init verwendet</p>
+<p>Getestete Images:</p>
+<ul>
+<li><a href="https://www.suse.com/download/sle-micro/">SLE Micro</a> — empfohlen, mit Ignition+Combustion verwendet</li>
+<li>openSUSE Leap Micro — unterstützt, mit cloud-init verwendet</li>
+</ul>
 <h3 id="step-1--prepare-the-hypervisor-os">Schritt 1 — Das Hypervisor-Betriebssystem installieren</h3>
 <p>Installieren Sie eines dieser Systeme auf Ihrer Hardware: openSUSE Leap / SLES 15 SP6+ & 16, Debian 12 & 13, Ubuntu 22.04 & 24.04, RHEL / Rocky Linux / AlmaLinux / CentOS Stream 9 & 10, Fedora. Eine Minimal- oder Server-Installation genügt; eine Bridge oder zusätzliche Pakete werden vorher nicht benötigt.</p>
+<table>
+<thead>
+<tr>
+<th>Familie</th>
+<th>Versionen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>openSUSE Leap, SLES</td>
+<td>15 (SP6+), 16</td>
+</tr>
+<tr>
+<td>Debian, Ubuntu</td>
+<td>Debian 12, 13; Ubuntu 22.04, 24.04</td>
+</tr>
+<tr>
+<td>RHEL, Rocky Linux, AlmaLinux, CentOS Stream, Fedora</td>
+<td>9, 10; aktuelles Fedora</td>
+</tr>
+</tbody>
+</table>
+<p>Andere Versionen dieser Familien erhalten die neueste passende Paketliste mit einer Warnung, dass sie dafür nicht verifiziert wurde. SLES benötigt einen Registrierungscode (wird während des Setups abgefragt), sofern der Host nicht bereits registriert ist.</p>
 <p>Auf Hypervisoren der RHEL-Familie und Fedora wird der Host vollständig eingerichtet, die Automation-VM kann dort aber noch nicht gebaut werden: libguestfs kann auf diesen Systemen das btrfs-Dateisystem ihres openSUSE-Leap-Images nicht lesen. Erstellen Sie den Automation-Knoten vorerst auf einem Host einer anderen Distributionsfamilie.</p>
 <details>
 <summary>Bootfähigen USB-Stick unter Linux erstellen</summary>
@@ -413,23 +440,67 @@ diff /tmp/part*
 dd if=SLE-15-SP6-Online-x86_64-GM-Media1.iso of=/dev/sdX bs=4k &amp;&amp; sync
 </code></pre>
 
-
 </details>
 
 <h3 id="step-2--bootstrap-the-setup-scripts">Schritt 2 — Den Setup-Befehl ausführen</h3>
 <p>Auf dem Hypervisor, als root:</p>
 <pre><code class="language-shell">curl -fsSL https://raw.githubusercontent.com/SUSE-Technical-Marketing/lab-in-a-box/main/install_demo_server_scripts.sh | sudo bash
 </code></pre>
-<p>Der Befehl installiert git und Python, lädt lab-in-a-box nach <code>/var/tmp/setup_demo_server/</code> und übernimmt die Lab-Einstellungen aus den Optionen und den Werten dieses Hosts; mit <code>--interactive</code> fragt er jede einzeln ab, mit diesen Werten als Vorgabe: Bridge- oder NAT-Netzwerk, DNS-Domain des Labs, IP-Adresse und root-Passwort der Automation-VM (unter SLES zusätzlich der Registrierungscode). Danach installiert er die Hypervisor-Pakete, macht die NIC mit der Default-Route zum Port der Bridge <code>br0</code>, wobei der Host seine Adresse behält (antwortet das Gateway nicht mehr, wird die vorherige Netzwerkkonfiguration automatisch wiederhergestellt), und erstellt die Automation-VM.</p>
+<p>Es installiert git und Python, lädt lab-in-a-box nach <code>/var/tmp/setup_demo_server/</code> und führt <code>setup_demo_server/setup_kvm_node.py</code> aus. Die Lab-Einstellungen stammen aus den Optionen und den eigenen Werten dieses Hosts; mit <code>--interactive</code> werden stattdessen alle einzeln abgefragt, wobei diese Werte als Vorgabe dienen:</p>
+<ul>
+<li><strong>Lab-Netzwerk</strong>: <code>bridge</code> legt die Lab-VMs in das LAN des Hosts; <code>nat</code> verwendet stattdessen ein privates libvirt-Netzwerk (für einen Laptop oder einen Host mit nur einer Netzwerkkarte)</li>
+<li><strong>Lab-DNS-Domain</strong> (Standard <code>mydemo.lab</code>), die <strong>IP-Adresse der Automatisierungs-VM</strong> (eine freie Adresse im Lab-Netzwerk wird vorgeschlagen) und deren <strong>Root-Passwort</strong></li>
+<li>Unter SLES der <strong>Registrierungscode</strong></li>
+</ul>
+<p>Netzwerk, Gateway, DNS-Server, Zeitzone und SSH-Schlüssel (<code>~/.ssh/id_ed25519.pub</code>, wird bei Bedarf erstellt) werden vom Host übernommen. Die Antworten werden nach <code>setup_demo_server/lab.cfg</code> geschrieben; nach einer Zusammenfassung (und, mit <code>--interactive</code>, einer Bestätigung) führt das Setup Folgendes aus:</p>
+<ol>
+<li>installiert die Hypervisor-Pakete für die erkannte Distribution (auf Hosts der RHEL-Familie werden EPEL und CRB aktiviert);</li>
+<li>macht im Bridge-Modus die Netzwerkkarte mit der Default-Route zu einem Port von <code>br0</code> und behält dabei die Adresse des Hosts. NetworkManager, netplan, wicked, systemd-networkd und ifupdown werden unterstützt. Ein Timer stellt die vorherige Netzwerkkonfiguration wieder her, sofern das Gateway nicht weiterhin über die Bridge antwortet, sodass eine fehlgeschlagene Änderung den Host nicht unerreichbar machen kann;</li>
+<li>konfiguriert libvirt und erstellt die Automatisierungs-VM.</li>
+</ol>
 <p>Jede Einstellung lässt sich als Option angeben, etwa für unbeaufsichtigte Läufe aus cloud-init:</p>
 <pre><code class="language-shell">curl -fsSL https://raw.githubusercontent.com/SUSE-Technical-Marketing/lab-in-a-box/main/install_demo_server_scripts.sh \
   | sudo bash -s -- --domain mydemo.lab --automation-ip 192.168.8.71 --root-password 'secret'
 </code></pre>
+<p>Ohne <code>--root-password</code> (oder <code>LAB_ROOT_PASSWORD</code>) wird ein Passwort erzeugt und am Ende ausgegeben, es sei denn, <code>--interactive</code> fragt danach. Mit <code>python3 /var/tmp/setup_demo_server/setup_demo_server/setup_kvm_node.py --help</code> werden alle Optionen angezeigt.</p>
 <h3 id="step-3--configure-and-run-the-kvm-node-setup">Schritt 3 — Setup erneut ausführen oder ändern</h3>
-<p>Ein erneuter Lauf verwendet die vorhandene <code>setup_demo_server/lab.cfg</code>; <code>--reconfigure</code> fragt alles neu ab. Um <code>lab.cfg</code> vor jeder Änderung selbst zu bearbeiten, laden Sie nur den Code:</p>
+<p>Bei erneuter Ausführung des Befehls wird das vorhandene <code>lab.cfg</code> unverändert verwendet; Optionen, die auf dessen Einstellungen abgebildet sind (zum Beispiel <code>--network-mode nat</code>), aktualisieren diese zuerst, und <code>--reconfigure</code> fragt wieder alles ab. Um <code>lab.cfg</code> zu prüfen oder zu bearbeiten, bevor etwas geändert wird, laden Sie nur den Code:</p>
 <pre><code class="language-shell">curl -fsSL https://raw.githubusercontent.com/SUSE-Technical-Marketing/lab-in-a-box/main/install_demo_server_scripts.sh | sudo bash -s -- --fetch-only
 </code></pre>
-<p><code>setup_kvm_node.py &lt;IP&gt;</code> richtet einen anderen Rechner per SSH ein; <code>setup_kvm_node.py --help</code> zeigt alle Optionen.</p>
+<p>Um einen anderen Rechner von diesem aus einzurichten, geben Sie dessen Adresse an; der Code wird per SSH dorthin kopiert, und dieselben Optionen gelten:</p>
+<pre><code class="language-shell">python3 /var/tmp/setup_demo_server/setup_demo_server/setup_kvm_node.py &lt;IP&gt;
+</code></pre>
+<p>Wichtige Einstellungen in <code>lab.cfg</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Einstellung</th>
+<th>Beschreibung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_network_mode</code>, <code>_bridge_name</code>, <code>_bridge_nic</code></td>
+<td>Bridge- oder NAT-Netzwerk; die Bridge, an die die Lab-VMs angebunden werden, und die Netzwerkkarte, die ihr Port wird</td>
+</tr>
+<tr>
+<td><code>_mynet</code>, <code>_mygw</code>, <code>_mydns</code>, <code>_myip</code></td>
+<td>Lab-Netzwerk, Gateway, Upstream-DNS und die Adresse der Automatisierungs-VM</td>
+</tr>
+<tr>
+<td><code>ROOT_PWD_HASH</code>, <code>ROOT_SSH_PUB_KEY</code></td>
+<td>Passwort-Hash des Root-Benutzers der Automatisierungs-VM und der SSH-Schlüssel, der sich anmelden darf</td>
+</tr>
+<tr>
+<td><code>AUTOMATION_HOSTNAME</code></td>
+<td>Hostname der Automatisierungs-VM (z. B. <code>automation.mydemo.lab</code>)</td>
+</tr>
+<tr>
+<td><code>_QCOW_IMAGE</code></td>
+<td>Dateiname des QCOW2-Quell-Images</td>
+</tr>
+</tbody>
+</table>
 <h3 id="step-4--configure-the-automation-vm">Schritt 4 — Automatisierungs-VM konfigurieren</h3>
 <p>Verbinden Sie sich per SSH mit der Automatisierungs-VM und installieren Sie die Lab-Skripte:</p>
 <pre><code class="language-shell">ssh &lt;AUTOMATION_HOSTNAME&gt;
@@ -495,7 +566,7 @@ nameserver &lt;AUTOMATION_IP&gt;
 <pre><code class="language-shell"># Fastest way to try it — zero dependencies beyond Python:
 python3.11 webui/run-local.py            # → http://localhost:8677/
 </code></pre>
-<p>Für den Produktionsbetrieb (Apache oder ein eigenständiger systemd-/init-unabhängiger Dienst, plus HTTPS über ein idempotent erzeugtes selbstsigniertes Zertifikat) siehe <strong><a href="webui.html">README.webui.md</a></strong>. Dort werden alle drei Betriebsarten, die HTTP-API und die Fehlersuche beschrieben.</p>
+<p>Für den Produktivbetrieb (Apache oder ein eigenständiger, von systemd/init unabhängiger Dienst, plus HTTPS mit einem idempotent erzeugten selbstsignierten Zertifikat) siehe <strong><a href="webui.html">README.webui.md</a></strong>. Dort sind alle drei Bereitstellungsmodi, die HTTP-API und die Fehlerbehebung beschrieben. Andere Seiten können den Lab-Builder mit vorausgefüllten Add-ons oder einem vollständigen Lab öffnen (<code>?addons=</code>, <code>?lab=</code>) oder ihn einbetten und das Lab zurückerhalten (<code>?embed=1&amp;origin=</code>); siehe <a href="webui.html#links-and-embedding">Links und Einbettung</a>.</p>
 <p align="right"><a href="#top">↑ nach oben</a></p>
 
 <hr />
@@ -602,7 +673,6 @@ rancher:
   rancher_Version: &quot;--version 2.13.3&quot;
   cert_manager_ver: &quot;--version v1.14.4&quot;
 </code></pre>
-
 
 </details>
 
@@ -813,7 +883,6 @@ setup_lab.py --keep rancher-cluster.json
 <li><strong>Zugang</strong>: die Knoten akzeptieren den SSH-Schlüssel des Automatisierungsknotens für den Benutzer <code>rancher</code> (Harvester sperrt root-SSH) und den <code>ROOT_PWD_HASH</code> des Labors als Passwort. Auf AWS erhält die Security-Group 80, 443, 6443 und 9345 sowie den gesamten Verkehr zwischen ihren eigenen Instanzen. Steht der Cluster, gibt <code>setup_lab.py</code> die UI-Adresse aus (<code>https://&lt;Erstellungsknoten&gt;/</code>) und legt die kubeconfig in <code>/etc/lab_creation/harvester-&lt;Cluster&gt;.kubeconfig</code> ab.</li>
 <li><strong>Grenzen auf AWS</strong>: die VIP bleibt am Erstellungsknoten (AWS verschiebt keine sekundäre IP, es gibt also kein Failover); EC2 verwirft Frames mit fremden MAC-Adressen, Harvester-VMs können daher keine gebrückten VLAN-Netze nutzen; Add-ons werden auf einem Harvester-Cluster noch nicht installiert; jeder Knoten kostet etwa so viel wie sein Instanztyp pro Stunde plus 250 GiB EBS.</li>
 </ul>
-
 <h3 id="reusable-machine-images">Wiederverwendbare Maschinen-Images</h3>
 <p>Ein Produkt, dessen Installation Stunden dauert, lohnt es sich einmal zu installieren. SUSE Multi-Linux Manager ist der klare Fall, mit über einem Tag. Geben Sie einem Knoten <code>keep_image</code>, und das Labor baut ihn aus dem Image dieses Produkts, wann immer eines vorhanden ist, und behält eines, wenn keines da ist.</p>
 <pre><code class="language-json">"nodes": {
@@ -834,7 +903,6 @@ setup_lab.py --keep rancher-cluster.json
 </tbody>
 </table>
 <p><code>lab_image.py</code> macht dasselbe von Hand gegen das Backend eines bestimmten Labors: <code>find</code> gibt das Image eines Produkts aus, wenn es eines gibt, <code>capture</code> macht ein Image eines Knotens, so wie er jetzt ist, und <code>import</code> registriert eine Platte, die der Anbieter aus einem Objektspeicher oder von einer URL liest. Das Aufnehmen hält die VM an oder startet sie neu, wo der Anbieter es verlangt, auf GCP durch Anhalten und erneutes Starten, denn ein Image einer gerade benutzten Platte kann sich beim ersten Start erst reparieren müssen.</p>
-
 <h3 id="deploying-a-legacy-image-centos-7">Bereitstellung eines Legacy-Images (CentOS 7)</h3>
 <p>CentOS 7 (und andere vorgefertigte <code>.qcow2</code>-Images dieses Alters) enthalten weder Ignition/Combustion noch cloud-init. Deshalb muss <code>config_method</code> auf <code>virt_customize</code> stehen (siehe <a href="#vm-provisioning">VM-Bereitstellung</a>). Dabei wird das qcow2-Dateisystem direkt bearbeitet, statt sich auf einen Agenten im Gast zu verlassen. Bei einem so alten Image sind zwei weitere Überschreibungen wichtig:</p>
 <ul>
@@ -910,7 +978,7 @@ setup_lab.py --keep rancher-cluster.json
 </ol>
 <pre><code class="language-shell">dig +short node101.mydemo.lab rancher.mydemo.lab
 </code></pre>
-<p>Beide Namen sollten <code>192.168.88.101</code> zurückgeben. Der Ingress-Hostname von Rancher ist der Wert von <code>rancher_shorthn</code>, also <code>rancher`, unter der <code>mydomain</code> des Clusters.</p>
+<p>Beide sollten <code>192.168.88.101</code> zurückgeben (der Ingress-Hostname von Rancher ist der Wert <code>rancher_shorthn</code>, <code>rancher</code>, unter <code>mydomain</code> des Clusters).</p>
 <ol start="4">
 <li>
 <p><strong>Anmelden.</strong> Öffnen Sie <code>https://rancher.mydemo.lab</code> (selbstsigniertes Zertifikat, Ihr Browser warnt einmal) und melden Sie sich mit <code>rancher_initial_pwd</code> aus <code>/etc/lab_creation.cfg</code> auf der Automatisierungs-VM an.</p>
@@ -1001,7 +1069,7 @@ iptables -L LAB_PORTFWD_FWD -n -v            # matching FORWARD-chain ACCEPT rul
 </code></pre>
 <p>Die Ports 80 und 443 werden standardmäßig ebenfalls weitergeleitet. Über Port 80 läuft der HTTP-Server für die Bereitstellungsdateien, über Port 443 die HTTPS-Listener der <a href="#web-ui-lab-builder">Web-UI</a>, sobald Sie sie eingerichtet haben. Beide sind auf dieselbe Weise über die echte IP des Hypervisors erreichbar.</p>
 <ol start="5">
-<li><strong>Weiterleitung für eine Lab-VM hinzufügen</strong>, nicht nur für die Automatisierungs-VM selbst. Geben Sie diesem Knoten ein Feld <code>forwarded_ports</code> und aktivieren Sie den Dienst <code>portforward` einmalig in <code>common.services</code>:</li>
+<li><strong>Weiterleitung für eine Lab-VM hinzufügen</strong>, nicht nur für die Automatisierungs-VM selbst: Geben Sie diesem Knoten ein Feld <code>forwarded_ports</code> und aktivieren Sie den Dienst <code>portforward</code> einmalig in <code>common.services</code>:</li>
 </ol>
 <pre><code class="language-jsonc">{
   "nodes": {
@@ -1165,6 +1233,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-security"></a></p>
@@ -1221,6 +1290,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-smlm"></a></p>
@@ -1261,6 +1331,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-storage"></a></p>
@@ -1293,6 +1364,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-collaboration"></a></p>
@@ -1317,6 +1389,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-cicd"></a></p>
@@ -1345,7 +1418,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://apps.rancher.io/"><code>appcollection</code></a></td>
-<td>SUSE Application Collection</td>
+<td>SUSE Application Collection: meldet Helm an und verlangt standardmäßig zusätzlich Rancher im selben kcluster, wobei die Collection als echtes Rancher-ClusterRepo registriert wird (Oberfläche Apps &amp; Marketplace); bei noch nicht gestartetem Rancher wird automatisch wiederholt (<code>appcollection_standalone: true</code> überspringt beides, nur Helm-CLI, keine Rancher-Abhängigkeit). Auch das <code>rancher_install_appcollection</code> des Add-ons <code>rancher</code> kann dies auslösen, ganz ohne separaten Eintrag für das Add-on <code>appcollection</code>.</td>
 </tr>
 <tr>
 <td><a href="https://www.stackstate.com/"><code>stackpack</code></a></td>
@@ -1369,6 +1442,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-ai"></a></p>
@@ -1581,6 +1655,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-virt"></a></p>
@@ -1630,6 +1705,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-demos"></a></p>
@@ -1724,13 +1800,29 @@ build_man_pages.py --installed      # write them again after an upgrade
 
 <p>Um ein neues Add-on hinzuzufügen, erstellen Sie eine ausführbare Datei <code>scripts/install_&lt;name&gt;</code> in einer beliebigen Sprache, mit oder ohne Dateiendung (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, ein kompiliertes Programm). Legen Sie bei Bedarf Vorlagen unter <code>templates/addons/&lt;name&gt;/</code> ab und referenzieren Sie <code>"&lt;name&gt;"</code> im Array <code>addons</code> Ihrer JSON-Datei. <code>install_automation_node_scripts.sh</code> installiert es als <code>/usr/local/bin/install_&lt;name&gt;</code>; <code>setup_lab.py</code> und die Web-UI nutzen es ausschließlich über seine Befehlszeilenschnittstelle:</p>
 <ul>
-<li><code>install_&lt;name&gt; --schema json</code> gibt das Schema als JSON aus, einschließlich eines Objekts <code>capabilities</code> (<code>targets</code>, <code>layers</code>, <code>requires_kubernetes</code>, <code>aux_services</code>); <code>--schema yaml</code> gibt dasselbe als YAML aus</li>
+<li><code>install_&lt;name&gt; --schema json</code> gibt sein Schema als JSON aus, einschließlich eines Objekts <code>capabilities</code> (<code>targets</code>, <code>layers</code>, <code>requires_kubernetes</code>, <code>aux_services</code>, <code>versions</code>); <code>--schema yaml</code> gibt dasselbe als YAML aus</li>
 <li><code>install_&lt;name&gt; --capabilities</code> gibt dieselben Fähigkeiten als JSON aus</li>
-<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> endet mit einem Fehlercode und <code>[ERROR]</code>-Zeilen, wenn seine Konfiguration ungültig ist</li>
+<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> beendet sich mit einem Wert ungleich null und gibt <code>[ERROR]</code>-Zeilen aus, wenn seine Konfiguration ungültig ist; <code>[WARNING]</code>-Zeilen (Versionsmatrix) ändern den Exit-Code nicht</li>
 <li><code>install_&lt;name&gt; --version</code> und <code>--help</code></li>
 <li><code>install_&lt;name&gt; &lt;lab.json&gt;</code> installiert es auf der VM aus <code>$_vm_name</code> (bei einem Cluster-Add-on im Cluster aus <code>$clu_name</code>)</li>
 </ul>
-<p>Ein Python-Add-on erhält all das über <code>addon_common.handle_common_args()</code> und ein <code>PLUGIN</code>-Dictionary auf Modulebene; orientieren Sie sich an einem bestehenden Add-on (laden Sie den passenden JSON-Abschnitt über <code>load_definition()</code> und erledigen Sie die Arbeit per SSH).</p>
+<p>Ein Python-Add-on erhält all dies von <code>addon_common.handle_common_args()</code> und einem Dict <code>PLUGIN</code> auf Modulebene. Der <a href="addons.html">Add-on-Leitfaden</a> beschreibt den gesamten Vertrag, das Schema, wie ein Add-on seine Konfiguration liest und wie es mit <code>check_addon.py</code> getestet wird; <code>examples/addons/</code> enthält ein Python- und ein Bash-Beispiel.</p>
+<h3 id="add-on-version-matrix">Versionsmatrix der Add-ons</h3>
+<p>Ein Add-on kann die Versionen angeben, die es installieren kann, als <code>versions</code> in seinen Fähigkeiten (in einem Python-Add-on ein Schlüssel <code>"versions"</code> in <code>PLUGIN</code>). Die Angabe ist optional, ebenso jeder Teil eines Eintrags außer <code>version</code>; was nicht angegeben ist, wird nicht geprüft. Der Schlüssel ist ein Versionsfeld des JSON-Abschnitts des Add-ons; seine Einträge beginnen mit dem neuesten:</p>
+<pre><code class="language-python">"versions": {
+    "rancher_version": [
+        {"version": "2.13",
+         "kubernetes": {"rke2": {"min": "1.32", "max": "1.34"}, "k3s": {"min": "1.32", "max": "1.34"}},
+         "os": ["sle15sp7"]},
+    ],
+}
+</code></pre>
+<ul>
+<li><code>version</code>: eine genaue Version oder ein Präfix; <code>2.13</code> passt auf 2.13 und 2.13.x. Ein führendes <code>v</code> oder <code>--version </code> wird auf beiden Seiten ignoriert.</li>
+<li><code>kubernetes</code> (optional): die kcluster-Typen, die die Version unterstützt, jeweils mit einem optionalen Kubernetes-Bereich einschließlich der Grenzen (<code>min</code>, <code>max</code>, als major.minor). Der Bereich wird nur geprüft, wenn <code>clu_rel</code> des kclusters eine Version ist (z. B. <code>v1.33.4+rke2r1</code>), kein Kanal wie <code>stable</code>.</li>
+<li><code>os</code> (optional): die <code>VM_OSVARIANT</code>-Werte der Knoten, auf denen das Add-on läuft (der eigene Wert des Knotens, sonst der gemeinsame; nicht gesetzte Werte werden nicht geprüft).</li>
+</ul>
+<p>Ein Lab außerhalb der Matrix wird trotzdem bereitgestellt: Die Vorabprüfung von <code>setup_lab.py</code> und die Lab-Prüfungen der Web-UI zeigen eine Warnung, und <code>--validate</code> gibt eine Zeile mit <code>[WARNING]</code> aus. Ein leeres Versionsfeld bedeutet die neueste Version und wird nicht geprüft. In der Web-UI schlägt ein Versionsfeld mit Matrix die angegebenen Versionen vor und nimmt weiterhin jeden Wert an. Add-ons mit einer Matrix sind derzeit: <code>rancher</code> (<code>rancher_version</code>, <code>cert_manager_ver</code>), <code>longhorn</code> (<code>lh_version</code>) und <code>neuvector</code> (<code>nv_version</code>).</p>
 <p align="right"><a href="#top">↑ nach oben</a></p>
 
 <hr />
@@ -1775,10 +1867,19 @@ build_man_pages.py --installed      # write them again after an upgrade
 <td><code>delay_min</code></td>
 <td>Minuten Wartezeit zwischen den Bereitstellungsstufen (auf langsamer Hardware erhöhen)</td>
 </tr>
+<tr>
+<td><code>PROVISIONING_BASE_URL</code></td>
+<td><em>(optional)</em> ersetzt <code>https://&lt;automation VM&gt;</code> in den URLs, von denen Installer und Helm Dateien abrufen, z. B. <code>http://192.168.88.250</code></td>
+</tr>
+<tr>
+<td><code>PROVISIONING_TLS_VERIFY</code></td>
+<td><code>0</code> (Standard) akzeptiert das selbstsignierte Zertifikat der Automatisierungs-VM; <code>1</code> prüft es</td>
+</tr>
 </tbody>
 </table>
 <h3 id="compute-backends_1">Compute-Backends</h3>
-<p>Die VMs eines Labs verwenden standardmäßig <code>libvirt</code> (die oben genannten KVM-Hypervisoren). Setzen Sie <code>common.backend</code> (oder ein <code>backend</code> pro Knoten, das Vorrang hat), um ein anderes Backend anzusprechen. Die vollständige aktuelle Liste finden Sie im <code>enum</code> des Feldes <code>backend</code>. Jedes Nicht-Standard-Backend braucht eigene Zugangsdaten in <code>/etc/lab_creation.cfg</code>:</p>
+<p>Die VMs eines Labs verwenden standardmäßig <code>libvirt</code> (die oben genannten KVM-Hypervisor(en)). Setzen Sie <code>common.backend</code> (oder ein knotenspezifisches <code>backend</code>, das es überschreibt), um ein anderes Backend anzusprechen; die vollständige aktuelle Liste steht im <code>enum</code> des Feldes <code>backend</code>. Jedes nicht standardmäßige Backend benötigt eigene Zugangsdaten in <code>/etc/lab_creation.cfg</code>:</p>
+<p><strong>Konsolengrafik unter <code>libvirt</code>:</strong> Lab-VMs erhalten eine SPICE-Anzeige (<code>--graphics spice,listen=0.0.0.0</code>), es sei denn, das QEMU des Hypervisors hat keine SPICE-Unterstützung (SLES 16 ist so ein Fall); dann erhalten sie VNC. lab-in-a-box liest dies einmal pro Lauf aus <code>virsh domcapabilities</code>; schlägt diese Abfrage fehl, wird SPICE verwendet.</p>
 <p><strong>Mehrere Cloud-Konten, genau wie <code>KVM_HOSTS</code> mehrere Hypervisoren ermöglicht:</strong> Legen Sie jedes Cloud-Konto in einer eigenen Datei unter <code>/etc/lab_creation/credentials/</code> ab (der Pfad ist über <code>CREDENTIALS_PATH</code> in <code>lab_creation.cfg</code> konfigurierbar), als <code>&lt;name&gt;.yaml</code> (oder <code>.json</code>/<code>.cfg</code>; die Dateiendung bestimmt den Parser). Nur <code>.yaml</code>/<code>.json</code> unterstützen die verschlüsselte Form unten, weil das flache Format <code>KEY=value</code> einer <code>.cfg</code>-Datei keine verschlüsselten Werte aufnehmen kann. Jede Datei nennt <code>cloudtype</code> (<code>aws</code>/<code>gcp</code>/<code>hetzner</code>/…) und die üblichen Verbindungsschlüssel dieses Anbieters, also genau dieselben Schlüssel, die das Backend bereits aus <code>lab_creation.cfg</code> liest (<code>AWS_REGION</code>, <code>AWS_PROFILE</code>, <code>AWS_SUBNET_ID</code>, …). Ein Knoten (oder <code>common</code>) wählt dann eines über <code>"cloud_account": "&lt;name&gt;"</code> aus, genau wie <code>"location": "&lt;host&gt;"</code>:</p>
 <pre><code class="language-jsonc">// /etc/lab_creation/credentials/aws-sandbox.yaml  (built with setup_credentials.py, below)
 &quot;nodes&quot;: {
@@ -1816,11 +1917,7 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p><strong>Wenn eine Adresse sich doch geändert hat (<code>reconcile_lab.py</code>):</strong> Jeder Befehl, der auf ein bestehendes Labor wirkt, bringt dessen Einträge zuerst mit dem in Übereinstimmung, was die Anbieter melden — <code>setup_lab.py</code>, <code>vm_power.py start</code> und <code>check_lab.py</code> —, sodass ein Knoten, der über die Konsole des Anbieters neu gestartet wurde oder nach einem Absturz zurückkam, erneut mit seiner jetzigen Adresse registriert wird. <code>reconcile_lab.py &lt;lab.json&gt;</code> tut dasselbe allein, und <code>--dry-run</code> meldet nur, was sich geändert hat. Eine Zone mit einem Cloud-Knoten wird außerdem auf eine TTL von 300 Sekunden statt eines Tages begrenzt: ohne das würde ein hier reparierter Eintrag von jedem Resolver, der schon einmal gefragt hat, weiter ignoriert, solange dessen alte Antwort im Cache bleibt.</p>
 <p><strong>Das Verzeichnis ausgerollter Labore und die geplante Prüfung (<code>lab_watch.py</code>):</strong> Nichts im Projekt wusste, welche Labore existieren, denn jeder Befehl bekommt eine Definitionsdatei als Argument. <code>setup_lab.py</code> verzeichnet jedes Labor, das es ausrollt, als <code>/etc/lab_creation/labs/&lt;labor&gt;.json</code>, bevor überhaupt etwas gebaut wird, sodass auch ein auf halbem Weg gescheiterter Lauf erfasst ist, und <code>destroy_lab.py</code> entfernt den Eintrag wieder. Jede Aktion wird an <code>/var/log/lab-in-a-box/labs.log</code> angehängt, eine Zeile <code>&lt;Zeitstempel&gt; &lt;Aktion&gt; &lt;Labor&gt; &lt;FQDN&gt; ...</code>. <code>lab_watch.py</code> geht dieses Verzeichnis alle 15 Minuten durch, über einen Timer, den der Installer aktiviert, und fragt den Anbieter jedes Knotens, was jetzt da ist: ein Knoten mit geänderter Adresse wird erneut registriert, ein Knoten, den der Anbieter nicht mehr hat, wurde außerhalb dieser Werkzeuge gelöscht und verschwindet aus dem Verzeichnis (protokolliert als <code>vanished</code>, und ein Labor ohne Knoten wird ganz entfernt), und ein Knoten, der lediglich gestoppt ist, wird gemeldet und so gelassen, denn ihn zu starten ist der bewusste Schritt von <code>vm_power.py</code>. Ein Anbieter, der überhaupt nicht gefragt werden kann, ein abgelaufener Zugang oder eine ausgefallene API, meldet nichts, statt als Löschung gelesen zu werden. <code>LAB_REGISTRY_DIR</code> und <code>LAB_EVENT_LOG</code> in <code>lab_creation.cfg</code> verschieben beide Dateien.</p>
 <p><strong>Cloud-DNS-VM:</strong> Sobald ein Lab-Knoten zum ersten Mal ein bestimmtes Cloud-Backend nutzt, richtet <code>setup_vm.py</code> außerdem eine kleine, günstige DNS-VM im selben Cloud-Netz ein (oder verwendet eine bereits vorhandene). Sie heißt <code>lab-dns-&lt;backend&gt;</code>, z. B. <code>lab-dns-aws</code>, und betreibt BIND. Sie startet aus dem neuesten openSUSE-Leap-Image, das der Anbieter veröffentlicht (auf AWS aus SUSEs öffentlicher Cloud-Image-Liste), oder bei einem Anbieter ohne ein solches aus dem Image des Labs; unterstützt werden Debian/Ubuntu, SUSE und die Fedora-Familie (RHEL, Amazon Linux). Setzen Sie <code>CLOUD_DNS_IMAGE</code> im Cloud-Konto (oder in <code>lab_creation.cfg</code>), um sie stattdessen aus einem bestimmten Image zu starten. Das ist nötig, weil Cloud-Knoten im Allgemeinen den BIND-Server der Automatisierungs-VM unter <code>automation.mydemo.lab</code> gar nicht erreichen können. Er steht hinter NAT und dem Router des Home-Labs und ist nicht aus dem Internet erreichbar. Ein echter Cloud-Cluster mit mehreren Knoten braucht einen eigenen DNS-Server im selben Cloud-Netz, damit sich seine Knoten gegenseitig auflösen können. Jeder DNS-Eintrag eines Cloud-Knotens wird sowohl in dieser DNS-VM als auch in der zentralen Zone <code>automation.mydemo.lab</code> registriert. Jeder Cloud-Knoten wird, sobald er erreichbar ist und vor seinem ersten Neustart, im Gast selbst auf die private Adresse dieses Servers ausgerichtet: NetworkManager erhält eine globale DNS-Konfiguration, wicked eine statische netconfig-Richtlinie und systemd-resolved den Lab-Server samt einer Einstellung pro Link, die die per DHCP des Anbieters verteilten DNS-Server ignoriert. Das Netz des Anbieters selbst bleibt unverändert, daher funktioniert das auf jeder Cloud gleich. Die DNS-VM antwortet in zwei Sichten (Views). Ein Client, der sie von einer privaten Adresse aus erreicht, also ein Knoten dieses Cloud-Netzes oder einer, der über das Overlay dorthin geroutet wird, erhält die Lab-Knoten dieses Netzes mit ihren privaten Adressen. Der Verkehr zwischen ihnen bleibt so im Netz, statt es über das Internet-Gateway zu verlassen und von einer öffentlichen Adresse zurückzukommen, die die eigenen Firewall-Regeln des Netzes nicht zulassen. Jeder andere Client erhält die öffentlichen Adressen, mit denen auch jeder andere DNS-Server des Labs antwortet. Bei einem Knoten, den <code>setup_lab.py --keep</code> wiederverwendet, werden die Einträge und die DNS-Einstellung neu geschrieben, sodass ein bestehendes Lab beim nächsten Lauf darauf umgestellt wird. Die DNS-VM löst alles außerhalb der Lab-Domain rekursiv auf. Siehe den Docstring von <code>ensure_cloud_dns_vm()</code> in <code>libs/backends.py</code>. Eine DNS-VM, die vorhanden, aber ausgeschaltet ist – der normale Zustand, nachdem <code>vm_power.py --with-infra</code> das Lab gestoppt hat –, wird wieder gestartet statt abgelehnt. Die DNS-VM hat außerdem einen eigenen A-Eintrag in jeder Zone, die sie bedient: mit ihrer öffentlichen Adresse in der externen Sicht und ihrer privaten in der Sicht ihres eigenen Standorts. Damit lässt sich der eine Host eines Cloud-Labors, der über keinen Namen erreichbar war, wie jeder andere auflösen. <code>destroy_lab.py --with-infra</code> zerstört diesen Server und mit ihm das Overlay-Gateway des Standorts, sofern nichts anderes sie noch nutzt: ein Standort, dessen DNS dieser Automatisierungsknoten selbst bedient, ein Standort, den ein weiteres verzeichnetes Labor ebenfalls nutzt, oder ein Server, der noch eine Zone eines anderen Labors hält, wird gemeldet und behalten, und der Overlay-Hub bleibt immer erhalten. Ohne die Option bleiben beide unangetastet.</p>
-<p><strong>Dimensionierung von Cloud-Instanzen:</strong> Jedes Cloud-Backend ordnet <code>VM_CPU</code>/<code>VM_MEM</code> dem kleinsten passenden Instanztyp, Servertyp, Plan bzw. Flavor des Anbieters aus einer kleinen eingebauten Tabelle zu (die Spalte „Notes“ unten zeigt jeweils, welche). Diese Tabelle war nie als Obergrenze gedacht. AWS ist die Ausnahme: Es liest die Instanztypen, die die eigene Region tatsächlich anbietet, samt ihren On-Demand-Preisen und wählt den günstigsten x86_64-Typ, der sowohl <code>VM_CPU</code> als auch <code>VM_MEM</code> erfüllt; die Tabelle dient nur, wenn diese Abfrage nicht verfügbar ist. Es gibt zwei Wege, sie zu überschreiben, in dieser Rangfolge:</p>
-<ol>
-<li><strong><code>cloud_instance_type</code></strong> (in <code>common</code> oder pro Knoten, der Knotenwert gewinnt): ein genauer Name für Instanztyp, Servertyp, Plan oder Flavor, der wörtlich statt einer automatischen Auswahl verwendet wird. Das funktioniert auf jedem Cloud-Backend gleich, auch bei OVHcloud (überspringt dessen eigenen Live-Aufruf der Flavor-Liste) und bei GCP (überspringt das Bauen eines benutzerdefinierten Typs <code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>. Geben Sie stattdessen einen echten vordefinierten Typ wie <code>n2-standard-4</code> an).</li>
-<li><strong>Ein Konfigurationsschlüssel <code>*_INSTANCE_TYPES</code>/<code>*_SERVER_TYPES</code>/<code>*_PLANS</code></strong> (siehe die Zeile jedes Anbieters unten). Er ersetzt die eingebaute Tabelle vollständig. Die automatische Auswahl über <code>VM_CPU</code>/<code>VM_MEM</code> funktioniert weiter, aber gegen Ihre eigene Liste. Format: <code>name:cores:mem_gb,name:cores:mem_gb,...</code>, z. B. <code>HETZNER_SERVER_TYPES=cx22:2:4,cx32:4:8,cx42:8:16</code>. Die Tabelle wird vollständig ersetzt, nicht ergänzt. Wiederholen Sie eingebaute Einträge, die Sie weiterhin brauchen. GCP und OVHcloud haben keinen solchen Schlüssel. GCP baut direkt aus <code>VM_CPU</code>/<code>VM_MEM</code> einen echten benutzerdefinierten Maschinentyp, und es gibt keinen Katalog zum Überschreiben. OVHcloud fragt bereits beim Erstellen live die eigene Flavor-Liste ab (siehe die eigene Zeile).</li>
-</ol>
+<p><strong>Dimensionierung von Cloud-Instanzen:</strong> Jedes Cloud-Backend ordnet <code>VM_CPU</code>/<code>VM_MEM</code> aus einer kleinen eingebauten Tabelle dem kleinsten ausreichenden Instanztyp, Servertyp, Plan oder Flavor des Anbieters zu (die Spalte „Notes“ unten nennt jeweils, welche). Diese Tabelle war nie als Obergrenze gedacht. AWS ist die Ausnahme: Es liest die Instanztypen, die seine eigene Region tatsächlich anbietet, samt On-Demand-Preisen und wählt den günstigsten x86_64-Typ, der sowohl <code>VM_CPU</code> als auch <code>VM_MEM</code> erfüllt; die Tabelle dient nur, wenn diese Abfrage nicht verfügbar ist. Es gibt zwei Wege, dies zu überschreiben, in dieser Rangfolge: 1. <strong><code>cloud_instance_type</code></strong> (common oder pro Knoten, der Knotenwert gewinnt): ein exakter Name eines Instanztyps, Servertyps, Plans oder Flavors, der unverändert verwendet wird, ohne überhaupt automatisch zu wählen. Das funktioniert auf jedem Cloud-Backend gleich, auch bei OVHcloud (der eigene Live-Abruf der Flavor-Liste entfällt) und GCP (der Aufbau eines benutzerdefinierten <code>e2-custom-&lt;cpu&gt;-&lt;mem&gt;</code>-Typs entfällt; geben Sie stattdessen einen echten vordefinierten Typ wie <code>n2-standard-4</code> an). 2. <strong>Ein Konfigurationsschlüssel <code>*_INSTANCE_TYPES</code>/<code>*_SERVER_TYPES</code>/<code>*_PLANS</code></strong> (siehe die Zeile des jeweiligen Anbieters unten): ein vollständiger Ersatz der eingebauten Tabelle selbst, sodass die automatische Wahl über <code>VM_CPU</code>/<code>VM_MEM</code> weiter funktioniert, nun aber gegen Ihre eigene Liste. Format: <code>name:cores:mem_gb,name:cores:mem_gb,...</code>, z. B. <code>HETZNER_SERVER_TYPES=cx22:2:4,cx32:4:8,cx42:8:16</code>. Dies ersetzt die Tabelle vollständig und führt sie nicht zusammen; wiederholen Sie also alle eingebauten Einträge, die Sie behalten möchten. GCP und OVHcloud haben keinen solchen Schlüssel: GCP baut einen echten benutzerdefinierten Maschinentyp direkt aus <code>VM_CPU</code>/<code>VM_MEM</code> (es gibt keinen Katalog zum Überschreiben), und OVHcloud fragt seine eigene echte Flavor-Liste bei der Erstellung live ab (siehe dessen Zeile).</p>
 <table>
 <thead>
 <tr>
@@ -1956,9 +2053,11 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>Führen Sie nach dem Klonen des Repositorys aus:</p>
 <pre><code class="language-shell">git config core.hooksPath .githooks
 </code></pre>
-<p>Das aktiviert die Hooks in <code>.githooks/</code>, die:
-- vor jedem Commit die vollständige <a href="#testing">Testsuite</a> ausführen
-- die Versionsstempel pro Skript verwalten (siehe unten)</p>
+<p>Das aktiviert die Hooks in <code>.githooks/</code>, die:</p>
+<ul>
+<li>vor jedem Commit die vollständige <a href="#testing">Testsuite</a> ausführen</li>
+<li>die Versionsstempel pro Skript verwalten (siehe unten)</li>
+</ul>
 <h3 id="how-versioning-works">So funktioniert die Versionierung</h3>
 <aside class="callout callout-note"><p>Dies übernehmen vollständig die Git-Hooks oben. Sie bearbeiten <code>__LABVERSION__</code> nie von Hand.</p></aside>
 <p>Jedes Skript enthält den Platzhalter:</p>

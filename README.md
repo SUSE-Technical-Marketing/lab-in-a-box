@@ -53,7 +53,8 @@ Translations: [Español](https://rmahique.github.io/lab-in-a-box/es/) · [Deutsc
 ## Repository layout
 
 - `docs/src/` — the documentation sources (HTML fragments)
-- `docs/` — the generated site (GitHub Pages). Rebuild with `python3 docs/build_docs.py`
+- `docs/` — the generated site (GitHub Pages). Rebuild with `python3 docs/build_docs.py`; `python3 docs/translate.py`
+  lists the texts each translation lacks after a change to the English sources (see CONTRIBUTING.md, Documentation)
 - `scripts/`, `libs/`, `webui/`, `templates/` — the code
 - `tests/` — the containerized test suite (`tests/run_tests.sh`)
 

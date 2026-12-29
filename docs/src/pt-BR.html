@@ -326,19 +326,21 @@
 <p>Em um hipervisor KVM, um nome de produto é o arquivo de imagem desse produto. Uma imagem que o seu editor oferece gratuitamente (openSUSE Leap, Ubuntu, Debian, AlmaLinux, Rocky Linux, CentOS 7, Amazon Linux 2023, Alibaba Cloud Linux 3) é baixada para <code>ISO_LOC</code> no hipervisor na primeira vez que um laboratório precisa dela, verificada com a soma de verificação do editor e recusada se for maior que o espaço livre. Antes de um laboratório criar qualquer coisa em um hipervisor KVM, as imagens ainda a baixar e os discos de todas as VMs que ele cria ali são somados e comparados com o espaço livre, contando o espaço que as VMs do próprio laboratório ocupam quando são recriadas; um laboratório que não cabe para ali com os números. Uma imagem que exige uma conta (SLES, SL Micro, RHEL) é o arquivo mais recente em <code>ISO_LOC</code> que corresponde ao padrão de nomes do produto; se não houver nenhum, a execução para e indica o arquivo a colocar lá. O arquivo de imagem do Amazon Linux 2023 e do Alibaba Cloud Linux 3 muda de nome a cada versão; por isso o nó de automação lê a página de downloads do editor ao criar o laboratório, e a imagem mais recente listada ali é baixada. Se essa página não puder ser acessada, é usado o arquivo correspondente mais recente que já está em <code>ISO_LOC</code>. Quando um editor substitui uma imagem com o mesmo nome de arquivo, o próximo laboratório que precisa dela baixa a nova no lugar da cópia em <code>ISO_LOC</code>.</p>
 <p>Qual arquivo, endereço de download ou imagem de nuvem um nome de produto representa é configuração, não parte do laboratório. O catálogo fornecido é <code>/usr/share/lab_creation/images.json</code>; o seu próprio arquivo, <code>/etc/lab_creation/images.yaml</code>, adiciona produtos e substitui o que um produto é nos destinos que ele nomeia. <code>/usr/share/lab_creation/images.yaml.example</code> documenta cada chave.</p>
 <p>O catálogo também diz como cada produto é implantado em cada destino: a imagem KVM do SL Micro é configurada com Ignition, o CentOS 7 inicializa com BIOS, um convidado Debian ou Ubuntu usa systemd-networkd e toda imagem de nuvem é configurada com cloud-init. Um laboratório que não define <code>config_method</code>, <code>VM_BOOT</code>, <code>VM_MACHINE</code> nem <code>network_renderer</code> recebe o valor do produto para o destino onde é implantado; um que define algum o mantém, e é recusado quando o produto não o suporta ali.</p>
-<p><code>lab_image_catalogue.py</code> trabalha sobre o catálogo. <code>list</code> mostra cada produto com os destinos em que é conhecido. <code>discover --cloud-account NOME</code> pergunta ao provedor dessa conta quais imagens ele oferece e mostra, para cada produto do qual o catálogo não tem imagem ali, as que se parecem com ele; com <code>--write</code> a primeira correspondência é gravada em um arquivo ao lado do seu, que o seu próprio arquivo sempre substitui. <code>probe HOST IMAGEM</code> examina um arquivo de imagem em um host KVM e mostra as configurações de implantação de que ele precisa. Um laboratório implantado em uma nuvem onde um produto não tem imagem para com essa mesma lista de imagens parecidas, de modo que a correção é uma linha no seu arquivo.</p>
+<p><code>lab_image_catalogue.py</code> trabalha sobre o catálogo. <code>list</code> mostra cada produto com os destinos em que ele é conhecido. <code>discover --cloud-account NAME</code> pergunta ao provedor dessa conta quais imagens ele oferece e mostra, para cada produto do qual o catálogo não tem imagem ali, as que se parecem com ele; com <code>--write</code>, a primeira correspondência é gravada em um arquivo ao lado do seu, e o seu próprio arquivo sempre prevalece. <code>probe HOST IMAGE</code> examina o interior de um arquivo de imagem em um host KVM e mostra as configurações de implantação de que ele precisa. Um laboratório implantado em uma nuvem em que um produto não tem imagem é interrompido com a mesma lista de imagens semelhantes, de modo que a correção é uma linha no seu arquivo.</p>
 <h3 id="kubernetes-setup">Configuração do Kubernetes</h3>
-<p>Com as VMs no ar, o <code>setup_lab.py</code> instala o Kubernetes em cada nó conforme a seção <code>kclusters</code> do JSON. RKE2 e K3s são suportados. Quando um cluster fica pronto, seus complementos rodam em sequência; os complementos de VM (ligados a um nó em vez de um cluster) rodam depois que esse nó é provisionado. Cada nó RKE2 e cada nó servidor K3s recebe <code>/etc/profile.d/rke2.sh</code> ou <code>/etc/profile.d/k3s.sh</code>, que define <code>KUBECONFIG</code>, para que <code>kubectl</code> e <code>helm</code> funcionem em qualquer shell de root do nó, inclusive em comandos via SSH. Complementos que expõem um nome de host web (por exemplo <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>) o registram no DNS do laboratório, apontando para os nós do kcluster; destruir um nó remove os registros que apontam para ele. <code>clu_type: vanilla</code> constrói o Kubernetes upstream com kubeadm, tomando a versão menor de <code>clu_rel</code> e o plugin de rede de <code>clu_cni</code> (flannel por padrão, calico, ou none para trazer o seu). <code>clu_ingress</code> e <code>clu_storage</code> indicam o controlador de entrada (<code>nginx</code>, <code>traefik</code>) e a classe de armazenamento padrão (<code>longhorn</code>, <code>local-path</code>) do cluster. Sem valor, fica o que a distribuição traz — nginx no RKE2, Traefik e local-path no K3s, os dois no Harvester — e numa distribuição que não traz nenhum, um é instalado assim que um complemento do cluster precisar dele; indicar outro substitui o componente incluído e <code>none</code> não instala nada.</p>
+<p>Depois que as VMs estão ativas, <code>setup_lab.py</code> instala o Kubernetes em cada nó de acordo com a seção <code>kclusters</code> do JSON. RKE2 e K3s são ambos suportados, e <code>clu_type: harvester</code> cria um cluster Harvester / SUSE Virtualization em um backend de nuvem a partir de uma imagem pré-construída (consulte <a href="#harvester--suse-virtualization">Harvester / SUSE Virtualization</a>). Quando um cluster está pronto, seus complementos são executados em sequência; os complementos no nível da VM (associados a um único nó em vez de a um cluster) são executados depois que esse nó é provisionado. Cada nó RKE2 e cada nó servidor K3s recebe <code>/etc/profile.d/rke2.sh</code> ou <code>/etc/profile.d/k3s.sh</code>, que define <code>KUBECONFIG</code>, de modo que <code>kubectl</code> e <code>helm</code> funcionam em qualquer shell root do nó, inclusive em comandos SSH. Os complementos que expõem um nome de host web (por exemplo, <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>) o registram no DNS do laboratório, apontando para os nós do kcluster; a destruição de um nó remove os registros que apontam para ele. <code>clu_type: vanilla</code> cria, em vez disso, um Kubernetes upstream com kubeadm, obtendo a versão menor do Kubernetes de <code>clu_rel</code> e o plugin de rede de <code>clu_cni</code> (flannel por padrão, calico, ou none para trazer o seu). <code>clu_ingress</code> e <code>clu_storage</code> nomeiam o controlador de ingress do cluster (<code>nginx</code>, <code>traefik</code>) e a classe de armazenamento padrão (<code>longhorn</code>, <code>local-path</code>). Sem definição, permanece o que a distribuição traz: nginx no RKE2, Traefik e local-path no K3s, ambos no Harvester. Em uma distribuição que não traz nenhum, um é instalado assim que um complemento do cluster precisa dele. Nomear outro substitui o componente incluído, e <code>none</code> não instala nada.</p>
 <h3 id="multi-host-labs">Laboratórios com vários hosts</h3>
 <p>Um laboratório não está limitado a um hipervisor. Defina <code>KVM_HOSTS</code> (separados por espaço) em <code>/etc/lab_creation.cfg</code> na VM de automação para disponibilizar mais de um hipervisor:</p>
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
-<p>Depois, para cada nó do JSON do laboratório:
-- <strong>fixe-o explicitamente</strong> com <code>"location": "hv2.mydemo.lab"</code> na configuração do nó, ou
-- <strong>deixe a seleção automática</strong>: omita <code>location</code>; o nó vai para o host configurado que tiver no momento CPU/RAM/disco livres suficientes (verificado ao vivo via SSH).</p>
+<p>Depois, para cada nó do JSON do laboratório:</p>
+<ul>
+<li><strong>fixe-o explicitamente</strong> com <code>"location": "hv2.mydemo.lab"</code> na configuração do nó, ou</li>
+<li><strong>deixe a seleção automática</strong>: omita <code>location</code>; o nó vai para o host configurado que tiver no momento CPU/RAM/disco livres suficientes (verificado ao vivo via SSH).</li>
+</ul>
 <p>Nós sem <code>location</code> e instalações com um único host configurado se comportam exatamente como antes desse recurso existir: nada muda para um laboratório com um só hipervisor.</p>
 <p>O <code>location</code> de um nó, ou o de <code>common</code> para o laboratório inteiro, também pode ser um rótulo seu, como <code>central-europe</code>. <code>/etc/lab_creation/locations.yaml</code> diz o que cada rótulo é em cada destino: um ou mais hosts KVM (é usado o que tem mais recursos livres) e o nome que cada provedor de nuvem dá ao lugar. Assim o mesmo laboratório é implantado no mesmo lugar em qualquer destino. Na Hetzner, Scaleway, UpCloud e Exoscale o lugar do rótulo substitui o da conta de nuvem; na AWS, Google Cloud, Alibaba Cloud e OVHcloud ele precisa ser o lugar da própria conta, pois a rede da conta pertence a ele. Um nó de nuvem cujo rótulo não tem entrada para o seu provedor é recusado na validação do laboratório. <code>/usr/share/lab_creation/locations.yaml.example</code> documenta o arquivo.</p>
-<p>Os lugares de um provedor mudam com o tempo, por isso são lidos do próprio provedor. Quando um nó com location é criado, pergunta-se ao provedor quais lugares ele oferece agora, no máximo uma vez por dia por conta de nuvem, e um rótulo cuja entrada nomeia um lugar que o provedor não oferece mais interrompe a execução com os lugares que ele oferece. <code>lab_locations.py</code> faz o mesmo sob demanda: <code>list</code> mostra cada rótulo com o que ele é em cada destino, e <code>places --cloud-account NOME</code> mostra o que o provedor dessa conta oferece agora e informa cada rótulo que nomeia outro lugar. A Scaleway não tem como listar seus lugares, então suas entradas não são verificadas.</p>
+<p>Os locais de um provedor mudam com o tempo, por isso são lidos do próprio provedor. Quando um nó com um local é criado, o provedor é consultado sobre quais locais oferece naquele momento, no máximo uma vez por dia por conta de nuvem, e um rótulo cuja entrada nomeia um local que o provedor não oferece mais interrompe a execução e informa os locais que ele oferece. <code>lab_locations.py</code> faz o mesmo sob demanda: <code>list</code> mostra cada rótulo com o que ele é em cada destino, e <code>places --cloud-account NAME</code> mostra o que o provedor dessa conta oferece agora e relata cada rótulo que nomeia outro local. O Scaleway não tem como listar seus locais, portanto suas entradas não são verificadas.</p>
 <h3 id="cross-cloud-wireguard-overlay">Rede sobreposta WireGuard entre nuvens</h3>
 <p>Em geral, um nó de laboratório na nuvem não consegue alcançar pela rede a rede privada de outra conta de nuvem nem o laboratório libvirt doméstico: cada um é sua própria VPC ou rede isolada. <code>common.overlay: true</code> no JSON do laboratório roteia entre si os SITES deste laboratório, de site para site, pelas sub-redes reais, por meio de uma rede sobreposta WireGuard em estrela (<code>libs/overlay.py</code>):</p>
 <pre class="mermaid">graph TD
@@ -354,9 +356,8 @@
     NodeB -. &quot;local route&quot; .-&gt; GWB
     NodeA -. &quot;on the hub's own subnet&quot; .-&gt; Hub
 </pre>
-<p>Apenas o gateway de cada site entra na rede sobreposta, nunca um nó individual do laboratório. Um "site" é o laboratório libvirt doméstico ou uma conta de nuvem; o gateway é a própria VM de automação do site doméstico (<code>mysource</code> em <code>/etc/lab_creation.cfg</code>) ou, numa conta de nuvem, uma pequena VM dedicada criada ou reutilizada ali automaticamente (<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>, a mesma convenção de nomes da VM de DNS na nuvem). Todos os OUTROS nós apenas recebem uma rota local persistente para a sub-rede real de cada outro site, pelo gateway do próprio site: esse é todo o mecanismo, sem participação de cada nó no WireGuard. Uma VM de gateway que existe mas está desligada é iniciada novamente em vez de ser recusada, e a criação de nós em paralelo (<code>--parallel</code>) a cria apenas uma vez.</p>
-<p><code>OVERLAY_HUB_ACCOUNT</code> (obrigatório, em <code>/etc/lab_creation.cfg</code>) indica a conta de nuvem cuja VM de gateway é o hub, o único site com IP público estável ao qual todos os outros se conectam. <code>OVERLAY_CIDR</code> (padrão <code>10.99.0.0/16</code>) é usado só para os endereços dos gateways no túnel, não para rotear o tráfego real; <code>OVERLAY_WG_PORT</code> (padrão <code>51820</code>) é a porta de escuta do hub. A entrada, a saída e a distribuição de rotas acontecem automaticamente no <code>setup_vm.py</code>; não há mais nada para executar manualmente.</p>
-<p><strong>Limitações conhecidas:</strong> o DNS não é alterado (um nó fica acessível pelo nome real quando esse nome resolve para uma sub-rede já roteada, não antes); os nós já provisionados de um site não são roteados de novo quando um novo site remoto entra depois, apenas atualizados no provisionamento de cada nó; a AWS exige desativar o "source/dest check" do gateway do site para encaminhar tráfego (feito automaticamente), e ainda não há equivalente para os outros 7 backends de nuvem.</p>
+<p>Somente o gateway próprio de cada site ingressa na rede sobreposta; nunca um nó individual do laboratório. Um "site" é o laboratório libvirt local ou uma conta de nuvem; seu gateway é a própria VM de automação do site local (<code>mysource</code> em <code>/etc/lab_creation.cfg</code>) ou, para uma conta de nuvem, uma pequena VM dedicada criada ou reutilizada ali automaticamente (<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>, com a mesma convenção de nomes da VM de DNS da nuvem). Todos os OUTROS nós recebem apenas uma rota local persistente para a sub-rede real de cada outro site, por meio do gateway do seu próprio site; esse é todo o mecanismo, sem participação individual dos nós no WireGuard. Uma VM de gateway que existe, mas está desligada, é iniciada novamente em vez de recusada, e a criação de nós em paralelo (<code>--parallel</code>) a ativa exatamente uma vez.</p>
+<p><code>OVERLAY_HUB_ACCOUNT</code> (obrigatório, em <code>/etc/lab_creation.cfg</code>) nomeia a conta de nuvem cuja VM de gateway é o hub, o único site com um IP público estável ao qual todos os outros se conectam. <code>OVERLAY_CIDR</code> (padrão <code>10.99.0.0/16</code>) é usado apenas para os endereços de ponto de presença dos próprios gateways no túnel, não para rotear tráfego real; <code>OVERLAY_WG_PORT</code> (padrão <code>51820</code>) é a porta de escuta do hub. A entrada, a saída e o envio de rotas ocorrem automaticamente como parte de <code>setup_vm.py</code>; não há mais nada para executar manualmente.</p>
 <p><strong>Lacunas conhecidas:</strong> um gateway de site encaminha pelos outros nós do seu site, o que qualquer provedor que filtre pelos endereços da própria instância descarta. Só a AWS (verificação de origem/destino) e o Google Cloud (encaminhamento IP) têm esse filtro e uma forma de desligá-lo, e ambos são automáticos — no Google Cloud tanto na criação do gateway como em um que já existe. Hetzner Cloud, Alibaba Cloud, Scaleway, UpCloud, Exoscale e OVHcloud Public Cloud não publicam nenhum filtro por instância, portanto não há nada a desligar. O endereço privado de um nó e a sub-rede do seu site agora são lidos em todos os provedores: do provedor quando ele os informa, e do próprio hóspede quando não. Já os nós de um site que foram provisionados antes <em>são</em> re-roteados quando outro site entra depois: o concentrador registra cada nó para o qual roteia e atualiza todos eles sempre que um site entra ou é retirado. <code>overlay_ctl.py --hub &lt;host&gt;</code> faz o mesmo à mão, com <code>list</code>, <code>refresh</code>, <code>retire &lt;site&gt;</code> e <code>forget &lt;node&gt;</code>. Retirar um site tira o gateway dele do concentrador, para de rotear sua sub-rede, limpa os registros de sites, endereços e nós, e remove a rota dos nós de todos os outros sites; nenhuma VM é tocada, pois destruir as máquinas de um site é trabalho do <code>destroy_lab.py</code>. Destruir um nó remove sua linha do registro de nós, de modo que o concentrador deixa de atualizar rotas para hosts que já não existem.</p>
 <p><strong>DNS entre sites:</strong> todos os servidores DNS de um laboratório, o BIND deste nó de automação e a VM de DNS de cada conta de nuvem, são mestres da mesma zona, e um registro chega sendo escrito no arquivo de zona dele. Assim, um nó passa a ser resolvível nos outros sites escrevendo seu registro também nos servidores deles: cada site registra seu servidor DNS no concentrador e o provisionamento escreve o registro do nó também nos servidores de todos os outros sites. Sobram dois tipos de desvio, porque uma escrita por registro só alcança os servidores que estavam de pé: um registro que um site perdeu enquanto seu servidor estava fora, e o registro de um nó destruído depois, cuja destruição só alcançou os servidores que a própria execução conhecia. <code>overlay_ctl.py --hub &lt;host&gt; dns-sync &lt;domain&gt; [&lt;reverse&gt;]</code> corrige os dois comparando o servidor DNS de cada site com este em vez de sobrescrevê-lo: a cópia deste nó tem os registros de todos os sites apenas quando ele comanda todos os sites, e se cada site tem o seu próprio nó de automação, substituir as cópias deles por esta apagaria justamente os registros que este nó nunca teve. <code>dns_sync.py &lt;lab.json&gt;</code> é a mesma reconciliação para os mestres que uma definição de laboratório nomeia. Ambos informam o que falta em cada um e o que só ele tem, escreve os registros que faltam em cada um e nunca remove nada, porque um registro que só um mestre tem é tão provável que ainda não tenha sido escrito nos outros quanto que tenha sido apagado deles. <code>--check</code> informa sem escrever e <code>--prune</code> toma a outra decisão para um registro que você leu no relatório. Cada mestre também passa a ser mestre da zona antes de qualquer registro ser escrito nela: um registro acrescentado a uma zona que um servidor não declara, ou a um arquivo sem SOA, nunca era respondido e nada avisava. Cada mestre também é consultado com <code>named-checkzone</code> sobre se a sua cópia da zona chega a carregar: a comparação de registros ignora o cabeçalho da zona, então um servidor com o SOA danificado ou ausente concorda perfeitamente com os outros e não responde a nada. Um servidor que não responde por SSH é tentado novamente antes de ser ignorado, porque a VM de DNS de um laboratório na nuvem muitas vezes ainda está inicializando quando o primeiro registro é escrito. A zona de cada mestre fica no diretório que o named daquele mestre tem permissão de ler: /etc/bind no Debian e no Ubuntu, cujo perfil do AppArmor nega qualquer outro, e /var/lib/named nos demais. A VM de DNS de um laboratório na nuvem recebe o BIND e a sua política de atendimento no primeiro boot e depois obtém a zona do mesmo modo que qualquer outro mestre, então uma zona é criada em um único lugar. Cada zona passa a carregar um número de série SOA real, elevado em toda escrita nos mestres que aquela escrita de fato alcançou. Um mestre que uma escrita não conseguiu alcançar mantém o número menor, e isso separa dois casos que a comparação de registros por si só não distingue: um registro que só um mestre atrasado tem foi excluído dos demais enquanto ele estava inacessível, então removê-lo é o reparo; um que só um mestre no mesmo nível tem simplesmente ainda não foi escrito nos outros, e removê-lo o destruiria. Os relatórios dizem qual dos dois é cada caso.</p>
 <h3 id="library-loading-order">Ordem de carregamento das bibliotecas</h3>
@@ -386,9 +387,11 @@
 <li>Uma imagem QCOW2 do sistema escolhido em <code>/var/lib/libvirt/images/sources/</code> no hipervisor</li>
 </ul>
 <aside class="callout callout-important"><p>O hipervisor não precisa ter Python instalado antes: o comando de configuração instala <code>python311</code> no openSUSE Leap / SLES 15 e o <code>python3</code> da própria distribuição (3.9 ou mais recente) em todas as outras.</p></aside>
-<p>Imagens testadas:
-- <a href="https://www.suse.com/download/sle-micro/">SLE Micro</a>: recomendada, usada com Ignition+Combustion
-- openSUSE Leap Micro: suportada, usada com cloud-init</p>
+<p>Imagens testadas:</p>
+<ul>
+<li><a href="https://www.suse.com/download/sle-micro/">SLE Micro</a>: recomendada, usada com Ignition+Combustion</li>
+<li>openSUSE Leap Micro: suportada, usada com cloud-init</li>
+</ul>
 <h3 id="step-1--prepare-the-hypervisor-os">Etapa 1: instalar o sistema do hipervisor</h3>
 <p>Instale um destes sistemas no seu hardware; basta uma instalação mínima ou de servidor, sem bridge nem pacotes extras antes:</p>
 <table>
@@ -436,7 +439,6 @@ diff /tmp/part*
 <pre><code class="language-shell"># Write the ISO (replace sdX with your device):
 dd if=SLE-15-SP6-Online-x86_64-GM-Media1.iso of=/dev/sdX bs=4k &amp;&amp; sync
 </code></pre>
-
 
 </details>
 
@@ -564,7 +566,7 @@ nameserver &lt;AUTOMATION_IP&gt;
 <pre><code class="language-shell"># Fastest way to try it — zero dependencies beyond Python:
 python3.11 webui/run-local.py            # → http://localhost:8677/
 </code></pre>
-<p>Para implantação em produção (Apache, ou um serviço independente de systemd/init, com HTTPS por meio de um certificado autoassinado gerado de forma idempotente), veja <strong><a href="webui.html">README.webui.md</a></strong>: ele cobre os três modos de implantação, a API HTTP e a solução de problemas.</p>
+<p>Para a implantação em produção (Apache, ou um serviço independente que não dependa de systemd nem de init, mais HTTPS com um certificado autoassinado gerado de forma idempotente), consulte <strong><a href="webui.html">README.webui.md</a></strong>, que cobre os três modos de implantação, a API HTTP e a solução de problemas. Outras páginas podem abrir o construtor de laboratórios com complementos ou um laboratório inteiro já preenchidos (<code>?addons=</code>, <code>?lab=</code>) ou incorporá-lo e receber o laboratório de volta (<code>?embed=1&amp;origin=</code>); consulte <a href="webui.html#links-and-embedding">Links e incorporação</a>.</p>
 <p align="right"><a href="#top">↑ voltar ao topo</a></p>
 
 <hr />
@@ -671,7 +673,6 @@ rancher:
   rancher_Version: &quot;--version 2.13.3&quot;
   cert_manager_ver: &quot;--version v1.14.4&quot;
 </code></pre>
-
 
 </details>
 
@@ -894,7 +895,6 @@ setup_lab.py --keep rancher-cluster.json
 <li><strong>Acesso</strong>: os nós aceitam a chave SSH do nó de automação para o usuário <code>rancher</code> (o Harvester bloqueia SSH de root) e o <code>ROOT_PWD_HASH</code> do laboratório como senha. Na AWS, o grupo de segurança recebe 80, 443, 6443 e 9345 e todo o tráfego entre suas próprias instâncias. Quando o cluster está no ar, o <code>setup_lab.py</code> mostra o endereço da interface (<code>https://&lt;nó criador&gt;/</code>) e guarda o kubeconfig em <code>/etc/lab_creation/harvester-&lt;cluster&gt;.kubeconfig</code>.</li>
 <li><strong>Limites na AWS</strong>: a VIP permanece no nó criador (a AWS não move um IP secundário, portanto não há failover); o EC2 descarta quadros com endereços MAC de terceiros, então as VMs do Harvester não podem usar redes VLAN em ponte; complementos ainda não são instalados em um cluster Harvester; cada nó custa aproximadamente o preço por hora do seu tipo de instância mais 250 GiB de EBS.</li>
 </ul>
-
 <h3 id="reusable-machine-images">Imagens de máquina reutilizáveis</h3>
 <p>Um produto que leva horas para instalar vale a pena instalar uma única vez. O SUSE Multi-Linux Manager é o caso evidente, com mais de um dia. Dê a um nó <code>keep_image</code> e o laboratório o construirá a partir da imagem desse produto sempre que já existir uma, e guardará uma quando não existir.</p>
 <pre><code class="language-json">"nodes": {
@@ -915,7 +915,6 @@ setup_lab.py --keep rancher-cluster.json
 </tbody>
 </table>
 <p>O <code>lab_image.py</code> faz o mesmo à mão contra o backend de um laboratório específico: <code>find</code> mostra a imagem de um produto, se houver, <code>capture</code> faz uma imagem de um nó como ele está, e <code>import</code> registra um disco que o provedor lê de um armazenamento de objetos ou de uma URL. A captura para ou reinicia a VM onde o provedor exige, na GCP parando-a e iniciando-a de novo, porque uma imagem tirada de um disco em uso pode precisar se reparar na primeira inicialização.</p>
-
 <h3 id="deploying-a-legacy-image-centos-7">Implantar uma imagem antiga (CentOS 7)</h3>
 <p>O CentOS 7 (e outras imagens <code>.qcow2</code> tão antigas) não traz Ignition/Combustion nem
 cloud-init, então <code>config_method</code> precisa ser <code>virt_customize</code> (veja
@@ -1258,6 +1257,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-security"></a></p>
@@ -1314,6 +1314,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-smlm"></a></p>
@@ -1354,6 +1355,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-storage"></a></p>
@@ -1386,6 +1388,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-collaboration"></a></p>
@@ -1410,6 +1413,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-cicd"></a></p>
@@ -1438,7 +1442,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 <tr>
 <td><a href="https://apps.rancher.io/"><code>appcollection</code></a></td>
-<td>SUSE Application Collection</td>
+<td>SUSE Application Collection: faz login do Helm e, por padrão, também exige o Rancher no mesmo kcluster e registra a Collection como um ClusterRepo real do Rancher (interface Apps &amp; Marketplace), tentando novamente de forma automática se o Rancher ainda não tiver iniciado (<code>appcollection_standalone: true</code> ignora ambos, somente a CLI do Helm, sem dependência do Rancher). O <code>rancher_install_appcollection</code> próprio do complemento <code>rancher</code> também pode acionar isso sem nenhuma entrada separada do complemento <code>appcollection</code>.</td>
 </tr>
 <tr>
 <td><a href="https://www.stackstate.com/"><code>stackpack</code></a></td>
@@ -1462,6 +1466,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-ai"></a></p>
@@ -1674,6 +1679,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-virt"></a></p>
@@ -1723,6 +1729,7 @@ build_man_pages.py --installed      # write them again after an upgrade
 </tr>
 </tbody>
 </table>
+
 </details>
 
 <p><a id="addons-demos"></a></p>
@@ -1817,13 +1824,29 @@ build_man_pages.py --installed      # write them again after an upgrade
 
 <p>Para adicionar um complemento: crie um executável <code>scripts/install_&lt;name&gt;</code> em qualquer linguagem, com ou sem extensão de arquivo (<code>install_&lt;name&gt;.py</code>, <code>install_&lt;name&gt;.sh</code>, um binário compilado), adicione modelos em <code>templates/addons/&lt;name&gt;/</code> se necessário e faça referência a <code>"&lt;name&gt;"</code> na lista <code>addons</code> do seu JSON. O <code>install_automation_node_scripts.sh</code> o instala como <code>/usr/local/bin/install_&lt;name&gt;</code>, e o <code>setup_lab.py</code> e a interface web o usam apenas pela sua interface de linha de comando:</p>
 <ul>
-<li><code>install_&lt;name&gt; --schema json</code> mostra seu esquema em JSON, incluindo um objeto <code>capabilities</code> (<code>targets</code>, <code>layers</code>, <code>requires_kubernetes</code>, <code>aux_services</code>); <code>--schema yaml</code> mostra o mesmo em YAML</li>
+<li><code>install_&lt;name&gt; --schema json</code> imprime seu esquema como JSON, incluindo um objeto <code>capabilities</code> (<code>targets</code>, <code>layers</code>, <code>requires_kubernetes</code>, <code>aux_services</code>, <code>versions</code>); <code>--schema yaml</code> imprime o mesmo como YAML</li>
 <li><code>install_&lt;name&gt; --capabilities</code> mostra as mesmas capacidades em JSON</li>
-<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> termina com código diferente de zero, mostrando linhas <code>[ERROR]</code>, quando sua configuração é inválida</li>
+<li><code>install_&lt;name&gt; --validate &lt;lab.json&gt;</code> termina com código diferente de zero e imprime linhas <code>[ERROR]</code> quando sua configuração é inválida; as linhas <code>[WARNING]</code> (matriz de versões) não alteram o código de saída</li>
 <li><code>install_&lt;name&gt; --version</code> e <code>--help</code></li>
 <li><code>install_&lt;name&gt; &lt;lab.json&gt;</code> o instala na VM indicada em <code>$_vm_name</code> (e no cluster de <code>$clu_name</code> para um complemento de cluster)</li>
 </ul>
-<p>Um complemento em Python obtém tudo isso de <code>addon_common.handle_common_args()</code> e de um dicionário <code>PLUGIN</code> no nível do módulo; siga o modelo de um existente (carregue a seção JSON correspondente com <code>load_definition()</code> e faça o trabalho via SSH).</p>
+<p>Um complemento Python recebe tudo isso de <code>addon_common.handle_common_args()</code> e de um dict <code>PLUGIN</code> no nível do módulo. O <a href="addons.html">Guia de complementos</a> descreve o contrato completo, o esquema, como um complemento lê sua configuração e como testá-lo com <code>check_addon.py</code>; <code>examples/addons/</code> traz um exemplo em Python e outro em bash.</p>
+<h3 id="add-on-version-matrix">Matriz de versões dos complementos</h3>
+<p>Um complemento pode declarar as versões que sabe instalar, como <code>versions</code> em suas capacidades (em um complemento em Python, uma chave <code>"versions"</code> em <code>PLUGIN</code>). É opcional, assim como cada parte de uma entrada, exceto <code>version</code>; o que não é declarado não é verificado. A chave é um campo de versão da seção JSON do complemento; suas entradas vão da mais recente para a mais antiga:</p>
+<pre><code class="language-python">"versions": {
+    "rancher_version": [
+        {"version": "2.13",
+         "kubernetes": {"rke2": {"min": "1.32", "max": "1.34"}, "k3s": {"min": "1.32", "max": "1.34"}},
+         "os": ["sle15sp7"]},
+    ],
+}
+</code></pre>
+<ul>
+<li><code>version</code>: uma versão exata ou um prefixo; <code>2.13</code> corresponde a 2.13 e 2.13.x. Um <code>v</code> inicial ou <code>--version </code> é ignorado dos dois lados.</li>
+<li><code>kubernetes</code> (opcional): os tipos de kcluster que a versão aceita, cada um com um intervalo de Kubernetes opcional e inclusivo (<code>min</code>, <code>max</code>, como major.minor). O intervalo só é verificado quando o <code>clu_rel</code> do kcluster é uma versão (por exemplo, <code>v1.33.4+rke2r1</code>), não um canal como <code>stable</code>.</li>
+<li><code>os</code> (opcional): os valores de <code>VM_OSVARIANT</code> dos nós em que o complemento é executado (o do próprio nó ou, na falta dele, o comum; valores não definidos não são verificados).</li>
+</ul>
+<p>Um laboratório fora da matriz é implantado mesmo assim: a verificação prévia do <code>setup_lab.py</code> e as verificações do laboratório na interface web mostram um aviso, e <code>--validate</code> escreve uma linha <code>[WARNING]</code>. Um campo de versão vazio significa a versão mais recente e não é verificado. Na interface web, um campo de versão com matriz sugere as versões declaradas e continua aceitando qualquer valor. Complementos que têm matriz hoje: <code>rancher</code> (<code>rancher_version</code>, <code>cert_manager_ver</code>), <code>longhorn</code> (<code>lh_version</code>) e <code>neuvector</code> (<code>nv_version</code>).</p>
 <p align="right"><a href="#top">↑ voltar ao topo</a></p>
 
 <hr />
@@ -2056,9 +2079,11 @@ setup_credentials.py --encrypt-existing myfile.yaml  # encrypt an already-writte
 <p>Depois de clonar o repositório, execute:</p>
 <pre><code class="language-shell">git config core.hooksPath .githooks
 </code></pre>
-<p>Isso ativa os hooks de <code>.githooks/</code>, que:
-- executam o <a href="#testing">conjunto de testes</a> completo antes de cada commit
-- cuidam da marcação de versão de cada script (veja abaixo)</p>
+<p>Isso ativa os hooks de <code>.githooks/</code>, que:</p>
+<ul>
+<li>executam o <a href="#testing">conjunto de testes</a> completo antes de cada commit</li>
+<li>cuidam da marcação de versão de cada script (veja abaixo)</li>
+</ul>
 <h3 id="how-versioning-works">Como funciona o versionamento</h3>
 <aside class="callout callout-note"><p>Isso fica inteiramente a cargo dos hooks do git acima: você nunca edita <code>__LABVERSION__</code> à mão.</p></aside>
 <p>Todo script contém o marcador:</p>

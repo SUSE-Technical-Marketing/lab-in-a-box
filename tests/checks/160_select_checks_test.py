@@ -24,6 +24,7 @@ select_checks.CHECKS_DIR = tmp
                                 "python3 tests/checks/01_other_name_test.py\n")
 (tmp / "02_web.sh").write_text("#!/bin/bash\n# Tests-paths: webui/htdocs/app.js\nnode tests/checks/02_web_smoke.js\n")
 (tmp / "03_always.sh").write_text("#!/bin/bash\npython3 tests/checks/03_always_test.py\n")
+(tmp / "04_docs.sh").write_text("#!/bin/bash\n# Tests-paths: docs/build_docs.py docs/src/ README.md\n")
 
 
 def chosen(*changed):
@@ -40,9 +41,16 @@ check("a test file its .sh names selects it, whatever that file is called",
       and chosen("tests/checks/01_other_name_test.py") == ["01_lib.sh", "03_always.sh"]
       and chosen("tests/checks/02_web_smoke.js") == ["02_web.sh", "03_always.sh"])
 check("a file of the same name outside tests/checks selects nothing extra",
-      chosen("docs/01_lib_test.py") == ["03_always.sh"])
-check("a harness change selects every check", chosen("tests/run_tests.sh") == ["01_lib.sh", "02_web.sh", "03_always.sh"])
-check("no changed files selects every check", chosen() == ["01_lib.sh", "02_web.sh", "03_always.sh"])
+      chosen("webui/01_lib_test.py") == ["03_always.sh"])
+everything = ["01_lib.sh", "02_web.sh", "03_always.sh", "04_docs.sh"]
+check("a harness change selects every check", chosen("tests/run_tests.sh") == everything)
+check("no changed files selects every check", chosen() == everything)
+check("a documentation change selects the checks that declare it and no check that declares nothing",
+      chosen("docs/src/es.html") == ["04_docs.sh"] and chosen("README.md", "docs/build_docs.py") == ["04_docs.sh"])
+check("a documentation change no check declares selects nothing",
+      chosen("CHANGELOG.md") == [] and chosen("media/NUC.jpg", "docs/assets/hero.js") == [])
+check("documentation changed together with code selects as code does",
+      chosen("docs/src/es.html", "libs/bar.py") == ["03_always.sh", "04_docs.sh"])
 
 select_checks.CHECKS_DIR = _REPO / "tests" / "checks"
 real = [p for p in select_checks.CHECKS_DIR.iterdir() if p.is_file() and p.suffix != ".sh"]

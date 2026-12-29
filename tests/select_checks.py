@@ -16,6 +16,10 @@ category"), so an un-annotated check is never silently skipped.
 A check is also selected when its own .sh changes, or any file of tests/checks/ its .sh names
 (its _test.py, a .js it runs, a fixture), so a change to a test runs that test.
 
+A change that touches documentation and media alone (is_documentation()) selects only the checks
+that declare one of the changed files: a check that declares nothing tests code, and no code
+changed. With no check declaring any of them, nothing is selected and there is nothing to run.
+
 Usage:
     select_checks.py <file> [<file> ...]       changed files as arguments
     select_checks.py -                         changed files on stdin, one per line
@@ -33,6 +37,12 @@ MARKER = "# Tests-paths:"
 # behavior — run everything rather than try to reason about which checks that touches.
 HARNESS_FILES = {"tests/run_tests.sh", "tests/select_checks.py", ".githooks/pre-commit",
                   ".github/workflows/ci.yml"}
+DOCUMENTATION_DIRS = ("docs/", "media/", "readme-brand/")
+
+
+def is_documentation(changed: str) -> bool:
+    """Whether `changed` is documentation or media: a Markdown file, or a file under DOCUMENTATION_DIRS."""
+    return changed.endswith(".md") or changed.startswith(DOCUMENTATION_DIRS)
 
 
 def declared_paths(check_path: Path):
@@ -65,10 +75,11 @@ def select(changed_files) -> list:
     changed = list(changed_files)
     if not changed or any(c in HARNESS_FILES for c in changed):
         return sorted(p.name for p in CHECKS_DIR.glob("*.sh"))
+    code_changed = not all(is_documentation(c) for c in changed)
     selected = []
     for check in sorted(CHECKS_DIR.glob("*.sh")):
         declared = declared_paths(check)
-        if declared is None or any(matches(c, d) for c in changed for d in declared) \
+        if (declared is None and code_changed) or any(matches(c, d) for c in changed for d in declared or []) \
                 or any(tests_itself(check, c) for c in changed):
             selected.append(check.name)
     return selected

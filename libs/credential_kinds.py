@@ -48,9 +48,9 @@ def from_schemas(schemas: Iterable[dict], core: Dict[str, List[dict]] = None) ->
 
 
 def from_directory(directory: str, core: Dict[str, List[dict]] = None) -> Dict[str, List[dict]]:
-    """from_schemas() for the add-ons apps.addon_files() finds in `directory`, through apps.describe_many()."""
+    """from_schemas() for the add-ons apps.offered_addons() finds in `directory`, through apps.describe_many()."""
     import apps
-    return from_schemas(apps.describe_many(apps.addon_files(directory).values()).values(), core)
+    return from_schemas(apps.describe_many(apps.offered_addons(directory).values()).values(), core)
 
 
 def new_kind_problems(kind: str, fields: Iterable[str], known: Iterable[str] = ()) -> List[str]:

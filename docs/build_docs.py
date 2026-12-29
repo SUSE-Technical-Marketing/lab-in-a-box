@@ -3,8 +3,8 @@
 
 Run from the repository root: python3 docs/build_docs.py
 
-docs/src/ holds one file per language, the whole documentation in one document, and two guides in English. The
-builder cuts each language's document at its main headings into the pages TOPICS names, one page per topic, so every
+docs/src/ holds one file per language (es.html; English is index.html), the whole documentation in one document, and
+the guides of GUIDES, each in every language (webui.html in English, webui.es.html in Spanish). The builder cuts each language's document at its main headings into the pages TOPICS names, one page per topic, so every
 topic has an address, a title and a description of its own. English pages are written to docs/, every other language
 to its own directory (docs/es/quick-start.html), under the same file names. Every page carries the same row of tabs,
 one per topic and guide, and a language switch that stays on the topic.
@@ -31,32 +31,85 @@ MEDIA = DOCS.parent / "media"
 REPO_URL = "https://github.com/SUSE-Technical-Marketing/lab-in-a-box"
 # Where the built site is published. Every address a search engine is given is built on it.
 SITE_URL = "https://rmahique.github.io/lab-in-a-box/"
-PREVIEW_IMAGE = "media/brand/app-icon-512.png"
+PREVIEW_IMAGE = "media/brand/link-preview.png"
+PREVIEW_SIZE = (1200, 630)
 DESCRIPTION_LIMIT = 160
 
-Language = namedtuple("Language", "code locale label tagline overview")
+Language = namedtuple("Language", "code locale label tagline")
 
 # The first language is the one at the site's root and the fallback for a reader whose language has no page.
 LANGUAGES = [
-    Language("en", "en_US", "English", "Build complete IT labs from one JSON or YAML file", "Overview"),
-    Language("ar", "ar_AR", "العربية", "أنشئ مختبرات تقنية كاملة من ملف JSON أو YAML واحد", "نظرة عامة"),
-    Language("de", "de_DE", "Deutsch", "Komplette IT-Labs aus einer einzigen JSON- oder YAML-Datei", "Überblick"),
-    Language("es", "es_ES", "Español", "Laboratorios de TI completos a partir de un único archivo JSON o YAML",
-             "Resumen"),
-    Language("fr", "fr_FR", "Français", "Des labs informatiques complets à partir d'un seul fichier JSON ou YAML",
-             "Aperçu"),
-    Language("ja", "ja_JP", "日本語", "1つの JSON または YAML ファイルから完全な IT ラボを構築", "概要"),
+    Language("en", "en_US", "English", "Build complete IT labs from one JSON or YAML file"),
+    Language("ar", "ar_AR", "العربية", "أنشئ مختبرات تقنية كاملة من ملف JSON أو YAML واحد"),
+    Language("de", "de_DE", "Deutsch", "Komplette IT-Labs aus einer einzigen JSON- oder YAML-Datei"),
+    Language("es", "es_ES", "Español", "Laboratorios de TI completos a partir de un único archivo JSON o YAML"),
+    Language("fr", "fr_FR", "Français", "Des labs informatiques complets à partir d'un seul fichier JSON ou YAML"),
+    Language("ja", "ja_JP", "日本語", "1つの JSON または YAML ファイルから完全な IT ラボを構築"),
     Language("pt-BR", "pt_BR", "Português (Brasil)",
-             "Laboratórios de TI completos a partir de um único arquivo JSON ou YAML", "Visão geral"),
-    Language("zh-CN", "zh_CN", "简体中文", "用一个 JSON 或 YAML 文件构建完整的 IT 实验环境", "概览"),
+             "Laboratórios de TI completos a partir de um único arquivo JSON ou YAML"),
+    Language("zh-CN", "zh_CN", "简体中文", "用一个 JSON 或 YAML 文件构建完整的 IT 实验环境"),
 ]
 DEFAULT_LANGUAGE = LANGUAGES[0]
+RIGHT_TO_LEFT = ("ar",)
+
+# What each tab says, per language code, in the order of the tabs: TOPICS, then GUIDES, then the lab builder. Kept
+# short, since all of them share one row; the page itself is headed by its section's own title.
+TABS = {
+    "en": ("Overview", "Architecture", "How it works", "Quick start", "Lab definition", "Examples", "Walkthroughs",
+           "Commands", "Add-ons", "Configuration", "Contributing", "Web UI guide", "Add-on guide", "🚀 Try it"),
+    "ar": ("نظرة عامة", "البنية", "كيف يعمل", "بدء سريع", "تعريف المختبر", "أمثلة", "شروحات", "الأوامر", "الإضافات",
+           "الإعدادات", "المساهمة", "دليل الواجهة", "دليل الإضافات", "🚀 جرّبه"),
+    "de": ("Überblick", "Architektur", "Funktionsweise", "Schnellstart", "Lab-Definition", "Beispiele",
+           "Anleitungen", "Befehle", "Add-ons", "Konfiguration", "Mitwirken", "Web-UI-Leitfaden",
+           "Add-on-Leitfaden", "🚀 Testen"),
+    "es": ("Resumen", "Arquitectura", "Cómo funciona", "Inicio rápido", "Definición", "Ejemplos", "Guías paso a paso",
+           "Comandos", "Complementos", "Configuración", "Contribuir", "Guía de la interfaz", "Guía de complementos",
+           "🚀 Pruébelo"),
+    "fr": ("Aperçu", "Architecture", "Fonctionnement", "Démarrage rapide", "Définition", "Exemples", "Pas à pas",
+           "Commandes", "Modules", "Configuration", "Contribuer", "Guide de l'interface", "Guide des modules",
+           "🚀 Essayer"),
+    "ja": ("概要", "アーキテクチャ", "仕組み", "クイックスタート", "ラボ定義", "例", "手順ガイド", "コマンド", "アドオン",
+           "設定", "貢献", "Web UI ガイド", "アドオンガイド", "🚀 試す"),
+    "pt-BR": ("Visão geral", "Arquitetura", "Como funciona", "Início rápido", "Definição", "Exemplos", "Passo a passo",
+              "Comandos", "Complementos", "Configuração", "Contribuir", "Guia da interface", "Guia de complementos",
+              "🚀 Experimente"),
+    "zh-CN": ("概览", "架构", "工作原理", "快速入门", "实验室定义", "示例", "分步教程", "命令", "附加组件", "配置", "贡献",
+              "Web 界面指南", "附加组件指南", "🚀 试用"),
+}
+
+Texts = namedtuple("Texts", "on_this_page dark light to_dark to_light eyebrow github hint languages documentation")
+
+# What the pages' own furniture says, per language code: the side list's title, the theme button and its
+# descriptions, the opening's small texts, and the names of the two navigation rows for a screen reader.
+TEXTS = {
+    "en": Texts("On this page", "Dark", "Light", "Switch to dark theme", "Switch to light theme",
+                "IT labs, deployed automatically", "View on GitHub", "Drag the cube to rotate it.",
+                "Language", "Documentation"),
+    "ar": Texts("في هذه الصفحة", "داكن", "فاتح", "التبديل إلى المظهر الداكن", "التبديل إلى المظهر الفاتح",
+                "مختبرات تقنية تُنشأ تلقائيًا", "عرض على GitHub", "اسحب المكعب لتدويره.", "اللغة", "التوثيق"),
+    "de": Texts("Auf dieser Seite", "Dunkel", "Hell", "Zum dunklen Design wechseln", "Zum hellen Design wechseln",
+                "IT-Labs, automatisch bereitgestellt", "Auf GitHub ansehen",
+                "Ziehen Sie den Würfel, um ihn zu drehen.", "Sprache", "Dokumentation"),
+    "es": Texts("En esta página", "Oscuro", "Claro", "Cambiar al tema oscuro", "Cambiar al tema claro",
+                "Laboratorios de TI, desplegados automáticamente", "Ver en GitHub",
+                "Arrastre el cubo para girarlo.", "Idioma", "Documentación"),
+    "fr": Texts("Sur cette page", "Sombre", "Clair", "Passer au thème sombre", "Passer au thème clair",
+                "Des labs informatiques, déployés automatiquement", "Voir sur GitHub",
+                "Faites glisser le cube pour le faire pivoter.", "Langue", "Documentation"),
+    "ja": Texts("このページの内容", "ダーク", "ライト", "ダークテーマに切り替え", "ライトテーマに切り替え",
+                "IT ラボを自動でデプロイ", "GitHub で見る", "キューブをドラッグして回転できます。", "言語", "ドキュメント"),
+    "pt-BR": Texts("Nesta página", "Escuro", "Claro", "Mudar para o tema escuro", "Mudar para o tema claro",
+                   "Laboratórios de TI, implantados automaticamente", "Ver no GitHub",
+                   "Arraste o cubo para girá-lo.", "Idioma", "Documentação"),
+    "zh-CN": Texts("本页内容", "深色", "浅色", "切换到深色主题", "切换到浅色主题",
+                   "自动部署的 IT 实验环境", "在 GitHub 上查看", "拖动立方体即可旋转。", "语言", "文档"),
+}
 
 Topic = namedtuple("Topic", "slug sections titled_by")
 
 # One page per topic: its file name, the sections of the source document it holds (the ids of their main headings,
-# the same in every language) and the section whose heading names the page and its tab. The overview is named by
-# Language.overview. A section no topic lists is not published.
+# the same in every language) and the section whose heading names the page; the overview is headed by the logo. A
+# section no topic lists is not published.
 OVERVIEW = "index"
 TOPICS = [
     Topic(OVERVIEW, ("why-lab-in-a-box", "web-ui-lab-builder"), None),
@@ -74,9 +127,21 @@ TOPICS = [
 ]
 UNPUBLISHED_SECTIONS = ("table-of-contents",)
 
-# The guides: written in English only, at the site's root. Source and output file name -> tab label.
-GUIDES = [("webui.html", "Web UI Guide"), ("addons.html", "Add-on Guide")]
-LAB_BUILDER = ("lab-builder/", "🚀 Try Lab Builder")
+Guide = namedtuple("Guide", "slug titles")
+
+# The guides: documents of their own, whole on one page each. `titles` names the page in each language.
+GUIDES = [
+    Guide("webui", {
+        "en": "Web UI Guide", "ar": "دليل واجهة الويب", "de": "Leitfaden zur Web-UI", "es": "Guía de la interfaz web",
+        "fr": "Guide de l'interface web", "ja": "Web UI ガイド", "pt-BR": "Guia da interface web",
+        "zh-CN": "Web 界面指南"}),
+    Guide("addons", {
+        "en": "Add-on Guide", "ar": "دليل الإضافات", "de": "Leitfaden zu Add-ons", "es": "Guía de complementos",
+        "fr": "Guide des modules", "ja": "アドオンガイド", "pt-BR": "Guia de complementos", "zh-CN": "附加组件指南"}),
+]
+LAB_BUILDER = "lab-builder/"
+# Every page a language has, in the order of the tabs.
+SLUGS = [topic.slug for topic in TOPICS] + [guide.slug for guide in GUIDES]
 
 # Mermaid marker (node id that never gets translated) -> [(diagram file, English alt text), ...]
 DIAGRAMS = {
@@ -173,7 +238,7 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--ink); background: var(--panel); }
 .topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.theme-toggle {
+.theme-toggle { flex: none; white-space: nowrap;
   font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
 }
@@ -205,29 +270,33 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
 /* ---- tabs: one per topic, each a page of its own ---- */
-.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
-.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.layout--plain { grid-template-columns: minmax(0, 1fr); }
-.layout--topic { padding-top: 40px; }
 
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
 .sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
 .sidenav a:hover { color: var(--ink); background: var(--panel); }
 .sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
 
-main.doc { min-width: 0; max-width: 780px; }
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
 main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
-main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
 main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
 main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
-main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
 main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
 main.doc h4 { font-size: 1rem; font-weight: 700; }
 main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
@@ -236,14 +305,16 @@ main.doc li + li { margin-top: .3em; }
 main.doc li::marker { color: var(--accent); }
 main.doc strong { font-weight: 700; }
 main.doc table {
-  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
   font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
 }
-main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
 main.doc tbody tr:last-child td { border-bottom: 0; }
 main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
 main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
 main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
 main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
 main.doc img { max-width: 100%; height: auto; }
 main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
@@ -251,11 +322,11 @@ main.doc details[open] { padding-bottom: 10px; }
 main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
 main.doc summary:hover { color: var(--link); }
 main.doc blockquote, main.doc aside.callout {
-  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
   background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
 }
 main.doc blockquote::before, main.doc aside.callout::before {
-  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
 }
 main.doc aside.callout-warning::before { background: var(--coral); }
 main.doc aside.callout-important::before { background: var(--navy); }
@@ -273,7 +344,7 @@ html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: blo
 }
 pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
 .anchor-top { display: block; height: 0; }
-main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
 main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
 main.doc p[align="right"] a:hover { color: var(--link); }
 
@@ -283,12 +354,20 @@ footer.site {
   font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
 }
 
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sidenav { display: none; }
-  main.doc { margin: 0 auto; }
+  main.doc { justify-self: center; width: 100%; }
 }
 @media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
   .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   #hero { max-width: 340px; margin: 0 auto; }
   .opening-text { text-align: center; }
@@ -324,8 +403,8 @@ PAGE_SCRIPT = """<script>
   }
   function label() {
     var dark = effective() === 'dark';
-    btn.textContent = dark ? 'Light' : 'Dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
   }
   label();
   btn.addEventListener('click', function () {
@@ -333,6 +412,10 @@ PAGE_SCRIPT = """<script>
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('lab-theme', next); } catch (e) {}
     label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
   });
   var links = [].slice.call(document.querySelectorAll('.sidenav a'));
   if (!links.length || !('IntersectionObserver' in window)) return;
@@ -383,7 +466,7 @@ def directory(language):
 
 
 def page_path(language, slug):
-    """The file, relative to the site's root, of topic `slug` in `language`."""
+    """The file, relative to the site's root, of the topic or guide `slug` in `language`."""
     return "{}{}.html".format(directory(language), slug)
 
 
@@ -414,11 +497,6 @@ def section_title(section):
     return plain(re.match(r"<h2 [^>]*>(.*?)</h2>", section, flags=re.DOTALL).group(1))
 
 
-def topic_title(language, topic, sections):
-    """What `topic`'s page and tab are called in `language`."""
-    return language.overview if topic.titled_by is None else section_title(sections[topic.titled_by])
-
-
 def topic_body(topic, title, sections):
     """
     The markup of `topic`'s page. A topic of one section has that section's heading as the page's heading; one of
@@ -446,10 +524,11 @@ def anchors(sections):
     return found
 
 
-def relink(body, slug, where, root):
+def relink(body, slug, where):
     """
     `body` with its links made right for the page `slug`: a link to an anchor that another page holds names that
-    page, and a link to a guide starts at the site's root. `where` is anchors() of the page's language.
+    page, whether written as "#anchor" or, in a guide, as "index.html#anchor". `where` is anchors() of the page's
+    language. The guides and topics of a language share a directory, so a link to a guide needs no change.
     """
     def to_anchor(match):
         target = where.get(match.group(1))
@@ -457,17 +536,7 @@ def relink(body, slug, where, root):
             return match.group(0)
         return 'href="{}.html#{}"'.format(target, match.group(1))
 
-    body = re.sub(r'href="#([^"]+)"', to_anchor, body)
-    guides = "|".join(re.escape(name) for name, _ in GUIDES)
-    return re.sub(r'href="((?:{})[^"]*)"'.format(guides), lambda m: 'href="{}{}"'.format(root, m.group(1)), body)
-
-
-def relink_guide(body, where):
-    """A guide's `body` with each link into the single-page documentation naming the page that holds the anchor."""
-    def to_page(match):
-        return 'href="{}.html#{}"'.format(where.get(match.group(1), OVERVIEW), match.group(1))
-
-    return re.sub(r'href="index\.html#([^"]+)"', to_page, body)
+    return re.sub(r'href="(?:index\.html)?#([^"]+)"', to_anchor, body)
 
 
 def figure(name, alt, root):
@@ -492,14 +561,16 @@ def swap_diagrams(body, root):
     return re.sub(r'<pre class="mermaid">(.*?)</pre>', repl, body, flags=re.DOTALL)
 
 
-def sidenav_html(body):
-    """The "On this page" list: the page's main headings, or the ones under them on a page with a single main one."""
+def sidenav_html(body, title):
+    """The list of the page's parts under `title`: its main headings, or the ones under them on a page with a
+    single main one."""
     level = "h2" if len(re.findall(r'<h2 id="', body)) > 1 else "h3"
     items = ['<li><a href="#{}">{}</a></li>'.format(m.group(1), html.escape(plain(m.group(2))))
              for m in re.finditer(r'<{0} id="([^"]+)">(.*?)</{0}>'.format(level), body, flags=re.DOTALL)]
     if not items:
         return ""
-    return '<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol>' + "".join(items) + "</ol></aside>"
+    return '<aside class="sidenav" aria-label="{0}"><h2>{0}</h2><ol>{1}</ol></aside>'.format(
+        html.escape(title, quote=True), "".join(items))
 
 
 def language_nav(current, slug, root):
@@ -509,18 +580,17 @@ def language_nav(current, slug, root):
         marked = ' aria-current="page"' if language == current else ""
         links.append('<a href="{}{}" lang="{}" hreflang="{}"{}>{}</a>'.format(
             root, page_path(language, slug), language.code, language.code, marked, language.label))
-    return '<nav aria-label="Language">{}</nav>'.format("".join(links))
+    return '<nav aria-label="{}">{}</nav>'.format(TEXTS[current.code].languages, "".join(links))
 
 
-def tabs_html(language, titles, current_path, root):
-    """The row of tabs: `language`'s topics by their `titles` ({slug: title}), the guides and the lab builder."""
-    entries = [(page_path(language, topic.slug), titles[topic.slug]) for topic in TOPICS]
-    entries += GUIDES + [LAB_BUILDER]
+def tabs_html(language, slug, root):
+    """The row of tabs of the page `slug`: `language`'s topics and guides, and the lab builder."""
+    paths = [page_path(language, other) for other in SLUGS] + [LAB_BUILDER]
     links = []
-    for path, label in entries:
-        marked = ' aria-current="page"' if path == current_path else ""
+    for path, label in zip(paths, TABS[language.code]):
+        marked = ' aria-current="page"' if path == page_path(language, slug) else ""
         links.append('<a href="{}{}"{}>{}</a>'.format(root, path, marked, html.escape(label)))
-    return '<nav class="tabs" aria-label="Documentation">{}</nav>'.format("".join(links))
+    return '<nav class="tabs" aria-label="{}">{}</nav>'.format(TEXTS[language.code].documentation, "".join(links))
 
 
 def lockups(root, alt_light="lab-in-a-box"):
@@ -554,21 +624,25 @@ def head_title(language, slug, title):
     return "{} · lab-in-a-box".format(title)
 
 
-def search_metadata(path, language, title, description, alternates):
+def translations(slug):
+    """The published address of the page `slug` as (language tag, address) for each language, then for any other."""
+    named = [(language.code, page_url(page_path(language, slug))) for language in LANGUAGES]
+    return named + [("x-default", page_url(page_path(DEFAULT_LANGUAGE, slug)))]
+
+
+def search_metadata(language, slug, title, description):
     """
-    The head lines a search engine and a link preview read for the file `path`: its own address, its translations
-    (`alternates`, as (language, file); each page names all of them, itself included, and the first as the
-    fallback), the preview card, and for the site's first page the description of the software.
+    The head lines a search engine and a link preview read for the page `slug` of `language`: its own address, its
+    translations (each page names all of them, itself included, and the first as the fallback), the preview card,
+    and for the site's first page the description of the software.
     """
     title = html.escape(title, quote=True)
     described = html.escape(description, quote=True)
-    url = page_url(path)
+    url = page_url(page_path(language, slug))
     image = SITE_URL + PREVIEW_IMAGE
     lines = ['<link rel="canonical" href="{}">'.format(url)]
-    if alternates:
-        lines += ['<link rel="alternate" hreflang="{}" href="{}">'.format(other.code, page_url(file))
-                  for other, file in alternates]
-        lines.append('<link rel="alternate" hreflang="x-default" href="{}">'.format(page_url(alternates[0][1])))
+    lines += ['<link rel="alternate" hreflang="{}" href="{}">'.format(code, address)
+              for code, address in translations(slug)]
     lines += [
         '<meta property="og:type" content="website">',
         '<meta property="og:site_name" content="lab-in-a-box">',
@@ -577,20 +651,23 @@ def search_metadata(path, language, title, description, alternates):
         '<meta property="og:url" content="{}">'.format(url),
         '<meta property="og:locale" content="{}">'.format(language.locale),
         '<meta property="og:image" content="{}">'.format(image),
-        '<meta property="og:image:alt" content="lab-in-a-box logo">',
-        '<meta name="twitter:card" content="summary">',
+        '<meta property="og:image:width" content="{}">'.format(PREVIEW_SIZE[0]),
+        '<meta property="og:image:height" content="{}">'.format(PREVIEW_SIZE[1]),
+        '<meta property="og:image:alt" content="lab-in-a-box: {}">'.format(
+            html.escape(DEFAULT_LANGUAGE.tagline, quote=True)),
+        '<meta name="twitter:card" content="summary_large_image">',
         '<meta name="twitter:title" content="{}">'.format(title),
         '<meta name="twitter:description" content="{}">'.format(described),
         '<meta name="twitter:image" content="{}">'.format(image),
     ]
-    if path == page_path(DEFAULT_LANGUAGE, OVERVIEW):
+    if language == DEFAULT_LANGUAGE and slug == OVERVIEW:
         software = {
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
             "name": "lab-in-a-box",
             "description": description,
             "url": SITE_URL,
-            "image": image,
+            "image": SITE_URL + "media/brand/app-icon-512.png",
             "applicationCategory": "DeveloperApplication",
             "operatingSystem": "Linux",
             "license": "https://www.gnu.org/licenses/gpl-3.0.html",
@@ -603,7 +680,7 @@ def search_metadata(path, language, title, description, alternates):
     return "\n".join(lines)
 
 
-def opening(lead, root):
+def opening(lead, root, texts):
     """The overview's opening: the logo as a cube, the product's name and the documentation's lead."""
     return "\n".join([
         '<section class="opening">',
@@ -612,35 +689,35 @@ def opening(lead, root):
             f'<img src="{root}media/brand/logo-3d-4f.svg" alt="lab-in-a-box logo"></div>'
         ),
         '<div class="opening-text">',
-        '<p class="eyebrow">IT labs, deployed automatically</p>',
+        '<p class="eyebrow">{}</p>'.format(html.escape(texts.eyebrow)),
         f"<h1>{lockups(root)}</h1>",
         f'<p class="lead">{lead}</p>',
-        f'<div class="cta"><a class="btn btn--primary" href="{REPO_URL}">View on GitHub</a></div>',
-        '<p class="hint">Drag the cube to rotate it.</p>',
+        f'<div class="cta"><a class="btn btn--primary" href="{REPO_URL}">{html.escape(texts.github)}</a></div>',
+        '<p class="hint">{}</p>'.format(html.escape(texts.hint)),
         "</div>",
         "</section>",
     ])
 
 
-def page(path, language, slug, title, description, body, tabs, alternates, lead="", forward=""):
+def page(language, slug, title, description, body, lead="", forward=""):
     """
-    One page of the site as a document. `slug` is the topic every language links to from its switch; `lead`, given
-    for an overview alone, opens the page with the cube; `forward` is the script, if any, that sends an address of
-    the single-page site on to the page that holds it.
+    The page `slug` of `language` as a document. `lead`, given for an overview alone, opens the page with the cube;
+    `forward` is the script, if any, that sends an address of the single-page site on to the page that holds it.
     """
-    root = root_of(path)
-    side = sidenav_html(body)
+    root = root_of(page_path(language, slug))
+    texts = TEXTS[language.code]
+    side = sidenav_html(body, texts.on_this_page)
     layout = "layout" + ("" if lead else " layout--topic") + ("" if side else " layout--plain")
-    full_title = head_title(language, slug if alternates else "", title)
+    full_title = head_title(language, slug, title)
     return "\n".join([
         "<!doctype html>",
-        '<html lang="{}">'.format(language.code),
+        '<html lang="{}"{}>'.format(language.code, ' dir="rtl"' if language.code in RIGHT_TO_LEFT else ""),
         "<head>",
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         "<title>{}</title>".format(html.escape(full_title)),
         '<meta name="description" content="{}">'.format(html.escape(description, quote=True)),
-        search_metadata(path, language, full_title, description, alternates),
+        search_metadata(language, slug, full_title, description),
         '<meta name="theme-color" content="#12a99d">',
         f'<link rel="icon" href="{root}media/brand/favicon.svg" type="image/svg+xml">',
         FONTS,
@@ -653,11 +730,13 @@ def page(path, language, slug, title, description, body, tabs, alternates, lead=
         '<div class="topbar-wrap"><header class="topbar">',
         f'<a href="{root}{page_path(language, OVERVIEW)}" aria-label="lab-in-a-box home">{lockups(root)}</a>',
         f'<div class="topbar-right">{language_nav(language, slug, root)}',
-        '<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>',
+        ('<button type="button" class="theme-toggle" id="theme-toggle" data-dark="{0}" data-light="{1}" '
+         'data-to-dark="{2}" data-to-light="{3}">{0}</button></div>').format(
+            *(html.escape(text, quote=True) for text in (texts.dark, texts.light, texts.to_dark, texts.to_light))),
         "</header>",
-        tabs,
+        tabs_html(language, slug, root),
         "</div>",
-        opening(lead, root) if lead else "",
+        opening(lead, root, texts) if lead else "",
         f'<div class="{layout}">',
         side,
         '<main class="doc">',
@@ -717,84 +796,69 @@ def write(path, text):
     print(f"wrote docs/{path}")
 
 
-def source_name(language):
-    """The file in docs/src/ that holds `language`'s document."""
-    return "index.html" if language == DEFAULT_LANGUAGE else language.code + ".html"
+def source_name(language, slug=OVERVIEW):
+    """The file in docs/src/ that holds `language`'s document, or its guide `slug`."""
+    if slug == OVERVIEW:
+        return "index.html" if language == DEFAULT_LANGUAGE else language.code + ".html"
+    return slug + ("" if language == DEFAULT_LANGUAGE else "." + language.code) + ".html"
 
 
-def build_language(language):
-    """Write every topic page of `language`, and the page that forwards its single-page address. Returns anchors()
-    of the language."""
-    lead, sections = split_sections((SOURCE / source_name(language)).read_text(encoding="utf-8"))
-    lead = split_lead(lead)[0]
-    where = anchors(sections)
-    titles = {topic.slug: topic_title(language, topic, sections) for topic in TOPICS}
+def build_topics(language, lead, sections, where):
+    """Write every topic page of `language` from its document's `lead` and `sections`; `where` is their anchors()."""
+    elsewhere = {anchor: slug for anchor, slug in where.items() if slug != OVERVIEW}
     for topic in TOPICS:
-        path = page_path(language, topic.slug)
-        root = root_of(path)
-        body = topic_body(topic, titles[topic.slug], sections)
-        body = swap_diagrams(relink(body, topic.slug, where, root), root)
         overview = topic.slug == OVERVIEW
-        elsewhere = {anchor: slug for anchor, slug in where.items() if slug != OVERVIEW}
-        write(path, page(
-            path, language, topic.slug, titles[topic.slug],
-            summary(lead if overview else split_lead(body)[0] or lead), body,
-            tabs_html(language, titles, path, root),
-            [(other, page_path(other, topic.slug)) for other in LANGUAGES],
+        title = "" if overview else section_title(sections[topic.titled_by])
+        body = relink(topic_body(topic, title, sections), topic.slug, where)
+        body = swap_diagrams(body, root_of(page_path(language, topic.slug)))
+        write(page_path(language, topic.slug), page(
+            language, topic.slug, title, summary(lead if overview else split_lead(body)[0] or lead), body,
             lead=lead if overview else "",
             forward=FORWARD_SCRIPT.format(pages=json.dumps(elsewhere, ensure_ascii=False, sort_keys=True),
                                           always="false", base="''") if overview else ""))
+
+
+def build_guides(language, where):
+    """Write the guides of `language`; `where` is anchors() of its document."""
+    for guide in GUIDES:
+        title = guide.titles[language.code]
+        source = (SOURCE / source_name(language, guide.slug)).read_text(encoding="utf-8")
+        body = "<h1>{}</h1>\n{}".format(html.escape(title), relink(source, guide.slug, where))
+        write(page_path(language, guide.slug), page(
+            language, guide.slug, title, summary(split_lead(source)[0]), body))
+
+
+def build_language(language):
+    """Write every page of `language`, and the page that forwards its single-page address."""
+    lead, sections = split_sections((SOURCE / source_name(language)).read_text(encoding="utf-8"))
+    where = anchors(sections)
+    build_topics(language, split_lead(lead)[0], sections, where)
+    build_guides(language, where)
     if language != DEFAULT_LANGUAGE:
         write(language.code + ".html", forwarding_page(language, where))
-    return where
-
-
-def build_guides(where):
-    """Write the guides, in the first language; `where` is anchors() of that language."""
-    language = DEFAULT_LANGUAGE
-    _, sections = split_sections((SOURCE / source_name(language)).read_text(encoding="utf-8"))
-    titles = {topic.slug: topic_title(language, topic, sections) for topic in TOPICS}
-    for name, label in GUIDES:
-        body = (SOURCE / name).read_text(encoding="utf-8")
-        description = summary(split_lead(body)[0])
-        body = "<h1>{}</h1>\n{}".format(html.escape(label), swap_diagrams(relink_guide(body, where), ""))
-        write(name, page(name, language, OVERVIEW, label, description, body,
-                         tabs_html(language, titles, name, ""), []))
 
 
 def build():
     publish_media()
     for language in LANGUAGES[1:]:
         shutil.rmtree(DOCS / language.code, ignore_errors=True)
-    where = [build_language(language) for language in LANGUAGES][0]
-    build_guides(where)
+    for language in LANGUAGES:
+        build_language(language)
     publish_search_files()
 
 
-def site_pages():
-    """Every page of the site as (file, its translations as (language, file)), the lab builder included."""
-    listed = []
-    for topic in TOPICS:
-        alternates = [(language, page_path(language, topic.slug)) for language in LANGUAGES]
-        listed += [(file, alternates) for _, file in alternates]
-    return listed + [(name, []) for name, _ in GUIDES + [LAB_BUILDER]]
-
-
 def sitemap():
-    """sitemap.xml: every page of the site with its address, and for a translated page each of its languages."""
+    """sitemap.xml: every page of the site with its address and those of its translations, and the lab builder."""
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
              'xmlns:xhtml="http://www.w3.org/1999/xhtml">']
-    for path, alternates in site_pages():
-        lines.append("  <url>")
-        lines.append("    <loc>{}</loc>".format(page_url(path)))
-        lines += ['    <xhtml:link rel="alternate" hreflang="{}" href="{}"/>'.format(language.code, page_url(file))
-                  for language, file in alternates]
-        if alternates:
-            lines.append('    <xhtml:link rel="alternate" hreflang="x-default" href="{}"/>'.format(
-                page_url(alternates[0][1])))
-        lines.append("  </url>")
-    lines.append("</urlset>")
+    for slug in SLUGS:
+        for language in LANGUAGES:
+            lines += ["  <url>", "    <loc>{}</loc>".format(page_url(page_path(language, slug)))]
+            lines += ['    <xhtml:link rel="alternate" hreflang="{}" href="{}"/>'.format(code, address)
+                      for code, address in translations(slug)]
+            lines.append("  </url>")
+    lines += ["  <url>", "    <loc>{}</loc>".format(page_url(LAB_BUILDER)), "  </url>", "</urlset>"]
     return "\n".join(lines) + "\n"
 
 

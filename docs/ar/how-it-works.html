@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -21,12 +21,14 @@
 <meta property="og:description" content="يشغّل setup_lab.py سلسلة ثابتة من المراحل؛ وتُتخطى المرحلتان الخاصتان بـ Kubernetes كليًا في مختبر يقتصر على الأجهزة الافتراضية (بلا قسم kclusters):">
 <meta property="og:url" content="https://rmahique.github.io/lab-in-a-box/ar/how-it-works.html">
 <meta property="og:locale" content="ar_AR">
-<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
-<meta property="og:image:alt" content="lab-in-a-box logo">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="lab-in-a-box: Build complete IT labs from one JSON or YAML file">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="آلية العمل · lab-in-a-box">
 <meta name="twitter:description" content="يشغّل setup_lab.py سلسلة ثابتة من المراحل؛ وتُتخطى المرحلتان الخاصتان بـ Kubernetes كليًا في مختبر يقتصر على الأجهزة الافتراضية (بلا قسم kclusters):">
-<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/app-icon-512.png">
+<meta name="twitter:image" content="https://rmahique.github.io/lab-in-a-box/media/brand/link-preview.png">
 <meta name="theme-color" content="#12a99d">
 <link rel="icon" href="../media/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -91,7 +93,7 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .topbar nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--ink); background: var(--panel); }
 .topbar nav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.theme-toggle {
+.theme-toggle { flex: none; white-space: nowrap;
   font: 600 13px/1 var(--sans); color: var(--ink); background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
 }
@@ -123,29 +125,33 @@ html[data-theme="dark"] .opening-text h1 .lockup--dark { display: inline-block; 
 .hint { font: 400 12px/1.4 var(--mono); color: var(--muted); margin-top: 22px; letter-spacing: .04em; }
 
 /* ---- tabs: one per topic, each a page of its own ---- */
-.tabs { max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; font: 500 14px/1.4 var(--sans); scrollbar-width: thin; }
-.tabs a { flex: none; padding: 10px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+/* One row on a wide window, where a label may take two lines inside its tab; two rows on a narrower one; one row
+   that scrolls sideways on a phone. */
+.tabs { max-width: 1880px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; justify-content: center; font: 500 14px/1.25 var(--sans); }
+.tabs a { display: flex; align-items: center; max-width: 9.5em; padding: 7px 10px; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.layout--plain { grid-template-columns: minmax(0, 1fr); }
-.layout--topic { padding-top: 40px; }
 
 /* ---- layout: side nav + document ---- */
 .layout { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+.layout--plain { grid-template-columns: minmax(0, 1fr); }
+.layout--plain main.doc { justify-self: center; width: 100%; }
+.layout--topic { padding-top: 40px; }
 .sidenav { position: sticky; top: 136px; align-self: start; max-height: calc(100vh - 158px); overflow-y: auto; padding-bottom: 24px; }
 .sidenav h2 { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .sidenav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidenav a { display: block; padding: 6px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font: 500 14px/1.35 var(--sans); }
 .sidenav a:hover { color: var(--ink); background: var(--panel); }
 .sidenav a.is-active { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 8px; }
+.sidenav a.is-active::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-inline-end: 8px; }
 
-main.doc { min-width: 0; max-width: 780px; }
+main.doc { min-width: 0; max-width: 780px; overflow-wrap: break-word; }
 main.doc > p, main.doc > ul, main.doc > ol { max-width: 68ch; }
-main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+main.doc h1, main.doc h2, main.doc h3, main.doc h4 { font-family: var(--sans); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
 main.doc h1 { font-size: 2rem; margin: 0 0 .6em; }
 main.doc h2 { font-size: 1.8rem; font-weight: 800; margin: 0 0 .7em; padding-top: 0; display: flex; align-items: center; gap: 14px; }
-main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-right: 10px; }
+main.doc h2::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); box-shadow: 18px 0 0 -4px var(--navy); margin-inline-end: 10px; }
+html[dir="rtl"] main.doc h2::before { box-shadow: -18px 0 0 -4px var(--navy); }
 main.doc h3 { font-size: 1.2rem; font-weight: 700; margin: 2.1em 0 .45em; }
 main.doc h4 { font-size: 1rem; font-weight: 700; }
 main.doc hr { border: 0; height: 0; margin: 3.4em 0 2.6em; }
@@ -154,14 +160,16 @@ main.doc li + li { margin-top: .3em; }
 main.doc li::marker { color: var(--accent); }
 main.doc strong { font-weight: 700; }
 main.doc table {
-  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; max-width: 100%;
+  border-collapse: separate; border-spacing: 0; display: block; overflow-x: auto; width: fit-content; max-width: 100%;
   font: 400 14px/1.5 var(--sans); margin: 1.6em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
 }
-main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; }
+main.doc th, main.doc td { border-bottom: 1px solid var(--line); padding: 10px 14px; text-align: start; vertical-align: top; }
 main.doc tbody tr:last-child td { border-bottom: 0; }
 main.doc th { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
 main.doc code { font-family: var(--mono); font-size: .86em; background: var(--inline-code); padding: .12em .4em; border-radius: 5px; }
 main.doc pre { background: var(--code-bg); color: var(--code-ink); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 1.5em 0; line-height: 1.6; box-shadow: 0 0 0 1px var(--line); }
+main.doc pre { direction: ltr; text-align: left; }
+main.doc code { direction: ltr; unicode-bidi: isolate; }
 main.doc pre code { background: none; padding: 0; font-size: 13px; color: inherit; }
 main.doc img { max-width: 100%; height: auto; }
 main.doc details { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 18px; margin: 1.2em 0; }
@@ -169,11 +177,11 @@ main.doc details[open] { padding-bottom: 10px; }
 main.doc summary { cursor: pointer; font: 700 15px/1.4 var(--sans); padding: 10px 0; }
 main.doc summary:hover { color: var(--link); }
 main.doc blockquote, main.doc aside.callout {
-  margin: 1.6em 0; padding: 14px 18px 14px 50px; position: relative;
+  margin: 1.6em 0; padding-block: 14px; padding-inline: 50px 18px; position: relative;
   background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: .96em;
 }
 main.doc blockquote::before, main.doc aside.callout::before {
-  content: ""; position: absolute; left: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline-start: 18px; top: 19px; width: 16px; height: 16px; border-radius: 4px; background: var(--accent);
 }
 main.doc aside.callout-warning::before { background: var(--coral); }
 main.doc aside.callout-important::before { background: var(--navy); }
@@ -191,7 +199,7 @@ html[data-theme="dark"] main.doc figure.diagram img.diagram--dark { display: blo
 }
 pre.mermaid { background: var(--panel); color: var(--ink); text-align: center; }
 .anchor-top { display: block; height: 0; }
-main.doc p[align="right"] { text-align: right; font: 500 13px/1.4 var(--mono); margin: 0; }
+main.doc p[align="right"] { text-align: end; font: 500 13px/1.4 var(--mono); margin: 0; }
 main.doc p[align="right"] a { color: var(--muted); text-decoration: none; }
 main.doc p[align="right"] a:hover { color: var(--link); }
 
@@ -201,12 +209,20 @@ footer.site {
   font: 400 12px/1.5 var(--mono); letter-spacing: .04em; color: var(--muted);
 }
 
+/* The tabs take a second row here, and the header scrolls away where it would cover much of the screen. */
+@media (max-width: 1500px) { html { scroll-padding-top: 180px; } }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sidenav { display: none; }
-  main.doc { margin: 0 auto; }
+  main.doc { justify-self: center; width: 100%; }
 }
 @media (max-width: 760px) {
+  html { scroll-padding-top: 16px; }
+  .topbar-wrap { position: static; }
+  .tabs, .topbar nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; white-space: nowrap; }
+  .tabs a { flex: none; max-width: none; }
+  .topbar-right { max-width: 100%; flex-wrap: nowrap; }
+  .topbar nav { min-width: 0; }
   .opening { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   #hero { max-width: 340px; margin: 0 auto; }
   .opening-text { text-align: center; }
@@ -229,14 +245,14 @@ footer.site {
 <a id="top" class="anchor-top"></a>
 <div class="topbar-wrap"><header class="topbar">
 <a href="../ar/index.html" aria-label="lab-in-a-box home"><img class="lockup lockup--light" src="../media/brand/lockup-horizontal-light.svg" alt="lab-in-a-box"><img class="lockup lockup--dark" src="../media/brand/lockup-horizontal-dark.svg" alt="" aria-hidden="true"></a>
-<div class="topbar-right"><nav aria-label="Language"><a href="../how-it-works.html" lang="en" hreflang="en">English</a><a href="../ar/how-it-works.html" lang="ar" hreflang="ar" aria-current="page">العربية</a><a href="../de/how-it-works.html" lang="de" hreflang="de">Deutsch</a><a href="../es/how-it-works.html" lang="es" hreflang="es">Español</a><a href="../fr/how-it-works.html" lang="fr" hreflang="fr">Français</a><a href="../ja/how-it-works.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/how-it-works.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/how-it-works.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
-<button type="button" class="theme-toggle" id="theme-toggle">Dark</button></div>
+<div class="topbar-right"><nav aria-label="اللغة"><a href="../how-it-works.html" lang="en" hreflang="en">English</a><a href="../ar/how-it-works.html" lang="ar" hreflang="ar" aria-current="page">العربية</a><a href="../de/how-it-works.html" lang="de" hreflang="de">Deutsch</a><a href="../es/how-it-works.html" lang="es" hreflang="es">Español</a><a href="../fr/how-it-works.html" lang="fr" hreflang="fr">Français</a><a href="../ja/how-it-works.html" lang="ja" hreflang="ja">日本語</a><a href="../pt-BR/how-it-works.html" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><a href="../zh-CN/how-it-works.html" lang="zh-CN" hreflang="zh-CN">简体中文</a></nav>
+<button type="button" class="theme-toggle" id="theme-toggle" data-dark="داكن" data-light="فاتح" data-to-dark="التبديل إلى المظهر الداكن" data-to-light="التبديل إلى المظهر الفاتح">داكن</button></div>
 </header>
-<nav class="tabs" aria-label="Documentation"><a href="../ar/index.html">نظرة عامة</a><a href="../ar/architecture.html">البنية</a><a href="../ar/how-it-works.html" aria-current="page">آلية العمل</a><a href="../ar/quick-start.html">البدء السريع</a><a href="../ar/lab-definition-format.html">صيغة تعريف المختبر</a><a href="../ar/examples.html">أمثلة</a><a href="../ar/step-by-step-walkthroughs.html">أدلة خطوة بخطوة</a><a href="../ar/available-commands.html">الأوامر المتاحة</a><a href="../ar/available-addons.html">الإضافات المتاحة</a><a href="../ar/configuration-reference.html">مرجع الإعدادات</a><a href="../ar/contributing.html">المساهمة / بيئة التطوير</a><a href="../webui.html">Web UI Guide</a><a href="../addons.html">Add-on Guide</a><a href="../lab-builder/">🚀 Try Lab Builder</a></nav>
+<nav class="tabs" aria-label="التوثيق"><a href="../ar/index.html">نظرة عامة</a><a href="../ar/architecture.html">البنية</a><a href="../ar/how-it-works.html" aria-current="page">كيف يعمل</a><a href="../ar/quick-start.html">بدء سريع</a><a href="../ar/lab-definition-format.html">تعريف المختبر</a><a href="../ar/examples.html">أمثلة</a><a href="../ar/step-by-step-walkthroughs.html">شروحات</a><a href="../ar/available-commands.html">الأوامر</a><a href="../ar/available-addons.html">الإضافات</a><a href="../ar/configuration-reference.html">الإعدادات</a><a href="../ar/contributing.html">المساهمة</a><a href="../ar/webui.html">دليل الواجهة</a><a href="../ar/addons.html">دليل الإضافات</a><a href="../lab-builder/">🚀 جرّبه</a></nav>
 </div>
 
 <div class="layout layout--topic">
-<aside class="sidenav" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#deploy-pipeline">مسار النشر</a></li><li><a href="#vm-provisioning">تجهيز الأجهزة الافتراضية</a></li><li><a href="#compute-backends">خلفيات الحوسبة</a></li><li><a href="#what-a-lab-costs">تكلفة المختبر على السحابة</a></li><li><a href="#the-automation-node-in-a-cloud">عقدة الأتمتة في السحابة</a></li><li><a href="#naming-an-image-instead-of-an-id">تسمية صورة بدلاً من استخدام مُعرّف</a></li><li><a href="#kubernetes-setup">إعداد Kubernetes</a></li><li><a href="#multi-host-labs">المختبرات متعددة المضيفات</a></li><li><a href="#cross-cloud-wireguard-overlay">شبكة WireGuard المتراكبة بين السحابات</a></li><li><a href="#library-loading-order">ترتيب تحميل المكتبات</a></li></ol></aside>
+<aside class="sidenav" aria-label="في هذه الصفحة"><h2>في هذه الصفحة</h2><ol><li><a href="#deploy-pipeline">مسار النشر</a></li><li><a href="#vm-provisioning">تجهيز الأجهزة الافتراضية</a></li><li><a href="#compute-backends">خلفيات الحوسبة</a></li><li><a href="#what-a-lab-costs">تكلفة المختبر على السحابة</a></li><li><a href="#the-automation-node-in-a-cloud">عقدة الأتمتة في السحابة</a></li><li><a href="#naming-an-image-instead-of-an-id">تسمية صورة بدلاً من استخدام مُعرّف</a></li><li><a href="#kubernetes-setup">إعداد Kubernetes</a></li><li><a href="#multi-host-labs">المختبرات متعددة المضيفات</a></li><li><a href="#cross-cloud-wireguard-overlay">شبكة WireGuard المتراكبة بين السحابات</a></li><li><a href="#library-loading-order">ترتيب تحميل المكتبات</a></li></ol></aside>
 <main class="doc">
 <h1 id="how-it-works">آلية العمل</h1>
 <h3 id="deploy-pipeline">مسار النشر</h3>
@@ -287,7 +303,7 @@ footer.site {
 <table>
 <thead>
 <tr>
-<th>Backend</th>
+<th>الخلفية</th>
 <th>مكان تشغيل الجهاز الافتراضي</th>
 </tr>
 </thead>
@@ -342,7 +358,7 @@ footer.site {
 <table>
 <thead>
 <tr>
-<th>الـ Backend</th>
+<th>الخلفية</th>
 <th>مصدر الأسعار</th>
 <th>ما يظهر على أنه unknown</th>
 </tr>
@@ -491,23 +507,24 @@ footer.site {
 <p>يحدد الفهرس أيضًا كيف يُنشر كل منتج على كل هدف: صورة SL Micro على KVM تُهيَّأ بـ Ignition، وCentOS 7 يقلع بنظام BIOS، وضيف Debian أو Ubuntu يستخدم systemd-networkd، وكل صورة سحابية تُهيَّأ بـ cloud-init. المختبر الذي لا يحدد أيًّا من <code>config_method</code> أو <code>VM_BOOT</code> أو <code>VM_MACHINE</code> أو <code>network_renderer</code> يأخذ قيمة المنتج للهدف الذي يُنشر عليه؛ والمختبر الذي يحدد قيمة يحتفظ بها، ويُرفض إذا كان المنتج لا يدعمها هناك.</p>
 <p>يعمل <code>lab_image_catalogue.py</code> على الفهرس. يعرض <code>list</code> كل منتج مع الأهداف المعرَّف عليها. يسأل <code>discover --cloud-account NAME</code> مزوّد ذلك الحساب عن الصور التي يقدمها ويعرض، لكل منتج ليس له صورة هناك في الفهرس، الصور التي تشبهه؛ ومع <code>--write</code> يُحفظ أول تطابق في ملف بجوار ملفك، وملفك الخاص يتقدم عليه دائمًا. يفحص <code>probe HOST IMAGE</code> ملف صورة على مضيف KVM ويعرض إعدادات النشر التي يحتاجها. المختبر الذي يُنشر على سحابة لا يملك فيها المنتج صورة يتوقف مع القائمة نفسها من الصور المشابهة، فيكون الإصلاح سطرًا واحدًا في ملفك.</p>
 <h3 id="kubernetes-setup">إعداد Kubernetes</h3>
-<p>بعد تشغيل الأجهزة الافتراضية، يثبّت <code>setup_lab.py</code> نظام Kubernetes على كل عقدة وفق قسم <code>kclusters</code> في ملف JSON. يدعم RKE2 وK3s. عندما يصبح العنقود جاهزًا تعمل إضافاته بالتتابع؛ أما إضافات الأجهزة الافتراضية (المرتبطة بعقدة واحدة لا بعنقود) فتعمل بعد تجهيز تلك العقدة. تحصل كل عقدة RKE2 وكل عقدة خادم K3s على <code>/etc/profile.d/rke2.sh</code> أو <code>/etc/profile.d/k3s.sh</code> الذي يضبط <code>KUBECONFIG</code>، فيعمل <code>kubectl</code> و<code>helm</code> في أي صدفة root على العقدة، بما في ذلك أوامر SSH. تسجّل الإضافات التي تعرض اسم مضيف ويب (مثل <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>) هذا الاسم في DNS المختبر مشيرًا إلى عقد الـ kcluster، ويؤدي حذف عقدة إلى إزالة السجلات التي تشير إليها. أما <code>clu_type: vanilla</code> فيبني Kubernetes الأصلي بأداة kubeadm: الإصدار الفرعي من <code>clu_rel</code>، وملحق الشبكة من <code>clu_cni</code> (flannel افتراضيًا، أو calico، أو none لإحضار ملحقك). يحدّد <code>clu_ingress</code> و<code>clu_storage</code> متحكم الدخول (<code>nginx</code> أو <code>traefik</code>) وفئة التخزين الافتراضية (<code>longhorn</code> أو <code>local-path</code>) للعنقود. وبدون تحديد يبقى ما تأتي به التوزيعة — nginx في RKE2، وTraefik وlocal-path في K3s، وكلاهما في Harvester — أما التوزيعة التي لا تأتي بأيٍّ منهما فيُثبَّت لها واحد بمجرد أن تحتاجه إحدى إضافات العنقود؛ وتحديد غيره يستبدل المكوّن المضمّن، و<code>none</code> لا يثبّت شيئًا.</p>
+<p>بعد تشغيل الأجهزة الافتراضية، يثبّت <code>setup_lab.py</code> Kubernetes على كل عقدة وفق القسم <code>kclusters</code> من ملف JSON. يتم دعم RKE2 وK3s معًا، ويبني <code>clu_type: harvester</code> عنقود Harvester / SUSE Virtualization على خلفية سحابية انطلاقًا من صورة مُعدّة مسبقًا (راجع <a href="examples.html#harvester--suse-virtualization">Harvester / SUSE Virtualization</a>). وعندما يصبح العنقود جاهزًا، تعمل إضافاته بالتتابع؛ أما الإضافات على مستوى الجهاز الافتراضي (المرتبطة بعقدة واحدة لا بعنقود) فتعمل بعد تهيئة تلك العقدة. تحصل كل عقدة RKE2 وكل عقدة خادم K3s على <code>/etc/profile.d/rke2.sh</code> أو <code>/etc/profile.d/k3s.sh</code>، وهو يضبط <code>KUBECONFIG</code>، فيعمل <code>kubectl</code> و<code>helm</code> في أي صدفة root على العقدة، بما في ذلك أوامر SSH. وتسجّل الإضافات التي تعرض اسم مضيف ويب (مثل <code>rancher.&lt;kcluster&gt;.&lt;domain&gt;</code>) هذا الاسم في DNS المختبر، موجّهًا إلى عقد الـ kcluster؛ وعند تدمير عقدة تُحذف السجلات التي تشير إليها. ويبني <code>clu_type: vanilla</code> بدلًا من ذلك Kubernetes الأصلي (upstream) باستخدام kubeadm، آخذًا إصدار Kubernetes الفرعي من <code>clu_rel</code> وملحق الشبكة من <code>clu_cni</code> (flannel افتراضيًا، أو calico، أو none لاستخدام ملحقك الخاص). ويحدد <code>clu_ingress</code> و<code>clu_storage</code> وحدة التحكم في ingress للعنقود (<code>nginx</code>، <code>traefik</code>) وفئة التخزين الافتراضية (<code>longhorn</code>، <code>local-path</code>). وإذا لم يُضبط شيء يبقى ما تأتي به التوزيعة: nginx على RKE2، وTraefik وlocal-path على K3s، وكلاهما على Harvester. وعلى توزيعة لا تأتي بأي منهما يُثبَّت أحدهما بمجرد أن تحتاجه إضافة على العنقود. أما تسمية مكوّن مختلف فتستبدل المكوّن المضمَّن، ولا يثبّت <code>none</code> أي شيء.</p>
 <h3 id="multi-host-labs">المختبرات متعددة المضيفات</h3>
 <p>لا يقتصر المختبر على مضيف واحد. اضبط <code>KVM_HOSTS</code> (مفصولة بمسافات) في <code>/etc/lab_creation.cfg</code> على آلة الأتمتة الافتراضية لإتاحة أكثر من مضيف:</p>
 <pre><code class="language-ini">KVM_HOSTS=&quot;hv1.mydemo.lab hv2.mydemo.lab hv3.mydemo.lab&quot;
 </code></pre>
-<p>ثم اختر لكل عقدة في ملف JSON للمختبر:
-- <strong>تثبيتها صراحةً</strong>: <code>"location": "hv2.mydemo.lab"</code> في إعدادات تلك العقدة، أو
-- <strong>الاختيار التلقائي</strong>: احذف <code>location</code>، فتوضع العقدة على المضيف المضبوط الذي تتوفر لديه حاليًا موارد كافية من المعالج والذاكرة والقرص (يُفحص مباشرة عبر SSH).</p>
+<p>ثم اختر لكل عقدة في ملف JSON للمختبر:</p>
+<ul>
+<li><strong>تثبيتها صراحةً</strong>: <code>"location": "hv2.mydemo.lab"</code> في إعدادات تلك العقدة، أو</li>
+<li><strong>الاختيار التلقائي</strong>: احذف <code>location</code>، فتوضع العقدة على المضيف المضبوط الذي تتوفر لديه حاليًا موارد كافية من المعالج والذاكرة والقرص (يُفحص مباشرة عبر SSH).</li>
+</ul>
 <p>تتصرف العقد التي لا تحدد <code>location</code>، والبيئات التي فيها مضيف واحد فقط، تمامًا كما قبل وجود هذه الميزة: لا يتغير شيء في مختبر بمضيف واحد.</p>
 <p>يمكن أن يكون <code>location</code> لعقدة، أو الخاص بـ <code>common</code> للمختبر كله، تسمية من اختيارك مثل <code>central-europe</code>. يحدد <code>/etc/lab_creation/locations.yaml</code> ما تعنيه كل تسمية على كل هدف: مضيف KVM واحد أو أكثر (يُستخدم الأكثر موارد حرة) والاسم الذي يطلقه كل مزوّد سحابي على المكان. هكذا يُنشر المختبر نفسه في المكان نفسه على أي هدف. على Hetzner و Scaleway و UpCloud و Exoscale يُستخدم مكان التسمية بدل مكان الحساب السحابي؛ وعلى AWS و Google Cloud و Alibaba Cloud و OVHcloud يجب أن يكون مكان الحساب نفسه، لأن شبكة الحساب تابعة له. العقدة السحابية التي لا تملك تسميتها مدخلًا لمزوّدها تُرفض عند التحقق من المختبر. يوثّق <code>/usr/share/lab_creation/locations.yaml.example</code> الملف.</p>
 <p>تتغير أماكن المزوّد مع الوقت، لذلك تُقرأ من المزوّد نفسه. عند إنشاء عقدة لها location يُسأل المزوّد عن الأماكن التي يقدمها الآن، مرة واحدة في اليوم على الأكثر لكل حساب سحابي، والتسمية التي يشير مدخلها إلى مكان لم يعد المزوّد يقدمه توقف التشغيل مع الأماكن التي يقدمها. يقوم <code>lab_locations.py</code> بالأمر نفسه عند الطلب: يعرض <code>list</code> كل تسمية مع ما تعنيه على كل هدف، ويعرض <code>places --cloud-account NAME</code> ما يقدمه مزوّد ذلك الحساب الآن ويبلّغ عن كل تسمية تشير إلى مكان آخر. لا يملك Scaleway وسيلة لسرد أماكنه، لذلك لا تُفحص مداخله.</p>
 <h3 id="cross-cloud-wireguard-overlay">شبكة WireGuard المتراكبة بين السحابات</h3>
 <p>لا تستطيع عقدة مختبر سحابية عادةً الوصول عبر الشبكة إلى الشبكة الخاصة لحساب سحابي آخر ولا إلى مختبر libvirt المنزلي، فكل منها شبكة أو VPC معزولة. يؤدي <code>common.overlay: true</code> في ملف JSON للمختبر إلى توجيه مواقع هذا المختبر بعضها إلى بعض، من موقع إلى موقع وعبر شبكاتها الفرعية الحقيقية، من خلال شبكة WireGuard متراكبة نجمية (<code>libs/overlay.py</code>):</p>
 <figure class="diagram"><img class="diagram--light" src="../media/diagrams/overlay.svg" alt="Cross-cloud WireGuard overlay: site gateways connect to a hub; nodes route through their own gateway" loading="lazy"><img class="diagram--dark" src="../media/diagrams/overlay-dark.svg" alt="" aria-hidden="true" loading="lazy"></figure>
-<p>لا ينضم إلى الشبكة المتراكبة سوى بوابة كل موقع، ولا تنضم إليها أي عقدة مختبر منفردة. "الموقع" هو مختبر libvirt المنزلي أو حساب سحابي واحد؛ وبوابته هي آلة الأتمتة الافتراضية للموقع المنزلي (<code>mysource</code> في <code>/etc/lab_creation.cfg</code>)، أو في الحساب السحابي جهاز افتراضي صغير مخصص يُنشأ أو يُعاد استخدامه تلقائيًا هناك (<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>، بتسمية آلة DNS السحابية نفسها). أما بقية العقد فتحصل فقط على مسار محلي دائم إلى الشبكة الفرعية الحقيقية لكل موقع آخر عبر بوابة موقعها؛ هذه هي الآلية كلها، ولا تنضم أي عقدة إلى WireGuard. تُشغّل من جديد أي آلة بوابة موجودة لكنّها متوقفة بدلاً من رفضها، كما أن إنشاء العُقد على التوازي (<code>--parallel</code>) يُنشئها مرة واحدة فقط.</p>
-<p>يحدد <code>OVERLAY_HUB_ACCOUNT</code> (إلزامي، في <code>/etc/lab_creation.cfg</code>) الحساب السحابي الذي تكون آلة بوابته هي المحور، أي الموقع الوحيد ذا عنوان IP عام ثابت يتصل به الجميع. يُستخدم <code>OVERLAY_CIDR</code> (الافتراضي <code>10.99.0.0/16</code>) لعناوين البوابات على النفق فقط، لا لتوجيه الحركة الفعلية؛ و<code>OVERLAY_WG_PORT</code> (الافتراضي <code>51820</code>) هو منفذ استماع المحور. يتم الانضمام والمغادرة ونشر المسارات تلقائيًا ضمن <code>setup_vm.py</code>، ولا شيء آخر يُشغَّل يدويًا.</p>
-<p><strong>قيود معروفة:</strong> لا تُجرى أي تغييرات على DNS (يمكن الوصول إلى العقدة باسمها الحقيقي حين يُحل ذلك الاسم إلى شبكة فرعية موجَّهة، لا قبل ذلك)؛ ولا يُعاد توجيه عقد الموقع المجهزة سابقًا عند انضمام موقع بعيد جديد لاحقًا، بل تُحدَّث فقط عند تجهيز كل عقدة؛ وتتطلب AWS تعطيل "فحص المصدر/الوجهة" لبوابة الموقع لتمرير الحركة (يتم تلقائيًا)، ولا يوجد مقابل لذلك بعد في خلفيات السحابة السبع الأخرى.</p>
+<p>لا ينضم إلى الشبكة المتراكبة إلا بوابة كل موقع نفسها، ولا تنضم أبدًا عقدة مختبر فردية. «الموقع» هو مختبر libvirt المحلي أو حساب سحابي واحد؛ وبوابته إما آلة الأتمتة الافتراضية الخاصة بالموقع المحلي (<code>mysource</code> في <code>/etc/lab_creation.cfg</code>) أو، في حالة الحساب السحابي، جهاز افتراضي صغير مخصص يُنشأ أو يُعاد استخدامه هناك تلقائيًا (<code>lab-overlay-gw-&lt;backend&gt;[-&lt;account&gt;]</code>، وبنفس اصطلاح التسمية المستخدم لجهاز DNS السحابي الافتراضي). أما كل العقد الأخرى فتحصل ببساطة على مسار محلي دائم إلى الشبكة الفرعية الفعلية لكل موقع آخر، عبر بوابة موقعها هو؛ وهذه هي الآلية كلها، دون أي عضوية WireGuard لكل عقدة. ويُعاد تشغيل جهاز البوابة الافتراضي الموجود لكنه متوقف بدلًا من رفضه، وعند إنشاء العقد بالتوازي (<code>--parallel</code>) يُشغَّل مرة واحدة فقط.</p>
+<p>يحدد <code>OVERLAY_HUB_ACCOUNT</code> (مطلوب، في <code>/etc/lab_creation.cfg</code>) الحساب السحابي الذي يكون جهاز البوابة الافتراضي فيه هو المحور، أي الموقع الوحيد ذو عنوان IP عام ثابت تتصل به جميع المواقع الأخرى. ويُستخدم <code>OVERLAY_CIDR</code> (الافتراضي <code>10.99.0.0/16</code>) فقط لعناوين نقطة التواجد الخاصة بالبوابات نفسها على النفق، وليس لتوجيه الحركة الفعلية؛ أما <code>OVERLAY_WG_PORT</code> (الافتراضي <code>51820</code>) فهو منفذ الاستماع الخاص بالمحور. ويتم الانضمام والمغادرة ودفع المسارات تلقائيًا ضمن <code>setup_vm.py</code>، ولا يلزم تشغيل أي شيء آخر يدويًا.</p>
 <p><strong>ثغرات معروفة:</strong> تُمرّر بوابة الموقع الحركة عن بقية عقد موقعها، وهو ما يُسقطه أي مزود يُرشّح بحسب عناوين المثيل نفسه. ولا يملك هذا المُرشّح وطريقة تعطيله سوى AWS (فحص المصدر/الهدف) و Google Cloud (تمرير IP)، وكلاهما يُعالَج تلقائيًا، وفي Google Cloud عند إنشاء البوابة وعلى بوابة قائمة بالفعل. أما Hetzner Cloud و Alibaba Cloud و Scaleway و UpCloud و Exoscale و OVHcloud Public Cloud فلا تنشر أي مُرشّح من هذا النوع على مستوى المثيل، فلا شيء لتعطيله. وصار العنوان الخاص للعقدة والشبكة الفرعية لموقعها يُقرأان على كل مزودات السحابة: من المزود حين يبلّغ عنهما، ومن الضيف نفسه حين لا يفعل. أما عقد الموقع التي سبق تجهيزها فتُعاد <em>فعلًا</em> توجيهها عند انضمام موقع آخر لاحقًا: فالمحور يسجّل كل عقدة يوجّه إليها، ويحدّثها جميعًا عند انضمام موقع أو سحبه. ويفعل <code>overlay_ctl.py --hub &lt;host&gt;</code> الأمر نفسه يدويًا عبر <code>list</code> و<code>refresh</code> و<code>retire &lt;site&gt;</code> و<code>forget &lt;node&gt;</code>. وسحب موقع يُخرج بوابته من المحور، ويوقف توجيه شبكته الفرعية، وينظّف سجلات المواقع والعناوين والعقد، ويحذف المسار من عقد كل المواقع الأخرى؛ ولا تُمسّ أي آلة افتراضية، فتدمير آلات الموقع عمل <code>destroy_lab.py</code>. وتدمير عقدة يحذف سطرها من سجل العقد، فيتوقّف المحور عن تحديث المسارات إلى مضيفات لم تعد موجودة.</p>
 <p><strong>DNS بين المواقع:</strong> كل خوادم DNS في المختبر، سواء BIND الخاص بعقدة الأتمتة هذه أو آلة DNS في كل حساب سحابي، هي خوادم رئيسية للمنطقة ذاتها، والسجل يصل إليها بأن يُكتب في ملف منطقتها. ومن ثَمّ تصبح العقدة قابلة للتحليل في المواقع الأخرى بكتابة سجلها في خوادمها أيضًا: فكل موقع يسجّل خادم DNS الخاص به في المحور، ويكتب التجهيز سجل العقدة كذلك في خوادم كل المواقع الأخرى. ويبقى نوعان من الانحراف، لأن الكتابة سجلًا بسجل لا تصل إلا إلى الخوادم العاملة في تلك اللحظة: سجل فاتَ موقعًا كان خادمه متوقفًا، وسجل عقدة دُمّرت لاحقًا، إذ لم يصل تدميرها إلا إلى الخوادم التي عرفها تشغيله. و<code>overlay_ctl.py --hub &lt;host&gt; dns-sync &lt;domain&gt; [&lt;reverse&gt;]</code> يصلح الحالتين بمقارنة خادم DNS كل موقع بهذه العقدة بدلاً من الكتابة فوقه: فنسخة هذه العقدة لا تحمل سجلات كل المواقع إلا حين تقود كل المواقع، وإذا كان لكل موقع عقدة أتمتة خاصة به فإن استبدال نسخها بهذه النسخة سيحذف تحديداً السجلات التي لم تحملها هذه العقدة يوماً. و<code>dns_sync.py &lt;lab.json&gt;</code> هو التوفيق نفسه للخوادم الرئيسية التي تسمّيها تعريفة المختبر. وكلاهما يبلّغ عمّا ينقص كل واحد وعمّا يحمله وحده، ويكتب السجلات الناقصة في كل واحد، ولا يحذف شيئاً أبداً، لأن سجلاً يحمله خادم واحد وحده يحتمل أنه لم يُكتب بعد في الآخرين بقدر ما يحتمل أنه حُذف منهم. يبلّغ <code>--check</code> دون أن يكتب، ويتخذ <code>--prune</code> القرار الآخر لسجل قرأته في التقرير. كما يصبح كل خادم رئيسياً للمنطقة قبل كتابة أي سجل فيها: فالسجل المُلحق بمنطقة لا يعلنها الخادم، أو بملف بلا SOA، لم يكن يُجاب عنه قط دون أن يُنبّه أحد. ويُسأل كل خادم رئيسي أيضاً، عبر <code>named-checkzone</code>، عما إذا كانت نسخته من النطاق تُحمَّل فعلاً: فمقارنة السجلات تتجاهل ترويسة النطاق، لذا يتفق خادم تضرر فيه سجل SOA أو غاب عنه اتفاقاً تاماً مع البقية دون أن يجيب على أي شيء. وأي خادم لا يستجيب عبر SSH تُعاد محاولته قبل تخطيه، لأن آلة DNS الافتراضية في مختبر سحابي تكون غالباً في طور الإقلاع عند كتابة أول سجل. وتوضع منطقة كل خادم رئيسي في المجلد الذي يُسمح لـ named الخاص به بالقراءة منه: /etc/bind على دبيان وأوبنتو، حيث يرفض ملف AppArmor أي موضع آخر، و/var/lib/named فيما عدا ذلك. وتحصل آلة DNS الافتراضية في مختبر سحابي على BIND وسياسة الإجابة عند أول إقلاع، ثم تحصل على منطقتها بالطريقة نفسها التي يحصل بها أي خادم رئيسي آخر، فلا يُنشأ النطاق إلا في مكان واحد. تحمل كل منطقة الآن رقم تسلسل SOA حقيقيًا يُرفع في كل كتابة على الأسياد التي وصلتها تلك الكتابة فعلًا. والسيد الذي لم تتمكن الكتابة من الوصول إليه يحتفظ بالرقم الأدنى، وهذا يفصل حالتين لا تستطيع مقارنة السجلات وحدها التمييز بينهما: سجل يملكه وحده سيدٌ رقمه متأخر قد حُذف من الآخرين أثناء تعذّر الوصول إليه، فإزالته هي الإصلاح؛ وسجل يملكه وحده سيدٌ رقمه مساوٍ للآخرين لم يُكتب إليهم بعد، وإزالته تعني إتلافه. والتقارير تبيّن أيّ الحالتين هي كل حالة.</p>
 <h3 id="library-loading-order">ترتيب تحميل المكتبات</h3>
@@ -536,8 +553,8 @@ footer.site {
   }
   function label() {
     var dark = effective() === 'dark';
-    btn.textContent = dark ? 'Light' : 'Dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.textContent = dark ? btn.dataset.light : btn.dataset.dark;
+    btn.setAttribute('aria-label', dark ? btn.dataset.toLight : btn.dataset.toDark);
   }
   label();
   btn.addEventListener('click', function () {
@@ -545,6 +562,10 @@ footer.site {
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('lab-theme', next); } catch (e) {}
     label();
+  });
+  [].forEach.call(document.querySelectorAll('.tabs, .topbar nav'), function (row) {
+    var here = row.querySelector('[aria-current]');
+    if (here) row.scrollBy(here.getBoundingClientRect().left - (row.clientWidth - here.offsetWidth) / 2, 0);
   });
   var links = [].slice.call(document.querySelectorAll('.sidenav a'));
   if (!links.length || !('IntersectionObserver' in window)) return;
