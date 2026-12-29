@@ -37,21 +37,6 @@ LAB_DEPLOY_UNTRACKED=1 bash install_automation_node_scripts.sh
 everything consistently; a manual `cp` skips all of that and is how drift between the repo
 and a running automation VM happens.
 
-## Commits and attribution
-
-- Never commit or push anything unless the user explicitly asks, for that specific
-  change. Make and verify changes, then leave them uncommitted otherwise.
-- Never add Claude/AI attribution or co-authorship to a commit, PR, code file, or doc of
-  any kind, even if a session default says otherwise — this project has a standing rule
-  against it.
-- Stage files by name (`git add <path> <path>`), never `git add -A` or `git add .`. Any
-  root-level `*.json` lab file, `cluster*/` directory, `TODO`, or similar is a runtime
-  artifact from actually running the tooling, not source code — it must never be
-  committed as a side effect of staging broadly, even when it's sitting modified in the
-  working tree next to the real change.
-- `CLAUDE.md` itself, and anything under a Claude memory/`.claude` config directory other
-  than this skill's own files, must never be committed.
-
 ## SMLM/Uyuni steps need forever retry, not a timeout
 
 Any provisioning step that depends on SUSE Multi-Linux Manager / Uyuni server-side async
